@@ -399,17 +399,12 @@ const KNOWN_UNLIKE: ReadonlyArray<readonly [task: string, difference: RegExp]> =
     ['TASK-13.66', / - --tw-(?:leading|tracking|font-weight|duration): /],
     [
         'TASK-13.67',
-        / - (?:border(?:-[a-z]+)*|outline)-style: var\(--tw-(?:border|outline)-style\)$/,
+        / - (?:(?:border(?:-[a-z]+)*|outline)-style: var\(--tw-(?:border|outline)-style\)|--tw-border-style: [a-z]+)$/,
     ],
     ['TASK-13.68', /^rounded-s-/],
     ['TASK-13.69', /^\S+\(--[\w-]+,\S* no rule$/],
     ['TASK-13.70', /^rotate-(?:\[1_0_0\]|\[vector:|\(vector:)/],
     // TASK-13.64, by cause.
-    [
-        'a name on a colour prefix',
-        /^(?:border-(?:collapse|separate)|stroke-none|fill-none|accent-auto|ring-inset|via-none|\S*shadow-initial|bg-(?:blend|clip|origin)-)/,
-    ],
-    ['a border side', /^border-(?:y-\d|bs|be)/],
     [
         'border spacing, ring offset',
         /^-?border-spacing-|^ring-offset-\S+ - --tw-ring-offset-shadow:/,
@@ -439,13 +434,25 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
     });
 
     const classes = [...new Set([...SERVED, ...NAMED, ...SWEEP])];
-    it(`each of ${classes.length} classes gets the rule Tailwind writes`, () => {
-        const css = oracle.cssFor(classes);
+    // Each other class Tailwind lists under a colour prefix, where a name the
+    // colour does not own (`bg-blend-multiply`) was read as one. `dynamic()`
+    // writes no rule for many of them (`bg-cover`); one it writes is Tailwind's.
+    const asked = new Set(classes);
+    const listed = oracle
+        .candidates()
+        .filter(
+            utility =>
+                !asked.has(utility) &&
+                Object.keys(COLOR_PROPS).some(prefix => utility.startsWith(`${prefix}-`)),
+        );
+    it(`each of ${classes.length} classes, and each of ${listed.length} listed one it writes, gets the rule Tailwind writes`, () => {
+        const all = [...classes, ...listed];
+        const css = oracle.cssFor(all);
         const initial = initialValues(css);
-        const unlike = classes.flatMap((utility, index) =>
-            differences(css[index], dynamicRule(utility, css[index]), initial).map(
-                difference => `${utility} ${difference}`,
-            ),
+        const unlike = all.flatMap((utility, index) =>
+            differences(css[index], dynamicRule(utility, css[index]), initial)
+                .filter(difference => index < classes.length || difference !== 'no rule')
+                .map(difference => `${utility} ${difference}`),
         );
         // Both ways, so a cause that is fixed fails until it leaves the list.
         expect(unlike.filter(line => !KNOWN_UNLIKE.some(([, cause]) => cause.test(line)))).toEqual(

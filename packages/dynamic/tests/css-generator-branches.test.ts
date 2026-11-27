@@ -82,8 +82,8 @@ describe('generateDeclarations — resolveSpacingValue edge cases', () => {
 });
 
 describe('generateDeclarations — resolveColorValue edge cases', () => {
-    it('maps the "current" keyword to currentColor', () => {
-        expect(generateDeclarations('text-current')).toBe('color: currentColor');
+    it('maps the "current" keyword to currentcolor', () => {
+        expect(generateDeclarations('text-current')).toBe('color: currentcolor');
     });
 
     it('unwraps an arbitrary "color:" prefixed value', () => {
@@ -96,7 +96,9 @@ describe('generateDeclarations — resolveColorValue edge cases', () => {
 
     it('keeps a direct color keyword bare under an opacity modifier', () => {
         const result = generateDeclarations('bg-white/50');
-        expect(result).toBe('background-color: color-mix(in oklab, white 50%, transparent)');
+        expect(result).toBe(
+            'background-color: color-mix(in oklab, var(--color-white) 50%, transparent)',
+        );
     });
 
     it('reads a bare decimal modifier as a percent, as Tailwind does', () => {
@@ -346,7 +348,7 @@ describe('generateDeclarations — a shadow with its own opacity', () => {
     it('still writes a shadow and a shadow colour with an opacity', () => {
         expect(generateDeclarations('shadow-sm')).toBe('box-shadow: var(--shadow-sm)');
         expect(generateDeclarations('shadow-black/50')).toBe(
-            '--tw-shadow-color: color-mix(in oklab, black 50%, transparent)',
+            '--tw-shadow-color: color-mix(in oklab, var(--color-black) 50%, transparent)',
         );
         expect(generateDeclarations('drop-shadow-[#f00]/50')).toBe(
             '--tw-drop-shadow-color: color-mix(in oklab, #f00 50%, transparent)',

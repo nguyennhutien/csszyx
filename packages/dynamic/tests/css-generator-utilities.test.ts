@@ -45,7 +45,7 @@ describe('generateDeclarations — utility families', () => {
         // effects
         ['shadow', 'box-shadow: var(--shadow)'],
         ['shadow-[0_1px_2px]', 'box-shadow: 0 1px 2px'],
-        ['outline-none', 'outline: 2px solid transparent'],
+        ['outline-none', 'outline-style: none'],
         ['outline-2', 'outline-width: 2px'],
         ['ring', '--tw-ring-shadow'],
         ['ring-2', '0 0 0 2px'],

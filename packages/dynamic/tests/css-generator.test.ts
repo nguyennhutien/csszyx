@@ -144,8 +144,8 @@ describe('generateDeclarations', () => {
         expect(generateDeclarations('border-gray-200')).toBe('border-color: var(--color-gray-200)');
     });
 
-    it('handles bg-white as direct keyword', () => {
-        expect(generateDeclarations('bg-white')).toBe('background-color: white');
+    it('handles bg-white as its theme variable', () => {
+        expect(generateDeclarations('bg-white')).toBe('background-color: var(--color-white)');
     });
 
     it('handles bg-transparent', () => {

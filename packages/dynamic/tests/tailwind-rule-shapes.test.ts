@@ -47,3 +47,54 @@ describe('`!important`, trailing or leading', () => {
         expect(generateCSSRule('[color:red]!')).toBe('');
     });
 });
+
+describe('a name a colour prefix holds that is not a colour', () => {
+    it.each([
+        ['border-collapse', 'border-collapse: collapse'],
+        ['border-separate', 'border-collapse: separate'],
+        ['stroke-none', 'stroke: none'],
+        ['fill-none', 'fill: none'],
+        ['accent-auto', 'accent-color: auto'],
+        ['ring-inset', '--tw-ring-inset: inset'],
+        ['via-none', '--tw-gradient-via-stops: initial'],
+        ['shadow-initial', '--tw-shadow-color: initial'],
+        ['inset-shadow-initial', '--tw-inset-shadow-color: initial'],
+        ['text-shadow-initial', '--tw-text-shadow-color: initial'],
+        ['outline-none', '--tw-outline-style: none; outline-style: none'],
+        ['bg-blend-multiply', 'background-blend-mode: multiply'],
+        ['bg-blend-color-dodge', 'background-blend-mode: color-dodge'],
+        ['bg-clip-text', 'background-clip: text'],
+        ['bg-clip-padding', 'background-clip: padding-box'],
+        ['bg-origin-border', 'background-origin: border-box'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+
+    it('writes no rule for a gradient or a mode Tailwind does not name', () => {
+        expect(generateDeclarations('bg-linear-300')).toBe('');
+        expect(generateDeclarations('bg-conic-45')).toBe('');
+        expect(generateDeclarations('bg-blend-plus-lighter')).toBe('');
+        expect(generateDeclarations('bg-clip-margin')).toBe('');
+    });
+
+    it('reads `white`, `black` and `current` as Tailwind 4 writes them', () => {
+        expect(generateDeclarations('bg-white')).toBe('background-color: var(--color-white)');
+        expect(generateDeclarations('text-black/50')).toBe(
+            'color: color-mix(in oklab, var(--color-black) 50%, transparent)',
+        );
+        expect(generateDeclarations('text-current')).toBe('color: currentcolor');
+    });
+});
+
+describe('a border side', () => {
+    it.each([
+        ['border-y-2', 'border-block-width: 2px'],
+        ['border-bs', 'border-block-start-width: 1px'],
+        ['border-be-4', 'border-block-end-width: 4px'],
+        ['border-bs-[3px]', 'border-block-start-width: 3px'],
+        ['border-be-red-500', 'border-block-end-color: var(--color-red-500)'],
+        ['border-bs-(--c)', 'border-block-start-color: var(--c)'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+});

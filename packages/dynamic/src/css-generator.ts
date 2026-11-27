@@ -15,6 +15,7 @@
 
 import {
     inferDataType,
+    isBackgroundGradientString,
     isShadowValue,
     modifierOp,
     SHADOW_SIZE_KEYWORDS,
@@ -581,6 +582,8 @@ export const COLOR_PROPS: Readonly<Record<string, string>> = {
     'border-y': 'border-block-color',
     'border-s': 'border-inline-start-color',
     'border-e': 'border-inline-end-color',
+    'border-bs': 'border-block-start-color',
+    'border-be': 'border-block-end-color',
     divide: 'border-color',
     outline: 'outline-color',
     fill: 'fill',
@@ -608,15 +611,11 @@ const SHADOW_PREFIXES: ReadonlySet<string> = new Set([
     'text-shadow',
 ]);
 
-/** Colors that don't use CSS custom properties in Tailwind v4. */
-const DIRECT_COLOR_KEYWORDS = new Set([
-    'white',
-    'black',
-    'transparent',
-    'inherit',
-    'current',
-    'currentColor',
-]);
+/**
+ * Colours Tailwind 4 writes as keywords; `white` and `black` are theme
+ * variables, `current` is `currentcolor`.
+ */
+const DIRECT_COLOR_KEYWORDS = new Set(['transparent', 'inherit', 'currentcolor']);
 
 /**
  * The percentage an opacity modifier names, as Tailwind reads it: the `op`
@@ -655,12 +654,8 @@ function resolveColorValue(v: string): string {
             : `color-mix(in oklab, ${colorVar} ${opacityPct}, transparent)`;
     }
 
-    if (DIRECT_COLOR_KEYWORDS.has(v)) {
-        if (v === 'current') {
-            return 'currentColor';
-        }
-        return v;
-    }
+    const keyword = v === 'current' ? 'currentcolor' : v;
+    if (DIRECT_COLOR_KEYWORDS.has(keyword)) return keyword;
 
     // Arbitrary: [#ff6b35], [color:var(--my)]; a variable: (--my-color),
     // (color:--my-color).
@@ -858,6 +853,18 @@ const KEYWORD_RULES: Record<string, string> = {
     'border-dotted': 'border-style: dotted',
     'border-double': 'border-style: double',
     'border-none': 'border-style: none',
+    // Names a colour prefix holds that are not a colour.
+    'border-collapse': 'border-collapse: collapse',
+    'border-separate': 'border-collapse: separate',
+    'stroke-none': 'stroke: none',
+    'fill-none': 'fill: none',
+    'accent-auto': 'accent-color: auto',
+    'ring-inset': '--tw-ring-inset: inset',
+    'via-none': '--tw-gradient-via-stops: initial',
+    'shadow-initial': '--tw-shadow-color: initial',
+    'inset-shadow-initial': '--tw-inset-shadow-color: initial',
+    'text-shadow-initial': '--tw-text-shadow-color: initial',
+    'outline-none': '--tw-outline-style: none; outline-style: none',
     // Rounded special values
     'rounded-none': 'border-radius: 0',
     'rounded-full': 'border-radius: calc(infinity * 1px)',
@@ -1078,6 +1085,8 @@ const NUMBER_TEXT = /^\d+(?:\.\d+)?$/;
 type DeclarationResolver = (utility: string) => string | null;
 
 const BORDER_SIDES: Record<string, string> = {
+    bs: 'border-block-start-width',
+    be: 'border-block-end-width',
     t: 'border-top-width',
     r: 'border-right-width',
     b: 'border-bottom-width',
@@ -1104,6 +1113,7 @@ const DECLARATION_RESOLVERS: readonly DeclarationResolver[] = [
     resolveOpacityDeclaration,
     resolveZIndexDeclaration,
     resolveBorderDeclaration,
+    resolveBackgroundDeclaration,
     resolveRadiusDeclaration,
     resolveTextDeclaration,
     resolveLeadingDeclaration,
@@ -1154,16 +1164,36 @@ function resolveZIndexDeclaration(utility: string): string | null {
  * @param utility
  */
 function resolveBorderDeclaration(utility: string): string | null {
-    if (utility === 'border') return 'border-width: 1px';
-    if (/^border-[trblxyse]$/.test(utility)) {
-        const property = BORDER_SIDES[utility.slice(7)];
-        return `${property}: 1px`;
-    }
-    if (/^border-\d+$/.test(utility)) return `border-width: ${utility.slice(7)}px`;
-    const sideWidth = /^border-([trblxse])-(\d+)$/.exec(utility);
-    if (!sideWidth) return null;
-    const property = BORDER_SIDES[sideWidth[1]];
-    return `${property}: ${sideWidth[2]}px`;
+    const match = /^border(?:-([a-z]+))?(?:-(\d+))?$/.exec(utility);
+    if (match === null) return null;
+    const property = match[1] === undefined ? 'border-width' : own(BORDER_SIDES, match[1]);
+    return property === undefined ? null : `${property}: ${match[2] ?? 1}px`;
+}
+
+/** What each `bg-clip-*` and `bg-origin-*` name writes. */
+const BACKGROUND_BOXES: Readonly<Record<string, string>> = {
+    border: 'border-box',
+    padding: 'padding-box',
+    content: 'content-box',
+};
+
+/** The blend modes `bg-blend-*` names, as Tailwind lists them. */
+const BLEND_MODES: ReadonlySet<string> = new Set(
+    'normal multiply screen overlay darken lighten color-dodge color-burn hard-light soft-light difference exclusion hue saturation color luminosity'.split(
+        ' ',
+    ),
+);
+
+/**
+ * Resolves the background names under `bg-` that are not a colour.
+ * @param utility
+ */
+function resolveBackgroundDeclaration(utility: string): string | null {
+    const [, kind, name = ''] = /^bg-(blend|clip|origin)-(.+)$/.exec(utility) ?? [];
+    if (kind === undefined) return null;
+    if (kind === 'blend') return BLEND_MODES.has(name) ? `background-blend-mode: ${name}` : '';
+    const box = kind === 'clip' && name === 'text' ? 'text' : own(BACKGROUND_BOXES, name);
+    return box === undefined ? '' : `background-${kind}: ${box}`;
 }
 
 /**
@@ -1292,7 +1322,6 @@ function resolveShadowDeclaration(utility: string): string | null {
  * @param utility
  */
 function resolveOutlineDeclaration(utility: string): string | null {
-    if (utility === 'outline-none') return 'outline: 2px solid transparent; outline-offset: 2px';
     if (!utility.startsWith('outline-')) return null;
     const value = utility.slice(8);
     return /^\d+$/.test(value) ? `outline-width: ${value}px` : null;
@@ -1478,8 +1507,9 @@ function colorDeclaration(utility: string, prefix: string, value: string): strin
         return '';
     }
     const color = slashOpacitySplit(value)?.[0] ?? value;
-    // Digits name no colour (`bg-2`); Tailwind writes no rule.
-    if (/^\d+$/.test(color)) return null;
+    // Digits name no colour (`bg-2`), nor does a gradient (`bg-linear-45`),
+    // which this writes no rule for.
+    if (/^\d+$/.test(color) || (prefix === 'bg' && isBackgroundGradientString(color))) return null;
     if (delimited(color)) {
         // A bracket another property of the prefix reads (`bg-[12px]/50`,
         // `bg-(image:--x)/50`) is not the colour, whatever its slash says.
