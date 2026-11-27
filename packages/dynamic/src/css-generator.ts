@@ -1114,6 +1114,7 @@ const DECLARATION_RESOLVERS: readonly DeclarationResolver[] = [
     resolveOpacityDeclaration,
     resolveZIndexDeclaration,
     resolveBorderDeclaration,
+    resolveDivideDeclaration,
     resolveBackgroundDeclaration,
     resolveRadiusDeclaration,
     resolveTextDeclaration,
@@ -1169,6 +1170,44 @@ function resolveBorderDeclaration(utility: string): string | null {
     if (match === null) return null;
     const property = match[1] === undefined ? 'border-width' : own(BORDER_SIDES, match[1]);
     return property === undefined ? null : `${property}: ${match[2] ?? 1}px`;
+}
+
+/**
+ * Resolves a divide's width, reverse and style; a colour is the colour
+ * resolver's. Each is written on the children ({@link generateCSSRule}).
+ * @param utility
+ */
+function resolveDivideDeclaration(utility: string): string | null {
+    const [, axis, width = ''] = /^divide-([xy])(?:-(.+))?$/.exec(utility) ?? [];
+    if (axis === undefined) {
+        const style = /^divide-(solid|dashed|dotted|double|none)$/.exec(utility)?.[1];
+        return style === undefined ? null : `--tw-border-style: ${style}; border-style: ${style}`;
+    }
+    const reverse = `--tw-divide-${axis}-reverse`;
+    if (width === 'reverse') return `${reverse}: 1`;
+    const size = divideWidth(width);
+    const [style, start, end] =
+        axis === 'x'
+            ? ['border-inline-style: var(--tw-border-style)', 'inline-start', 'inline-end']
+            : [
+                  'border-bottom-style: var(--tw-border-style); border-top-style: var(--tw-border-style)',
+                  'top',
+                  'bottom',
+              ];
+    return (
+        size &&
+        `${reverse}: 0; ${style}; border-${start}-width: calc(${size} * var(${reverse})); border-${end}-width: calc(${size} * calc(1 - var(${reverse})))`
+    );
+}
+
+/**
+ * @param width - What follows `divide-x-`, or `''` for none.
+ * @returns The width, or `''` for one Tailwind does not read.
+ */
+function divideWidth(width: string): string {
+    if (width === '') return '1px';
+    if (delimited(width)) return delimitedValue(width);
+    return /^\d+$/.test(width) ? `${width}px` : '';
 }
 
 /** What each `bg-clip-*` and `bg-origin-*` name writes. */
@@ -1720,5 +1759,8 @@ export function generateCSSRule(className: string): string {
 
     const escapedClass = escapeCSSSelector(className);
     const selector = `${selectorPrefix}.${escapedClass}${pseudoSuffix}`;
-    return `${selector} { ${declarations} }`;
+    // A divide styles the children between which it draws, as Tailwind does.
+    return base.startsWith('divide-')
+        ? `:where(${selector} > :not(:last-child)) { ${declarations} }`
+        : `${selector} { ${declarations} }`;
 }

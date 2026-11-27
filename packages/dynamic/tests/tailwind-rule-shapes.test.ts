@@ -130,3 +130,39 @@ describe('a custom property and the declaration that reads it', () => {
         );
     });
 });
+
+describe('a divide, written on the children', () => {
+    const x = (width: string): string =>
+        `--tw-divide-x-reverse: 0; border-inline-style: var(--tw-border-style); border-inline-start-width: calc(${width} * var(--tw-divide-x-reverse)); border-inline-end-width: calc(${width} * calc(1 - var(--tw-divide-x-reverse)))`;
+    it.each([
+        ['divide-x', x('1px')],
+        ['divide-x-3', x('3px')],
+        ['divide-x-[3px]', x('3px')],
+        ['divide-x-[length:var(--w)]', x('var(--w)')],
+        ['divide-x-(--w)', x('var(--w)')],
+        [
+            'divide-y-2',
+            '--tw-divide-y-reverse: 0; border-bottom-style: var(--tw-border-style); border-top-style: var(--tw-border-style); border-top-width: calc(2px * var(--tw-divide-y-reverse)); border-bottom-width: calc(2px * calc(1 - var(--tw-divide-y-reverse)))',
+        ],
+        ['divide-x-reverse', '--tw-divide-x-reverse: 1'],
+        ['divide-y-reverse', '--tw-divide-y-reverse: 1'],
+        ['divide-dashed', '--tw-border-style: dashed; border-style: dashed'],
+        ['divide-red-500', 'border-color: var(--color-red-500)'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+
+    it('writes no rule for a width Tailwind does not read', () => {
+        expect(generateDeclarations('divide-x-1.5')).toBe('');
+        expect(generateDeclarations('divide-hidden')).toBe('');
+    });
+
+    it('selects each child but the last, after any variant', () => {
+        expect(generateCSSRule('hover:divide-red-500')).toBe(
+            ':where(.hover\\:divide-red-500:hover > :not(:last-child)) { border-color: var(--color-red-500) }',
+        );
+        expect(generateCSSRule('dark:divide-x-reverse')).toBe(
+            ':where(.dark .dark\\:divide-x-reverse > :not(:last-child)) { --tw-divide-x-reverse: 1 }',
+        );
+    });
+});
