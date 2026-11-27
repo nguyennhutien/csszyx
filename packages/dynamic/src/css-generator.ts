@@ -1444,27 +1444,32 @@ function resolveGridSpan(value: string, axis: 'column' | 'row'): string {
  * @param utility
  */
 function resolveTransformDeclaration(utility: string): string | null {
-    if (utility.startsWith('scale-x-'))
-        return `--tw-scale-x: ${Number.parseFloat(utility.slice(8)) / 100}; scale: var(--tw-scale-x) var(--tw-scale-y, 1)`;
-    if (utility.startsWith('scale-y-'))
-        return `--tw-scale-y: ${Number.parseFloat(utility.slice(8)) / 100}; scale: var(--tw-scale-x, 1) var(--tw-scale-y)`;
-    if (utility.startsWith('scale-')) return `scale: ${Number.parseFloat(utility.slice(6)) / 100}`;
-    if (utility.startsWith('rotate-')) {
-        const value = utility.slice(7);
-        return NUMBER_TEXT.test(value)
-            ? `rotate: ${value}deg`
-            : arbitraryDeclaration('rotate', value);
+    // Each axis sets its own variable, which `READERS` reads, so
+    // `translate-x-4 translate-y-2` keeps both axes.
+    const [, kind, axis, value = ''] = /^(scale|translate)-(?:([xyz])-)?(.+)$/.exec(utility) ?? [];
+    if (kind === 'translate') {
+        return axis === 'x' || axis === 'y'
+            ? declare(`--tw-translate-${axis}`, resolveSpacingValue(value, AXIS_SIZE[axis]))
+            : null;
     }
-    if (utility.startsWith('translate-x-')) {
-        const x = resolveSpacingValue(utility.slice(12), 'width');
-        return x && `translate: ${x} var(--tw-translate-y, 0)`;
+    if (kind === 'scale') {
+        // A bracket on both axes is the `scale` itself, as Tailwind writes it.
+        if (axis === undefined && delimited(value)) return arbitraryDeclaration('scale', value);
+        const scale = /^\d+$/.test(value) ? `${value}%` : delimited(value) && delimitedValue(value);
+        if (!scale) return '';
+        return (axis === undefined ? ['x', 'y', 'z'] : [axis])
+            .map(name => `--tw-scale-${name}: ${scale}`)
+            .join('; ');
     }
-    if (utility.startsWith('translate-y-')) {
-        const y = resolveSpacingValue(utility.slice(12), 'height');
-        return y && `translate: var(--tw-translate-x, 0) ${y}`;
-    }
-    return null;
+    if (!utility.startsWith('rotate-')) return null;
+    const rotate = utility.slice(7);
+    return NUMBER_TEXT.test(rotate)
+        ? `rotate: ${rotate}deg`
+        : arbitraryDeclaration('rotate', rotate);
 }
+
+/** The size property a translate axis reads `screen` by. */
+const AXIS_SIZE: Readonly<Record<string, string>> = { x: 'width', y: 'height' };
 
 /**
  * Resolves transition utilities.
@@ -1701,6 +1706,9 @@ const READERS: ReadonlyArray<readonly [property: string, reader: string]> = [
         '--tw-border-spacing-',
         'border-spacing: var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)',
     ],
+    ['--tw-translate-', 'translate: var(--tw-translate-x, 0) var(--tw-translate-y, 0)'],
+    ['--tw-scale-z', 'scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1) var(--tw-scale-z, 1)'],
+    ['--tw-scale-', 'scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1)'],
     [
         '--tw-ring-offset-width',
         '--tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color, #fff)',

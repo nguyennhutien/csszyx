@@ -191,3 +191,32 @@ describe('a bracket as the modifier', () => {
         expect(generateDeclarations('bg-[x;y:/[z]')).toBe('');
     });
 });
+
+describe('translate and scale, each axis its own variable', () => {
+    const translate = 'translate: var(--tw-translate-x, 0) var(--tw-translate-y, 0)';
+    const scale = 'scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1)';
+    it.each([
+        ['translate-x-4', `--tw-translate-x: calc(var(--spacing) * 4); ${translate}`],
+        ['translate-y-px', `--tw-translate-y: 1px; ${translate}`],
+        ['translate-y-[3px]', `--tw-translate-y: 3px; ${translate}`],
+        ['translate-x-(--x)', `--tw-translate-x: var(--x); ${translate}`],
+        ['translate-x-full', `--tw-translate-x: 100%; ${translate}`],
+        ['scale-50', `--tw-scale-x: 50%; --tw-scale-y: 50%; --tw-scale-z: 50%; ${scale}`],
+        ['scale-x-150', `--tw-scale-x: 150%; ${scale}`],
+        ['scale-y-[1.5]', `--tw-scale-y: 1.5; ${scale}`],
+        [
+            'scale-z-50',
+            '--tw-scale-z: 50%; scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1) var(--tw-scale-z, 1)',
+        ],
+        ['scale-[1.5]', 'scale: 1.5'],
+        ['scale-(--s)', 'scale: var(--s)'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+
+    it('writes no rule for a value Tailwind does not read', () => {
+        expect(generateDeclarations('scale-1.5')).toBe('');
+        expect(generateDeclarations('scale-red')).toBe('');
+        expect(generateDeclarations('translate-x-red-500')).toBe('');
+    });
+});

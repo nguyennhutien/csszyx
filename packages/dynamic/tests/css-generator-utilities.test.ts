@@ -67,8 +67,8 @@ describe('generateDeclarations — utility families', () => {
         ['col-span-full', 'grid-column: 1 / -1'],
         ['row-span-3', 'grid-row: span 3'],
         // transforms
-        ['scale-x-50', '--tw-scale-x: 0.5'],
-        ['scale-y-75', '--tw-scale-y: 0.75'],
+        ['scale-x-50', '--tw-scale-x: 50%'],
+        ['scale-y-75', '--tw-scale-y: 75%'],
         ['scale-50', 'scale:'],
         ['rotate-45', 'rotate: 45deg'],
         ['rotate-[3deg]', 'rotate: 3deg'],

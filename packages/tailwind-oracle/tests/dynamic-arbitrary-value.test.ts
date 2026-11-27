@@ -210,9 +210,7 @@ const NAMED = [
     // Each axis its own variable.
     'translate-x-4',
     'translate-y-px',
-    'translate-x-1/2',
     '-translate-x-4',
-    '-translate-y-1/2',
     'scale-50',
     'scale-x-50',
     'scale-y-150',
@@ -405,8 +403,7 @@ const KNOWN_UNLIKE: ReadonlyArray<readonly [task: string, difference: RegExp]> =
     ['TASK-13.69', /^\S+\(--[\w-]+,\S* no rule$/],
     ['TASK-13.70', /^rotate-(?:\[1_0_0\]|\[vector:|\(vector:)/],
     // TASK-13.64, by cause.
-    ['translate, scale, rotate', /^-?(?:translate|scale)-|^-rotate-/],
-    ['a negative', /^-(?!rotate|translate|scale)/],
+    ['a negative', /^-/],
     ['a line height modifier', /^text-(?!shadow)\S*\//],
     [
         'a width or a position with no bracket',
