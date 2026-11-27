@@ -309,3 +309,21 @@ describe('two brackets, a value and its modifier', () => {
         expect(generateDeclarations('w-[[a]_1fr]')).toBe('width: [a] 1fr');
     });
 });
+
+describe('a width or a stop position with no bracket', () => {
+    it.each([
+        ['decoration-2', 'text-decoration-thickness: 2px'],
+        ['decoration-0', 'text-decoration-thickness: 0px'],
+        ['decoration-auto', 'text-decoration-thickness: auto'],
+        ['decoration-from-font', 'text-decoration-thickness: from-font'],
+        ['stroke-0', 'stroke-width: 0'],
+        ['stroke-2', 'stroke-width: 2'],
+        ['from-10%', '--tw-gradient-from-position: 10%'],
+        ['via-0%', '--tw-gradient-via-position: 0%'],
+        ['to-100%', '--tw-gradient-to-position: 100%'],
+        ['from-12.5%', ''],
+        ['decoration-red-500', 'text-decoration-color: var(--color-red-500)'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+});

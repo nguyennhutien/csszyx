@@ -1117,6 +1117,7 @@ const DECLARATION_RESOLVERS: readonly DeclarationResolver[] = [
     resolveTrackingDeclaration,
     resolveFontDeclaration,
     resolveShadowDeclaration,
+    resolveBareWidthDeclaration,
     resolveOutlineDeclaration,
     resolveRingDeclaration,
     resolveFlexOrderDeclaration,
@@ -1372,6 +1373,23 @@ function resolveShadowDeclaration(utility: string): string | null {
     }
     if (!SHADOW_SIZE_KEYWORDS.has(value)) return null;
     return value === 'none' ? 'box-shadow: none' : `box-shadow: var(--shadow-${value})`;
+}
+
+/**
+ * Resolves a text decoration's thickness, a stroke's width and a gradient
+ * stop's position with no bracket; a colour is the colour resolver's.
+ * @param utility
+ */
+function resolveBareWidthDeclaration(utility: string): string | null {
+    const [, prefix, value = ''] = /^(decoration|stroke|from|via|to)-(.+)$/.exec(utility) ?? [];
+    const integer = /^\d+$/.test(value);
+    if (prefix === 'decoration' && (integer || value === 'auto' || value === 'from-font')) {
+        return `text-decoration-thickness: ${value}${integer ? 'px' : ''}`;
+    }
+    if (prefix === 'stroke') return integer ? `stroke-width: ${value}` : null;
+    return prefix !== undefined && /^\d+%$/.test(value)
+        ? `--tw-gradient-${prefix}-position: ${value}`
+        : null;
 }
 
 /**
