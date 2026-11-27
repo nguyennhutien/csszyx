@@ -164,6 +164,9 @@ function innerBracketsBalance(inner: string): boolean {
 /** A utility with no bracket or parenthesis: letters, digits and `-_.%/!#`. */
 const BARE_UTILITY = /^[\w.%/!#-]+$/;
 
+/** A bracket modifier at the end of a utility, `/[.5]`, holding no bracket. */
+const BRACKET_MODIFIER = /\/\[([^[\]]*)\]!?$/;
+
 /** A modifier: a plain one or a custom property, `/50`, `/(--alpha)`. */
 const MODIFIER = /^\/(?:[\w.%]+|\(--[\w-]+\))$/;
 
@@ -220,6 +223,15 @@ export function isUtilityStructureSafe(utility: string): boolean {
  * @returns true if no arbitrary segment, or the arbitrary segment is safe.
  */
 export function isUtilityArbitrarySafe(utility: string): boolean {
+    // A bracket modifier after a bracket value, `bg-[#f00]/[.5]`: each bracket
+    // is its own value, so each is checked alone.
+    const modifier = BRACKET_MODIFIER.exec(utility);
+    if (modifier !== null && utility[modifier.index - 1] === ']') {
+        return (
+            isSafeCssValue(modifier[1] as string) &&
+            isUtilityArbitrarySafe(utility.slice(0, modifier.index))
+        );
+    }
     const open = utility.indexOf('[');
     if (open === -1) {
         return true;

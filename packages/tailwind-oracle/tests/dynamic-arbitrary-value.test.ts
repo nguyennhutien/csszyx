@@ -405,7 +405,6 @@ const KNOWN_UNLIKE: ReadonlyArray<readonly [task: string, difference: RegExp]> =
     ['TASK-13.69', /^\S+\(--[\w-]+,\S* no rule$/],
     ['TASK-13.70', /^rotate-(?:\[1_0_0\]|\[vector:|\(vector:)/],
     // TASK-13.64, by cause.
-    ['a bracket modifier', /^bg-\S*\/\[/],
     ['translate, scale, rotate', /^-?(?:translate|scale)-|^-rotate-/],
     ['a negative', /^-(?!rotate|translate|scale)/],
     ['a line height modifier', /^text-(?!shadow)\S*\//],

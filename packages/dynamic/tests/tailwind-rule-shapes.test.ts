@@ -166,3 +166,28 @@ describe('a divide, written on the children', () => {
         );
     });
 });
+
+describe('a bracket as the modifier', () => {
+    it.each([
+        ['bg-[#f00]/[.5]', 'background-color: color-mix(in oklab, #f00 50%, transparent)'],
+        ['bg-[#f00]/[50%]', 'background-color: color-mix(in oklab, #f00 50%, transparent)'],
+        [
+            'bg-red-500/[var(--o)]',
+            'background-color: color-mix(in oklab, var(--color-red-500) var(--o), transparent)',
+        ],
+        [
+            'bg-[#f00]/[var(--o)]',
+            'background-color: color-mix(in oklab, #f00 var(--o), transparent)',
+        ],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+        expect(generateCSSRule(utility)).toContain(declarations);
+    });
+
+    it('still refuses a value that breaks out of either bracket', () => {
+        expect(generateDeclarations('bg-[#f00]/[.5;color:red]')).toBe('');
+        expect(generateDeclarations('bg-[a;b:c]/[.5]')).toBe('');
+        expect(generateCSSRule('bg-[x;y:/[z]')).toBe('');
+        expect(generateDeclarations('bg-[x;y:/[z]')).toBe('');
+    });
+});

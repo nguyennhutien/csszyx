@@ -631,6 +631,8 @@ const DIRECT_COLOR_KEYWORDS = new Set(['transparent', 'inherit', 'currentcolor']
 function opacityPercent(opacity: string): string | undefined {
     const op = modifierOp(opacity);
     if (typeof op === 'number') return `${op}%`;
+    // A call in brackets, `[var(--o)]`, is written as given, as Tailwind does.
+    if (op === undefined && /^\[[a-z]/i.test(opacity)) return delimitedValue(opacity);
     return op?.startsWith('--') ? `var(${op})` : op;
 }
 
