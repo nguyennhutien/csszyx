@@ -448,7 +448,8 @@ export const SPACING_PROPS: Readonly<Record<string, readonly string[]>> = {
     'scroll-py': ['scroll-padding-block'],
     'scroll-ps': ['scroll-padding-inline-start'],
     'scroll-pe': ['scroll-padding-inline-end'],
-    // Border spacing (CSS custom properties in Tailwind v4)
+    // Border spacing: custom properties, read by `READERS`.
+    'border-spacing': ['--tw-border-spacing-x', '--tw-border-spacing-y'],
     'border-spacing-x': ['--tw-border-spacing-x'],
     'border-spacing-y': ['--tw-border-spacing-y'],
     // Ring offset (CSS custom property)
@@ -1648,8 +1649,27 @@ function unimportant(utility: string): string {
 }
 
 /**
+ * The declaration that reads a custom property a utility sets, as Tailwind
+ * writes it in the same rule: a variable no declaration reads styles
+ * nothing. A utility gets the reader of the first entry its first
+ * declaration starts with. A fallback is the initial value Tailwind
+ * registers, which `dynamic()` cannot.
+ */
+const READERS: ReadonlyArray<readonly [property: string, reader: string]> = [
+    [
+        '--tw-border-spacing-',
+        'border-spacing: var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)',
+    ],
+    [
+        '--tw-ring-offset-width',
+        '--tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color, #fff)',
+    ],
+];
+
+/**
  * @param utility - A utility with no `!`.
- * @returns Its declarations, or `''` for none.
+ * @returns Its declarations, each custom property with its reader, or `''`
+ *   for none.
  */
 function baseDeclarations(utility: string): string {
     // ── 1. Keyword lookup (fastest path) ───────────────────────────────────
@@ -1658,8 +1678,10 @@ function baseDeclarations(utility: string): string {
         return keywordRule;
     }
     for (const resolver of DECLARATION_RESOLVERS) {
-        const declaration = resolver(utility);
-        if (declaration !== null) return declaration;
+        const declarations = resolver(utility);
+        if (declarations === null) continue;
+        const reader = READERS.find(([property]) => declarations.startsWith(property))?.[1];
+        return reader === undefined || !declarations ? declarations : `${declarations}; ${reader}`;
     }
     return '';
 }

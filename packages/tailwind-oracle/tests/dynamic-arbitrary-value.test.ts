@@ -405,14 +405,10 @@ const KNOWN_UNLIKE: ReadonlyArray<readonly [task: string, difference: RegExp]> =
     ['TASK-13.69', /^\S+\(--[\w-]+,\S* no rule$/],
     ['TASK-13.70', /^rotate-(?:\[1_0_0\]|\[vector:|\(vector:)/],
     // TASK-13.64, by cause.
-    [
-        'border spacing, ring offset',
-        /^-?border-spacing-|^ring-offset-\S+ - --tw-ring-offset-shadow:/,
-    ],
     ['divide', /^divide-/],
     ['a bracket modifier', /^bg-\S*\/\[/],
     ['translate, scale, rotate', /^-?(?:translate|scale)-|^-rotate-/],
-    ['a negative', /^-(?!rotate|translate|scale|border-spacing)/],
+    ['a negative', /^-(?!rotate|translate|scale)/],
     ['a line height modifier', /^text-(?!shadow)\S*\//],
     [
         'a width or a position with no bracket',
@@ -434,17 +430,18 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
     });
 
     const classes = [...new Set([...SERVED, ...NAMED, ...SWEEP])];
-    // Each other class Tailwind lists under a colour prefix, where a name the
-    // colour does not own (`bg-blend-multiply`) was read as one. `dynamic()`
-    // writes no rule for many of them (`bg-cover`); one it writes is Tailwind's.
+    // Each other class Tailwind lists whose longest prefix is a colour's, where
+    // a name the colour does not own (`bg-blend-multiply`) was read as one.
+    // `dynamic()` writes no rule for many (`bg-cover`); one it writes is
+    // Tailwind's.
     const asked = new Set(classes);
-    const listed = oracle
-        .candidates()
-        .filter(
-            utility =>
-                !asked.has(utility) &&
-                Object.keys(COLOR_PROPS).some(prefix => utility.startsWith(`${prefix}-`)),
-        );
+    const prefixes = [
+        ...new Set([...Object.keys(COLOR_PROPS), ...Object.keys(SPACING_PROPS)]),
+    ].sort((a, b) => b.length - a.length);
+    const listed = oracle.candidates().filter(utility => {
+        const prefix = prefixes.find(known => utility.startsWith(`${known}-`));
+        return !asked.has(utility) && prefix !== undefined && Object.hasOwn(COLOR_PROPS, prefix);
+    });
     it(`each of ${classes.length} classes, and each of ${listed.length} listed one it writes, gets the rule Tailwind writes`, () => {
         const all = [...classes, ...listed];
         const css = oracle.cssFor(all);

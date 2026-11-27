@@ -98,3 +98,35 @@ describe('a border side', () => {
         expect(generateDeclarations(utility)).toBe(declarations);
     });
 });
+
+describe('a custom property and the declaration that reads it', () => {
+    const spacing = 'border-spacing: var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)';
+    const offset =
+        '--tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color, #fff)';
+    it.each([
+        [
+            'border-spacing-2',
+            `--tw-border-spacing-x: calc(var(--spacing) * 2); --tw-border-spacing-y: calc(var(--spacing) * 2); ${spacing}`,
+        ],
+        [
+            'border-spacing-[3px]',
+            `--tw-border-spacing-x: 3px; --tw-border-spacing-y: 3px; ${spacing}`,
+        ],
+        [
+            'border-spacing-(--s)',
+            `--tw-border-spacing-x: var(--s); --tw-border-spacing-y: var(--s); ${spacing}`,
+        ],
+        ['border-spacing-x-2', `--tw-border-spacing-x: calc(var(--spacing) * 2); ${spacing}`],
+        ['border-spacing-y-px', `--tw-border-spacing-y: 1px; ${spacing}`],
+        ['ring-offset-2', `--tw-ring-offset-width: 2px; ${offset}`],
+        ['ring-offset-[3px]', `--tw-ring-offset-width: 3px; ${offset}`],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+
+    it('writes no reader for a colour', () => {
+        expect(generateDeclarations('ring-offset-red-500')).toBe(
+            '--tw-ring-offset-color: var(--color-red-500)',
+        );
+    });
+});
