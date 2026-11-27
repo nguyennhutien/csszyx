@@ -274,3 +274,38 @@ describe('an offset, in pixels only', () => {
         expect(generateDeclarations(utility)).toBe(declarations);
     });
 });
+
+describe('a line height as the modifier of a font size', () => {
+    it.each([
+        ['text-sm/7', 'font-size: var(--text-sm); line-height: calc(var(--spacing) * 7)'],
+        ['text-sm/50', 'font-size: var(--text-sm); line-height: calc(var(--spacing) * 50)'],
+        ['text-xs/none', 'font-size: var(--text-xs); line-height: 1'],
+        ['text-xs/tight', 'font-size: var(--text-xs); line-height: var(--leading-tight)'],
+        ['text-sm/[20px]', 'font-size: var(--text-sm); line-height: 20px'],
+        ['text-sm/(--l)', 'font-size: var(--text-sm); line-height: var(--l)'],
+        ['text-[12px]/7', 'font-size: 12px; line-height: calc(var(--spacing) * 7)'],
+        ['text-[12px]/[20px]', 'font-size: 12px; line-height: 20px'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+
+    it('leaves a colour its opacity, and writes no rule for a line height Tailwind does not read', () => {
+        expect(generateDeclarations('text-red-500/50')).toBe(
+            'color: color-mix(in oklab, var(--color-red-500) 50%, transparent)',
+        );
+        expect(generateDeclarations('text-[var(--c)]/50')).toBe(
+            'color: color-mix(in oklab, var(--c) 50%, transparent)',
+        );
+        expect(generateDeclarations('text-sm/huge')).toBe('');
+    });
+});
+
+describe('two brackets, a value and its modifier', () => {
+    it('reads each bracket alone', () => {
+        expect(generateDeclarations('text-[calc(1px)]/[20px]')).toBe(
+            'font-size: calc(1px); line-height: 20px',
+        );
+        expect(generateDeclarations('w-[1px]/[2px]')).toBe('');
+        expect(generateDeclarations('w-[[a]_1fr]')).toBe('width: [a] 1fr');
+    });
+});

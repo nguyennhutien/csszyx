@@ -290,13 +290,18 @@ function borderSide(prefix: string): string | undefined {
 
 /**
  * @param value - A class's value.
- * @returns Whether it is a whole `[…]` or `(…)`.
+ * @returns Whether it is a whole `[…]` or `(…)`: the bracket it opens with
+ *   closes at its end, so `[1px]/[2px]` is two.
  */
 function delimited(value: string): boolean {
-    return (
-        (value.startsWith('[') && value.endsWith(']')) ||
-        (value.startsWith('(') && value.endsWith(')'))
-    );
+    const close = value.startsWith('[') ? ']' : ')';
+    if (!value.startsWith('[') && !value.startsWith('(')) return false;
+    let depth = 0;
+    for (let at = 0; at < value.length; at++) {
+        depth += Number(value[at] === value[0]) - Number(value[at] === close);
+        if (depth === 0) return at === value.length - 1;
+    }
+    return false;
 }
 
 /**
@@ -522,12 +527,7 @@ function resolveNamedSpacingValue(value: string, property?: string): string | nu
     }
     const keyword = own(SIZE_KEYWORDS, value);
     if (keyword !== undefined) return keyword;
-    if (
-        (value.startsWith('[') && value.endsWith(']')) ||
-        (value.startsWith('(') && value.endsWith(')'))
-    ) {
-        return delimitedValue(value);
-    }
+    if (delimited(value)) return delimitedValue(value);
     return null;
 }
 
@@ -657,9 +657,7 @@ function resolveColorValue(v: string): string {
 
     // Arbitrary: [#ff6b35], [color:var(--my)]; a variable: (--my-color),
     // (color:--my-color).
-    if ((v.startsWith('[') && v.endsWith(']')) || (v.startsWith('(') && v.endsWith(')'))) {
-        return delimitedValue(v);
-    }
+    if (delimited(v)) return delimitedValue(v);
 
     return `var(--color-${v})`;
 }
@@ -1275,9 +1273,31 @@ function resolveTextDeclaration(utility: string): string | null {
     if (TEXT_SIZES.has(value)) {
         return `font-size: var(--text-${value}); line-height: var(--tw-leading, var(--text-${value}--line-height))`;
     }
-    // A bracket is the shared prefixes' (`resolveSharedPrefixDeclaration`),
-    // or the colour resolver's when it is a colour.
-    return null;
+    // A size's modifier is its line height (`text-sm/7`); a colour's is its
+    // opacity, the colour resolver's. A bracket alone is the shared prefixes'.
+    const [size = '', leading = ''] = slashOpacitySplit(value) ?? [];
+    let fontSize: string | undefined;
+    if (TEXT_SIZES.has(size)) fontSize = `var(--text-${size})`;
+    else if (delimited(size) && sharedPrefixProperty('text', size) === 'font-size') {
+        fontSize = delimitedValue(size);
+    }
+    if (fontSize === undefined) return null;
+    const lineHeight = leadingValue(leading);
+    return lineHeight && `font-size: ${fontSize}; line-height: ${lineHeight}`;
+}
+
+/** The line heights a name reads, as a size's modifier and `leading-*`. */
+const LEADING_NAMES: ReadonlySet<string> = new Set(['tight', 'snug', 'normal', 'relaxed', 'loose']);
+
+/**
+ * @param leading - A size's modifier: `7`, `none`, `tight`, `[20px]`, `(--l)`.
+ * @returns The line height, as Tailwind writes it, or `''` for none.
+ */
+function leadingValue(leading: string): string {
+    if (NUMBER_TEXT.test(leading)) return `calc(var(--spacing) * ${leading})`;
+    if (delimited(leading)) return delimitedValue(leading);
+    if (leading === 'none') return '1';
+    return LEADING_NAMES.has(leading) ? `var(--leading-${leading})` : '';
 }
 
 /**
@@ -1347,7 +1367,7 @@ function resolveShadowDeclaration(utility: string): string | null {
     const value = utility.slice(7);
     // A bracket Tailwind reads as a colour (`shadow-[#f00]`) is the colour
     // resolver's: it sets the shadow's colour, not the shadow.
-    if (value.startsWith('[') && value.endsWith(']')) {
+    if (value.startsWith('[') && delimited(value)) {
         return isShadowValue(value) ? `box-shadow: ${delimitedValue(value)}` : null;
     }
     if (!SHADOW_SIZE_KEYWORDS.has(value)) return null;
