@@ -220,3 +220,57 @@ describe('translate and scale, each axis its own variable', () => {
         expect(generateDeclarations('translate-x-red-500')).toBe('');
     });
 });
+
+describe('a negative, on the prefixes Tailwind negates', () => {
+    it.each([
+        ['-mt-4', 'margin-top: calc(var(--spacing) * -4)'],
+        ['-mt-px', 'margin-top: -1px'],
+        ['-top-full', 'top: -100%'],
+        ['-mt-[3px]', 'margin-top: calc(3px * -1)'],
+        ['-m-(--x)', 'margin: calc(var(--x) * -1)'],
+        ['-outline-offset-4', 'outline-offset: calc(4px * -1)'],
+        ['-z-4', 'z-index: calc(4 * -1)'],
+        ['-tracking-wide', 'letter-spacing: calc(var(--tracking-wide) * -1)'],
+        ['-rotate-45', 'rotate: calc(45deg * -1)'],
+        ['-rotate-(--r)', 'rotate: calc(var(--r) * -1)'],
+        [
+            '-translate-x-4',
+            '--tw-translate-x: calc(var(--spacing) * -4); translate: var(--tw-translate-x, 0) var(--tw-translate-y, 0)',
+        ],
+        [
+            '-scale-x-50',
+            '--tw-scale-x: calc(50% * -1); scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1)',
+        ],
+        ['-scale-[1.5]', 'scale: calc(1.5 * -1)'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+
+    it('writes no rule where Tailwind negates nothing', () => {
+        for (const utility of [
+            '-p-4',
+            '-w-4',
+            '-gap-4',
+            '-ring-offset-4',
+            '-bg-red-500',
+            '-inset-ring-2',
+        ]) {
+            expect(generateDeclarations(utility), utility).toBe('');
+        }
+    });
+});
+
+describe('an offset, in pixels only', () => {
+    it.each([
+        ['outline-offset-2', 'outline-offset: 2px'],
+        ['outline-offset-[3px]', 'outline-offset: 3px'],
+        ['underline-offset-auto', 'text-underline-offset: auto'],
+        ['outline-offset-px', ''],
+        ['outline-offset-full', ''],
+        ['outline-offset-auto', ''],
+        ['underline-offset-1/2', ''],
+        ['-underline-offset-px', ''],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+});

@@ -549,12 +549,7 @@ function resolveSpacingValue(v: string, prop?: string): string {
         return fraction;
     }
 
-    // Negative numeric: -4 → calc(var(--spacing) * -4)
-    if (v.startsWith('-') && !Number.isNaN(Number.parseFloat(v.slice(1)))) {
-        return `calc(var(--spacing) * ${v})`;
-    }
-
-    // Numeric: 4 → calc(var(--spacing) * 4)
+    // Numeric: 4 → calc(var(--spacing) * 4); a negative is `negated`'s.
     if (!Number.isNaN(Number.parseFloat(v))) {
         return `calc(var(--spacing) * ${v})`;
     }
@@ -1574,19 +1569,28 @@ function colorDeclaration(utility: string, prefix: string, value: string): strin
  * @param utility
  */
 function resolveSpacingDeclaration(utility: string): string | null {
-    const negative = utility.startsWith('-');
-    const base = negative ? utility.slice(1) : utility;
-    const prefix = prefixOf(base);
+    const prefix = prefixOf(utility);
     const properties = prefix === undefined ? undefined : own(SPACING_PROPS, prefix);
     if (prefix === undefined || properties === undefined) return null;
-    const value = base.slice(prefix.length + 1);
-    const sign = negative ? '-' : '';
-    // An offset's number is pixels, not the spacing scale (`outline-offset-2`).
-    const resolved =
-        PIXEL_SCALE_PREFIXES.has(prefix) && /^\d+$/.test(value)
-            ? `${sign}${value}px`
-            : resolveSpacingValue(`${sign}${value}`, properties[0]);
+    const value = utility.slice(prefix.length + 1);
+    const resolved = PIXEL_SCALE_PREFIXES.has(prefix)
+        ? offsetValue(prefix, value)
+        : resolveSpacingValue(value, properties[0]);
     return resolved ? properties.map(property => `${property}: ${resolved}`).join('; ') : null;
+}
+
+/**
+ * An offset's value: a number is pixels, not the spacing scale
+ * (`outline-offset-2`), and no size keyword reads (`outline-offset-px`).
+ *
+ * @param prefix - The offset's prefix.
+ * @param value - Its value.
+ * @returns The CSS value, or `''` for none.
+ */
+function offsetValue(prefix: string, value: string): string {
+    if (/^\d+$/.test(value)) return `${value}px`;
+    if (delimited(value)) return delimitedValue(value);
+    return value === 'auto' && prefix === 'underline-offset' ? value : '';
 }
 
 /** The spacing prefixes whose bare number is pixels. */
@@ -1717,10 +1721,22 @@ const READERS: ReadonlyArray<readonly [property: string, reader: string]> = [
 
 /**
  * @param utility - A utility with no `!`.
- * @returns Its declarations, each custom property with its reader, or `''`
- *   for none.
+ * @returns Its declarations, a negative's negated, each custom property with
+ *   its reader, or `''` for none.
  */
 function baseDeclarations(utility: string): string {
+    const declarations = utility.startsWith('-')
+        ? negated(utility.slice(1))
+        : positiveDeclarations(utility);
+    const reader = READERS.find(([property]) => declarations.startsWith(property))?.[1];
+    return reader === undefined ? declarations : `${declarations}; ${reader}`;
+}
+
+/**
+ * @param utility - A utility with no `!` and no leading `-`.
+ * @returns Its declarations, or `''` for none.
+ */
+function positiveDeclarations(utility: string): string {
     // ── 1. Keyword lookup (fastest path) ───────────────────────────────────
     const keywordRule = own(KEYWORD_RULES, utility);
     if (keywordRule !== undefined) {
@@ -1728,11 +1744,54 @@ function baseDeclarations(utility: string): string {
     }
     for (const resolver of DECLARATION_RESOLVERS) {
         const declarations = resolver(utility);
-        if (declarations === null) continue;
-        const reader = READERS.find(([property]) => declarations.startsWith(property))?.[1];
-        return reader === undefined || !declarations ? declarations : `${declarations}; ${reader}`;
+        if (declarations !== null) return declarations;
     }
     return '';
+}
+
+/**
+ * @param value - A positive's CSS value.
+ * @param token - The class's value, `px` in `-mt-px`.
+ * @returns The value negated as Tailwind writes it.
+ */
+function negatedValue(value: string, token: string): string {
+    if (token === 'px' || token === 'full') return `-${value}`;
+    const spacing = /^calc\(var\(--spacing\) \* ([\d.]+)\)$/.exec(value)?.[1];
+    return spacing === undefined ? `calc(${value} * -1)` : `calc(var(--spacing) * -${spacing})`;
+}
+
+/** The prefixes Tailwind writes a negative for, longest first. */
+const NEGATED_PREFIXES: readonly string[] = [
+    ...'m mt mr mb ml mx my ms me mbs mbe top right bottom left inset inset-x inset-y start end inset-s inset-e indent outline-offset underline-offset z order tracking rotate scale scale-x scale-y scale-z translate-x translate-y'.split(
+        ' ',
+    ),
+    ...'m mt mr mb ml mx my ms me'.split(' ').map(side => `scroll-${side}`),
+].sort((a, b) => b.length - a.length);
+
+/**
+ * The declarations of a negative, `-mt-4`, as Tailwind writes them: the
+ * positive's, each value negated, on a prefix Tailwind negates and whose
+ * longest prefix it is (`-inset-ring-2` is `inset-ring`'s, which it does not).
+ * A spacing number takes the sign, `px` and `full` take a `-`, and any other
+ * value is multiplied by -1.
+ *
+ * @param utility - The utility, its `-` taken off.
+ * @returns The declarations, or `''` for none.
+ */
+function negated(utility: string): string {
+    const prefix = NEGATED_PREFIXES.find(name => utility.startsWith(`${name}-`));
+    if (prefix === undefined || (prefixOf(utility)?.length ?? 0) > prefix.length) return '';
+    const token = utility.slice(prefix.length + 1);
+    const declarations = positiveDeclarations(utility);
+    return (
+        declarations &&
+        topLevelParts(declarations, ';')
+            .map(declaration => {
+                const [property, value] = declaration.trim().split(/: (.*)/s) as [string, string];
+                return `${property}: ${negatedValue(value, token)}`;
+            })
+            .join('; ')
+    );
 }
 
 /**
