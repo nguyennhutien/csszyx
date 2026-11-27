@@ -84,7 +84,7 @@ const CLOSER_OF: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '
  * @param separator - One character.
  * @returns The parts, empty ones included.
  */
-function topLevelParts(value: string, separator: string): string[] {
+export function topLevelParts(value: string, separator: string): string[] {
     const parts: string[] = [];
     // The closer the innermost open bracket waits for, and those of the
     // brackets around it; any other closer closes nothing.

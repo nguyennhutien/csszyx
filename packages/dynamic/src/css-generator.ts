@@ -19,6 +19,7 @@ import {
     modifierOp,
     SHADOW_SIZE_KEYWORDS,
     slashOpacitySplit,
+    topLevelParts,
 } from '@csszyx/compiler/color-modifier';
 import { DYNAMIC_UNSAFE_ARBITRARY, DYNAMIC_UNSUPPORTED, szReport } from '@csszyx/compiler/report';
 import { classify } from '@csszyx/runtime/split';
@@ -1591,6 +1592,36 @@ export function generateDeclarations(utility: string): string {
         return '';
     }
 
+    const base = unimportant(utility);
+    if (base === utility) return baseDeclarations(utility);
+    // Each declaration at the top level, so a `;` inside a value stays in it.
+    const declarations = base && baseDeclarations(base);
+    return (
+        declarations &&
+        topLevelParts(declarations, ';')
+            .map(declaration => `${declaration.trim()} !important`)
+            .join('; ')
+    );
+}
+
+/**
+ * A utility without the `!` Tailwind reads as `!important`: trailing, or
+ * leading as Tailwind 3 wrote it. Tailwind reads one.
+ *
+ * @param utility - The utility.
+ * @returns It without its `!`, itself when it has none, or `''` when it has
+ *   two.
+ */
+function unimportant(utility: string): string {
+    const base = utility.endsWith('!') ? utility.slice(0, -1) : utility.replace(/^!/, '');
+    return base !== utility && (base.startsWith('!') || base.endsWith('!')) ? '' : base;
+}
+
+/**
+ * @param utility - A utility with no `!`.
+ * @returns Its declarations, or `''` for none.
+ */
+function baseDeclarations(utility: string): string {
     // ── 1. Keyword lookup (fastest path) ───────────────────────────────────
     const keywordRule = own(KEYWORD_RULES, utility);
     if (keywordRule !== undefined) {
@@ -1618,7 +1649,8 @@ export function generateCSSRule(className: string): string {
         warnUnsupported(className, unknownVariant);
         return '';
     }
-    if (utility.startsWith('[') && utility.endsWith(']') && utility.includes(':')) {
+    const base = unimportant(utility);
+    if (base.startsWith('[') && base.endsWith(']') && base.includes(':')) {
         warnUnsupported(className, undefined);
         return '';
     }

@@ -405,7 +405,6 @@ const KNOWN_UNLIKE: ReadonlyArray<readonly [task: string, difference: RegExp]> =
     ['TASK-13.69', /^\S+\(--[\w-]+,\S* no rule$/],
     ['TASK-13.70', /^rotate-(?:\[1_0_0\]|\[vector:|\(vector:)/],
     // TASK-13.64, by cause.
-    ['!important', /^(?:!\S*|\S*!) /],
     [
         'a name on a colour prefix',
         /^(?:border-(?:collapse|separate)|stroke-none|fill-none|accent-auto|ring-inset|via-none|\S*shadow-initial|bg-(?:blend|clip|origin)-)/,
