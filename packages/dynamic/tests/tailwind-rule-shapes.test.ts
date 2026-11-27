@@ -327,3 +327,9 @@ describe('a width or a stop position with no bracket', () => {
         expect(generateDeclarations(utility)).toBe(declarations);
     });
 });
+
+describe('a value no resolver here writes', () => {
+    it.each(['w-(--x', 'translate-z-4', 'translate-4', 'rotate-foo'])('%s', utility => {
+        expect(generateDeclarations(utility)).toBe('');
+    });
+});
