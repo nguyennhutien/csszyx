@@ -64,6 +64,11 @@ import {
 } from './project-walk.js';
 import type { KeywordOracle } from './sibling-keyword.js';
 import type { CollisionOracle } from './theme-collision.js';
+import {
+    readVariantTable,
+    type VariantDesignSystem,
+    type VariantTableResult,
+} from './variant-table.js';
 
 /** A stylesheet handed back to Tailwind's loader. */
 interface LoadedStylesheet {
@@ -212,6 +217,21 @@ export type EmittedClassOracle =
           loadScanSources(): Promise<ScanSource[]>;
           /** What the project's Tailwind import settled for every class. */
           facts: StylesheetFacts;
+          /**
+           * How this stylesheet's Tailwind wraps each variant, for
+           * `dynamic()` (ADR 0039). Read on first call and cached.
+           *
+           * @returns The table, and the variants a value could spell.
+           */
+          variantTable(): VariantTableResult;
+          /**
+           * Each class's place in Tailwind's order, as `getClassOrder` gives
+           * it: the gate checks the order `dynamic()` inserts rules in.
+           *
+           * @param classes - Classes.
+           * @returns One order per class, null for one Tailwind does not know.
+           */
+          classOrder(classes: readonly string[]): Array<bigint | null>;
           /**
            * The project's stylesheets the compile read beyond the entry, each
            * absolute path with the text it read: what a caller keeping the
@@ -872,6 +892,7 @@ export async function createEmittedClassOracle(
     let collisions: CollisionOracle | null | undefined;
     let scanSources: Promise<ScanSource[]> | undefined;
     let origins: Promise<OriginOracle> | undefined;
+    let variants: VariantTableResult | undefined;
 
     const facts: StylesheetFacts = {
         // Normalised to null: Tailwind reports an absent prefix as null
@@ -906,6 +927,15 @@ export async function createEmittedClassOracle(
         keywords: keywordOracleFrom(design),
         facts,
         stylesheets: [...projectStylesheets].map(([file, text]) => ({ path: file, text })),
+        classOrder(classes) {
+            return (design as unknown as VariantDesignSystem)
+                .getClassOrder([...classes])
+                .map(([, order]) => order);
+        },
+        variantTable() {
+            variants ??= readVariantTable(design as unknown as VariantDesignSystem, facts);
+            return variants;
+        },
         loadScanSources() {
             scanSources ??= readStylesheetRole(options, loadTailwind).then(
                 role => (role.ok && role.utilities ? role.scanSources : []),
