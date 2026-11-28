@@ -556,7 +556,12 @@ jobs:
 
       - name: Check csszyx output across Tailwind v4 versions
         if: needs.detect-changes.outputs.tw_versions == 'true' || needs.detect-changes.outputs.lock_code == 'true'
-        run: pnpm check:tailwind-versions
+        # The `css` and `wrapper` checks run the dynamic() source, which imports
+        # `@csszyx/runtime/split`, a built artefact: declare that build here, as
+        # the box-role gate above does. Turbo serves it from cache when built.
+        run: |
+          pnpm exec turbo run build --filter=@csszyx/runtime
+          pnpm check:tailwind-versions
 
       # Mirrors `test:unit` (`turbo run test --filter=!@csszyx/e2e` — keep in
       # sync with package.json). Playwright tests live in @csszyx/e2e and run
