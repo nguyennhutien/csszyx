@@ -33,7 +33,7 @@ async function bundle() {
     const result = await esbuild.build({
         stdin: {
             contents:
-                "export { generateCSSRule } from './src/css-generator.ts';\nexport { injectRule, resolveTier } from './src/injector.ts';",
+                "export { generateCSSRule, variantKey } from './src/css-generator.ts';\nexport { injectRule } from './src/injector.ts';",
             resolveDir: path.join(repoRoot, 'packages/dynamic'),
             loader: 'ts',
         },
@@ -86,9 +86,9 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
     await page.addScriptTag({ content: script });
 
     const inherit = await page.evaluate(() => {
-        const { injectRule, generateCSSRule } = window.dyn;
+        const { injectRule, generateCSSRule, variantKey } = window.dyn;
         for (const cls of ['translate-x-4', 'translate-y-2', 'p-4'])
-            injectRule(cls, generateCSSRule(cls));
+            injectRule(cls, generateCSSRule(cls), variantKey(cls));
         document.getElementById('parent').className = 'translate-x-4';
         document.getElementById('child').className = 'translate-y-2';
         document.getElementById('box').className = 'p-4 md:p-8';

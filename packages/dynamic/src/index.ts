@@ -26,8 +26,8 @@ import type { SzProps } from '@csszyx/compiler';
 import type { ReadonlySzObject, SzObject } from '@csszyx/compiler/browser';
 import { transform } from '@csszyx/compiler/browser';
 
-import { generateCSSRule } from './css-generator.js';
-import { cleanup as injectorCleanup, injectRule, resolveTier } from './injector.js';
+import { generateCSSRule, variantKey } from './css-generator.js';
+import { cleanup as injectorCleanup, injectRule } from './injector.js';
 import {
     ensureManifest,
     lookupManifest,
@@ -35,6 +35,7 @@ import {
     resetManifest,
 } from './manifest.js';
 import { isServer } from './ssr.js';
+import { variantTable } from './variants.js';
 
 export type { ReadonlySzObject, SzObject } from '@csszyx/compiler/browser';
 export type { Tier } from './css-generator.js';
@@ -43,6 +44,8 @@ export type { CSSManifest } from './manifest.js';
 export { type PurifySzOptions, purifySz } from './purify.js';
 // Weigh the build-time manifest against what it actually spared this session.
 export { type DynamicReport, dynamicReport } from './report.js';
+// The build plugin hands `dynamic()` the project's variant table (ADR 0039).
+export { registerVariantTable, type VariantTable } from './variants.js';
 
 /**
  * Transforms sz props at runtime and injects CSS only for classes not already
@@ -58,10 +61,21 @@ export { type DynamicReport, dynamicReport } from './report.js';
  * // → "p-4 bg-blue-500" (injects CSS for classes not in built stylesheet)
  */
 export function dynamic(szProps: SzObject | ReadonlySzObject | SzProps): string {
-    const { className } = transform(szProps as SzObject);
-    if (!className) {
+    const transformed = transform(szProps as SzObject).className;
+    if (!transformed) {
         return '';
     }
+    // Under a project prefix every class carries it first (`tw:hover:p-4`),
+    // as the build writes the static ones.
+    const { p } = variantTable();
+    const className =
+        p === ''
+            ? transformed
+            : transformed
+                  .split(' ')
+                  .filter(Boolean)
+                  .map(c => `${p}:${c}`)
+                  .join(' ');
 
     if (isServer) {
         // SSR: apply the mangle map if the Vite plugin exposed it via globalThis.
@@ -97,9 +111,8 @@ export function dynamic(szProps: SzObject | ReadonlySzObject | SzProps): string 
             outputClasses.push(manifestResult);
         } else {
             // Class is not in built CSS — inject CSS rule.
-            const tier = resolveTier(cls);
             const rule = generateCSSRule(cls);
-            injectRule(cls, rule, tier);
+            injectRule(cls, rule, rule === '' ? [] : variantKey(cls));
             outputClasses.push(cls);
         }
     }

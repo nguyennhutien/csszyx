@@ -1,15 +1,13 @@
 /**
- * CSSOM Injection with 21-tier CSSStyleSheet architecture.
+ * CSSOM injection, each rule at its place in Tailwind's order.
  *
- * WHY 21 SHEETS:
- * Injecting all rules into a single sheet breaks cascade order.
- * If a linter sorts object keys alphabetically (lg, md, sm),
- * sm:p-4 could end up injected AFTER lg:p-8 — at 640px both @media
- * rules match and the later-injected sm rule incorrectly wins.
- *
- * Fix: One CSSStyleSheet per breakpoint tier. The `adoptedStyleSheets`
- * array ORDER determines cascade — not insertion time. Sheets are created
- * once in the correct ascending order and never reordered.
+ * WHY ORDERED:
+ * Two rules that match one element at once resolve by order. If a linter
+ * sorts object keys alphabetically (lg, md, sm), `sm:p-4` could be injected
+ * after `lg:p-8`, and at a wide viewport the `sm` rule would win. So each rule
+ * goes in at its class's place in Tailwind's variant order (`variantKey`),
+ * whatever the order of the calls: `focus:` after `hover:`, `md:` after `sm:`,
+ * with the ranks the build read off the project's own Tailwind (ADR 0039).
  *
  * CSS @layer collision note:
  * Tailwind v4 utilities are in `@layer utilities`. Rules injected via
@@ -23,48 +21,7 @@
 import { topLevelParts } from '@csszyx/compiler/color-modifier';
 import { DYNAMIC_INJECTION_GROWTH, DYNAMIC_RULE_INERT, szReport } from '@csszyx/compiler/report';
 
-import { BREAKPOINTS, type Tier } from './css-generator.js';
-
-// ── Tier ordering ─────────────────────────────────────────────────────────────
-
-/**
- * 21 tiers in cascade order (index = priority, higher = wins).
- *
- * max-* tiers are DESCENDING by breakpoint size (opposite of min-*).
- * At a small viewport (e.g. 400px), ALL max-* variants match.
- * The most restrictive (max-sm = ≤640px) must win → must appear LAST.
- * Example at 400px: max-2xl, max-xl, max-lg, max-md, max-sm all match.
- * max-sm should win → index(max-sm) > index(max-md) > ... > index(max-2xl).
- */
-export const TIER_ORDER: readonly Tier[] = [
-    'base',
-    // viewport min-width (ascending — sm wins over base, lg wins over md)
-    'sm',
-    'md',
-    'lg',
-    'xl',
-    '2xl',
-    // viewport max-width (descending size — max-sm is most restrictive, must win)
-    'max-2xl',
-    'max-xl',
-    'max-lg',
-    'max-md',
-    'max-sm',
-    // container query min (ascending)
-    '@sm',
-    '@md',
-    '@lg',
-    '@xl',
-    '@2xl',
-    // container query max (descending)
-    '@max-2xl',
-    '@max-xl',
-    '@max-lg',
-    '@max-md',
-    '@max-sm',
-] as const;
-
-const TIER_SET = new Set<string>(TIER_ORDER);
+import { compareKeys } from './variants.js';
 
 /**
  * Returns true if constructable stylesheets are available in the current environment.
@@ -81,10 +38,17 @@ function supportsConstructableSheets(): boolean {
 
 // ── Module state ──────────────────────────────────────────────────────────────
 
-let sheets: Map<Tier, CSSStyleSheet> | null = null;
+/** The sheet every rule goes in: adopted, or a `<style>` element's. */
+let sheet: CSSStyleSheet | null = null;
+
+/** The adopted sheet, to take back out on cleanup. */
+let adopted: CSSStyleSheet | null = null;
 
 /** StyleElement fallback for environments without constructable stylesheets. */
 let fallbackStyle: HTMLStyleElement | null = null;
+
+/** Each rule's cascade key, index for index with the sheet's rules. */
+const keys: Array<readonly number[]> = [];
 
 /** Set of all class names injected this session (prevents double inject). */
 const injected = new Set<string>();
@@ -103,88 +67,44 @@ let warnedInjectedGrowth = false;
 // ── Sheet initialisation ──────────────────────────────────────────────────────
 
 /**
- * Wraps a CSS rule in the appropriate @media or @container query for non-base tiers.
- * Base sheet holds all rules directly (no wrapper).
+ * The sheet rules go in, made on first use: one adopted sheet after the
+ * page's own, or a `<style>` element where there are no constructable sheets.
  *
- * @param cssRule - raw CSS rule string to wrap (e.g. ".p-4 { padding: 1rem }")
- * @param tier - breakpoint tier that determines the wrapping query type
- * @returns wrapped CSS string (e.g. "@media (width >= 40rem) { .p-4 { padding: 1rem } }")
- * @internal Exported so the oracle sweep checks each tier against Tailwind's query.
+ * @returns The sheet, or null when the `<style>` element has none.
  */
-export function wrapForTier(cssRule: string, tier: Tier): string {
-    // A container tier is sized by `--container-*`, a viewport one by
-    // `--breakpoint-*`; `max-` excludes the size, as Tailwind writes it.
-    const container = tier.startsWith('@');
-    const name = (container ? tier.slice(1) : tier).replace(/^max-/, '');
-    const size = (container ? CONTAINER_SIZES : BREAKPOINTS)[name];
-    if (tier === 'base' || size === undefined) return cssRule;
-    const query = tier.includes('max-') ? `(width < ${size})` : `(width >= ${size})`;
-    return `${container ? '@container' : '@media'} ${query} { ${cssRule} }`;
-}
-
-/** Tailwind's default `--container-*` sizes, for the container tiers. */
-const CONTAINER_SIZES: Readonly<Record<string, string>> = {
-    sm: '24rem',
-    md: '28rem',
-    lg: '32rem',
-    xl: '36rem',
-    '2xl': '42rem',
-};
-
-/**
- * Initialises one CSSStyleSheet per tier and appends them to adoptedStyleSheets in cascade order.
- *
- * @returns map from each Tier to its dedicated CSSStyleSheet
- */
-function initSheets(): Map<Tier, CSSStyleSheet> {
-    const map = new Map<Tier, CSSStyleSheet>();
-    const adopted: CSSStyleSheet[] = [];
-
-    for (const tier of TIER_ORDER) {
-        const sheet = new CSSStyleSheet();
-        map.set(tier, sheet);
-        adopted.push(sheet);
+function targetSheet(): CSSStyleSheet | null {
+    if (sheet !== null) return sheet;
+    if (supportsConstructableSheets()) {
+        adopted = new CSSStyleSheet();
+        // Append to end — does NOT replace existing adoptedStyleSheets.
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, adopted];
+        sheet = adopted;
+    } else {
+        fallbackStyle = document.createElement('style');
+        fallbackStyle.id = '__csszyx_dynamic__';
+        document.head.appendChild(fallbackStyle);
+        sheet = fallbackStyle.sheet;
     }
-
-    // Append to end — does NOT replace existing adoptedStyleSheets.
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...adopted];
-    return map;
+    return sheet;
 }
 
 /**
- * Creates and appends a fallback <style> element for environments without constructable stylesheets.
+ * The index a rule with this key goes in at: after every rule whose key is
+ * not greater, so two classes of one rank stay in the order they came.
+ * O(log n) for n rules.
  *
- * @returns the newly created and appended HTMLStyleElement
+ * @param key - The new rule's key.
+ * @returns The index.
  */
-function initFallbackStyle(): HTMLStyleElement {
-    const el = document.createElement('style');
-    el.id = '__csszyx_dynamic__';
-    document.head.appendChild(el);
-    return el;
-}
-
-// ── Tier resolution ───────────────────────────────────────────────────────────
-
-/**
- * Resolves which tier a class name belongs to based on its first variant segment.
- * Stacked variants: sm:hover:bg-blue → first segment = 'sm' → tier = sm.
- * dark:sm:bg-blue is invalid (dark is not a breakpoint) → tier = base.
- *
- * @param className - full Tailwind class name (e.g. "sm:hover:bg-blue-500")
- * @returns the breakpoint tier for this class, or 'base' if no breakpoint prefix is found
- */
-export function resolveTier(className: string): Tier {
-    const colonIdx = className.indexOf(':');
-    if (colonIdx === -1) {
-        return 'base';
+function insertionIndex(key: readonly number[]): number {
+    let low = 0;
+    let high = keys.length;
+    while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (compareKeys(keys[middle] as readonly number[], key) <= 0) low = middle + 1;
+        else high = middle;
     }
-
-    const prefix = className.slice(0, colonIdx);
-
-    if (TIER_SET.has(prefix)) {
-        return prefix as Tier;
-    }
-    return 'base';
+    return low;
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -195,9 +115,9 @@ export function resolveTier(className: string): Tier {
  *
  * @param className - original Tailwind class name (used as cache key)
  * @param cssRule   - CSS rule string returned by generateCSSRule()
- * @param tier      - which tier sheet to inject into
+ * @param key       - the class's place in the cascade, from variantKey()
  */
-export function injectRule(className: string, cssRule: string, tier: Tier = 'base'): void {
+export function injectRule(className: string, cssRule: string, key: readonly number[] = []): void {
     if (injected.has(className)) {
         return;
     }
@@ -221,24 +141,18 @@ export function injectRule(className: string, cssRule: string, tier: Tier = 'bas
 
     registerProperties();
 
-    if (supportsConstructableSheets()) {
-        sheets ??= initSheets();
-        // initSheets always creates base, including when an unknown tier falls back.
-        const sheet = (sheets.get(tier) ?? sheets.get('base')) as CSSStyleSheet;
-        const rule = wrapForTier(cssRule, tier);
-        try {
-            const index = sheet.insertRule(rule, sheet.cssRules.length);
-            if (process.env.NODE_ENV !== 'production') {
-                reportInert(className, cssRule, sheet.cssRules[index ?? sheet.cssRules.length - 1]);
-            }
-        } catch {
-            // Malformed rule — silently ignore; class is still marked injected.
-        }
-    } else {
-        // Fallback: append to a <style> element
-        fallbackStyle ??= initFallbackStyle();
-        const rule = wrapForTier(cssRule, tier);
-        fallbackStyle.sheet?.insertRule(rule, fallbackStyle.sheet.cssRules.length);
+    const target = targetSheet();
+    if (target === null) return;
+    const index = insertionIndex(key);
+    try {
+        target.insertRule(cssRule, index);
+    } catch {
+        // Malformed rule — silently ignore; class is still marked injected.
+        return;
+    }
+    keys.splice(index, 0, key);
+    if (process.env.NODE_ENV !== 'production') {
+        reportInert(className, cssRule, target.cssRules[index]);
     }
 }
 
@@ -270,7 +184,8 @@ function reportInert(className: string, cssRule: string, inserted: CSSRule | und
         styled = (styled as CSSGroupingRule).cssRules[0];
     }
     const style = (styled as CSSStyleRule | undefined)?.style;
-    const body = cssRule.slice(cssRule.indexOf('{') + 1, cssRule.lastIndexOf('}'));
+    // The innermost block: the at-rules around it hold no declaration.
+    const body = cssRule.slice(cssRule.lastIndexOf('{') + 1, cssRule.indexOf('}'));
     const declared = topLevelParts(body, ';')
         .map(part => part.slice(0, part.indexOf(':')).trim())
         .filter(Boolean);
@@ -322,14 +237,14 @@ export function injectedClasses(): readonly string[] {
 }
 
 /**
- * Releases all tier sheets and clears injected state.
+ * Releases the injected sheet and clears injected state.
  * Call on route unmount / component cleanup.
  */
 export function cleanup(): void {
-    if (sheets) {
-        const tierSheets = new Set(sheets.values());
-        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => !tierSheets.has(s));
-        sheets = null;
+    if (adopted) {
+        const own = adopted;
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== own);
+        adopted = null;
     }
 
     if (fallbackStyle) {
@@ -337,6 +252,8 @@ export function cleanup(): void {
         fallbackStyle = null;
     }
 
+    sheet = null;
+    keys.length = 0;
     injected.clear();
     warnedInjectedGrowth = false;
     propertiesRegistered = false;

@@ -97,52 +97,29 @@ describe('generateDeclarations — utility families', () => {
     });
 });
 
-describe('parseVariants — nested variant prefixes', () => {
-    it('extracts a pseudo-class variant', () => {
-        const v = parseVariants('hover:bg-red-500');
-        expect(v.utility).toBe('bg-red-500');
-        expect(v.pseudoSuffix).toBe(':hover');
-        expect(v.selectorPrefix).toBe('');
+describe('variants by the default table', () => {
+    it('appends a pseudo-class, stacked in the order written', () => {
+        expect(generateCSSRule('focus:hover:bg-red-500')).toContain(
+            '.focus\\:hover\\:bg-red-500:focus:hover {',
+        );
     });
 
-    it('stacks multiple pseudo-class variants', () => {
-        const v = parseVariants('focus:hover:bg-red-500');
-        expect(v.utility).toBe('bg-red-500');
-        expect(v.pseudoSuffix).toContain(':hover');
-        expect(v.pseudoSuffix).toContain(':focus');
+    it('puts dark and light on an ancestor', () => {
+        expect(generateCSSRule('dark:text-white')).toMatch(/^\.dark \.dark\\:text-white \{/);
+        expect(generateCSSRule('light:text-black')).toMatch(/^\.light \.light\\:text-black \{/);
     });
 
-    it('maps dark to a descendant selector prefix', () => {
-        const v = parseVariants('dark:text-white');
-        expect(v.selectorPrefix).toBe('.dark ');
-        expect(v.utility).toBe('text-white');
+    it('wraps a breakpoint in its query, a max- one below it', () => {
+        expect(generateCSSRule('md:p-4')).toMatch(/^@media \(width >= 48rem\) \{/);
+        expect(generateCSSRule('max-lg:p-4')).toMatch(/^@media \(width < 64rem\) \{/);
     });
 
-    it('maps light to a descendant selector prefix', () => {
-        expect(parseVariants('light:text-black').selectorPrefix).toBe('.light ');
-    });
-
-    it('records a responsive breakpoint tier', () => {
-        expect(parseVariants('md:p-4').tier).toBe('md');
-    });
-
-    it('records a max-width breakpoint tier', () => {
-        expect(parseVariants('max-lg:p-4').tier).toBe('max-lg');
-    });
-
-    it('names an unknown variant, so the class writes no rule', () => {
-        const v = parseVariants('group-hover:opacity-50');
-        expect(v.tier).toBe('base');
-        expect(v.utility).toBe('opacity-50');
-        expect(v.unknownVariant).toBe('group-hover');
-        expect(parseVariants('hover:opacity-50').unknownVariant).toBeUndefined();
-    });
-
-    it('returns the bare utility when there is no variant', () => {
-        const v = parseVariants('p-4');
-        expect(v.utility).toBe('p-4');
-        expect(v.pseudoSuffix).toBe('');
-        expect(v.selectorPrefix).toBe('');
+    it('writes no rule for a variant the table has no rule for', () => {
+        expect(generateCSSRule('group-hover:opacity-50')).toBe('');
+        expect(parseVariants('group-hover:opacity-50')).toEqual({
+            variants: ['group-hover'],
+            utility: 'opacity-50',
+        });
     });
 });
 

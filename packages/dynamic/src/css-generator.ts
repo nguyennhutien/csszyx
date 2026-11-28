@@ -25,6 +25,7 @@ import {
 import { DYNAMIC_UNSAFE_ARBITRARY, DYNAMIC_UNSUPPORTED, szReport } from '@csszyx/compiler/report';
 import { classify } from '@csszyx/runtime/split';
 import { isUtilityArbitrarySafe, isUtilityStructureSafe } from './css-sanitize.js';
+import { resolveVariants, variantTable } from './variants.js';
 
 /**
  * A table's own entry for text a class carries. An index or `in` reads
@@ -331,47 +332,6 @@ function declare(property: string, value: string): string {
 function arbitraryDeclaration(property: string, value: string): string | null {
     return delimited(value) ? declare(property, delimitedValue(value)) : null;
 }
-
-// ── Variant metadata ──────────────────────────────────────────────────────────
-
-/** Breakpoint tiers (min-width values, Tailwind v4 defaults). */
-export const BREAKPOINTS: Record<string, string> = {
-    sm: '40rem',
-    md: '48rem',
-    lg: '64rem',
-    xl: '80rem',
-    '2xl': '96rem',
-    'max-sm': '40rem',
-    'max-md': '48rem',
-    'max-lg': '64rem',
-    'max-xl': '80rem',
-    'max-2xl': '96rem',
-};
-
-/** Pseudo-class suffixes for common state variants. */
-const PSEUDO_CLASS_MAP: Record<string, string> = {
-    hover: ':hover',
-    focus: ':focus',
-    'focus-visible': ':focus-visible',
-    'focus-within': ':focus-within',
-    active: ':active',
-    visited: ':visited',
-    disabled: ':disabled',
-    checked: ':checked',
-    required: ':required',
-    optional: ':optional',
-    valid: ':valid',
-    invalid: ':invalid',
-    placeholder: '::placeholder',
-    before: '::before',
-    after: '::after',
-    first: ':first-child',
-    last: ':last-child',
-    odd: ':nth-child(odd)',
-    even: ':nth-child(even)',
-    empty: ':empty',
-    open: '[open]',
-};
 
 // ── Spacing utilities ─────────────────────────────────────────────────────────
 
@@ -940,78 +900,35 @@ const RADIUS_SIZES = new Set(['sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']);
 // ── CSS escaping ──────────────────────────────────────────────────────────────
 
 /**
- * Escapes a Tailwind class name for use as a CSS selector.
+ * Escapes a Tailwind class name for use as a CSS selector. A leading digit is
+ * escaped by its code point, as Tailwind writes it: `1280:p-4` is
+ * `.\31 280\:p-4`, where `\1` would be a different character.
  * @param cls - Tailwind class name to escape
  * @returns escaped CSS selector string safe to use in a rule
  */
-function escapeCSSSelector(cls: string): string {
+export function escapeCSSSelector(cls: string): string {
     // Escape: : / [ ] . # @ ( ) % + ~ = | ^ $ * ,
-    return cls.replace(/[^\w-]/g, c => `\\${c}`);
+    return cls
+        .replace(/[^\w-]/g, c => `\\${c}`)
+        .replace(/^(-?)(\d)/, (_, dash: string, digit: string) => String.raw`${dash}\3${digit} `);
 }
 
 // ── Variant parsing ───────────────────────────────────────────────────────────
 
-const MIN_BREAKPOINTS = new Set(['sm', 'md', 'lg', 'xl', '2xl']);
-const MAX_BREAKPOINTS = new Set(['max-sm', 'max-md', 'max-lg', 'max-xl', 'max-2xl']);
-const CONTAINER_MIN = new Set(['@sm', '@md', '@lg', '@xl', '@2xl']);
-const CONTAINER_MAX = new Set(['@max-sm', '@max-md', '@max-lg', '@max-xl', '@max-2xl']);
-const RESPONSIVE_TIERS = new Set([
-    ...MIN_BREAKPOINTS,
-    ...MAX_BREAKPOINTS,
-    ...CONTAINER_MIN,
-    ...CONTAINER_MAX,
-]);
-
 /**
+ * A rank key, kept for the type `@csszyx/dynamic` has exported.
  *
+ * @deprecated A class's place in the cascade is its variants' ranks
+ * (`variantKey`), not one of a fixed set of tiers.
  */
-export type Tier =
-    | 'base'
-    | 'sm'
-    | 'md'
-    | 'lg'
-    | 'xl'
-    | '2xl'
-    | 'max-2xl'
-    | 'max-xl'
-    | 'max-lg'
-    | 'max-md'
-    | 'max-sm'
-    | '@sm'
-    | '@md'
-    | '@lg'
-    | '@xl'
-    | '@2xl'
-    | '@max-2xl'
-    | '@max-xl'
-    | '@max-lg'
-    | '@max-md'
-    | '@max-sm';
+export type Tier = string;
 
-/**
- *
- */
+/** A class read apart: its variants and its utility. */
 export interface ParsedVariants {
-    tier: Tier;
-    /** Pseudo-class suffix to append to selector (e.g. ":hover"). */
-    pseudoSuffix: string;
-    /** For dark: variant — selector prefix (e.g. ".dark "). */
-    selectorPrefix: string;
+    /** The variants as written, the project prefix left out. */
+    variants: string[];
     /** The base utility class name (e.g. "p-4", "bg-blue-500"). */
     utility: string;
-    /**
-     * Whether a `hover` variant is present. Tailwind writes it inside
-     * `@media (hover: hover)`, so a touch screen, where a tap leaves `:hover`
-     * on, keeps no hover style.
-     */
-    hover?: boolean;
-    /**
-     * The first variant with no selector here (`group-hover`), if any. The
-     * class then writes no rule: applying the utility without its variant
-     * styled the wrong state, and let a runtime value put any utility after a
-     * `:` (`w-'a';position:fixed`).
-     */
-    unknownVariant?: string;
 }
 
 /**
@@ -1047,45 +964,31 @@ function splitVariants(cls: string): string[] {
 }
 
 /**
- * Parses variant prefixes from a Tailwind class name.
- * Handles stacked variants: sm:hover:bg-blue-600 → tier=sm, pseudo=:hover, utility=bg-blue-600
- *
- * Tailwind stacking convention: breakpoint FIRST, then state variant.
- * e.g. sm:hover: → @media(min-width: 40rem) { :hover { ... } }
+ * Read a class into its variants and its utility. The project's prefix, the
+ * first part of every class under one (`tw:hover:p-4`), is not a variant.
  *
  * @param cls - full Tailwind class name including variant prefixes (e.g. "sm:hover:bg-blue-600")
- * @returns parsed variant metadata including tier, pseudoSuffix, selectorPrefix, and utility
+ * @returns its variants, first first, and its utility
  */
 export function parseVariants(cls: string): ParsedVariants {
-    const parts = splitVariants(cls);
-    let tier: Tier = 'base';
-    let pseudoSuffix = '';
-    let selectorPrefix = '';
-    let utilityIdx = 0;
-    let unknownVariant: string | undefined;
-    let hover = false;
+    const variants = splitVariants(cls);
+    const utility = variants.pop() as string;
+    const { p } = variantTable();
+    if (p !== '' && variants[0] === p) variants.shift();
+    return { variants, utility };
+}
 
-    for (let i = 0; i < parts.length - 1; i++) {
-        const variant = parts[i];
-        utilityIdx = i + 1;
-
-        if (RESPONSIVE_TIERS.has(variant)) {
-            tier = variant as Tier;
-        } else if (variant === 'dark' || variant === 'light') {
-            selectorPrefix = `.${variant} `;
-        } else if (own(PSEUDO_CLASS_MAP, variant) !== undefined) {
-            pseudoSuffix += own(PSEUDO_CLASS_MAP, variant);
-            hover ||= variant === 'hover';
-        } else {
-            unknownVariant ??= variant;
-        }
-    }
-
-    const utility = parts.slice(utilityIdx).join(':');
-    const parsed: ParsedVariants = { tier, pseudoSuffix, selectorPrefix, utility };
-    if (hover) parsed.hover = true;
-    if (unknownVariant !== undefined) parsed.unknownVariant = unknownVariant;
-    return parsed;
+/**
+ * Where a class goes in the cascade: its variants' ranks, highest first, as
+ * Tailwind orders the stack. A class whose variants the table does not know
+ * writes no rule, so its key is never read.
+ *
+ * @param cls - The class.
+ * @returns The key; empty for a class with no variant.
+ */
+export function variantKey(cls: string): number[] {
+    const resolved = resolveVariants(parseVariants(cls).variants, escapeCSSSelector);
+    return 'key' in resolved ? resolved.key : [];
 }
 
 /** A plain number: `4`, `2.5`. */
@@ -1859,6 +1762,9 @@ function negated(utility: string): string {
         .join('; ');
 }
 
+/** A marker class a `group-*` or `peer-*` variant selects on. */
+const MARKER_CLASS = /^(?:group|peer)(?:\/[\w-]+)?$/;
+
 /** The names of the static utilities on a negated prefix: `order-first`. */
 const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
 
@@ -1870,12 +1776,16 @@ const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
  *          or empty string for unknown classes
  */
 export function generateCSSRule(className: string): string {
-    const { utility, pseudoSuffix, selectorPrefix, unknownVariant, hover } =
-        parseVariants(className);
-    // A variant with no selector here, or a `css:` declaration (a whole-utility
-    // arbitrary property, build-time only): no rule rather than a wrong one.
-    if (unknownVariant !== undefined) {
-        warnUnsupported('variant', className, unknownVariant);
+    const { utility, variants } = parseVariants(className);
+    // A marker class (`group`, `peer/name`) has no declaration: the variants
+    // of its children select on it, so it is not a class with no rule.
+    if (variants.length === 0 && MARKER_CLASS.test(utility)) return '';
+    const resolved = resolveVariants(variants, escapeCSSSelector);
+    // A variant with no rule in the table, or a `css:` declaration (a
+    // whole-utility arbitrary property, build-time only): no rule rather than
+    // a wrong one.
+    if ('unknown' in resolved) {
+        warnUnsupported('variant', className, resolved.unknown);
         return '';
     }
     const base = unimportant(utility);
@@ -1889,18 +1799,21 @@ export function generateCSSRule(className: string): string {
         warnUnsafeArbitrary(utility);
         return '';
     }
-    const declarations = generateDeclarations(utility);
+    // A stylesheet that imports Tailwind `important` makes every declaration
+    // `!important`, as the trailing `!` does for one.
+    const declarations = generateDeclarations(
+        variantTable().i === 1 && base === utility ? `${utility}!` : utility,
+    );
 
     if (!declarations) {
         warnUnsupported('class', className);
         return '';
     }
 
-    const escapedClass = escapeCSSSelector(className);
-    const selector = `${selectorPrefix}.${escapedClass}${pseudoSuffix}`;
+    const selector = `${resolved.before}.${escapeCSSSelector(className)}${resolved.after}`;
     // A divide styles the children between which it draws, as Tailwind does.
     const rule = base.startsWith('divide-')
         ? `:where(${selector} > :not(:last-child)) { ${declarations} }`
         : `${selector} { ${declarations} }`;
-    return hover ? `@media (hover: hover) { ${rule} }` : rule;
+    return resolved.atRules.reduceRight((inner, atRule) => `${atRule} { ${inner} }`, rule);
 }

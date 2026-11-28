@@ -7,8 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runtimeMessage } from '../../compiler/tests/engine-message.js';
 
-import type { Tier } from '../src/css-generator.js';
-import { cleanup, injectRule, isInjected, resolveTier, TIER_ORDER } from '../src/injector.js';
+import { generateCSSRule, variantKey } from '../src/css-generator.js';
+import { cleanup, injectRule, isInjected } from '../src/injector.js';
+import { compareKeys } from '../src/variants.js';
 
 // ── Mock constructable stylesheets ────────────────────────────────────────────
 
@@ -63,199 +64,102 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-// ── resolveTier ───────────────────────────────────────────────────────────────
-
-describe('resolveTier', () => {
-    it('returns base for non-breakpoint class', () => {
-        expect(resolveTier('p-4')).toBe('base');
-        expect(resolveTier('bg-blue-500')).toBe('base');
-        expect(resolveTier('flex')).toBe('base');
-    });
-
-    it('returns base for hover variant (not a breakpoint)', () => {
-        expect(resolveTier('hover:bg-blue-500')).toBe('base');
-    });
-
-    it('returns base for dark variant', () => {
-        expect(resolveTier('dark:bg-gray-900')).toBe('base');
-    });
-
-    it('returns sm for sm:p-4', () => {
-        expect(resolveTier('sm:p-4')).toBe('sm');
-    });
-
-    it('returns lg for lg:p-8', () => {
-        expect(resolveTier('lg:p-8')).toBe('lg');
-    });
-
-    it('returns max-sm for max-sm:p-4', () => {
-        expect(resolveTier('max-sm:p-4')).toBe('max-sm');
-    });
-
-    it('returns first breakpoint segment for stacked sm:hover:', () => {
-        expect(resolveTier('sm:hover:bg-blue-600')).toBe('sm');
-    });
-});
-
-// ── TIER_ORDER ────────────────────────────────────────────────────────────────
-
-describe('TIER_ORDER cascade ordering', () => {
-    it('has 21 tiers', () => {
-        expect(TIER_ORDER).toHaveLength(21);
-    });
-
-    it('base is first (index 0)', () => {
-        expect(TIER_ORDER[0]).toBe('base');
-    });
-
-    it('sm comes before md comes before lg (ascending min-width)', () => {
-        const smIdx = TIER_ORDER.indexOf('sm');
-        const mdIdx = TIER_ORDER.indexOf('md');
-        const lgIdx = TIER_ORDER.indexOf('lg');
-        expect(smIdx).toBeLessThan(mdIdx);
-        expect(mdIdx).toBeLessThan(lgIdx);
-    });
-
-    it('max-2xl comes before max-sm (descending for max-width)', () => {
-        // max-sm must have HIGHER index (later in array = wins at small viewport)
-        const max2xlIdx = TIER_ORDER.indexOf('max-2xl');
-        const maxSmIdx = TIER_ORDER.indexOf('max-sm');
-        expect(max2xlIdx).toBeLessThan(maxSmIdx);
-    });
-
-    it('container @sm before @md before @lg', () => {
-        const smIdx = TIER_ORDER.indexOf('@sm');
-        const mdIdx = TIER_ORDER.indexOf('@md');
-        const lgIdx = TIER_ORDER.indexOf('@lg');
-        expect(smIdx).toBeLessThan(mdIdx);
-        expect(mdIdx).toBeLessThan(lgIdx);
-    });
-
-    it('@max-2xl comes before @max-sm', () => {
-        const max2xlIdx = TIER_ORDER.indexOf('@max-2xl');
-        const maxSmIdx = TIER_ORDER.indexOf('@max-sm');
-        expect(max2xlIdx).toBeLessThan(maxSmIdx);
-    });
-});
-
 // ── injectRule ────────────────────────────────────────────────────────────────
 
+/**
+ * The rules of the one injected sheet, as text.
+ *
+ * @returns The rules, in cascade order.
+ */
+function injectedRules(): string[] {
+    return (mockAdoptedSheets[0] as unknown as MockCSSStyleSheet).cssRules.map(r => r.cssText);
+}
+
 describe('injectRule', () => {
-    it('initializes 21 adopted stylesheets on first inject', () => {
-        injectRule('p-4', '.p-4 { padding: calc(var(--spacing) * 4) }', 'base');
-        expect(mockAdoptedSheets).toHaveLength(21);
-    });
-
-    it('injects rule into correct sheet by tier', () => {
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base');
-        injectRule('sm:p-4', '.sm\\:p-4 { padding: 1rem }', 'sm');
-
-        // Base sheet is index 0, sm sheet is index 1
-        const baseSheet = mockAdoptedSheets[0] as unknown as MockCSSStyleSheet;
-        const smSheet = mockAdoptedSheets[1] as unknown as MockCSSStyleSheet;
-
-        expect(baseSheet.cssRules.some(r => r.cssText.includes('.p-4'))).toBe(true);
-        expect(smSheet.cssRules.length).toBeGreaterThan(0);
-    });
-
-    it('wraps non-base tier rules in @media', () => {
-        injectRule('sm:p-4', '.sm\\:p-4 { padding: 1rem }', 'sm');
-
-        const smSheet = mockAdoptedSheets[1] as unknown as MockCSSStyleSheet;
-        const rule = smSheet.cssRules[0];
-        expect(rule.cssText).toBe('@media (width >= 40rem) { .sm\\:p-4 { padding: 1rem } }');
-    });
-
-    it('wraps max-sm tier in a media query that excludes the breakpoint, as Tailwind does', () => {
-        injectRule('max-sm:p-4', '.max-sm\\:p-4 { padding: 1rem }', 'max-sm');
-
-        const maxSmIdx = TIER_ORDER.indexOf('max-sm');
-        const maxSmSheet = mockAdoptedSheets[maxSmIdx] as unknown as MockCSSStyleSheet;
-        expect(maxSmSheet.cssRules[0].cssText).toBe(
-            '@media (width < 40rem) { .max-sm\\:p-4 { padding: 1rem } }',
-        );
+    it('adopts one sheet on first inject', () => {
+        injectRule('p-4', '.p-4 { padding: calc(var(--spacing) * 4) }');
+        expect(mockAdoptedSheets).toHaveLength(1);
     });
 
     it('does not double-inject same class', () => {
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base');
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base'); // duplicate
+        injectRule('p-4', '.p-4 { padding: 1rem }');
+        injectRule('p-4', '.p-4 { padding: 1rem }'); // duplicate
 
-        const baseSheet = mockAdoptedSheets[0] as unknown as MockCSSStyleSheet;
-        const p4Rules = baseSheet.cssRules.filter(r => r.cssText.includes('.p-4'));
-        expect(p4Rules).toHaveLength(1);
+        expect(injectedRules().filter(r => r.includes('.p-4'))).toHaveLength(1);
     });
 
     it('isInjected returns true after inject', () => {
         expect(isInjected('p-4')).toBe(false);
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base');
+        injectRule('p-4', '.p-4 { padding: 1rem }');
         expect(isInjected('p-4')).toBe(true);
     });
 
     it('marks class as injected even when cssRule is empty (unknown class)', () => {
-        injectRule('unknown-class', '', 'base');
+        injectRule('unknown-class', '');
         expect(isInjected('unknown-class')).toBe(true);
     });
 });
 
-// ── container query tiers ────────────────────────────────────────────────────
+// ── cascade order ─────────────────────────────────────────────────────────────
 
-describe('injectRule — container query tiers', () => {
-    it('wraps a @sm container tier at the container size, not the viewport breakpoint', () => {
-        injectRule('@sm:flex', '.\\@sm\\:flex { display: flex }', '@sm');
+describe("each rule goes in at its place in Tailwind's order", () => {
+    it('puts a higher-ranked class after a lower one, whatever the call order', () => {
+        for (const cls of ['lg:p-8', 'md:p-6', 'sm:p-4', 'p-2', 'focus:p-1', 'hover:p-3']) {
+            injectRule(cls, generateCSSRule(cls), variantKey(cls));
+        }
 
-        const idx = TIER_ORDER.indexOf('@sm');
-        const sheet = mockAdoptedSheets[idx] as unknown as MockCSSStyleSheet;
-        expect(sheet.cssRules[0].cssText).toBe(
-            '@container (width >= 24rem) { .\\@sm\\:flex { display: flex } }',
-        );
+        // Each rule named by its utility: base, hover, focus, then the breakpoints.
+        expect(injectedRules().map(rule => /p-\d/.exec(rule)?.[0])).toEqual([
+            'p-2',
+            'p-3',
+            'p-1',
+            'p-4',
+            'p-6',
+            'p-8',
+        ]);
     });
 
-    it('wraps a @max-sm container tier below the container size', () => {
-        injectRule('@max-sm:flex', '.\\@max-sm\\:flex { display: flex }', '@max-sm');
+    it('keeps two classes of one rank in the order they came', () => {
+        injectRule('p-4', '.p-4 { padding: 1rem }');
+        injectRule('m-4', '.m-4 { margin: 1rem }');
 
-        const idx = TIER_ORDER.indexOf('@max-sm');
-        const sheet = mockAdoptedSheets[idx] as unknown as MockCSSStyleSheet;
-        expect(sheet.cssRules[0].cssText).toBe(
-            '@container (width < 24rem) { .\\@max-sm\\:flex { display: flex } }',
-        );
-    });
-});
-
-// ── malformed / unknown tier fallback ───────────────────────────────────────
-
-describe('injectRule — defensive fallback for an unrecognized tier', () => {
-    // These simulate a corrupted or future-format tier value reaching the
-    // injector (e.g. a stale manifest built against a newer css-generator
-    // that added a tier this version doesn't know). The rule must still land
-    // somewhere (the base sheet) rather than being silently dropped.
-    it('falls back to the base sheet, unwrapped, for an unknown container tier', () => {
-        injectRule('x', '.x { color: red }', '@bogus' as Tier);
-
-        const baseSheet = mockAdoptedSheets[0] as unknown as MockCSSStyleSheet;
-        expect(baseSheet.cssRules[0].cssText).toBe('.x { color: red }');
+        expect(injectedRules()).toEqual(['.p-4 { padding: 1rem }', '.m-4 { margin: 1rem }']);
     });
 
-    it('falls back to the base sheet, unwrapped, for an unknown viewport tier', () => {
-        injectRule('y', '.y { color: blue }', 'zzz' as Tier);
+    it('orders a stack by its highest variant, then the next', () => {
+        expect(compareKeys(variantKey('md:hover:p-4'), variantKey('md:p-4'))).toBeGreaterThan(0);
+        expect(compareKeys(variantKey('hover:md:p-4'), variantKey('md:hover:p-4'))).toBe(0);
+        expect(compareKeys(variantKey('lg:p-4'), variantKey('md:hover:p-4'))).toBeGreaterThan(0);
+    });
 
-        const baseSheet = mockAdoptedSheets[0] as unknown as MockCSSStyleSheet;
-        expect(baseSheet.cssRules[0].cssText).toBe('.y { color: blue }');
+    it('drops a rule the sheet refuses, and keeps the order of the rest', () => {
+        injectRule('md:p-1', generateCSSRule('md:p-1'), variantKey('md:p-1'));
+        const target = mockAdoptedSheets[0] as unknown as MockCSSStyleSheet;
+        const insert = target.insertRule.bind(target);
+        target.insertRule = (text: string, index: number) => {
+            if (text === 'bad rule') throw new SyntaxError('refused');
+            insert(text, index);
+        };
+        injectRule('bad', 'bad rule', [99]);
+        injectRule('p-2', '.p-2 { padding: 2px }');
+
+        expect(injectedRules().map(rule => /p-\d/.exec(rule)?.[0])).toEqual(['p-2', 'p-1']);
     });
 });
 
 // ── cleanup ───────────────────────────────────────────────────────────────────
 
 describe('cleanup', () => {
-    it('removes all csszyx sheets from adoptedStyleSheets', () => {
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base');
-        expect(mockAdoptedSheets).toHaveLength(21);
+    it('removes the csszyx sheet from adoptedStyleSheets', () => {
+        injectRule('p-4', '.p-4 { padding: 1rem }');
+        expect(mockAdoptedSheets).toHaveLength(1);
 
         cleanup();
         expect(mockAdoptedSheets).toHaveLength(0);
     });
 
     it('clears injected cache', () => {
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base');
+        injectRule('p-4', '.p-4 { padding: 1rem }');
         expect(isInjected('p-4')).toBe(true);
 
         cleanup();
@@ -263,13 +167,13 @@ describe('cleanup', () => {
     });
 
     it('allows re-injection after cleanup', () => {
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base');
+        injectRule('p-4', '.p-4 { padding: 1rem }');
         cleanup();
 
         // Re-init happens on next inject
-        injectRule('p-4', '.p-4 { padding: 1rem }', 'base');
+        injectRule('p-4', '.p-4 { padding: 1rem }');
         expect(isInjected('p-4')).toBe(true);
-        expect(mockAdoptedSheets).toHaveLength(21);
+        expect(mockAdoptedSheets).toHaveLength(1);
     });
 });
 
@@ -285,7 +189,7 @@ describe('injected-class growth warning', () => {
      */
     function injectUnique(count: number, prefix: string): void {
         for (let i = 0; i < count; i++) {
-            injectRule(`${prefix}-${i}`, '', 'base');
+            injectRule(`${prefix}-${i}`, '');
         }
     }
 

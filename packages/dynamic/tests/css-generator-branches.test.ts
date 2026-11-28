@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runtimeMessage } from '../../compiler/tests/engine-message.js';
 
-import { generateDeclarations, parseVariants } from '../src/css-generator.js';
+import { generateCSSRule, generateDeclarations } from '../src/css-generator.js';
 
 describe('warnUnsafeArbitrary — production gate', () => {
     // This must be the first test in the file to touch an unsafe arbitrary
@@ -125,13 +125,10 @@ describe('generateDeclarations — resolveColorValue edge cases', () => {
     });
 });
 
-describe('parseVariants — container query tiers', () => {
-    it('recognizes a container min-width tier (@sm)', () => {
-        expect(parseVariants('@sm:flex').tier).toBe('@sm');
-    });
-
-    it('recognizes a container max-width tier (@max-sm)', () => {
-        expect(parseVariants('@max-sm:flex').tier).toBe('@max-sm');
+describe('container query variants', () => {
+    it('wraps @sm at the container size, @max-sm below it', () => {
+        expect(generateCSSRule('@sm:flex')).toMatch(/^@container \(width >= 24rem\) \{/);
+        expect(generateCSSRule('@max-sm:flex')).toMatch(/^@container \(width < 24rem\) \{/);
     });
 });
 
