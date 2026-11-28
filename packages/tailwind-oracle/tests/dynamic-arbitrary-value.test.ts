@@ -21,6 +21,7 @@ import {
     generateDeclarations,
     SPACING_PROPS,
 } from '../../dynamic/src/css-generator.js';
+import { REGISTERED_PROPERTIES } from '../../dynamic/src/injector.js';
 import { createEmittedClassOracle } from '../src/index.js';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
@@ -438,6 +439,28 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
                 ([task, cause]) => `${task} ${cause.source}`,
             ),
         ).toEqual([]);
+    });
+
+    it('registers each custom property as Tailwind registers it', () => {
+        const css = oracle
+            .cssFor([
+                'translate-x-4',
+                'scale-z-50',
+                'border-spacing-2',
+                'divide-x',
+                'divide-y',
+                'border-2',
+                'outline-2',
+            ])
+            .join('\n');
+        for (const [name, initial, syntax = '*'] of REGISTERED_PROPERTIES) {
+            const start = css.indexOf(`@property ${name} {`);
+            const body =
+                start === -1 ? '' : css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+            expect(body.replace(/\s+/g, ' ').trim(), name).toBe(
+                `syntax: "${syntax}"; inherits: false; initial-value: ${initial};`,
+            );
+        }
     });
 
     it.each(UNSERVED)('%s gets no rule', utility => {

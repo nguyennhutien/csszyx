@@ -223,6 +223,8 @@ export function injectRule(className: string, cssRule: string, tier: Tier = 'bas
         return;
     } // unknown class — still mark as "seen" to avoid repeat lookups
 
+    registerProperties();
+
     if (supportsConstructableSheets()) {
         sheets ??= initSheets();
         // initSheets always creates base, including when an unknown tier falls back.
@@ -283,4 +285,55 @@ export function cleanup(): void {
 
     injected.clear();
     warnedInjectedGrowth = false;
+    propertiesRegistered = false;
+}
+
+/**
+ * The custom properties a generated rule reads that Tailwind registers with
+ * `inherits: false`, each with Tailwind's syntax and initial value. Without
+ * the registration a child reads its parent's axis (`translate-x-4` on a
+ * parent shifts a `translate-y-2` child sideways) and `--tw-border-style`
+ * has no value, so a divide draws nothing. A build whose Tailwind wrote
+ * none of these utilities registers none of them.
+ *
+ * @internal Exported so the oracle sweep checks each against Tailwind's own.
+ */
+export const REGISTERED_PROPERTIES: ReadonlyArray<
+    readonly [name: string, initial: string, syntax?: string]
+> = [
+    ['--tw-translate-x', '0'],
+    ['--tw-translate-y', '0'],
+    ['--tw-translate-z', '0'],
+    ['--tw-scale-x', '1'],
+    ['--tw-scale-y', '1'],
+    ['--tw-scale-z', '1'],
+    ['--tw-border-spacing-x', '0', '<length>'],
+    ['--tw-border-spacing-y', '0', '<length>'],
+    ['--tw-divide-x-reverse', '0'],
+    ['--tw-divide-y-reverse', '0'],
+    ['--tw-border-style', 'solid'],
+    ['--tw-outline-style', 'solid'],
+];
+
+/** Whether {@link registerProperties} ran in this document. */
+let propertiesRegistered = false;
+
+/**
+ * Register {@link REGISTERED_PROPERTIES} once, before the first rule. A
+ * property registered already (by a second copy of this module) throws and
+ * is left as it is; a browser with no `CSS.registerProperty` keeps the
+ * fallbacks the rules carry.
+ */
+function registerProperties(): void {
+    if (propertiesRegistered) return;
+    propertiesRegistered = true;
+    const css = (globalThis as { CSS?: { registerProperty?: (definition: object) => void } }).CSS;
+    if (typeof css?.registerProperty !== 'function') return;
+    for (const [name, initialValue, syntax = '*'] of REGISTERED_PROPERTIES) {
+        try {
+            css.registerProperty({ name, syntax, inherits: false, initialValue });
+        } catch {
+            // Registered already: the first registration stands.
+        }
+    }
 }

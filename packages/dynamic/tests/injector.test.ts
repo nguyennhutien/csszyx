@@ -323,3 +323,43 @@ describe('injected-class growth warning', () => {
         warn.mockRestore();
     });
 });
+
+// ── Registered custom properties ──────────────────────────────────────────────
+
+describe('the custom properties a rule reads, registered as Tailwind registers them', () => {
+    it('registers each once, not inherited, with its initial value, before the first rule', () => {
+        const registerProperty = vi.fn();
+        vi.stubGlobal('CSS', { registerProperty });
+        injectRule('translate-x-4', '.translate-x-4 { --tw-translate-x: 1rem }');
+        injectRule('translate-y-4', '.translate-y-4 { --tw-translate-y: 1rem }');
+        const names = registerProperty.mock.calls.map(([definition]) => definition.name);
+        expect(new Set(names).size).toBe(names.length);
+        for (const [name, initialValue] of [
+            ['--tw-translate-x', '0'],
+            ['--tw-scale-y', '1'],
+            ['--tw-border-spacing-x', '0'],
+            ['--tw-divide-y-reverse', '0'],
+            ['--tw-border-style', 'solid'],
+        ]) {
+            expect(registerProperty).toHaveBeenCalledWith(
+                expect.objectContaining({ name, inherits: false, initialValue }),
+            );
+        }
+    });
+
+    it('still injects when a property is already registered, or the API is missing', () => {
+        vi.stubGlobal('CSS', {
+            registerProperty: () => {
+                throw new Error('InvalidModificationError');
+            },
+        });
+        injectRule('p-4', '.p-4 { padding: 1rem }');
+        expect(mockAdoptedSheets[0]?.cssRules.map(rule => rule.cssText)).toContain(
+            '.p-4 { padding: 1rem }',
+        );
+        cleanup();
+        vi.stubGlobal('CSS', undefined);
+        injectRule('p-8', '.p-8 { padding: 2rem }');
+        expect(isInjected('p-8')).toBe(true);
+    });
+});
