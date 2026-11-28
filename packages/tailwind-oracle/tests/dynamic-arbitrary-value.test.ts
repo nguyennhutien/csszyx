@@ -23,7 +23,12 @@ import { describe, expect, it } from 'vitest';
 
 import { PROPERTY_MAP } from '../../compiler/src/transform-core.js';
 import { generateCSSRule, generateDeclarations } from '../../dynamic/src/css-generator.js';
-import { REGISTERED_PROPERTIES } from '../../dynamic/src/injector.js';
+import {
+    REGISTERED_PROPERTIES,
+    resolveTier,
+    TIER_ORDER,
+    wrapForTier,
+} from '../../dynamic/src/injector.js';
 import { createEmittedClassOracle } from '../src/index.js';
 import { runtimeCase, SHAPES, tokensOf } from './sz-capability-cases.js';
 
@@ -156,7 +161,7 @@ function withoutPropertyBlocks(css: string): string {
 function firstRule(css: string | null | undefined): Rule | null {
     let text = withoutPropertyBlocks(css ?? '').trim();
     const media: string[] = [];
-    while (text.startsWith('@media')) {
+    while (text.startsWith('@media') || text.startsWith('@container')) {
         media.push(text.slice(0, text.indexOf('{')).trim());
         text = text.slice(text.indexOf('{') + 1, text.lastIndexOf('}')).trim();
     }
@@ -304,6 +309,16 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
                 ([task, cause]) => `${task} ${cause.source}`,
             ),
         ).toEqual([]);
+    });
+
+    it('wraps each tier in the query Tailwind writes for it', () => {
+        const tiered = TIER_ORDER.filter(tier => tier !== 'base').map(tier => `${tier}:p-4`);
+        const css = oracle.cssFor(tiered);
+        const unlike = tiered.filter((cls, index) => {
+            const ours = firstRule(wrapForTier(generateCSSRule(cls), resolveTier(cls)));
+            return ours?.media !== firstRule(css[index])?.media;
+        });
+        expect(unlike).toEqual([]);
     });
 
     it('registers each custom property as Tailwind registers it', () => {

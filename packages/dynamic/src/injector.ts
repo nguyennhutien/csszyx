@@ -108,33 +108,28 @@ let warnedInjectedGrowth = false;
  *
  * @param cssRule - raw CSS rule string to wrap (e.g. ".p-4 { padding: 1rem }")
  * @param tier - breakpoint tier that determines the wrapping query type
- * @returns wrapped CSS string (e.g. "@media (min-width: 40rem) { .p-4 { padding: 1rem } }")
+ * @returns wrapped CSS string (e.g. "@media (width >= 40rem) { .p-4 { padding: 1rem } }")
+ * @internal Exported so the oracle sweep checks each tier against Tailwind's query.
  */
-function wrapForTier(cssRule: string, tier: Tier): string {
-    if (tier === 'base') {
-        return cssRule;
-    }
-
-    // Container query tiers: @sm, @md, @lg, @xl, @2xl, @max-*
-    if (tier.startsWith('@')) {
-        const bp = tier.slice(1); // '@sm' → 'sm', '@max-sm' → 'max-sm'
-        const bpValue = BREAKPOINTS[bp];
-        if (!bpValue) {
-            return cssRule;
-        }
-        const query = bp.startsWith('max-') ? `(width <= ${bpValue})` : `(width >= ${bpValue})`;
-        return `@container ${query} { ${cssRule} }`;
-    }
-
-    // Viewport tiers: sm, md, lg, xl, 2xl, max-sm, max-md, ...
-    const bpValue = BREAKPOINTS[tier];
-    if (!bpValue) {
-        return cssRule;
-    }
-
-    const query = tier.startsWith('max-') ? `(max-width: ${bpValue})` : `(min-width: ${bpValue})`;
-    return `@media ${query} { ${cssRule} }`;
+export function wrapForTier(cssRule: string, tier: Tier): string {
+    // A container tier is sized by `--container-*`, a viewport one by
+    // `--breakpoint-*`; `max-` excludes the size, as Tailwind writes it.
+    const container = tier.startsWith('@');
+    const name = (container ? tier.slice(1) : tier).replace(/^max-/, '');
+    const size = (container ? CONTAINER_SIZES : BREAKPOINTS)[name];
+    if (tier === 'base' || size === undefined) return cssRule;
+    const query = tier.includes('max-') ? `(width < ${size})` : `(width >= ${size})`;
+    return `${container ? '@container' : '@media'} ${query} { ${cssRule} }`;
 }
+
+/** Tailwind's default `--container-*` sizes, for the container tiers. */
+const CONTAINER_SIZES: Readonly<Record<string, string>> = {
+    sm: '24rem',
+    md: '28rem',
+    lg: '32rem',
+    xl: '36rem',
+    '2xl': '42rem',
+};
 
 /**
  * Initialises one CSSStyleSheet per tier and appends them to adoptedStyleSheets in cascade order.

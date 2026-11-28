@@ -163,16 +163,17 @@ describe('injectRule', () => {
 
         const smSheet = mockAdoptedSheets[1] as unknown as MockCSSStyleSheet;
         const rule = smSheet.cssRules[0];
-        expect(rule.cssText).toContain('@media');
-        expect(rule.cssText).toContain('40rem');
+        expect(rule.cssText).toBe('@media (width >= 40rem) { .sm\\:p-4 { padding: 1rem } }');
     });
 
-    it('wraps max-sm tier in max-width media query', () => {
+    it('wraps max-sm tier in a media query that excludes the breakpoint, as Tailwind does', () => {
         injectRule('max-sm:p-4', '.max-sm\\:p-4 { padding: 1rem }', 'max-sm');
 
         const maxSmIdx = TIER_ORDER.indexOf('max-sm');
         const maxSmSheet = mockAdoptedSheets[maxSmIdx] as unknown as MockCSSStyleSheet;
-        expect(maxSmSheet.cssRules[0].cssText).toContain('max-width');
+        expect(maxSmSheet.cssRules[0].cssText).toBe(
+            '@media (width < 40rem) { .max-sm\\:p-4 { padding: 1rem } }',
+        );
     });
 
     it('does not double-inject same class', () => {
@@ -199,22 +200,24 @@ describe('injectRule', () => {
 // ── container query tiers ────────────────────────────────────────────────────
 
 describe('injectRule — container query tiers', () => {
-    it('wraps a @sm container tier in a min-width @container query', () => {
+    it('wraps a @sm container tier at the container size, not the viewport breakpoint', () => {
         injectRule('@sm:flex', '.\\@sm\\:flex { display: flex }', '@sm');
 
         const idx = TIER_ORDER.indexOf('@sm');
         const sheet = mockAdoptedSheets[idx] as unknown as MockCSSStyleSheet;
-        expect(sheet.cssRules[0].cssText).toContain('@container');
-        expect(sheet.cssRules[0].cssText).toContain('width >= 40rem');
+        expect(sheet.cssRules[0].cssText).toBe(
+            '@container (width >= 24rem) { .\\@sm\\:flex { display: flex } }',
+        );
     });
 
-    it('wraps a @max-sm container tier in a max-width @container query', () => {
+    it('wraps a @max-sm container tier below the container size', () => {
         injectRule('@max-sm:flex', '.\\@max-sm\\:flex { display: flex }', '@max-sm');
 
         const idx = TIER_ORDER.indexOf('@max-sm');
         const sheet = mockAdoptedSheets[idx] as unknown as MockCSSStyleSheet;
-        expect(sheet.cssRules[0].cssText).toContain('@container');
-        expect(sheet.cssRules[0].cssText).toContain('width <= 40rem');
+        expect(sheet.cssRules[0].cssText).toBe(
+            '@container (width < 24rem) { .\\@max-sm\\:flex { display: flex } }',
+        );
     });
 });
 
