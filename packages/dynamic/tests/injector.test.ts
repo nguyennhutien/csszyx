@@ -126,6 +126,11 @@ describe("each rule goes in at its place in Tailwind's order", () => {
         expect(injectedRules()).toEqual(['.p-4 { padding: 1rem }', '.m-4 { margin: 1rem }']);
     });
 
+    it('gives a class whose variant the table does not know no key', () => {
+        expect(variantKey('nope:p-4')).toEqual([]);
+        expect(variantKey('p-4')).toEqual([]);
+    });
+
     it('orders a stack by its highest variant, then the next', () => {
         expect(compareKeys(variantKey('md:hover:p-4'), variantKey('md:p-4'))).toBeGreaterThan(0);
         expect(compareKeys(variantKey('hover:md:p-4'), variantKey('md:hover:p-4'))).toBe(0);
@@ -144,6 +149,19 @@ describe("each rule goes in at its place in Tailwind's order", () => {
         injectRule('p-2', '.p-2 { padding: 2px }');
 
         expect(injectedRules().map(rule => /p-\d/.exec(rule)?.[0])).toEqual(['p-2', 'p-1']);
+    });
+});
+
+describe('a page with no sheet to insert into', () => {
+    it('marks the class injected and writes nothing, without a throw', () => {
+        vi.stubGlobal('CSSStyleSheet', undefined);
+        vi.stubGlobal('document', {
+            head: { appendChild: vi.fn() },
+            createElement: vi.fn(() => ({ id: '', remove: vi.fn(), sheet: null })),
+        });
+
+        expect(() => injectRule('p-4', '.p-4 { padding: 1rem }')).not.toThrow();
+        expect(isInjected('p-4')).toBe(true);
     });
 });
 

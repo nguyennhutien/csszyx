@@ -269,15 +269,15 @@ function composable(single: Wrapper): boolean {
 }
 
 /**
- * Compose a family with a single variant by the family's rule.
+ * Compose a family with a single variant it can take ({@link composable}) by
+ * the family's rule.
  *
  * @param row - The family.
  * @param single - The single variant's wrapper.
- * @returns The wrapper, or null when the rule refuses it.
+ * @returns The wrapper.
  */
-function composeFamily(row: FamilyVariantRow, single: Wrapper): Wrapper | null {
-    const [, side, media, , head, nameTail, tail] = row;
-    if (!composable(single) || (media === 0 && single.atRules.length > 0)) return null;
+function composeFamily(row: FamilyVariantRow, single: Wrapper): Wrapper {
+    const [, side, , , head, nameTail, tail] = row;
     const piece = `${head}${nameTail}${single.after}${tail}`;
     return side === 0
         ? { atRules: single.atRules, before: '', after: piece }
@@ -368,11 +368,11 @@ export function readVariantTable(
 
     const s: Record<string, SingleVariantRow> = {};
     [...singles].forEach(([name, wrapper], index) => {
-        s[name] = [rank.get(index) ?? 0, wrapper.before, wrapper.after, ...wrapper.atRules];
+        s[name] = [rank.get(index) as number, wrapper.before, wrapper.after, ...wrapper.atRules];
     });
     const g: Record<string, FamilyVariantRow> = {};
     families.forEach(([family, row], index) => {
-        row[0] = rank.get(singles.size + index) ?? 0;
+        row[0] = rank.get(singles.size + index) as number;
         g[family] = row;
     });
     return {
@@ -450,7 +450,7 @@ function exceptions(
         const ours = composeFamily(row, single);
         const theirs = rendered[index];
         const media = single.atRules.length > 0;
-        if (ours !== null && theirs != null && JSON.stringify(ours) === JSON.stringify(theirs)) {
+        if (theirs != null && JSON.stringify(ours) === JSON.stringify(theirs)) {
             if (media) mediaComposed = true;
         } else missed.push({ name, media });
     });
