@@ -446,7 +446,8 @@
                 "via-inherit": true,
                 "via-red-500/50": true
             },
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         },
         "4.0.17": {
             "regressed": {
@@ -866,7 +867,8 @@
                 "shadow-none": true,
                 "shadow-red-500/50": true
             },
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         },
         "4.1.0": {
             "regressed": {},
@@ -1217,7 +1219,8 @@
                 "shadow-inherit": true,
                 "text-shadow-inherit": true
             },
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         },
         "4.1.18": {
             "regressed": {},
@@ -1560,7 +1563,8 @@
             "css": {
                 "shadow-[1/2]": true
             },
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         },
         "4.2.0": {
             "regressed": {},
@@ -1632,7 +1636,8 @@
             "css": {
                 "shadow-[1/2]": true
             },
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         },
         "4.2.4": {
             "regressed": {},
@@ -1704,7 +1709,8 @@
             "css": {
                 "shadow-[1/2]": true
             },
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         },
         "4.3.0": {
             "regressed": {},
@@ -1729,7 +1735,8 @@
             "css": {
                 "shadow-[1/2]": true
             },
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         },
         "4.3.3": {
             "regressed": {},
@@ -1739,7 +1746,8 @@
             "variant": {},
             "underscore": {},
             "css": {},
-            "cells": {}
+            "cells": {},
+            "wrapper": {}
         }
     }
 }

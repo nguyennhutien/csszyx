@@ -34,6 +34,11 @@
  * - `css`: a class `dynamic()` writes a rule for that this version and the
  *   pin both serve with other CSS — `dynamic()` writes the pin's rule, the
  *   highest version of the list (ADR 0038), so it must be every version's;
+ * - `wrapper`: a rule `dynamic()` writes, with the variant table the build
+ *   reads off this version (ADR 0039), that this version writes otherwise, or
+ *   two rules in another order than this version's — over every single
+ *   variant, every family with every single one and stacks of them
+ *   (`tailwind-oracle/tests/variant-table-sweep.ts`);
  * - `cells`: a key of the numeric-key tables in `sz-key-tables.ts` this version
  *   puts in another cell (`numeric-key-cells.mjs`) — the lanes would write a
  *   bare class this version does not serve, or a bracket that means something
@@ -119,7 +124,33 @@ export const TAILWIND_VERSIONS = [
 export const BASELINE_FORMAT = 1;
 
 /** The finding lists, in the order they are reported. */
-const KINDS = ['regressed', 'dead', 'spelling', 'table', 'variant', 'underscore', 'css', 'cells'];
+const KINDS = [
+    'regressed',
+    'dead',
+    'spelling',
+    'table',
+    'variant',
+    'underscore',
+    'css',
+    'cells',
+    'wrapper',
+];
+
+/**
+ * The stylesheets the `wrapper` kind reads a variant table off (ADR 0039):
+ * the stock import, and the three things dems sets — `important`, a class
+ * `dark`, breakpoints of its own (one starting with a digit).
+ */
+const WRAPPER_STYLESHEETS = [
+    ['stock', '@import "tailwindcss";'],
+    [
+        'dems',
+        `@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) important;
+@custom-variant dark (&:where(.theme-dark, .theme-dark *));
+@theme inline { --breakpoint-*: initial; --breakpoint-mobile: 20rem; --breakpoint-1280: 80rem; }`,
+    ],
+];
 
 /**
  * An `_` in each place the docs and the AI docs name, as the engine reports
@@ -513,7 +544,44 @@ async function main() {
     // A fraction is `1/2` before 4.2 and `1 / 2` after, inside the same `calc`.
     const flatCss = css =>
         optimize(css, { minify: true }).code.replaceAll(/(\d) \/ (\d)/g, '$1/$2');
-    const { generateCSSRule } = await import('../packages/dynamic/src/css-generator.js');
+    const { generateCSSRule, variantKey } = await import(
+        '../packages/dynamic/src/css-generator.js'
+    );
+    const { registerVariantTable, __resetVariantTableForTests } = await import(
+        '../packages/dynamic/src/variants.js'
+    );
+    const { sweepVariantTable } = await import(
+        '../packages/tailwind-oracle/tests/variant-table-sweep.js'
+    );
+    const { createEmittedClassOracle } = await import('@csszyx/tailwind-oracle');
+    /**
+     * The `wrapper` findings for one version.
+     *
+     * @param {string} dir - Where this version resolves from.
+     * @returns {Promise<string[]>} One line per finding.
+     */
+    const wrapperFindings = async dir => {
+        const lines = [];
+        for (const [name, css] of WRAPPER_STYLESHEETS) {
+            const oracle = await createEmittedClassOracle({ resolveFrom: dir, css, cssBase: dir });
+            const table = oracle.ok ? oracle.variantTable().table : null;
+            if (table === null) {
+                lines.push(`${name}: no table`);
+                continue;
+            }
+            registerVariantTable(table);
+            try {
+                const found = sweepVariantTable(table, oracle, { generateCSSRule, variantKey });
+                lines.push(
+                    ...found.unlike.map(cls => `${name} unlike ${cls}`),
+                    ...found.order.map(pair => `${name} order ${pair}`),
+                );
+            } finally {
+                __resetVariantTableForTests();
+            }
+        }
+        return lines.sort();
+    };
     const writes = new Map();
     const dynamicWrites = token => {
         if (!writes.has(token)) writes.set(token, generateCSSRule(token) !== '');
@@ -597,6 +665,7 @@ async function main() {
                 oracle.cssFor(classes),
             ),
             css: new Map(servedTokens.map((token, index) => [token, tokenCss[index] ?? ''])),
+            wrapper: await wrapperFindings(dir),
             timing: { install: t1 - t0, ask: performance.now() - t1, cached },
         });
     }
@@ -618,6 +687,7 @@ async function main() {
                 ),
                 css: cssDifferences(perVersion.get(version).css, perVersion.get(pin).css, flatCss),
                 cells: perVersion.get(version).cells,
+                wrapper: perVersion.get(version).wrapper,
             },
         ]),
     );

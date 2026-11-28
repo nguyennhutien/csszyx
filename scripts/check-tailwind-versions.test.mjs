@@ -133,6 +133,7 @@ test('writes the baseline so a regenerated file is already the formatted one', (
             underscore: [],
             css: [],
             cells: [],
+            wrapper: [],
         },
     };
     const text = renderBaseline('4.3.3', found);
