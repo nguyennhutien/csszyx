@@ -1,0 +1,78 @@
+/**
+ * `dynamic()` with the variant table the build reads off the pinned Tailwind
+ * writes the rule Tailwind writes, in Tailwind's order (ADR 0039). The same
+ * sweep runs on every version of the matrix (`check-tailwind-versions.mjs`).
+ *
+ * @module
+ */
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { generateCSSRule, variantKey } from '../../dynamic/src/css-generator.js';
+import { __resetVariantTableForTests, registerVariantTable } from '../../dynamic/src/variants.js';
+import { createEmittedClassOracle } from '../src/emitted-class-oracle.js';
+import { sweepVariantTable } from './variant-table-sweep.js';
+
+const REPO = path.resolve(import.meta.dirname, '../../..');
+
+/** Stock, dems (important, class dark, own breakpoints) and a prefix. */
+const STYLESHEETS: ReadonlyArray<readonly [string, string]> = [
+    ['stock', '@import "tailwindcss";'],
+    [
+        'dems',
+        `@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) important;
+@custom-variant dark (&:where(.theme-dark, .theme-dark *));
+@theme inline { --breakpoint-*: initial; --breakpoint-mobile: 20rem; --breakpoint-1280: 80rem; --breakpoint-4k: 160rem; }`,
+    ],
+    ['prefix', '@import "tailwindcss" prefix(tw);'],
+];
+
+afterEach(() => __resetVariantTableForTests());
+
+describe('dynamic() with the table read off Tailwind', () => {
+    it.each(STYLESHEETS)(
+        '%s: every rule it writes is Tailwind’s, in Tailwind’s order',
+        async (_, css) => {
+            const oracle = await createEmittedClassOracle({
+                resolveFrom: REPO,
+                css,
+                cssBase: REPO,
+            });
+            if (!oracle.ok) throw new Error(oracle.reason);
+            const { table } = oracle.variantTable();
+            if (table === null) throw new Error('expected a table');
+            registerVariantTable(table);
+
+            const found = sweepVariantTable(table, oracle, { generateCSSRule, variantKey });
+
+            expect(found.unlike).toEqual([]);
+            expect(found.order).toEqual([]);
+            // Singles, families and stacks: the sweep is not vacuous.
+            expect(found.written).toBeGreaterThan(1000);
+        },
+    );
+
+    it('stock: the default table, with no table registered, is Tailwind’s but for dark', async () => {
+        const oracle = await createEmittedClassOracle({
+            resolveFrom: REPO,
+            css: '@import "tailwindcss";',
+            cssBase: REPO,
+        });
+        if (!oracle.ok) throw new Error(oracle.reason);
+        const { table } = oracle.variantTable();
+        if (table === null) throw new Error('expected a table');
+
+        const found = sweepVariantTable(table, oracle, { generateCSSRule, variantKey });
+
+        // `dark` and `light` keep the ancestor class `dynamic()` wrote before
+        // there was a table; `before` and `after` keep no `content`.
+        expect(found.unlike.filter(cls => !/\b(?:dark|light|before|after)\b/.test(cls))).toEqual(
+            [],
+        );
+        expect(found.order.filter(pair => !/\b(?:dark|light|before|after)\b/.test(pair))).toEqual(
+            [],
+        );
+    });
+});
