@@ -109,11 +109,11 @@ describe('generateDeclarations', () => {
     });
 
     it('handles fractional width w-1/2', () => {
-        expect(generateDeclarations('w-1/2')).toBe('width: 50%');
+        expect(generateDeclarations('w-1/2')).toBe('width: calc(1 / 2 * 100%)');
     });
 
     it('handles fractional width w-3/4', () => {
-        expect(generateDeclarations('w-3/4')).toBe('width: 75%');
+        expect(generateDeclarations('w-3/4')).toBe('width: calc(3 / 4 * 100%)');
     });
 
     it('handles arbitrary spacing p-[13px]', () => {
@@ -294,7 +294,9 @@ describe('generateCSSRule', () => {
 
     it('generates rule with :hover pseudo for hover:bg-blue-600', () => {
         const rule = generateCSSRule('hover:bg-blue-600');
-        expect(rule).toBe('.hover\\:bg-blue-600:hover { background-color: var(--color-blue-600) }');
+        expect(rule).toBe(
+            '@media (hover: hover) { .hover\\:bg-blue-600:hover { background-color: var(--color-blue-600) } }',
+        );
     });
 
     it('generates rule with .dark prefix for dark:bg-gray-900', () => {

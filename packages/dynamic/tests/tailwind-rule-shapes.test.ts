@@ -3,7 +3,8 @@
  * two-way sweep found (`tailwind-oracle/tests/dynamic-arbitrary-value.test.ts`,
  * TASK-13.64). Each expected rule is the one Tailwind 4.3.3 writes for the
  * class, with a fallback where Tailwind registers the variable's initial
- * value, since `dynamic()` registers none.
+ * value. Two variants are csszyx's own and are marked where tested: `dark:`
+ * is a `.dark` ancestor, and a breakpoint's `@media` is the injector's.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -26,7 +27,7 @@ describe("`!important`, as the lowering writes it (`mt: '4!'`)", () => {
 
     it('keeps `!` in the selector, after any variant', () => {
         expect(generateCSSRule('hover:mt-4!')).toBe(
-            '.hover\\:mt-4\\!:hover { margin-top: calc(var(--spacing) * 4) !important }',
+            '@media (hover: hover) { .hover\\:mt-4\\!:hover { margin-top: calc(var(--spacing) * 4) !important } }',
         );
     });
 
@@ -153,10 +154,12 @@ describe('a divide, written on the children', () => {
         expect(generateDeclarations('divide-hidden')).toBe('');
     });
 
-    it('selects each child but the last, after any variant', () => {
-        expect(generateCSSRule('hover:divide-red-500')).toBe(
-            ':where(.hover\\:divide-red-500:hover > :not(:last-child)) { border-color: var(--color-red-500) }',
+    it('selects each child but the last, inside what a variant adds', () => {
+        expect(generateCSSRule('divide-red-500')).toBe(
+            ':where(.divide-red-500 > :not(:last-child)) { border-color: var(--color-red-500) }',
         );
+        // `dark:` is csszyx's own class strategy, not Tailwind's default media
+        // query; the divide's selector stays the same inside it.
         expect(generateCSSRule('dark:divide-x-reverse')).toBe(
             ':where(.dark .dark\\:divide-x-reverse > :not(:last-child)) { --tw-divide-x-reverse: 1 }',
         );
@@ -332,5 +335,55 @@ describe('a decoration or stroke width with no bracket', () => {
 describe('a value no resolver here writes', () => {
     it.each(['w-(--x', 'translate-z-4', 'translate-4', 'rotate-foo'])('%s', utility => {
         expect(generateDeclarations(utility)).toBe('');
+    });
+});
+
+describe('hover, only where the device can hover', () => {
+    it('wraps a hover rule as Tailwind does, so a touch screen keeps no hover', () => {
+        expect(generateCSSRule('hover:bg-red-500')).toBe(
+            '@media (hover: hover) { .hover\\:bg-red-500:hover { background-color: var(--color-red-500) } }',
+        );
+        expect(generateCSSRule('dark:hover:p-4')).toBe(
+            '@media (hover: hover) { .dark .dark\\:hover\\:p-4:hover { padding: calc(var(--spacing) * 4) } }',
+        );
+        expect(generateCSSRule('hover:divide-red-500')).toBe(
+            '@media (hover: hover) { :where(.hover\\:divide-red-500:hover > :not(:last-child)) { border-color: var(--color-red-500) } }',
+        );
+    });
+
+    it('leaves another state as it is', () => {
+        expect(generateCSSRule('focus:p-4')).toBe(
+            '.focus\\:p-4:focus { padding: calc(var(--spacing) * 4) }',
+        );
+    });
+});
+
+describe('the Tailwind 4 rule for a value the lowering writes', () => {
+    it.each([
+        // A bracket or a variable is decoded, as on every other key.
+        ['grow-[2]', 'flex-grow: 2'],
+        ['shrink-(--v)', 'flex-shrink: var(--v)'],
+        ['order-(--v)', 'order: var(--v)'],
+        ['-order-(--v)', 'order: calc(var(--v) * -1)'],
+        ['col-span-(--v)', 'grid-column: span var(--v) / span var(--v)'],
+        ['row-span-[2]', 'grid-row: span 2 / span 2'],
+        // A container size is a theme variable; `auto` and a number are as written.
+        ['columns-2xl', 'columns: var(--container-2xl)'],
+        ['columns-auto', 'columns: auto'],
+        ['columns-3', 'columns: 3'],
+        // An easing name is a theme variable.
+        ['ease-in', 'transition-timing-function: var(--ease-in)'],
+        ['ease-linear', 'transition-timing-function: linear'],
+        ['ease-(--v)', 'transition-timing-function: var(--v)'],
+        ['flex-1', 'flex: 1'],
+        ['flex-auto', 'flex: auto'],
+        ['select-none', '-webkit-user-select: none; user-select: none'],
+        ['scale-none', 'scale: none'],
+        ['rotate-none', 'rotate: none'],
+        // A fraction is written as Tailwind writes it.
+        ['w-1/2', 'width: calc(1 / 2 * 100%)'],
+        ['-top-1/2', 'top: calc(calc(1 / 2 * 100%) * -1)'],
+    ])('%s', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
     });
 });

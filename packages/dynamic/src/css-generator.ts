@@ -498,10 +498,11 @@ const SIZE_KEYWORDS: Record<string, string> = {
 const HEIGHT_SIZE_PROPERTIES = new Set(['height', 'min-height', 'max-height']);
 
 /**
- * Resolve a finite fraction token to a percentage.
+ * Resolve a finite fraction token to the percentage Tailwind writes,
+ * `calc(1 / 2 * 100%)`.
  *
  * @param value Candidate fraction token.
- * @returns Percentage string or null when invalid.
+ * @returns The percentage, or null when invalid.
  */
 function resolveFraction(value: string): string | null {
     const slash = value.indexOf('/');
@@ -513,8 +514,8 @@ function resolveFraction(value: string): string | null {
     if (Number.isNaN(numerator) || Number.isNaN(denominator) || denominator === 0) {
         return null;
     }
-    const percentage = (numerator / denominator) * 100;
-    return `${Number.parseFloat(percentage.toFixed(6))}%`;
+    // As Tailwind writes it, so a negative wraps it the same way.
+    return `calc(${value.slice(0, slash)} / ${value.slice(slash + 1)} * 100%)`;
 }
 
 /**
@@ -738,8 +739,8 @@ const KEYWORD_RULES: Record<string, string> = {
     'flex-nowrap': 'flex-wrap: nowrap',
     'flex-wrap-reverse': 'flex-wrap: wrap-reverse',
     // Flex sizing
-    'flex-1': 'flex: 1 1 0%',
-    'flex-auto': 'flex: 1 1 auto',
+    'flex-1': 'flex: 1',
+    'flex-auto': 'flex: auto',
     'flex-none': 'flex: none',
     // Align
     'items-start': 'align-items: flex-start',
@@ -863,6 +864,8 @@ const KEYWORD_RULES: Record<string, string> = {
     'inset-shadow-initial': '--tw-inset-shadow-color: initial',
     'text-shadow-initial': '--tw-text-shadow-color: initial',
     'outline-none': '--tw-outline-style: none; outline-style: none',
+    'scale-none': 'scale: none',
+    'rotate-none': 'rotate: none',
     // Rounded special values
     'rounded-none': 'border-radius: 0',
     'rounded-full': 'border-radius: calc(infinity * 1px)',
@@ -881,10 +884,10 @@ const KEYWORD_RULES: Record<string, string> = {
     'pointer-events-none': 'pointer-events: none',
     'pointer-events-auto': 'pointer-events: auto',
     // User select
-    'select-none': 'user-select: none',
-    'select-text': 'user-select: text',
-    'select-all': 'user-select: all',
-    'select-auto': 'user-select: auto',
+    'select-none': '-webkit-user-select: none; user-select: none',
+    'select-text': '-webkit-user-select: text; user-select: text',
+    'select-all': '-webkit-user-select: all; user-select: all',
+    'select-auto': '-webkit-user-select: auto; user-select: auto',
     // Object fit
     'object-contain': 'object-fit: contain',
     'object-cover': 'object-fit: cover',
@@ -997,6 +1000,12 @@ export interface ParsedVariants {
     /** The base utility class name (e.g. "p-4", "bg-blue-500"). */
     utility: string;
     /**
+     * Whether a `hover` variant is present. Tailwind writes it inside
+     * `@media (hover: hover)`, so a touch screen, where a tap leaves `:hover`
+     * on, keeps no hover style.
+     */
+    hover?: boolean;
+    /**
      * The first variant with no selector here (`group-hover`), if any. The
      * class then writes no rule: applying the utility without its variant
      * styled the wrong state, and let a runtime value put any utility after a
@@ -1054,6 +1063,7 @@ export function parseVariants(cls: string): ParsedVariants {
     let selectorPrefix = '';
     let utilityIdx = 0;
     let unknownVariant: string | undefined;
+    let hover = false;
 
     for (let i = 0; i < parts.length - 1; i++) {
         const variant = parts[i];
@@ -1065,15 +1075,17 @@ export function parseVariants(cls: string): ParsedVariants {
             selectorPrefix = `.${variant} `;
         } else if (own(PSEUDO_CLASS_MAP, variant) !== undefined) {
             pseudoSuffix += own(PSEUDO_CLASS_MAP, variant);
+            hover ||= variant === 'hover';
         } else {
             unknownVariant ??= variant;
         }
     }
 
     const utility = parts.slice(utilityIdx).join(':');
-    return unknownVariant === undefined
-        ? { tier, pseudoSuffix, selectorPrefix, utility }
-        : { tier, pseudoSuffix, selectorPrefix, utility, unknownVariant };
+    const parsed: ParsedVariants = { tier, pseudoSuffix, selectorPrefix, utility };
+    if (hover) parsed.hover = true;
+    if (unknownVariant !== undefined) parsed.unknownVariant = unknownVariant;
+    return parsed;
 }
 
 /** A plain number: `4`, `2.5`. */
@@ -1420,21 +1432,30 @@ function resolveRingDeclaration(utility: string): string | null {
  * @param utility
  */
 function resolveFlexOrderDeclaration(utility: string): string | null {
-    if (utility.startsWith('grow-')) return `flex-grow: ${utility.slice(5)}`;
-    if (utility.startsWith('shrink-')) return `flex-shrink: ${utility.slice(7)}`;
+    if (utility.startsWith('grow-')) return `flex-grow: ${plainValue(utility.slice(5))}`;
+    if (utility.startsWith('shrink-')) return `flex-shrink: ${plainValue(utility.slice(7))}`;
     if (utility.startsWith('order-')) {
         const value = utility.slice(6);
         if (value === 'first') return 'order: -9999';
         if (value === 'last') return 'order: 9999';
-        return value === 'none' ? 'order: 0' : `order: ${value}`;
+        return value === 'none' ? 'order: 0' : `order: ${plainValue(value)}`;
     }
     if (!utility.startsWith('columns-')) return null;
     const value = utility.slice(8);
     const arbitrary = arbitraryDeclaration('columns', value);
     if (arbitrary !== null) return arbitrary;
-    return Number.isNaN(Number.parseInt(value, 10))
-        ? `columns: var(--container-${value})`
-        : `columns: ${value}`;
+    // A number and `auto` as written; any other name is a container size.
+    return /^(?:\d+|auto)$/.test(value)
+        ? `columns: ${value}`
+        : `columns: var(--container-${value})`;
+}
+
+/**
+ * @param value - A class's value.
+ * @returns It decoded when it is a bracket or a variable, else as written.
+ */
+function plainValue(value: string): string {
+    return delimited(value) ? delimitedValue(value) : value;
 }
 
 /**
@@ -1467,9 +1488,9 @@ function resolveGridTemplate(value: string, axis: 'columns' | 'rows'): string | 
  * @param axis
  */
 function resolveGridSpan(value: string, axis: 'column' | 'row'): string {
-    return value === 'full'
-        ? `grid-${axis}: 1 / -1`
-        : `grid-${axis}: span ${value} / span ${value}`;
+    if (value === 'full') return `grid-${axis}: 1 / -1`;
+    const span = plainValue(value);
+    return `grid-${axis}: span ${span} / span ${span}`;
 }
 
 /**
@@ -1526,13 +1547,9 @@ function resolveTransitionDeclaration(utility: string): string | null {
     if (utility.startsWith('delay-')) return resolveTimedTransition(utility.slice(6), 'delay');
     if (!utility.startsWith('ease-')) return null;
     const value = utility.slice(5);
-    const eases: Record<string, string> = {
-        linear: 'linear',
-        in: 'cubic-bezier(0.4, 0, 1, 1)',
-        out: 'cubic-bezier(0, 0, 0.2, 1)',
-        'in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
-    };
-    const timingFunction = own(eases, value) ?? `var(--ease-${value})`;
+    // An easing name is its theme variable, as Tailwind 4 writes it.
+    const timingFunction =
+        delimited(value) || value === 'linear' ? plainValue(value) : `var(--ease-${value})`;
     return `transition-timing-function: ${timingFunction}`;
 }
 
@@ -1853,7 +1870,8 @@ const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
  *          or empty string for unknown classes
  */
 export function generateCSSRule(className: string): string {
-    const { utility, pseudoSuffix, selectorPrefix, unknownVariant } = parseVariants(className);
+    const { utility, pseudoSuffix, selectorPrefix, unknownVariant, hover } =
+        parseVariants(className);
     // A variant with no selector here, or a `css:` declaration (a whole-utility
     // arbitrary property, build-time only): no rule rather than a wrong one.
     if (unknownVariant !== undefined) {
@@ -1881,7 +1899,8 @@ export function generateCSSRule(className: string): string {
     const escapedClass = escapeCSSSelector(className);
     const selector = `${selectorPrefix}.${escapedClass}${pseudoSuffix}`;
     // A divide styles the children between which it draws, as Tailwind does.
-    return base.startsWith('divide-')
+    const rule = base.startsWith('divide-')
         ? `:where(${selector} > :not(:last-child)) { ${declarations} }`
         : `${selector} { ${declarations} }`;
+    return hover ? `@media (hover: hover) { ${rule} }` : rule;
 }

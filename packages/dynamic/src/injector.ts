@@ -266,10 +266,14 @@ const THEME_VARIABLE =
  *
  * @param className - The class the rule is for.
  * @param cssRule - The rule as generated.
- * @param inserted - The rule the sheet holds, or the tier's `@media` around it.
+ * @param inserted - The rule the sheet holds, or the `@media` rules around it.
  */
 function reportInert(className: string, cssRule: string, inserted: CSSRule | undefined): void {
-    const styled = (inserted as CSSGroupingRule | undefined)?.cssRules?.[0] ?? inserted;
+    // A tier's `@media`, and a hover's, hold the style rule.
+    let styled = inserted;
+    while ((styled as CSSGroupingRule | undefined)?.cssRules?.[0]) {
+        styled = (styled as CSSGroupingRule).cssRules[0];
+    }
     const style = (styled as CSSStyleRule | undefined)?.style;
     const body = cssRule.slice(cssRule.indexOf('{') + 1, cssRule.lastIndexOf('}'));
     const declared = topLevelParts(body, ';')

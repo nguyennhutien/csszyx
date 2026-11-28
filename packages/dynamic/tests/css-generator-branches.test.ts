@@ -158,7 +158,7 @@ describe('generateDeclarations — named-lookup-miss fall-through paths', () => 
         // font: no family/bracket match
         ['font-foo', ''],
         // columns: non-numeric value falls back to a container var
-        ['columns-auto', 'columns: var(--container-auto)'],
+        ['columns-prose', 'columns: var(--container-prose)'],
         // ease: not a named easing curve — falls back to a CSS var
         ['ease-custom', 'transition-timing-function: var(--ease-custom)'],
         // color-prefix loop: bare prefix / trailing-dash-with-no-value are skipped
