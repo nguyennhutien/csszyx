@@ -8019,7 +8019,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @returns Rewritten source when the import is needed, otherwise null.
      */
     function injectVariantTable(transformedCode: string, id: string): string | null {
-        if (!shouldProcessSource(id)) return null;
+        // Only a source module reaches here: the transform returns earlier for
+        // a stylesheet and for what it does not process.
         if (activeFramework === 'webpack') {
             const [from] = id.split('?');
             return importVariantTableFile(transformedCode, from as string, state.rootDir);

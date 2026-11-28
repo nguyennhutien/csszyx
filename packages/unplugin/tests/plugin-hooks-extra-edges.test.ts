@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unplugin, vitePlugin } from '../src/unplugin.js';
 import {
     RESOLVED_THEME_GROUPS_VIRTUAL_ID,
+    RESOLVED_VARIANT_TABLE_VIRTUAL_ID,
     RESOLVED_VIRTUAL_CHECKSUM_ID,
 } from '../src/virtual-modules.js';
 
@@ -65,6 +66,14 @@ describe('virtual-module load hook', () => {
         const source = (await h.invoke('load', RESOLVED_THEME_GROUPS_VIRTUAL_ID)) as string;
         // With no parsed theme, every group falls back to an empty array.
         expect(source).toContain('[]');
+    });
+
+    it('loads a variant table module that registers nothing before the stylesheets were read', async () => {
+        const h = harness();
+        await h.invoke('configResolved', { root: h.root, command: 'build' });
+        const source = (await h.invoke('load', RESOLVED_VARIANT_TABLE_VIRTUAL_ID)) as string;
+        expect(source).not.toContain('registerVariantTable');
+        expect(source).toContain('export {};');
     });
 
     it('leaves unknown virtual modules to the remaining plugin chain', async () => {
