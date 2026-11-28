@@ -38,6 +38,7 @@ import { readStyleHooks } from './source-hooks.js';
 import { themeGroupsSpecifier } from './theme-groups-file.js';
 import { type UnderscoreSpaceFinding, underscoreSpaceFindings } from './underscore-space.js';
 import { unservedAuthoredClasses } from './unserved-classes.js';
+import { writeVariantTableFile } from './variant-table-file.js';
 import { createUnservedRuntimeModule } from './virtual-modules.js';
 
 /**
@@ -151,7 +152,11 @@ export function writeMergeRegistration(input: MergeRegistrationInput): {
     underscore: UnderscoreSpaceFinding[];
 } {
     const { unserved, table, dead, underscore } = settle(input);
-    return { ...writeMergeRegistrationModule(input.root, unserved, table), dead, underscore };
+    const written = writeMergeRegistrationModule(input.root, unserved, table);
+    // The variant table `dynamic()` reads, from the same design system: the
+    // Turbopack loader and jest import it as they import this module.
+    const variants = writeVariantTableFile(input.root, input.model?.variantTable().table ?? null);
+    return { ...written, changed: written.changed || variants, dead, underscore };
 }
 
 /**

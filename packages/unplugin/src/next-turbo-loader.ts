@@ -62,6 +62,7 @@ import { normalizePathSeparators } from './path-normalization.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
 import { ensureThemeGroupsFile, themeGroupsSpecifier } from './theme-groups-file.js';
 import { resolveTransformCacheDir } from './transform-cache.js';
+import { importVariantTableFile, variantTablePath } from './variant-table-file.js';
 
 /** Serializable options accepted by the Next Turbopack csszyx loader. */
 export interface NextTurboLoaderOptions extends NextLaneOptions {
@@ -338,6 +339,13 @@ export function runNextTurboLoader(
         // On the path, not on what was imported: a module whose table could not
         // be written yet still re-runs when a Next command writes it.
         loaderContext.addDependency?.(mergeRegistrationPath(context.root));
+    }
+    // The variant table `dynamic()` reads (ADR 0039), written by the same
+    // Next commands beside the merge table.
+    const variants = importVariantTableFile(code, loaderContext.resourcePath, context.root);
+    if (variants !== null) {
+        code = variants;
+        loaderContext.addDependency?.(variantTablePath(context.root));
     }
     const metadata = collectNextTransformMetadata(
         transform.result,

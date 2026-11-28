@@ -288,6 +288,14 @@ import {
 } from './underscore-space.js';
 import { unservedAuthoredClasses } from './unserved-classes.js';
 import {
+    createVariantTableModule,
+    droppedVariantWarning,
+    importVariantTableFile,
+    importVariantTableModule,
+    projectVariantNames,
+    writeVariantTableFile,
+} from './variant-table-file.js';
+import {
     CENSUS_PLACEHOLDER,
     CHECKSUM_PLACEHOLDER,
     createChecksumModule,
@@ -303,6 +311,7 @@ import {
     RESOLVED_MANGLE_RUNTIME_VIRTUAL_ID,
     RESOLVED_THEME_GROUPS_VIRTUAL_ID,
     RESOLVED_UNSERVED_VIRTUAL_ID,
+    RESOLVED_VARIANT_TABLE_VIRTUAL_ID,
     RESOLVED_VIRTUAL_CHECKSUM_ID,
     RESOLVED_VIRTUAL_MODULE_ID,
     resolveVirtualModule,
@@ -6236,6 +6245,26 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     let mergeTableSettled = false;
 
     /**
+     * Hand `dynamic()` the variant table the model read (ADR 0039): webpack
+     * imports it from a file under `.csszyx/`, written here; Vite and rollup
+     * load it as a virtual module. A variant of the project's own that a value
+     * could spell is left out, and said once (5a).
+     *
+     * @param model - The model just opened.
+     */
+    function deliverVariantTable(model: ProjectStyleModel): void {
+        const { table, dropped } = model.variantTable();
+        const own = projectVariantNames(model, dropped);
+        if (own.length > 0) emitWarning(droppedVariantWarning(own));
+        if (activeFramework !== 'webpack') return;
+        try {
+            writeVariantTableFile(state.rootDir, table);
+        } catch {
+            // Without the file `dynamic()` keeps the default table, as before.
+        }
+    }
+
+    /**
      * Read the project's stylesheets into the style model.
      *
      * Every lane calls this before its first transform: the model carries the
@@ -6279,6 +6308,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         // a variant's rule can change with a stylesheet edit.
         const withSources = opened.withSourceHooks(sourceHooks.hooksFor(opened));
         styleModel = withSources;
+        deliverVariantTable(opened);
         styleModelFiles = [
             ...new Set([
                 ...opened.entries.map(entry => entry.file),
@@ -7093,8 +7123,13 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             ...Object.values(environments ?? {}).map(environment => environment.moduleGraph),
         ];
         for (const graph of graphs) {
-            const module_ = graph.getModuleById(RESOLVED_UNSERVED_VIRTUAL_ID);
-            if (module_) graph.invalidateModule(module_ as never);
+            for (const virtual of [
+                RESOLVED_UNSERVED_VIRTUAL_ID,
+                RESOLVED_VARIANT_TABLE_VIRTUAL_ID,
+            ]) {
+                const module_ = graph.getModuleById(virtual);
+                if (module_) graph.invalidateModule(module_ as never);
+            }
         }
         if (sourceEdit) {
             server.ws.send({
@@ -7974,6 +8009,25 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         return insertRuntimeImport(transformedCode, `import '${UNSERVED_VIRTUAL_ID}';\n`);
     }
 
+    /**
+     * Import the variant table `dynamic()` reads from a module that loads
+     * `@csszyx/dynamic` (ADR 0039): the virtual module on Vite and rollup,
+     * the file under `.csszyx/` on webpack.
+     *
+     * @param transformedCode - Current transformed source.
+     * @param id - Bundler module identifier.
+     * @returns Rewritten source when the import is needed, otherwise null.
+     */
+    function injectVariantTable(transformedCode: string, id: string): string | null {
+        if (!shouldProcessSource(id)) return null;
+        if (activeFramework === 'webpack') {
+            const [from] = id.split('?');
+            return importVariantTableFile(transformedCode, from as string, state.rootDir);
+        }
+        if (activeFramework !== 'vite' && activeFramework !== 'rollup') return null;
+        return importVariantTableModule(transformedCode);
+    }
+
     /** The webpack lane's registration file, once its compiler has written it. */
     let webpackUnservedFile: string | null = null;
 
@@ -8118,7 +8172,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     id === RESOLVED_VIRTUAL_CHECKSUM_ID ||
                     id === RESOLVED_THEME_GROUPS_VIRTUAL_ID ||
                     id === RESOLVED_MANGLE_RUNTIME_VIRTUAL_ID ||
-                    id === RESOLVED_UNSERVED_VIRTUAL_ID
+                    id === RESOLVED_UNSERVED_VIRTUAL_ID ||
+                    id === RESOLVED_VARIANT_TABLE_VIRTUAL_ID
                 );
             },
 
@@ -8166,6 +8221,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                 }
                 if (id === RESOLVED_THEME_GROUPS_VIRTUAL_ID) {
                     return createThemeGroupsModule(themeGroupTokens());
+                }
+                if (id === RESOLVED_VARIANT_TABLE_VIRTUAL_ID) {
+                    return createVariantTableModule(styleModel?.variantTable().table ?? null);
                 }
                 return null;
             },
@@ -8249,6 +8307,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     );
                     applyInjection(output, injectMangleRuntime(output.code, id));
                     applyInjection(output, injectUnservedRuntime(output.code, id));
+                    applyInjection(output, injectVariantTable(output.code, id));
 
                     if (matchesScriptExtension(id, SCRIPT_ID_EXTENSIONS)) {
                         assertNoRSCBoundaryViolation(output.code, id);
