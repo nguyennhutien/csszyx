@@ -2362,7 +2362,7 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
     },
     {
         "id": "dynamic-unsupported",
-        "summary": "A class dynamic() writes no rule for: a variant it has no selector for, or a `css:` declaration.",
+        "summary": "A class dynamic() writes no rule for: a variant it has no selector for, a `css:` declaration, or a class it has no rule for.",
         "surfaces": {
             "runtime": {
                 "production": false,
@@ -2372,20 +2372,57 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         "position": "none",
         "forms": [
             "variant",
-            "css-property"
+            "css-property",
+            "class"
         ],
         "args": {
             "form": {
                 "type": [
                     "enum",
                     "variant",
-                    "css-property"
+                    "css-property",
+                    "class"
                 ]
             },
             "className": {
                 "type": "string"
             },
             "variant": {
+                "type": "string",
+                "optional": true
+            }
+        }
+    },
+    {
+        "id": "dynamic-rule-inert",
+        "summary": "A rule dynamic() injected that does not apply: the browser dropped a declaration, or it reads a theme variable the page does not define.",
+        "surfaces": {
+            "runtime": {
+                "production": false,
+                "host": "browser"
+            }
+        },
+        "position": "none",
+        "forms": [
+            "declaration",
+            "theme-variable"
+        ],
+        "args": {
+            "form": {
+                "type": [
+                    "enum",
+                    "declaration",
+                    "theme-variable"
+                ]
+            },
+            "className": {
+                "type": "string"
+            },
+            "property": {
+                "type": "string",
+                "optional": true
+            },
+            "variable": {
                 "type": "string",
                 "optional": true
             }

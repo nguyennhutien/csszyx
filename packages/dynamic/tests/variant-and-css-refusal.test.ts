@@ -229,6 +229,19 @@ describe('development says why nothing was emitted', () => {
         expect(lines[1]).toContain('css:');
     });
 
+    it('names a class it writes no rule for once, and points at `css:` with a variable', () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        expect(generateCSSRule('bg-2')).toBe('');
+        expect(generateCSSRule('-p-4')).toBe('');
+        expect(generateCSSRule('p-4')).not.toBe('');
+        const lines = warn.mock.calls.map(([line]) => String(line));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('dynamic-unsupported');
+        expect(lines[0]).toContain('`bg-2`');
+        expect(lines[0]).toContain("'var(--blend)'");
+    });
+
     it('stays quiet in production', () => {
         vi.stubEnv('NODE_ENV', 'production');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

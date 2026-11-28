@@ -20,7 +20,8 @@
  * - Stale manifest → injected rule overrides built rule (same CSS value)
  */
 
-import { DYNAMIC_INJECTION_GROWTH, szReport } from '@csszyx/compiler/report';
+import { topLevelParts } from '@csszyx/compiler/color-modifier';
+import { DYNAMIC_INJECTION_GROWTH, DYNAMIC_RULE_INERT, szReport } from '@csszyx/compiler/report';
 
 import { BREAKPOINTS, type Tier } from './css-generator.js';
 
@@ -231,7 +232,10 @@ export function injectRule(className: string, cssRule: string, tier: Tier = 'bas
         const sheet = (sheets.get(tier) ?? sheets.get('base')) as CSSStyleSheet;
         const rule = wrapForTier(cssRule, tier);
         try {
-            sheet.insertRule(rule, sheet.cssRules.length);
+            const index = sheet.insertRule(rule, sheet.cssRules.length);
+            if (process.env.NODE_ENV !== 'production') {
+                reportInert(className, cssRule, sheet.cssRules[index ?? sheet.cssRules.length - 1]);
+            }
         } catch {
             // Malformed rule — silently ignore; class is still marked injected.
         }
@@ -240,6 +244,57 @@ export function injectRule(className: string, cssRule: string, tier: Tier = 'bas
         fallbackStyle ??= initFallbackStyle();
         const rule = wrapForTier(cssRule, tier);
         fallbackStyle.sheet?.insertRule(rule, fallbackStyle.sheet.cssRules.length);
+    }
+}
+
+/** The forms of `dynamic-rule-inert` already reported this session. */
+const warnedInert = new Set<string>();
+
+/**
+ * The theme namespaces whose variables Tailwind writes only when a class the
+ * build kept reads them. A variable a class names itself (`bg-(--brand)`)
+ * may be set on any ancestor, so it is not looked for on the root.
+ */
+const THEME_VARIABLE =
+    /^--(?:color|spacing|text|radius|font|leading|tracking|shadow|inset-shadow|drop-shadow|text-shadow|container|ease|blur|perspective|aspect|animate)\b/;
+
+/**
+ * Say once per form, in development, that a rule was injected but does not
+ * apply: the browser dropped one of its declarations, or it reads a theme
+ * variable the page does not define (Tailwind writes those only when a kept
+ * class uses them, unless the stylesheet imports `theme(static)`).
+ *
+ * @param className - The class the rule is for.
+ * @param cssRule - The rule as generated.
+ * @param inserted - The rule the sheet holds, or the tier's `@media` around it.
+ */
+function reportInert(className: string, cssRule: string, inserted: CSSRule | undefined): void {
+    const styled = (inserted as CSSGroupingRule | undefined)?.cssRules?.[0] ?? inserted;
+    const style = (styled as CSSStyleRule | undefined)?.style;
+    const body = cssRule.slice(cssRule.indexOf('{') + 1, cssRule.lastIndexOf('}'));
+    const declared = topLevelParts(body, ';')
+        .map(part => part.slice(0, part.indexOf(':')).trim())
+        .filter(Boolean);
+    const dropped = style && declared.find(property => style.getPropertyValue(property) === '');
+    if (dropped !== undefined && !warnedInert.has('declaration')) {
+        warnedInert.add('declaration');
+        szReport({
+            diagnostic: DYNAMIC_RULE_INERT,
+            args: { form: 'declaration', className, property: dropped },
+        });
+    }
+    const read = typeof getComputedStyle === 'function' && document.documentElement;
+    if (!read || warnedInert.has('theme-variable')) return;
+    const root = getComputedStyle(read);
+    for (const [, variable = ''] of body.matchAll(/var\((--[\w-]+)/g)) {
+        if (THEME_VARIABLE.test(variable) && root.getPropertyValue(variable) === '') {
+            warnedInert.add('theme-variable');
+            szReport({
+                diagnostic: DYNAMIC_RULE_INERT,
+                args: { form: 'theme-variable', className, variable },
+            });
+            return;
+        }
     }
 }
 
@@ -286,6 +341,7 @@ export function cleanup(): void {
     injected.clear();
     warnedInjectedGrowth = false;
     propertiesRegistered = false;
+    warnedInert.clear();
 }
 
 /**

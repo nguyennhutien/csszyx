@@ -55,15 +55,19 @@ export function __resetUnsupportedWarningsForTests(): void {
 }
 
 /**
- * Say once per form, in development, that a class writes no rule because
- * `dynamic()` cannot write it correctly.
+ * Say once per form, in development, that a class writes no rule: a variant
+ * with no selector here, a `css:` declaration, or a class the generator has
+ * no rule for.
  *
+ * @param form - Why no rule is written.
  * @param className - The class as given.
- * @param variant - The variant with no selector, or undefined for a `css:`
- *   declaration.
+ * @param variant - The variant with no selector, for that form.
  */
-function warnUnsupported(className: string, variant: string | undefined): void {
-    const form = variant === undefined ? 'css-property' : 'variant';
+function warnUnsupported(
+    form: 'variant' | 'css-property' | 'class',
+    className: string,
+    variant?: string,
+): void {
     if (process.env.NODE_ENV !== 'production' && !warnedUnsupported.has(form)) {
         warnedUnsupported.add(form);
         szReport({
@@ -1853,12 +1857,12 @@ export function generateCSSRule(className: string): string {
     // A variant with no selector here, or a `css:` declaration (a whole-utility
     // arbitrary property, build-time only): no rule rather than a wrong one.
     if (unknownVariant !== undefined) {
-        warnUnsupported(className, unknownVariant);
+        warnUnsupported('variant', className, unknownVariant);
         return '';
     }
     const base = unimportant(utility);
     if (base.startsWith('[') && base.endsWith(']') && base.includes(':')) {
-        warnUnsupported(className, undefined);
+        warnUnsupported('css-property', className);
         return '';
     }
     // Text a runtime value put into the utility reaches the declaration only
@@ -1870,6 +1874,7 @@ export function generateCSSRule(className: string): string {
     const declarations = generateDeclarations(utility);
 
     if (!declarations) {
+        warnUnsupported('class', className);
         return '';
     }
 

@@ -363,3 +363,79 @@ describe('the custom properties a rule reads, registered as Tailwind registers t
         expect(isInjected('p-8')).toBe(true);
     });
 });
+
+// ── A rule that does not apply ───────────────────────────────────────────────
+
+describe('development says when an injected rule does not apply', () => {
+    /** A sheet whose rules keep only the declarations a browser would. */
+    class ReadingSheet extends MockCSSStyleSheet {
+        override cssRules: Array<{
+            cssText: string;
+            style: { getPropertyValue(name: string): string };
+        }> = [];
+        override insertRule(text: string, index: number): void {
+            const kept = new Map<string, string>();
+            for (const part of text
+                .slice(text.indexOf('{') + 1, text.lastIndexOf('}'))
+                .split(';')) {
+                const [name, value] = part.split(/:(.*)/s).map(side => side?.trim() ?? '');
+                if (name && value && !value.includes('auto *')) kept.set(name, value);
+            }
+            this.cssRules.splice(index, 0, {
+                cssText: text,
+                style: { getPropertyValue: name => kept.get(name) ?? '' },
+            });
+        }
+    }
+
+    beforeEach(() => {
+        vi.stubGlobal('CSSStyleSheet', ReadingSheet);
+        vi.stubEnv('NODE_ENV', 'development');
+        vi.stubGlobal('getComputedStyle', () => ({
+            getPropertyValue: (name: string) =>
+                name === '--color-red-500' ? 'oklch(63.7% 0.237 25.331)' : '',
+        }));
+        mockDocument.documentElement = {};
+    });
+
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it('names a declaration the browser dropped, once', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule('a', '.a { margin: calc(auto * -1) }');
+        injectRule('b', '.b { margin: calc(auto * -1) }');
+        injectRule('c', '.c { margin: 1px }');
+        const lines = warn.mock.calls.map(([line]) => String(line));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('dynamic-rule-inert');
+        expect(lines[0]).toContain('`margin`');
+        warn.mockRestore();
+    });
+
+    it('names a theme variable the page does not define, once, and not a defined one or a --tw- one', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule('bg-red-500', '.bg-red-500 { background-color: var(--color-red-500) }');
+        injectRule(
+            'translate-x-4',
+            '.translate-x-4 { --tw-translate-x: 1rem; translate: var(--tw-translate-x, 0) var(--tw-translate-y, 0) }',
+        );
+        injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        injectRule('bg-sky-500', '.bg-sky-500 { background-color: var(--color-sky-500) }');
+        const lines = warn.mock.calls.map(([line]) => String(line));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('`--color-blue-500`');
+        expect(lines[0]).toContain('theme(static)');
+        warn.mockRestore();
+    });
+
+    it('stays quiet in production', () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule('a', '.a { margin: calc(auto * -1) }');
+        injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        expect(warn).not.toHaveBeenCalled();
+        warn.mockRestore();
+    });
+});

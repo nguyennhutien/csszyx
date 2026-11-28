@@ -2277,7 +2277,7 @@
     },
     {
       "id": "dynamic-unsupported",
-      "summary": "A class dynamic() writes no rule for: a variant it has no selector for, or a `css:` declaration.",
+      "summary": "A class dynamic() writes no rule for: a variant it has no selector for, a `css:` declaration, or a class it has no rule for.",
       "surfaces": {
         "runtime": {
           "production": false,
@@ -2285,10 +2285,10 @@
         }
       },
       "position": "none",
-      "forms": ["variant", "css-property"],
+      "forms": ["variant", "css-property", "class"],
       "args": {
         "form": {
-          "type": ["enum", "variant", "css-property"]
+          "type": ["enum", "variant", "css-property", "class"]
         },
         "className": {
           "type": "string"
@@ -2300,13 +2300,52 @@
       },
       "text": {
         "variant": "`dynamic()` has no selector for the `{variant}` variant, so `{className}` writes no rule.",
-        "css-property": "`{className}` is a `css:` declaration, which `dynamic()` does not write at runtime, so it writes no rule."
+        "css-property": "`{className}` is a `css:` declaration, which `dynamic()` does not write at runtime, so it writes no rule.",
+        "class": "`dynamic()` writes no rule for `{className}`."
       },
       "help": {
         "variant": "write the value as a literal so the build lowers it, or use a variant `dynamic()` knows: the breakpoints, `dark`, and the state variants such as `hover` and `focus`.",
-        "css-property": "for a runtime value, use the property's own key or the `style` prop; `css:` is lowered at build time only."
+        "css-property": "for a runtime value, use the property's own key or the `style` prop; `css:` is lowered at build time only.",
+        "class": "write the value as a literal so the build lowers it, or keep the property fixed in `css:` and set the runtime value as a CSS variable in `style`, such as `css: { 'background-blend-mode': 'var(--blend)' }` with `style={{ '--blend': mode }}`."
       },
       "note": "only the first class of each form in a session is reported."
+    },
+    {
+      "id": "dynamic-rule-inert",
+      "summary": "A rule dynamic() injected that does not apply: the browser dropped a declaration, or it reads a theme variable the page does not define.",
+      "surfaces": {
+        "runtime": {
+          "production": false,
+          "host": "browser"
+        }
+      },
+      "position": "none",
+      "forms": ["declaration", "theme-variable"],
+      "args": {
+        "form": {
+          "type": ["enum", "declaration", "theme-variable"]
+        },
+        "className": {
+          "type": "string"
+        },
+        "property": {
+          "type": "string",
+          "optional": true
+        },
+        "variable": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "text": {
+        "declaration": "The browser dropped `{property}` from the rule `dynamic()` injected for `{className}`, so it does not apply.",
+        "theme-variable": "`{className}` reads `{variable}`, which the page does not define, so it does not apply."
+      },
+      "help": {
+        "declaration": "write a value the property accepts.",
+        "theme-variable": "import Tailwind with `@import \"tailwindcss\" theme(static);` so every theme variable is written, or use the class statically once so the build writes its variable."
+      },
+      "note": "only the first rule of each form in a session is reported."
     },
     {
       "id": "dynamic-non-boolean",
