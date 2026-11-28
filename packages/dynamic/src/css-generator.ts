@@ -1485,20 +1485,27 @@ function resolveTransformDeclaration(utility: string): string | null {
             ? declare(`--tw-translate-${axis}`, resolveSpacingValue(value, AXIS_SIZE[axis]))
             : null;
     }
-    if (kind === 'scale') {
-        // A bracket on both axes is the `scale` itself, as Tailwind writes it.
-        if (axis === undefined && delimited(value)) return arbitraryDeclaration('scale', value);
-        const scale = /^\d+$/.test(value) ? `${value}%` : delimited(value) && delimitedValue(value);
-        if (!scale) return '';
-        return (axis === undefined ? ['x', 'y', 'z'] : [axis])
-            .map(name => `--tw-scale-${name}: ${scale}`)
-            .join('; ');
-    }
+    if (kind === 'scale') return scaleDeclarations(axis, value);
     if (!utility.startsWith('rotate-')) return null;
     const rotate = utility.slice(7);
     return NUMBER_TEXT.test(rotate)
         ? `rotate: ${rotate}deg`
         : arbitraryDeclaration('rotate', rotate);
+}
+
+/**
+ * @param axis - The axis, or undefined for all of them.
+ * @param value - The scale's value.
+ * @returns Each axis's variable, the `scale` itself for a bracket on all
+ *   axes as Tailwind writes it, or `''` for a value Tailwind does not read.
+ */
+function scaleDeclarations(axis: string | undefined, value: string): string | null {
+    if (axis === undefined && delimited(value)) return arbitraryDeclaration('scale', value);
+    const scale = /^\d+$/.test(value) ? `${value}%` : delimited(value) && delimitedValue(value);
+    if (!scale) return '';
+    return (axis === undefined ? ['x', 'y', 'z'] : [axis])
+        .map(name => `--tw-scale-${name}: ${scale}`)
+        .join('; ');
 }
 
 /** The size property a translate axis reads `screen` by. */
