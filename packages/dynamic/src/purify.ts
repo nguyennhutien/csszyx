@@ -33,6 +33,9 @@ import {
 import { isSafeCssValue } from './css-sanitize.js';
 import { SZ_KEY_CATEGORY } from './sz-allowlist.generated.js';
 
+/** A bracket parameter the lowering writes: `[name]`, `[name=value]`, `[:name]`. */
+const BRACKET_PARAM = /^(?::?[\w-]+|[\w-]+=[\w-]+)$/;
+
 /** Values that are exfil/legacy risks for untrusted input (stripped in strict mode). */
 const DANGEROUS_VALUE_RE = /url\s*\(|image-set\s*\(|@import|expression\s*\(/i;
 
@@ -63,13 +66,15 @@ function isVariantKey(key: string): boolean {
     if (SPECIAL_VARIANTS.has(key) || SPECIAL_VARIANTS.has(getVariantPrefix(key))) {
         return true;
     }
-    // Arbitrary variants: @container/@max-[…], [&:hover]/[&>*], functional
-    // variants with an arbitrary param, and group-/peer- compositions.
+    // A selector or at-rule written in the data (`[&>*]`, `[@media…]`) is
+    // never a variant here: an object from an API would choose the selector
+    // (ADR 0039 5e). A bracket parameter is kept only in the forms the
+    // lowering writes (5d): `[name]`, `[name=value]`, `[:name]`.
+    const param = /^[a-z@][a-z-]*-\[(.*)\]$/.exec(key);
+    if (param !== null) return BRACKET_PARAM.test(param[1] as string);
+    if (key.startsWith('[')) return false;
     if (key.startsWith('@')) return true;
-    if (key.startsWith('[') && key.endsWith(']')) return true;
-    if (/^(?:group|peer)-/.test(key)) return true;
-    if (/^[a-z][a-z-]*-\[.*\]$/.test(key)) return true; // min-[…], aria-[…], data-[…]
-    return false;
+    return /^(?:group|peer)-/.test(key);
 }
 
 /**

@@ -83,9 +83,36 @@ describe('purifySz', () => {
         expect(out).toEqual({ '@container': { bg: 'red' } });
     });
 
-    it('recognizes a bracket-wrapped arbitrary selector key', () => {
-        const out = purifySz({ '[&:hover]': { bg: 'red' } } as SzObject);
-        expect(out).toEqual({ '[&:hover]': { bg: 'red' } });
+    it('drops an arbitrary selector or at-rule key: runtime data names no selector (ADR 0039 5e)', () => {
+        const drops: string[] = [];
+        const out = purifySz(
+            {
+                '[&:hover]': { bg: 'red' },
+                '[&>*]': { bg: 'red' },
+                '[@media_print]': { bg: 'red' },
+            } as SzObject,
+            { onDrop: path => drops.push(path) },
+        );
+        expect(out).toEqual({});
+        expect(drops).toEqual(['[&:hover]', '[&>*]', '[@media_print]']);
+    });
+
+    it('keeps a bracket parameter only in the forms the lowering writes (ADR 0039 5d)', () => {
+        const out = purifySz({
+            'data-[state=open]': { p: 1 },
+            'has-[:checked]': { p: 2 },
+            'aria-[busy]': { p: 3 },
+            'data-[a="b"]': { p: 4 },
+            'has-[>img]': { p: 5 },
+            'data-[a=b_c]': { p: 6 },
+            'supports-[display:grid]': { p: 7 },
+        } as SzObject);
+        expect(out).toEqual({
+            'data-[state=open]': { p: 1 },
+            'has-[:checked]': { p: 2 },
+            'aria-[busy]': { p: 3 },
+            'data-[a=b_c]': { p: 6 },
+        });
     });
 
     it('recognizes group-/peer- compound variant keys', () => {
