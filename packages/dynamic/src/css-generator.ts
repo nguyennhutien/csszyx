@@ -1825,17 +1825,21 @@ function negated(utility: string): string {
     const prefix = NEGATED_PREFIXES.find(name => utility.startsWith(`${name}-`));
     if (prefix === undefined || (prefixOf(utility)?.length ?? 0) > prefix.length) return '';
     const token = utility.slice(prefix.length + 1);
-    const declarations = positiveDeclarations(utility);
-    return (
-        declarations &&
-        topLevelParts(declarations, ';')
-            .map(declaration => {
-                const [property, value] = declaration.trim().split(/: (.*)/s) as [string, string];
-                return `${property}: ${negatedValue(value, token)}`;
-            })
-            .join('; ')
-    );
+    // A static utility's name has no negative in Tailwind (`order: '-first'`
+    // lowers to `-order-first`, which writes no rule), nor does a keyword
+    // value such as `auto`.
+    if (STATIC_NAMES.has(token)) return '';
+    const parts = topLevelParts(positiveDeclarations(utility), ';')
+        .filter(declaration => declaration.trim())
+        .map(declaration => declaration.trim().split(/: (.*)/s) as [string, string]);
+    if (parts.length === 0 || parts.some(([, value]) => /^[a-z-]+$/i.test(value))) return '';
+    return parts
+        .map(([property, value]) => `${property}: ${negatedValue(value, token)}`)
+        .join('; ');
 }
+
+/** The names of the static utilities on a negated prefix: `order-first`. */
+const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
 
 /**
  * Generates a complete CSS rule string for a Tailwind class name.

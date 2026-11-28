@@ -233,6 +233,24 @@ describe('a negative, on the prefixes Tailwind negates', () => {
         expect(generateDeclarations(utility)).toBe(declarations);
     });
 
+    it('writes no rule for a keyword, which Tailwind has no negative of', () => {
+        // `order: '-first'` lowers to `-order-first`; Tailwind writes no rule.
+        for (const utility of [
+            '-order-first',
+            '-order-last',
+            '-order-none',
+            '-m-auto',
+            '-z-auto',
+            '-inset-auto',
+            '-mt-auto',
+        ]) {
+            expect(generateDeclarations(utility), utility).toBe('');
+        }
+        expect(generateDeclarations('-tracking-wide')).toBe(
+            'letter-spacing: calc(var(--tracking-wide) * -1)',
+        );
+    });
+
     it('writes no rule where Tailwind negates nothing', () => {
         for (const utility of [
             '-p-4',
