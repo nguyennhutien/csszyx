@@ -31,6 +31,14 @@ describe('legacy CSS injection vectors', () => {
         // Legitimate values with `;`/`<` inside url()/quotes still pass.
         expect(isSafeCssValue('url(data:image/png;base64,AAAA)')).toBe(true);
         expect(isSafeCssValue('"a;b"')).toBe(true);
+        // In any other parenthesis a `;` is not CSS: the browser drops the
+        // declaration, so no rule is written for it.
+        expect(isSafeCssValue('calc(1px;2px)')).toBe(false);
+        expect(isSafeCssValue('var(--a;b)')).toBe(false);
+        expect(isSafeCssValue('min(url(a;b), 1px;2px)')).toBe(false);
+        expect(isSafeCssValue('image-set(url(a;b) 1x)')).toBe(true);
+        expect(isSafeCssValue('curl(a;b)')).toBe(false);
+        expect(isSafeCssValue('URL(data:image/png;base64,AAAA)')).toBe(true);
     });
 });
 

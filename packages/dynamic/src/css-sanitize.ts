@@ -18,6 +18,8 @@
 interface CssValueScanState {
     quote: string | null;
     parenDepth: number;
+    /** Inside an unquoted `url(…)`, the one parenthesis where a `;` is CSS. */
+    url: boolean;
 }
 
 /**
@@ -34,9 +36,10 @@ function scanUnquotedCssCharacter(char: string, state: CssValueScanState): boole
         state.parenDepth++;
     } else if (char === ')') {
         state.parenDepth = Math.max(0, state.parenDepth - 1);
+        state.url = false;
     } else if (char === '{' || char === '}' || char === '<' || char === '>') {
         return false;
-    } else if (char === ';' && state.parenDepth === 0) {
+    } else if (char === ';' && !state.url) {
         return false;
     }
     return true;
@@ -57,6 +60,21 @@ function scanQuotedCssCharacter(value: string, index: number, state: CssValueSca
 }
 
 /**
+ * True when the `(` at `open` opens a `url(`: the name `url`, in any case, not
+ * the end of a longer name such as `curl`.
+ *
+ * @param value - The candidate CSS value.
+ * @param open - The index of a `(`.
+ * @returns Whether a url starts here.
+ */
+function isUrlOpen(value: string, open: number): boolean {
+    return (
+        value.slice(open - 3, open).toLowerCase() === 'url' &&
+        !/[\w\u0080-\uffff-]/.test(value[open - 4] ?? '')
+    );
+}
+
+/**
  * True when the `(` at `open` starts an unquoted url that CSS reads as a bad
  * url. `url(` not preceded by a name character is a url token unless a quote
  * comes first; that token ends at the first `)`, and a quote, a `(`, an
@@ -70,12 +88,7 @@ function scanQuotedCssCharacter(value: string, index: number, state: CssValueSca
  * @returns Whether CSS reads a bad url from here.
  */
 function isBadUrl(value: string, open: number): boolean {
-    if (
-        value.slice(open - 3, open).toLowerCase() !== 'url' ||
-        /[\w\u0080-\uffff-]/.test(value[open - 4] ?? '')
-    ) {
-        return false;
-    }
+    if (!isUrlOpen(value, open)) return false;
     const rest = value.slice(open + 1);
     const close = rest.indexOf(')');
     return !/^(?:["']|[^\s"'(\\\x7f]*$)/.test((close === -1 ? rest : rest.slice(0, close)).trim());
@@ -85,14 +98,14 @@ function isBadUrl(value: string, open: number): boolean {
  * True when a single CSS *property value* cannot break out of its declaration.
  * Tracks quote and parenthesis state with a linear scan (no backtracking regex):
  * `{`/`}`/`<`/`>` are rejected outside quotes (never valid in a value), a `;` is
- * rejected only at paren depth 0 (so it stays legal inside `url(data:…;base64,…)`),
+ * rejected everywhere but in a quoted string and in `url(data:…;base64,…)`,
  * and raw control characters (incl. CR/LF) are rejected anywhere.
  *
  * @param value - the candidate value (bracket contents, `_` not yet expanded).
  * @returns true if safe to interpolate into a declaration.
  */
 export function isSafeCssValue(value: string): boolean {
-    const state: CssValueScanState = { quote: null, parenDepth: 0 };
+    const state: CssValueScanState = { quote: null, parenDepth: 0, url: false };
     let i = 0;
     while (i < value.length) {
         const codePoint = value.codePointAt(i);
@@ -111,7 +124,10 @@ export function isSafeCssValue(value: string): boolean {
         // escape can also spell a function name, `u\\72l(` being `url(`. No
         // arbitrary value needs either outside a quoted string.
         if (char === '\\' || (char === '/' && value[i + 1] === '*')) return false;
-        if (char === '(' && isBadUrl(value, i)) return false;
+        if (char === '(') {
+            if (isBadUrl(value, i)) return false;
+            state.url = isUrlOpen(value, i);
+        }
         if (!scanUnquotedCssCharacter(char, state)) {
             return false;
         }
