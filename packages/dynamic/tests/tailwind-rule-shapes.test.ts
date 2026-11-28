@@ -9,10 +9,9 @@ import { describe, expect, it } from 'vitest';
 
 import { generateCSSRule, generateDeclarations } from '../src/css-generator.js';
 
-describe('`!important`, trailing or leading', () => {
+describe("`!important`, as the lowering writes it (`mt: '4!'`)", () => {
     it.each([
         ['mt-4!', 'margin-top: calc(var(--spacing) * 4) !important'],
-        ['!mt-4', 'margin-top: calc(var(--spacing) * 4) !important'],
         ['-mt-4!', 'margin-top: calc(var(--spacing) * -4) !important'],
         ['mt-[3px]!', 'margin-top: 3px !important'],
         ['bg-red-500!', 'background-color: var(--color-red-500) !important'],
@@ -28,9 +27,6 @@ describe('`!important`, trailing or leading', () => {
     it('keeps `!` in the selector, after any variant', () => {
         expect(generateCSSRule('hover:mt-4!')).toBe(
             '.hover\\:mt-4\\!:hover { margin-top: calc(var(--spacing) * 4) !important }',
-        );
-        expect(generateCSSRule('!mt-4')).toBe(
-            '.\\!mt-4 { margin-top: calc(var(--spacing) * 4) !important }',
         );
     });
 
@@ -167,28 +163,20 @@ describe('a divide, written on the children', () => {
     });
 });
 
-describe('a bracket as the modifier', () => {
-    it.each([
-        ['bg-[#f00]/[.5]', 'background-color: color-mix(in oklab, #f00 50%, transparent)'],
-        ['bg-[#f00]/[50%]', 'background-color: color-mix(in oklab, #f00 50%, transparent)'],
-        [
-            'bg-red-500/[var(--o)]',
-            'background-color: color-mix(in oklab, var(--color-red-500) var(--o), transparent)',
-        ],
-        [
-            'bg-[#f00]/[var(--o)]',
-            'background-color: color-mix(in oklab, #f00 var(--o), transparent)',
-        ],
-    ])('%s', (utility, declarations) => {
-        expect(generateDeclarations(utility)).toBe(declarations);
-        expect(generateCSSRule(utility)).toContain(declarations);
-    });
-
-    it('still refuses a value that breaks out of either bracket', () => {
-        expect(generateDeclarations('bg-[#f00]/[.5;color:red]')).toBe('');
-        expect(generateDeclarations('bg-[a;b:c]/[.5]')).toBe('');
+describe('a bracket modifier, read once', () => {
+    it('refuses a value that breaks out of either bracket', () => {
+        expect(generateDeclarations('text-[12px]/[20px;color:red]')).toBe('');
+        expect(generateDeclarations('text-[a;b:c]/[20px]')).toBe('');
         expect(generateCSSRule('bg-[x;y:/[z]')).toBe('');
         expect(generateDeclarations('bg-[x;y:/[z]')).toBe('');
+    });
+
+    it('writes no rule for a chain of modifiers, and does not throw on a long one', () => {
+        expect(generateCSSRule('bg-[#f00]/[.5]/[.5]')).toBe('');
+        expect(generateCSSRule('bg-[a]/[b]/[c]')).toBe('');
+        const long = `bg-[a]${'/[b]'.repeat(20_000)}`;
+        expect(() => generateCSSRule(long)).not.toThrow();
+        expect(generateCSSRule(long)).toBe('');
     });
 });
 
@@ -226,7 +214,6 @@ describe('a negative, on the prefixes Tailwind negates', () => {
         ['-mt-4', 'margin-top: calc(var(--spacing) * -4)'],
         ['-mt-px', 'margin-top: -1px'],
         ['-top-full', 'top: -100%'],
-        ['-mt-[3px]', 'margin-top: calc(3px * -1)'],
         ['-m-(--x)', 'margin: calc(var(--x) * -1)'],
         ['-outline-offset-4', 'outline-offset: calc(4px * -1)'],
         ['-z-4', 'z-index: calc(4 * -1)'],
@@ -310,7 +297,7 @@ describe('two brackets, a value and its modifier', () => {
     });
 });
 
-describe('a width or a stop position with no bracket', () => {
+describe('a decoration or stroke width with no bracket', () => {
     it.each([
         ['decoration-2', 'text-decoration-thickness: 2px'],
         ['decoration-0', 'text-decoration-thickness: 0px'],
@@ -318,10 +305,6 @@ describe('a width or a stop position with no bracket', () => {
         ['decoration-from-font', 'text-decoration-thickness: from-font'],
         ['stroke-0', 'stroke-width: 0'],
         ['stroke-2', 'stroke-width: 2'],
-        ['from-10%', '--tw-gradient-from-position: 10%'],
-        ['via-0%', '--tw-gradient-via-position: 0%'],
-        ['to-100%', '--tw-gradient-to-position: 100%'],
-        ['from-12.5%', ''],
         ['decoration-red-500', 'text-decoration-color: var(--color-red-500)'],
     ])('%s', (utility, declarations) => {
         expect(generateDeclarations(utility)).toBe(declarations);

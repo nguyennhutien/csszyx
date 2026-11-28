@@ -193,20 +193,13 @@ const NAMED = [
     'divide-x-reverse',
     'divide-red-500',
     'divide-red-500/50',
-    // `!important`, trailing and leading.
+    // `!important`, as the lowering writes it.
     'mt-4!',
-    '!mt-4',
     '-mt-4!',
-    '!-mt-4',
     'mt-[3px]!',
     'bg-red-500!',
     'w-(--x)!',
     'text-sm!',
-    // A bracket or a variable as the modifier.
-    'bg-[#f00]/[.5]',
-    'bg-red-500/[var(--o)]',
-    'bg-[#f00]/[var(--o)]',
-    'bg-red-500/[50%]',
     // Each axis its own variable.
     'translate-x-4',
     'translate-y-px',
@@ -226,16 +219,13 @@ const NAMED = [
     'text-sm/(--l)',
     'text-[12px]/7',
     'text-[12px]/[20px]',
-    // A width or a position with no bracket.
+    // A width with no bracket.
     'decoration-2',
     'decoration-0',
     'decoration-auto',
     'decoration-from-font',
     'stroke-0',
     'stroke-2',
-    'from-10%',
-    'via-50%',
-    'to-90%',
 ];
 
 /**

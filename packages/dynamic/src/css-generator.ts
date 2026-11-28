@@ -626,8 +626,6 @@ const DIRECT_COLOR_KEYWORDS = new Set(['transparent', 'inherit', 'currentcolor']
 function opacityPercent(opacity: string): string | undefined {
     const op = modifierOp(opacity);
     if (typeof op === 'number') return `${op}%`;
-    // A call in brackets, `[var(--o)]`, is written as given, as Tailwind does.
-    if (op === undefined && /^\[[a-z]/i.test(opacity)) return delimitedValue(opacity);
     return op?.startsWith('--') ? `var(${op})` : op;
 }
 
@@ -1376,20 +1374,18 @@ function resolveShadowDeclaration(utility: string): string | null {
 }
 
 /**
- * Resolves a text decoration's thickness, a stroke's width and a gradient
- * stop's position with no bracket; a colour is the colour resolver's.
+ * Resolves a text decoration's thickness and a stroke's width with no
+ * bracket (`decorationThickness: 2`, `strokeWidth: 2`); a colour is the
+ * colour resolver's.
  * @param utility
  */
 function resolveBareWidthDeclaration(utility: string): string | null {
-    const [, prefix, value = ''] = /^(decoration|stroke|from|via|to)-(.+)$/.exec(utility) ?? [];
+    const [, prefix, value = ''] = /^(decoration|stroke)-(.+)$/.exec(utility) ?? [];
     const integer = /^\d+$/.test(value);
     if (prefix === 'decoration' && (integer || value === 'auto' || value === 'from-font')) {
         return `text-decoration-thickness: ${value}${integer ? 'px' : ''}`;
     }
-    if (prefix === 'stroke') return integer ? `stroke-width: ${value}` : null;
-    return prefix !== undefined && /^\d+%$/.test(value)
-        ? `--tw-gradient-${prefix}-position: ${value}`
-        : null;
+    return prefix === 'stroke' && integer ? `stroke-width: ${value}` : null;
 }
 
 /**
@@ -1731,16 +1727,18 @@ export function generateDeclarations(utility: string): string {
 }
 
 /**
- * A utility without the `!` Tailwind reads as `!important`: trailing, or
- * leading as Tailwind 3 wrote it. Tailwind reads one.
+ * A utility without the trailing `!` the lowering writes for `!important`
+ * (`mt: '4!'`). The leading `!` of Tailwind 3 is no spelling `sz` has (ADR
+ * 0038), so it is read as part of the class.
  *
  * @param utility - The utility.
  * @returns It without its `!`, itself when it has none, or `''` when it has
  *   two.
  */
 function unimportant(utility: string): string {
-    const base = utility.endsWith('!') ? utility.slice(0, -1) : utility.replace(/^!/, '');
-    return base !== utility && (base.startsWith('!') || base.endsWith('!')) ? '' : base;
+    if (!utility.endsWith('!')) return utility;
+    const base = utility.slice(0, -1);
+    return base.endsWith('!') ? '' : base;
 }
 
 /**

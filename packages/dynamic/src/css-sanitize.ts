@@ -223,15 +223,26 @@ export function isUtilityStructureSafe(utility: string): boolean {
  * @returns true if no arbitrary segment, or the arbitrary segment is safe.
  */
 export function isUtilityArbitrarySafe(utility: string): boolean {
-    // A bracket modifier after a bracket value, `bg-[#f00]/[.5]`: each bracket
-    // is its own value, so each is checked alone.
+    // A bracket modifier after a bracket value, `text-[12px]/[20px]` (a size
+    // and its line height): each bracket is its own value, checked alone.
+    // One modifier only, as Tailwind reads one: the rest is checked as a
+    // bracket with no modifier, so a chain of them stays one unbalanced value.
     const modifier = BRACKET_MODIFIER.exec(utility);
     if (modifier !== null && utility[modifier.index - 1] === ']') {
         return (
-            isSafeCssValue(modifier[1] as string) &&
-            isUtilityArbitrarySafe(utility.slice(0, modifier.index))
+            isSafeCssValue(modifier[1] as string) && isBracketSafe(utility.slice(0, modifier.index))
         );
     }
+    return isBracketSafe(utility);
+}
+
+/**
+ * {@link isUtilityArbitrarySafe} for a utility with no bracket modifier.
+ *
+ * @param utility - The utility class, variant prefix already stripped.
+ * @returns Whether its arbitrary segment, if any, is safe to emit.
+ */
+function isBracketSafe(utility: string): boolean {
     const open = utility.indexOf('[');
     if (open === -1) {
         return true;
