@@ -193,9 +193,28 @@ every theme variable written to fix it for the whole app:
 @import "tailwindcss" theme(static);
 ```
 
-**`hover:`** is written inside `@media (hover: hover)`, as Tailwind 4 writes it, so a tap
-on a touch screen leaves no hover style on. A project that redefines the `hover` variant
-with `@custom-variant` changes its build, not the rules `dynamic()` writes.
+**Variants follow your stylesheet.** The csszyx plugin reads how your project's Tailwind
+writes each variant and hands that to `dynamic()`, so a rule it writes wraps the class
+the way your build does:
+
+- your breakpoints and container sizes, with their values and their order, including a
+  theme that replaces the defaults (`--breakpoint-*: initial`);
+- your `@custom-variant`s, a `dark` you redefined (`&:where(.theme-dark, .theme-dark *)`)
+  and a redefined `hover` included;
+- `!important` on every declaration when you import Tailwind with `important`;
+- your `prefix(...)` on every class it returns.
+
+`not-*`, `has-*` and `in-*` work with any of those variants that select on the element.
+`hover:` is written inside `@media (hover: hover)`, as Tailwind 4 writes it, so a tap on a
+touch screen leaves no hover style on. Rules go in at the place Tailwind gives them, so
+`focus:` wins over `hover:` and `md:` over `sm:` whatever the order of your keys.
+
+Without the plugin (a plain script, a test without a build), `dynamic()` writes Tailwind's
+default breakpoints and state variants, and `dark:` as a `.dark` class on an ancestor.
+
+A variant whose name starts with a utility's prefix and `-` (`w-hover`, `text-big`) gets no
+rule, and the build says so once: a value written after that prefix
+(`w: 'hover:fixed'`, which lowers to `w-hover:fixed`) would otherwise pick the variant.
 
 **A class it has no rule for** writes nothing, and development names it once
 (`dynamic-unsupported`). For a runtime value on such a property, keep the property fixed
@@ -297,6 +316,11 @@ purifySz(input, {
   onDrop: (path, reason) => console.warn(`dropped ${path}: ${reason}`),
 });
 ```
+
+It also drops a key that writes a selector or an at-rule (`'[&>*]'`, `'[@media_print]'`):
+from untrusted data, that key would choose the selector of every class under it. A key
+with a bracket parameter is kept only as csszyx writes it: `'data-[state=open]'`,
+`'has-[:checked]'`, `'aria-[busy]'`, with letters, digits, `-` and `_`.
 
 Compiled or hand-authored sz from your own code does **not** need `purifySz` —
 use it only at the untrusted boundary. See the

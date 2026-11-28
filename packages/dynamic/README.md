@@ -22,10 +22,13 @@ const cls = dynamic(apiResponse.field.style); // e.g. { p: 4, bg: 'blue-500' }
    production), with no injection.
 2. **CSS generation** — classes NOT in the manifest get a CSS rule generated in
    the browser using Tailwind v4 variable patterns.
-3. **21-tier injection** — rules insert into per-breakpoint
-   `CSSStyleSheet`s whose order matches the Tailwind cascade, so
-   `sm:`/`md:`/`max-*`/container-query variants win in the right order
-   regardless of injection timing.
+3. **Ordered injection** — each rule goes into one `CSSStyleSheet` at the
+   place Tailwind gives its variants, so `focus:` wins over `hover:` and
+   `md:` over `sm:` regardless of injection timing.
+
+With the csszyx build plugin, the variants follow the project's own
+Tailwind: its breakpoints, `@custom-variant`s, `dark`, `important` and
+prefix. Without it, Tailwind's default theme.
 
 SSR-safe: on the server, `dynamic()` returns class names without touching the
 CSSOM (and applies the build's mangle map during SSG so classes match the

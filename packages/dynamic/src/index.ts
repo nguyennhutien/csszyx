@@ -7,7 +7,7 @@
  * Architecture:
  *   Layer 1 (manifest):  Lazy-fetched JSON of all classes in built CSS.
  *   Layer 2 (generator): Tailwind class → CSS rule using v4 CSS var patterns.
- *   Layer 3 (injector):  21-tier CSSStyleSheet for correct breakpoint cascade.
+ *   Layer 3 (injector):  one CSSStyleSheet, each rule at its place in Tailwind's order.
  *
  * SSR-safe: on server, returns class names only — no CSSOM access.
  *
