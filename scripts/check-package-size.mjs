@@ -227,13 +227,19 @@ export const SIZE_BUDGETS = [
         // registered as Tailwind registers them, and `hover:` inside its media
         // query. The development reports fold away in production. Measured by
         // `pnpm check:package-size` after building each package.
-        maxGzipBytes: 14_150,
+        // Raised on 2026-11-28, measured 14,452 / 14,139 / 11,616, Vite 14,326 /
+        // 14,045 / 11,417 (13,868 / 13,568 / 11,105 at the raise above): the
+        // variant table the build hands over and the composition by its rules
+        // (ADR 0039), one sheet with each rule at its rank in place of 21 tier
+        // sheets, and the two fixes after that measurement (each breakpoint in
+        // Tailwind's query, no rule for a `;` outside a string).
+        maxGzipBytes: 14_750,
         // Measured 2026-10-08: 10,358 / 7,897. `./react` raised to 9,650 on
         // 2026-11-27, measured 9,377: the raises above.
-        entryBudgets: { '.': 13_850, './react': 11_400 },
+        entryBudgets: { '.': 14_400, './react': 11_900 },
         // Built by Vite, measured 2026-10-19: 10,659, then 10,373 / 7,800.
         // `./react` raised to 9,500 on 2026-11-27, measured 9,248.
-        vite: { maxGzipBytes: 14_050, entryBudgets: { '.': 13_800, './react': 11_250 } },
+        vite: { maxGzipBytes: 14_600, entryBudgets: { '.': 14_300, './react': 11_700 } },
         // None today: its one production failure, an unreachable manifest, is
         // a rejected fetch it catches. Read from the registry all the same, so
         // a production line added to its sources has to be registered.
@@ -513,7 +519,9 @@ export const SIZE_BUDGETS = [
         // above, +1,780): `dynamic()` writes the rule Tailwind writes for the
         // classes the two-way sweep found (TASK-13.64; see `@csszyx/dynamic`,
         // whose `.` grew 1,723).
-        maxGzipBytes: 46_000,
+        // Raised to 46,550 on 2026-11-28, measured 46,274 (+537): the variant
+        // table `dynamic()` composes by (ADR 0039; see `@csszyx/dynamic`).
+        maxGzipBytes: 46_550,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,
