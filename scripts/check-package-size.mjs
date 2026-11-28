@@ -220,22 +220,20 @@ export const SIZE_BUDGETS = [
         // (`inferDataType`, `text-[12px]` the size, `bg-[12px]` the position),
         // in place of the hint table, the opacity table and three resolvers'
         // own bracket readings, which went.
-        // Raised on 2026-11-27, measured 13,650 / 13,334 / 10,877, Vite
-        // 13,560 / 13,278 / 10,720 (+1,250 over the raise above): the rule
-        // Tailwind writes for each class the two-way sweep found unlike it
-        // (TASK-13.64). By commit, on a minified esbuild bundle of `.`: the
-        // names a colour prefix holds +306, a divide on the children +249, a
-        // negative of any value +244, a font size's line height +166, a bare
-        // decoration, stroke or stop width +111, the readers of a border
-        // spacing or ring offset +97, `!important` +89, translate and scale
-        // axes +81, a bracket modifier +77.
-        maxGzipBytes: 13_900,
+        // Raised on 2026-11-28, measured 13,868 / 13,568 / 11,105, Vite
+        // 13,792 / 13,505 / 10,955 (12,153 / 11,845 / 9,377 at the raise
+        // above, so `.` +1,723): the rule Tailwind writes for each class the
+        // two-way sweep found unlike it (TASK-13.64), the custom properties
+        // registered as Tailwind registers them, and `hover:` inside its media
+        // query. The development reports fold away in production. Measured by
+        // `pnpm check:package-size` after building each package.
+        maxGzipBytes: 14_150,
         // Measured 2026-10-08: 10,358 / 7,897. `./react` raised to 9,650 on
         // 2026-11-27, measured 9,377: the raises above.
-        entryBudgets: { '.': 13_600, './react': 11_150 },
+        entryBudgets: { '.': 13_850, './react': 11_400 },
         // Built by Vite, measured 2026-10-19: 10,659, then 10,373 / 7,800.
         // `./react` raised to 9,500 on 2026-11-27, measured 9,248.
-        vite: { maxGzipBytes: 13_800, entryBudgets: { '.': 13_550, './react': 11_000 } },
+        vite: { maxGzipBytes: 14_050, entryBudgets: { '.': 13_800, './react': 11_250 } },
         // None today: its one production failure, an unreachable manifest, is
         // a rejected fetch it catches. Read from the registry all the same, so
         // a production line added to its sources has to be registered.
@@ -511,10 +509,11 @@ export const SIZE_BUDGETS = [
         // Raised to 44,250 on 2026-11-27, measured 43,957: the type reading
         // `dynamic()` takes a bracket with, in `./color-modifier` (+979 of its
         // own; see `@csszyx/dynamic`, whose app bundle grew 270 for it).
-        // Raised to 45,800 on 2026-11-27, measured 45,539: `dynamic()` writes
-        // the rule Tailwind writes for the classes the two-way sweep found
-        // (TASK-13.64; see `@csszyx/dynamic`, +1,250 of the +1,289).
-        maxGzipBytes: 45_800,
+        // Raised to 46,000 on 2026-11-28, measured 45,737 (43,957 at the raise
+        // above, +1,780): `dynamic()` writes the rule Tailwind writes for the
+        // classes the two-way sweep found (TASK-13.64; see `@csszyx/dynamic`,
+        // whose `.` grew 1,723).
+        maxGzipBytes: 46_000,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,
