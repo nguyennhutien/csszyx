@@ -6256,7 +6256,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         const { table, dropped } = model.variantTable();
         const own = projectVariantNames(model, dropped);
         if (own.length > 0) emitWarning(droppedVariantWarning(own));
-        if (activeFramework !== 'webpack') return;
+        // webpack and esbuild import a file; the rollup lanes a virtual module.
+        if (activeFramework !== 'webpack' && activeFramework !== 'esbuild') return;
         try {
             writeVariantTableFile(state.rootDir, table);
         } catch {
@@ -7005,7 +7006,14 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         const after = prefixOf(current);
         if (after === before) {
             if (objectRuleTable(previous) === objectRuleTable(current)) {
-                await followMergeTableEdit({ server: ctx.server, sourceEdit: false });
+                const told = await followMergeTableEdit({ server: ctx.server, sourceEdit: false });
+                if (!told && variantModuleOf(previous) !== variantModuleOf(current)) {
+                    // A stylesheet edit is a CSS hot update, which re-runs no
+                    // JS module: the page keeps the table it loaded until a
+                    // reload, so a changed breakpoint would stay the old one.
+                    invalidateVirtualModules(ctx.server, [RESOLVED_VARIANT_TABLE_VIRTUAL_ID]);
+                    ctx.server.ws.send({ type: 'full-reload' });
+                }
                 return;
             }
             // Recompiling every module reloads the table module with them.
@@ -7092,7 +7100,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @param options - Dev server and the kind of edit being delivered.
      * @param options.server - The dev server.
      * @param options.sourceEdit - Preserve page state for ordinary source HMR.
-     * @returns Nothing once the page has been told.
+     * @returns Whether the page was told.
      */
     async function followMergeTableEdit({
         server,
@@ -7100,37 +7108,18 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     }: {
         server: ViteDevServer;
         sourceEdit: boolean;
-    }): Promise<void> {
+    }): Promise<boolean> {
         // No page has loaded the module yet; the first load settles it fresh.
-        if (!mergeTableSettled) return;
+        if (!mergeTableSettled) return false;
         const before = createUnservedRuntimeModule(unservedClasses, mergeSignatureTable);
         await computeUnservedClasses();
-        if (createUnservedRuntimeModule(unservedClasses, mergeSignatureTable) === before) return;
-        /**
-         * The two calls every Vite module graph shares. Vite 5 has no
-         * per-environment graphs; Vite 6 and later answer each environment
-         * from its own, under a different nominal type.
-         */
-        interface ModuleGraphLike {
-            getModuleById(id: string): object | undefined | null;
-            invalidateModule(module_: never): void;
+        if (createUnservedRuntimeModule(unservedClasses, mergeSignatureTable) === before) {
+            return false;
         }
-        const { environments } = server as unknown as {
-            environments?: Record<string, { moduleGraph: ModuleGraphLike }>;
-        };
-        const graphs: ModuleGraphLike[] = [
-            server.moduleGraph as unknown as ModuleGraphLike,
-            ...Object.values(environments ?? {}).map(environment => environment.moduleGraph),
-        ];
-        for (const graph of graphs) {
-            for (const virtual of [
-                RESOLVED_UNSERVED_VIRTUAL_ID,
-                RESOLVED_VARIANT_TABLE_VIRTUAL_ID,
-            ]) {
-                const module_ = graph.getModuleById(virtual);
-                if (module_) graph.invalidateModule(module_ as never);
-            }
-        }
+        invalidateVirtualModules(server, [
+            RESOLVED_UNSERVED_VIRTUAL_ID,
+            RESOLVED_VARIANT_TABLE_VIRTUAL_ID,
+        ]);
         if (sourceEdit) {
             server.ws.send({
                 type: 'custom',
@@ -7143,6 +7132,47 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             });
         } else {
             server.ws.send({ type: 'full-reload' });
+        }
+        return true;
+    }
+
+    /**
+     * The variant table module a style model gives the page.
+     *
+     * @param model - The style model.
+     * @returns The module's text.
+     */
+    function variantModuleOf(model: ProjectStyleModel): string {
+        return createVariantTableModule(model.variantTable().table);
+    }
+
+    /**
+     * Invalidate virtual modules in every module graph of a dev server.
+     *
+     * Vite 5 has no per-environment graphs; Vite 6 and later answer each
+     * environment from its own, under a different nominal type.
+     *
+     * @param server - The dev server.
+     * @param ids - The resolved ids.
+     */
+    function invalidateVirtualModules(server: ViteDevServer, ids: readonly string[]): void {
+        /** The two calls every Vite module graph shares. */
+        interface ModuleGraphLike {
+            getModuleById(id: string): object | undefined | null;
+            invalidateModule(module_: never): void;
+        }
+        const { environments } = server as unknown as {
+            environments?: Record<string, { moduleGraph: ModuleGraphLike }>;
+        };
+        const graphs: ModuleGraphLike[] = [
+            server.moduleGraph as unknown as ModuleGraphLike,
+            ...Object.values(environments ?? {}).map(environment => environment.moduleGraph),
+        ];
+        for (const graph of graphs) {
+            for (const id of ids) {
+                const module_ = graph.getModuleById(id);
+                if (module_) graph.invalidateModule(module_ as never);
+            }
         }
     }
 
@@ -7919,7 +7949,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * colon as a URI scheme and fails the build with an UnhandledSchemeError
      * before any resolve plugin runs.
      */
-    let activeFramework: 'vite' | 'rollup' | 'webpack' | undefined;
+    let activeFramework: 'vite' | 'rollup' | 'webpack' | 'esbuild' | undefined;
 
     /**
      * Inject the self-installing mangle map into modules that call runtime
@@ -8021,7 +8051,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     function injectVariantTable(transformedCode: string, id: string): string | null {
         // Only a source module reaches here: the transform returns earlier for
         // a stylesheet and for what it does not process.
-        if (activeFramework === 'webpack') {
+        if (activeFramework === 'webpack' || activeFramework === 'esbuild') {
             const [from] = id.split('?');
             return importVariantTableFile(transformedCode, from as string, state.rootDir);
         }
@@ -8458,6 +8488,17 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                 // so importers re-transform against the refreshed table rather
                 // than the one from startup.
                 refreshSzvRegistryEntryFromDisk(id);
+            },
+
+            esbuild: {
+                /**
+                 * Runs after unplugin registered the shared hooks, before the
+                 * build starts: names the lane, so the variant table goes to
+                 * a file the transformed modules import.
+                 */
+                setup() {
+                    activeFramework = 'esbuild';
+                },
             },
 
             /**

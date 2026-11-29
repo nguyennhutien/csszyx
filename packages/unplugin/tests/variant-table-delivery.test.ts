@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { build as esbuildBuild } from 'esbuild';
 import { build } from 'vite';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -17,7 +18,7 @@ import { writeMergeRegistration } from '../src/merge-registration.js';
 import { prepareNextStylesheetFacts } from '../src/next-stylesheet-facts.js';
 import { type NextTurboLoaderContext, runNextTurboLoader } from '../src/next-turbo-loader.js';
 import { openProjectStyleModel } from '../src/project-style-model.js';
-import { vitePlugin } from '../src/unplugin.js';
+import { esbuildPlugin, vitePlugin } from '../src/unplugin.js';
 import {
     createVariantTableModule,
     droppedVariantWarning,
@@ -182,6 +183,66 @@ describe('the variant table module and file', () => {
         expect(projectVariantNames(model, [])).toEqual([]);
         expect(droppedVariantWarning(['w-hover'])).toContain('`w-hover:`');
     });
+
+    it('takes a breakpoint only where it is declared, and reads a run with no colon in linear time', () => {
+        const run = '--container-'.repeat(20_000);
+        const root = project({
+            'a.css': `@theme { --breakpoint-w-wide  : 90rem; }\n.x { width: var(--container-w-used); }\n${run}`,
+        });
+        const model = { entries: [{ file: join(root, 'a.css') }], imports: [] };
+
+        const start = performance.now();
+        expect(projectVariantNames(model, ['w-wide', 'w-used', '@w-used'])).toEqual(['w-wide']);
+        // Quadratic on this run is seconds; linear is a few milliseconds.
+        expect(performance.now() - start).toBeLessThan(500);
+    });
+});
+
+describe('an esbuild build hands dynamic() the project variant table', () => {
+    it('writes the dark the project set, not the default media query', async () => {
+        loadNativeBinding();
+        const root = tailwindProject('csszyx-variants-esbuild-', {
+            'package.json': '{"name":"app","type":"module"}',
+            'src/app.css': `@import "tailwindcss";
+@custom-variant dark (&:where(.theme-dark, .theme-dark *));
+`,
+            'src/main.ts': `
+import { generateCSSRule } from '@csszyx/dynamic/css-generator';
+export const rule = generateCSSRule('dark:p-4');
+`,
+        });
+        vi.spyOn(process, 'cwd').mockReturnValue(root);
+        const outfile = join(root, 'dist/bundle.mjs');
+        await esbuildBuild({
+            absWorkingDir: root,
+            entryPoints: ['src/main.ts'],
+            outfile,
+            bundle: true,
+            format: 'esm',
+            platform: 'node',
+            logLevel: 'silent',
+            external: ['tailwindcss', 'react'],
+            alias: {
+                '@csszyx/dynamic/css-generator': resolve(
+                    import.meta.dirname,
+                    '../../dynamic/src/css-generator.ts',
+                ),
+                '@csszyx/dynamic': resolve(import.meta.dirname, '../../dynamic/src/index.ts'),
+            },
+            plugins: [
+                esbuildPlugin({
+                    build: { cache: false, scanCss: ['src/app.css'] },
+                    production: { mangle: false },
+                }),
+            ],
+        });
+        vi.restoreAllMocks();
+        const { rule } = (await import(pathToFileURL(outfile).href)) as { rule: string };
+
+        expect(rule).toBe(
+            '.dark\\:p-4:where(.theme-dark, .theme-dark *) { padding: calc(var(--spacing) * 4) }',
+        );
+    }, 60_000);
 });
 
 describe('the Next lanes read the table a Next command wrote', () => {

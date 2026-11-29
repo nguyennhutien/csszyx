@@ -168,11 +168,29 @@ export function projectVariantNames(model: StylesheetsRead, dropped: readonly st
             continue;
         }
         for (const [, name = ''] of text.matchAll(/@custom-variant\s+([\w-]+)/g)) named.add(name);
-        for (const [, name = ''] of text.matchAll(/--(?:breakpoint|container)-([\w-]+)\s*:/g)) {
+        // The name runs to its end and the `:` is checked after it: a pattern
+        // ending in `\s*:` retries every `--` of a run with no colon (ReDoS).
+        for (const match of text.matchAll(/--(?:breakpoint|container)-([\w-]+)/g)) {
+            if (!declares(text, match.index + match[0].length)) continue;
+            // The group is not optional, so a match always has it.
+            const name = match[1] as string;
             for (const form of ['', 'max-', 'min-', '@', '@max-', '@min-']) named.add(form + name);
         }
     }
     return dropped.filter(name => named.has(name));
+}
+
+/**
+ * Whether a `:` follows at `at`, after spaces: a declaration, not a `var()`.
+ *
+ * @param text - The stylesheet.
+ * @param at - Where the name ends.
+ * @returns Whether it is declared there.
+ */
+function declares(text: string, at: number): boolean {
+    let index = at;
+    while (index < text.length && /\s/.test(text.charAt(index))) index++;
+    return text.charAt(index) === ':';
 }
 
 /**
