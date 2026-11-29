@@ -24,7 +24,9 @@ const cls = dynamic(apiResponse.field.style); // e.g. { p: 4, bg: 'blue-500' }
    the browser using Tailwind v4 variable patterns.
 3. **Ordered injection** — each rule goes into one `CSSStyleSheet` at the
    place Tailwind gives its variants, so `focus:` wins over `hover:` and
-   `md:` over `sm:` regardless of injection timing.
+   `md:` over `sm:` regardless of injection timing. A built class of the same
+   call that Tailwind orders later (`md:p-8` beside a runtime `p-4`) keeps
+   its place, through a copy scoped to the element.
 
 With the csszyx build plugin, the variants follow the project's own
 Tailwind: its breakpoints, `@custom-variant`s, `dark`, `important` and

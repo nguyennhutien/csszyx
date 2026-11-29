@@ -209,6 +209,13 @@ the way your build does:
 touch screen leaves no hover style on. Rules go in at the place Tailwind gives them, so
 `focus:` wins over `hover:` and `md:` over `sm:` whatever the order of your keys.
 
+**Built and runtime classes of one call** resolve as the build resolves them. In
+`dynamic({ p: size, md: { p: 8 } })` the build already has `md:p-8`, and the runtime
+`p-[13px]` still gives way to it from `md` up. A runtime class takes precedence over a
+built class of the same variant, and over a class from outside the call:
+`cn('md:p-8', dynamic({ p: size }))` keeps the runtime padding at every width. Keeping
+both in the one call keeps the breakpoint.
+
 Without the plugin (a plain script, a test without a build), `dynamic()` writes Tailwind's
 default breakpoints and state variants, and `dark:` in Tailwind's default
 `@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class

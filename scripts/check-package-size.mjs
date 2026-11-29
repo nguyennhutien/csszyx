@@ -233,14 +233,19 @@ export const SIZE_BUDGETS = [
         // (ADR 0039), one sheet with each rule at its rank in place of 21 tier
         // sheets, and the two fixes after that measurement (each breakpoint in
         // Tailwind's query, no rule for a `;` outside a string).
-        maxGzipBytes: 14_750,
+        // Raised on 2026-11-29, measured 14,913 / 14,604 / 12,068, Vite 14,756
+        // / 14,471 / 11,824 (14,500 / 14,202 on `main` the same day, so `.`
+        // +402): a built class of a `dynamic()` call that Tailwind orders
+        // after one of its runtime classes gets a copy scoped to the element
+        // (`cascade.ts`, TASK-13.72).
+        maxGzipBytes: 15_200,
         // Measured 2026-10-08: 10,358 / 7,897. `./react` raised to 9,650 on
-        // 2026-11-27, measured 9,377, then with the 2026-11-28 raise above.
-        entryBudgets: { '.': 14_400, './react': 11_900 },
+        // 2026-11-27, measured 9,377, then with the raises above.
+        entryBudgets: { '.': 14_900, './react': 12_350 },
         // Built by Vite, measured 2026-10-19: 10,659, then 10,373 / 7,800.
         // `./react` raised to 9,500 on 2026-11-27, measured 9,248, then with
-        // the 2026-11-28 raise above.
-        vite: { maxGzipBytes: 14_600, entryBudgets: { '.': 14_300, './react': 11_700 } },
+        // the raises above.
+        vite: { maxGzipBytes: 15_050, entryBudgets: { '.': 14_750, './react': 12_100 } },
         // None today: its one production failure, an unreachable manifest, is
         // a rejected fetch it catches. Read from the registry all the same, so
         // a production line added to its sources has to be registered.
@@ -522,7 +527,10 @@ export const SIZE_BUDGETS = [
         // 1,723).
         // Raised to 46,550 on 2026-11-28, measured 46,274 (+537): the variant
         // table `dynamic()` composes by (ADR 0039; see `@csszyx/dynamic`).
-        maxGzipBytes: 46_550,
+        // Raised to 47,000 on 2026-11-29, measured 46,728 (46,312 on `main`,
+        // +416): the scoped copy of a built class (TASK-13.72; see
+        // `@csszyx/dynamic`).
+        maxGzipBytes: 47_000,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,

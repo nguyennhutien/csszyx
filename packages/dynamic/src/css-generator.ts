@@ -1779,6 +1779,49 @@ const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
  *          or empty string for unknown classes
  */
 export function generateCSSRule(className: string): string {
+    return ruleFor(className, `.${escapeCSSSelector(className)}`, true);
+}
+
+/**
+ * The rule of a built class, scoped to the elements that also carry a
+ * runtime class: `.md\:p-8:where(.p-4)`. `:where()` adds no specificity, so
+ * the copy and the runtime rule resolve by their order in the sheet, as the
+ * build orders them (TASK-13.72). Writes no diagnostic: the class is built,
+ * and a class the generator cannot write keeps only its built rule.
+ *
+ * @param className - The built class, as the lowering writes it.
+ * @param name - The name the element carries: mangled in a mangled build.
+ * @param within - The runtime class the copy is scoped to.
+ * @returns The rule, or `''` when the generator writes none for the class.
+ */
+export function scopedCopyRule(className: string, name: string, within: string): string {
+    return ruleFor(
+        className,
+        `.${escapeCSSSelector(name)}:where(.${escapeCSSSelector(within)})`,
+        false,
+    );
+}
+
+/**
+ * The property names a generated rule declares, in its innermost block.
+ *
+ * @param cssRule - A rule from {@link generateCSSRule} or {@link scopedCopyRule}.
+ * @returns The names, in order.
+ */
+export function declaredProperties(cssRule: string): string[] {
+    const body = cssRule.slice(cssRule.lastIndexOf('{') + 1, cssRule.indexOf('}'));
+    return topLevelParts(body, ';')
+        .map(part => part.slice(0, part.indexOf(':')).trim())
+        .filter(Boolean);
+}
+
+/**
+ * @param className - The class, as the lowering writes it.
+ * @param classSelector - The selector for the class itself, escaped.
+ * @param report - Whether a class with no rule writes a diagnostic.
+ * @returns The rule, or `''`.
+ */
+function ruleFor(className: string, classSelector: string, report: boolean): string {
     const { utility, variants } = parseVariants(className);
     // A marker class (`group`, `peer/name`) has no declaration: the variants
     // of its children select on it, so it is not a class with no rule.
@@ -1788,12 +1831,12 @@ export function generateCSSRule(className: string): string {
     // whole-utility arbitrary property, build-time only): no rule rather than
     // a wrong one.
     if ('unknown' in resolved) {
-        warnUnsupported('variant', className, resolved.unknown);
+        if (report) warnUnsupported('variant', className, resolved.unknown);
         return '';
     }
     const base = unimportant(utility);
     if (base.startsWith('[') && base.endsWith(']') && base.includes(':')) {
-        warnUnsupported('css-property', className);
+        if (report) warnUnsupported('css-property', className);
         return '';
     }
     // Text a runtime value put into the utility reaches the declaration only
@@ -1809,11 +1852,11 @@ export function generateCSSRule(className: string): string {
     );
 
     if (!declarations) {
-        warnUnsupported('class', className);
+        if (report) warnUnsupported('class', className);
         return '';
     }
 
-    const selector = `${resolved.before}.${escapeCSSSelector(className)}${resolved.after}`;
+    const selector = `${resolved.before}${classSelector}${resolved.after}`;
     // A divide styles the children between which it draws, as Tailwind does.
     const rule = base.startsWith('divide-')
         ? `:where(${selector} > :not(:last-child)) { ${declarations} }`

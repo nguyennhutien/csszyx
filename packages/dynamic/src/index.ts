@@ -26,6 +26,7 @@ import type { SzProps } from '@csszyx/compiler';
 import type { ReadonlySzObject, SzObject } from '@csszyx/compiler/browser';
 import { transform } from '@csszyx/compiler/browser';
 
+import { copyOutrankingBuilt, type RuntimeRule } from './cascade.js';
 import { generateCSSRule, variantKey } from './css-generator.js';
 import { cleanup as injectorCleanup, injectRule } from './injector.js';
 import {
@@ -102,6 +103,8 @@ export function dynamic(szProps: SzObject | ReadonlySzObject | SzProps): string 
 
     const classes = className.split(' ').filter(Boolean);
     const outputClasses: string[] = [];
+    const runtime: RuntimeRule[] = [];
+    const built: Array<[string, string]> = [];
 
     for (const cls of classes) {
         const manifestResult = lookupManifest(cls);
@@ -109,13 +112,17 @@ export function dynamic(szProps: SzObject | ReadonlySzObject | SzProps): string 
         if (manifestResult !== null) {
             // Class is in built CSS. Use the resolved name (mangled in production).
             outputClasses.push(manifestResult);
+            built.push([cls, manifestResult]);
         } else {
             // Class is not in built CSS — inject CSS rule.
             const rule = generateCSSRule(cls);
             injectRule(cls, rule, rule === '' ? [] : variantKey(cls));
             outputClasses.push(cls);
+            if (rule !== '') runtime.push({ className: cls, rule });
         }
     }
+    // A built class the build orders after a runtime one keeps its place.
+    copyOutrankingBuilt(runtime, built);
 
     return outputClasses.join(' ');
 }

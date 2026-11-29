@@ -12,15 +12,17 @@
  * CSS @layer collision note:
  * Tailwind v4 utilities are in `@layer utilities`. Rules injected via
  * CSSStyleSheet.insertRule() are unlayered — unlayered beats ALL layered
- * styles at equal specificity (CSS Cascade Level 5). This is intentional:
- * - Classes in manifest → delta check skips injection → no conflict
- * - Truly new classes → not in built CSS → no conflict
+ * styles at equal specificity (CSS Cascade Level 5). So:
+ * - Classes in manifest → delta check skips injection → no rule of ours
+ * - A built class of the same call that Tailwind orders after an injected
+ *   one gets a copy here, scoped to the element (`cascade.ts`, TASK-13.72)
+ * - Any other built class on the element loses to an injected one
  * - Stale manifest → injected rule overrides built rule (same CSS value)
  */
 
-import { topLevelParts } from '@csszyx/compiler/color-modifier';
 import { DYNAMIC_INJECTION_GROWTH, DYNAMIC_RULE_INERT, szReport } from '@csszyx/compiler/report';
 
+import { declaredProperties } from './css-generator.js';
 import { compareKeys } from './variants.js';
 
 /**
@@ -139,21 +141,51 @@ export function injectRule(className: string, cssRule: string, key: readonly num
         return;
     } // unknown class — still mark as "seen" to avoid repeat lookups
 
-    registerProperties();
+    const inserted = insert(cssRule, key);
+    if (process.env.NODE_ENV !== 'production') {
+        if (inserted !== null) reportInert(className, cssRule, inserted);
+    }
+}
 
+/**
+ * Inserts a rule at its key's place in the sheet.
+ *
+ * @param cssRule - The rule.
+ * @param key - Its place in the cascade.
+ * @returns The rule the sheet holds, or null when nothing went in.
+ */
+function insert(cssRule: string, key: readonly number[]): CSSRule | undefined | null {
+    registerProperties();
     const target = targetSheet();
-    if (target === null) return;
+    if (target === null) return null;
     const index = insertionIndex(key);
     try {
         target.insertRule(cssRule, index);
     } catch {
         // Malformed rule — silently ignore; class is still marked injected.
-        return;
+        return null;
     }
     keys.splice(index, 0, key);
-    if (process.env.NODE_ENV !== 'production') {
-        reportInert(className, cssRule, target.cssRules[index]);
-    }
+    return target.cssRules[index];
+}
+
+/** The copies of built classes made this session, by {@link injectCopy} id. */
+const copies = new Set<string>();
+
+/**
+ * Inserts the copy of a built class at its place in the order, once per id
+ * (TASK-13.72). A copy is not an injected class: the build has the class, so
+ * the report does not count it.
+ *
+ * @param id - The copy's id: the built name and the runtime class.
+ * @param copy - Writes the copy; `''` for none.
+ * @param key - The built class's place in the cascade.
+ */
+export function injectCopy(id: string, copy: () => string, key: readonly number[]): void {
+    if (copies.has(id)) return;
+    copies.add(id);
+    const cssRule = copy();
+    if (cssRule !== '') insert(cssRule, key);
 }
 
 /** The forms of `dynamic-rule-inert` already reported this session. */
@@ -187,9 +219,7 @@ function reportInert(className: string, cssRule: string, inserted: CSSRule | und
     const style = (styled as CSSStyleRule | undefined)?.style;
     // The innermost block: the at-rules around it hold no declaration.
     const body = cssRule.slice(cssRule.lastIndexOf('{') + 1, cssRule.indexOf('}'));
-    const declared = topLevelParts(body, ';')
-        .map(part => part.slice(0, part.indexOf(':')).trim())
-        .filter(Boolean);
+    const declared = declaredProperties(cssRule);
     const dropped = style && declared.find(property => style.getPropertyValue(property) === '');
     if (dropped !== undefined && !warnedInert.has('declaration')) {
         warnedInert.add('declaration');
@@ -256,6 +286,7 @@ export function cleanup(): void {
     sheet = null;
     keys.length = 0;
     injected.clear();
+    copies.clear();
     warnedInjectedGrowth = false;
     propertiesRegistered = false;
     warnedInert.clear();
