@@ -293,6 +293,8 @@ import {
     importVariantTableFile,
     importVariantTableModule,
     projectVariantNames,
+    registerSpecifier,
+    unresolvedDynamicWarning,
     writeVariantTableFile,
 } from './variant-table-file.js';
 import {
@@ -8051,12 +8053,30 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     function injectVariantTable(transformedCode: string, id: string): string | null {
         // Only a source module reaches here: the transform returns earlier for
         // a stylesheet and for what it does not process.
+        let imported: string | null = null;
         if (activeFramework === 'webpack' || activeFramework === 'esbuild') {
             const [from] = id.split('?');
-            return importVariantTableFile(transformedCode, from as string, state.rootDir);
+            imported = importVariantTableFile(transformedCode, from as string, state.rootDir);
+        } else if (activeFramework === 'vite' || activeFramework === 'rollup') {
+            imported = importVariantTableModule(transformedCode);
         }
-        if (activeFramework !== 'vite' && activeFramework !== 'rollup') return null;
-        return importVariantTableModule(transformedCode);
+        if (imported !== null) warnUnresolvedDynamicOnce();
+        return imported;
+    }
+
+    /** Whether the unresolved-dynamic warning was given (once per plugin). */
+    let unresolvedDynamicWarned = false;
+
+    /**
+     * Say once when a module loads `dynamic()` but the root resolves neither
+     * package, where the table module registers nothing.
+     */
+    function warnUnresolvedDynamicOnce(): void {
+        if (unresolvedDynamicWarned) return;
+        unresolvedDynamicWarned = true;
+        if (registerSpecifier(state.rootDir) === null) {
+            emitWarning(unresolvedDynamicWarning(state.rootDir));
+        }
     }
 
     /** The webpack lane's registration file, once its compiler has written it. */

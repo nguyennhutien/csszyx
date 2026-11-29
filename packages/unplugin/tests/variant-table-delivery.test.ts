@@ -120,6 +120,52 @@ export const rules = ['dark:p-4', '1280:p-4', 'md:p-4', 'w-hover:p-4'].map(gener
     }, 60_000);
 });
 
+describe('a build whose root cannot resolve dynamic says so', () => {
+    it('warns once when a module loads dynamic and the root resolves neither package', async () => {
+        loadNativeBinding();
+        const root = tailwindProject('csszyx-variants-unresolved-', {
+            'package.json': '{"name":"app","type":"module"}',
+            'src/app.css':
+                '@import "tailwindcss";\n@custom-variant dark (&:where(.theme-dark, .theme-dark *));\n',
+            'src/a.ts': "import { dynamic } from '@csszyx/dynamic';\nexport const a = dynamic;\n",
+            'src/main.ts':
+                "import { dynamic } from '@csszyx/dynamic';\nexport { a } from './a';\nexport const b = dynamic;\n",
+        });
+        // A shared package linked as source, say: the app root has neither.
+        rmSync(join(root, 'node_modules/@csszyx/dynamic'));
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await build({
+            root,
+            logLevel: 'silent',
+            plugins: [
+                vitePlugin({
+                    build: { cache: false, scanCss: ['src/app.css'] },
+                    production: { mangle: false },
+                }),
+            ],
+            resolve: {
+                alias: [
+                    {
+                        find: '@csszyx/dynamic',
+                        replacement: resolve(import.meta.dirname, '../../dynamic/src/index.ts'),
+                    },
+                ],
+            },
+            build: {
+                minify: false,
+                lib: { entry: join(root, 'src/main.ts'), formats: ['es'], fileName: 'bundle' },
+                rollupOptions: { external: ['tailwindcss', 'react'] },
+            },
+        });
+        const warnings = warn.mock.calls.map(([line]) => String(line));
+        warn.mockRestore();
+
+        expect(
+            warnings.filter(line => line.includes('dynamic() keeps its default variants')),
+        ).toHaveLength(1);
+    }, 60_000);
+});
+
 describe('the variant table module and file', () => {
     it('registers the table as a JSON literal, or nothing without one', () => {
         const table = {
@@ -342,5 +388,27 @@ describe('the Next lanes read the table a Next command wrote', () => {
 
         expect(result.code).not.toContain('variant-table.mjs');
         expect(dependencies).toContain(variantTablePath(root));
+
+        // A module that never loads dynamic does not depend on the table.
+        const plain = join(root, 'src/Plain.tsx');
+        const plainDependencies: string[] = [];
+        runNextTurboLoader(
+            'export const b = 1;\n',
+            {
+                resourcePath: plain,
+                rootContext: root,
+                context: join(root, 'src'),
+                mode: 'development',
+                addDependency: (file: string) => {
+                    plainDependencies.push(file);
+                },
+            } as NextTurboLoaderContext,
+            {
+                parserMode: 'auto',
+                config: { mangleVars: false },
+                writeOptions: { retryDelayMs: 0 },
+            },
+        );
+        expect(plainDependencies).not.toContain(variantTablePath(root));
     }, 60_000);
 });

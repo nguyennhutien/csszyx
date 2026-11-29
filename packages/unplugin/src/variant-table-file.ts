@@ -251,3 +251,20 @@ export function droppedVariantWarning(names: readonly string[]): string {
         '  fix: name the variant so it does not start with a utility prefix and `-`.'
     );
 }
+
+/**
+ * The build warning for a module that loads `dynamic()` in a project whose
+ * root resolves neither `@csszyx/dynamic` nor `csszyx/dynamic`: the table
+ * module registers nothing there, so `dynamic()` keeps its defaults.
+ *
+ * @param root - The project root it resolved from.
+ * @returns The warning.
+ */
+export function unresolvedDynamicWarning(root: string): string {
+    return (
+        `[csszyx] A module loads dynamic(), but neither \`@csszyx/dynamic\` nor \`csszyx/dynamic\` ` +
+        `resolves from ${root}, so dynamic() keeps its default variants (default breakpoints, ` +
+        'a media-query `dark:`) instead of the ones your Tailwind declares.\n' +
+        '  fix: add `@csszyx/dynamic` or `csszyx` to the dependencies of the package at that root.'
+    );
+}
