@@ -1779,7 +1779,7 @@ const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
  *          or empty string for unknown classes
  */
 export function generateCSSRule(className: string): string {
-    return ruleFor(className, `.${escapeCSSSelector(className)}`, true);
+    return ruleFor(className, `.${escapeCSSSelector(className)}`, warnUnsupported);
 }
 
 /**
@@ -1798,7 +1798,7 @@ export function scopedCopyRule(className: string, name: string, within: string):
     return ruleFor(
         className,
         `.${escapeCSSSelector(name)}:where(.${escapeCSSSelector(within)})`,
-        false,
+        () => {},
     );
 }
 
@@ -1818,10 +1818,14 @@ export function declaredProperties(cssRule: string): string[] {
 /**
  * @param className - The class, as the lowering writes it.
  * @param classSelector - The selector for the class itself, escaped.
- * @param report - Whether a class with no rule writes a diagnostic.
+ * @param unsupported - Says why a class has no rule; a no-op for a copy.
  * @returns The rule, or `''`.
  */
-function ruleFor(className: string, classSelector: string, report: boolean): string {
+function ruleFor(
+    className: string,
+    classSelector: string,
+    unsupported: typeof warnUnsupported,
+): string {
     const { utility, variants } = parseVariants(className);
     // A marker class (`group`, `peer/name`) has no declaration: the variants
     // of its children select on it, so it is not a class with no rule.
@@ -1831,12 +1835,12 @@ function ruleFor(className: string, classSelector: string, report: boolean): str
     // whole-utility arbitrary property, build-time only): no rule rather than
     // a wrong one.
     if ('unknown' in resolved) {
-        if (report) warnUnsupported('variant', className, resolved.unknown);
+        unsupported('variant', className, resolved.unknown);
         return '';
     }
     const base = unimportant(utility);
     if (base.startsWith('[') && base.endsWith(']') && base.includes(':')) {
-        if (report) warnUnsupported('css-property', className);
+        unsupported('css-property', className);
         return '';
     }
     // Text a runtime value put into the utility reaches the declaration only
@@ -1852,7 +1856,7 @@ function ruleFor(className: string, classSelector: string, report: boolean): str
     );
 
     if (!declarations) {
-        if (report) warnUnsupported('class', className);
+        unsupported('class', className);
         return '';
     }
 
