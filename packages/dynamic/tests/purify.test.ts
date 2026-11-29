@@ -97,6 +97,15 @@ describe('purifySz', () => {
         expect(drops).toEqual(['[&:hover]', '[&>*]', '[@media_print]']);
     });
 
+    it('drops a bracket parameter with a line break, which `.` would not read (ADR 0039 5d)', () => {
+        const drops: string[] = [];
+        const out = purifySz({ 'group-[&>*\n]': { bg: 'red' } } as SzObject, {
+            onDrop: path => drops.push(path),
+        });
+        expect(out).toEqual({});
+        expect(drops).toEqual(['group-[&>*\n]']);
+    });
+
     it('keeps a bracket parameter only in the forms the lowering writes (ADR 0039 5d)', () => {
         const out = purifySz({
             'data-[state=open]': { p: 1 },

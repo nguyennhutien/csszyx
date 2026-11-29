@@ -69,8 +69,9 @@ function isVariantKey(key: string): boolean {
     // A selector or at-rule written in the data (`[&>*]`, `[@media…]`) is
     // never a variant here: an object from an API would choose the selector
     // (ADR 0039 5e). A bracket parameter is kept only in the forms the
-    // lowering writes (5d): `[name]`, `[name=value]`, `[:name]`.
-    const param = /^[a-z@][a-z-]*-\[(.*)\]$/.exec(key);
+    // lowering writes (5d): `[name]`, `[name=value]`, `[:name]`. `[\s\S]`, not
+    // `.`: a line break would end the match and let the key through as a family.
+    const param = /^[a-z@][a-z-]*-\[([\s\S]*)\]$/.exec(key);
     if (param !== null) return BRACKET_PARAM.test(param[1] as string);
     if (key.startsWith('[')) return false;
     if (key.startsWith('@')) return true;
