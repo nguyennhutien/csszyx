@@ -204,7 +204,9 @@ the way your build does:
 - `!important` on every declaration when you import Tailwind with `important`;
 - your `prefix(...)` on every class it returns.
 
-`not-*`, `has-*` and `in-*` work with any of those variants that select on the element.
+`group-*`, `peer-*`, `not-*`, `has-*` and `in-*` work with any of those variants that select
+on the element, in a mangled build too, whether the `group` or `peer` marker comes from `sz`
+or from `dynamic()`.
 `hover:` is written inside `@media (hover: hover)`, as Tailwind 4 writes it, so a tap on a
 touch screen leaves no hover style on. Rules go in at the place Tailwind gives them, so
 `focus:` wins over `hover:` and `md:` over `sm:` whatever the order of your keys.
