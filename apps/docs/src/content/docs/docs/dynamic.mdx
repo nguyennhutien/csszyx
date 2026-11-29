@@ -214,6 +214,10 @@ default breakpoints and state variants, and `dark:` in Tailwind's default
 `@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
 gets its own `dark` from the plugin.
 
+To keep a class-based `dark:` (the default up to 0.18.0, `.dark .dark\:p-4`), build with
+the plugin and declare `@custom-variant dark (&:where(.dark, .dark *));` in your
+stylesheet.
+
 A variant whose name starts with a utility's prefix and `-` (`w-hover`, `text-big`) gets no
 rule, and the build says so once: a value written after that prefix
 (`w: 'hover:fixed'`, which lowers to `w-hover:fixed`) would otherwise pick the variant.
