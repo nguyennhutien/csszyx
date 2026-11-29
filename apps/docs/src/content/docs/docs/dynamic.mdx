@@ -210,7 +210,9 @@ touch screen leaves no hover style on. Rules go in at the place Tailwind gives t
 `focus:` wins over `hover:` and `md:` over `sm:` whatever the order of your keys.
 
 Without the plugin (a plain script, a test without a build), `dynamic()` writes Tailwind's
-default breakpoints and state variants, and `dark:` as a `.dark` class on an ancestor.
+default breakpoints and state variants, and `dark:` in Tailwind's default
+`@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
+gets its own `dark` from the plugin.
 
 A variant whose name starts with a utility's prefix and `-` (`w-hover`, `text-big`) gets no
 rule, and the build says so once: a value written after that prefix

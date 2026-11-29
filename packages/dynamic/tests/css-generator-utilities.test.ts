@@ -104,8 +104,10 @@ describe('variants by the default table', () => {
         );
     });
 
-    it('puts dark and light on an ancestor', () => {
-        expect(generateCSSRule('dark:text-white')).toMatch(/^\.dark \.dark\\:text-white \{/);
+    it('writes dark in Tailwind’s media query, and light on an ancestor', () => {
+        expect(generateCSSRule('dark:text-white')).toBe(
+            '@media (prefers-color-scheme: dark) { .dark\\:text-white { color: var(--color-white) } }',
+        );
         expect(generateCSSRule('light:text-black')).toMatch(/^\.light \.light\\:text-black \{/);
     });
 
@@ -130,9 +132,9 @@ describe('generateCSSRule — nested variants', () => {
         expect(rule).toContain('opacity: 50%');
     });
 
-    it('prefixes a dark-mode descendant selector', () => {
+    it('wraps a dark-mode rule in its media query', () => {
         const rule = generateCSSRule('dark:opacity-50');
-        expect(rule).toMatch(/^\.dark /);
+        expect(rule).toMatch(/^@media \(prefers-color-scheme: dark\) \{ \.dark\\:opacity-50 \{/);
         expect(rule).toContain('opacity: 50%');
     });
 });

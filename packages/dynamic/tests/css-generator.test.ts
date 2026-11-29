@@ -263,9 +263,11 @@ describe('generateCSSRule', () => {
         );
     });
 
-    it('generates rule with .dark prefix for dark:bg-gray-900', () => {
+    it('generates rule in the dark media query for dark:bg-gray-900', () => {
         const rule = generateCSSRule('dark:bg-gray-900');
-        expect(rule).toBe('.dark .dark\\:bg-gray-900 { background-color: var(--color-gray-900) }');
+        expect(rule).toBe(
+            '@media (prefers-color-scheme: dark) { .dark\\:bg-gray-900 { background-color: var(--color-gray-900) } }',
+        );
     });
 
     it('wraps sm:p-4 in the breakpoint query Tailwind writes', () => {

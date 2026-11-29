@@ -31,7 +31,9 @@ const STYLESHEETS: ReadonlyArray<readonly [string, string]> = [
 
 afterEach(() => __resetVariantTableForTests());
 
-describe('dynamic() with the table read off Tailwind', () => {
+// Each case builds a Tailwind compiler and compares about 2,000 rules: 0.4 s
+// alone, past 5 s under a full parallel test run.
+describe('dynamic() with the table read off Tailwind', { timeout: 60_000 }, () => {
     it.each(STYLESHEETS)(
         '%s: every rule it writes is Tailwind’s, in Tailwind’s order',
         async (_, css) => {
@@ -54,7 +56,7 @@ describe('dynamic() with the table read off Tailwind', () => {
         },
     );
 
-    it('stock: the default table, with no table registered, is Tailwind’s but for dark', async () => {
+    it('stock: the default table, with no table registered, is Tailwind’s but for before and after', async () => {
         const oracle = await createEmittedClassOracle({
             resolveFrom: REPO,
             css: '@import "tailwindcss";',
@@ -66,13 +68,10 @@ describe('dynamic() with the table read off Tailwind', () => {
 
         const found = sweepVariantTable(table, oracle, { generateCSSRule, variantKey });
 
-        // `dark` and `light` keep the ancestor class `dynamic()` wrote before
-        // there was a table; `before` and `after` keep no `content`.
-        expect(found.unlike.filter(cls => !/\b(?:dark|light|before|after)\b/.test(cls))).toEqual(
-            [],
-        );
-        expect(found.order.filter(pair => !/\b(?:dark|light|before|after)\b/.test(pair))).toEqual(
-            [],
-        );
+        // Not vacuous: a default table that wrote nothing would pass the rest.
+        expect(found.written).toBeGreaterThan(300);
+        // `before` and `after` keep no `content`.
+        expect(found.unlike.filter(cls => !/\b(?:before|after)\b/.test(cls))).toEqual([]);
+        expect(found.order.filter(pair => !/\b(?:before|after)\b/.test(pair))).toEqual([]);
     });
 });

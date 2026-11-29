@@ -197,7 +197,7 @@ describe('a known variant still applies', () => {
     it.each([
         ['hover:bg-red-500', ':hover'],
         ['focus:hover:bg-red-500', ':focus:hover'],
-        ['dark:text-white', '.dark '],
+        ['dark:text-white', '@media (prefers-color-scheme: dark)'],
         ['md:p-4', 'padding'],
     ])('%s', (className, part) => {
         expect(generateCSSRule(className)).toContain(part);

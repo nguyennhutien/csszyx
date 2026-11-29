@@ -158,10 +158,9 @@ describe('a divide, written on the children', () => {
         expect(generateCSSRule('divide-red-500')).toBe(
             ':where(.divide-red-500 > :not(:last-child)) { border-color: var(--color-red-500) }',
         );
-        // `dark:` is csszyx's own class strategy, not Tailwind's default media
-        // query; the divide's selector stays the same inside it.
+        // The divide's selector stays the same inside the media query `dark:` adds.
         expect(generateCSSRule('dark:divide-x-reverse')).toBe(
-            ':where(.dark .dark\\:divide-x-reverse > :not(:last-child)) { --tw-divide-x-reverse: 1 }',
+            '@media (prefers-color-scheme: dark) { :where(.dark\\:divide-x-reverse > :not(:last-child)) { --tw-divide-x-reverse: 1 } }',
         );
     });
 });
@@ -344,7 +343,7 @@ describe('hover, only where the device can hover', () => {
             '@media (hover: hover) { .hover\\:bg-red-500:hover { background-color: var(--color-red-500) } }',
         );
         expect(generateCSSRule('dark:hover:p-4')).toBe(
-            '@media (hover: hover) { .dark .dark\\:hover\\:p-4:hover { padding: calc(var(--spacing) * 4) } }',
+            '@media (prefers-color-scheme: dark) { @media (hover: hover) { .dark\\:hover\\:p-4:hover { padding: calc(var(--spacing) * 4) } } }',
         );
         expect(generateCSSRule('hover:divide-red-500')).toBe(
             '@media (hover: hover) { :where(.hover\\:divide-red-500:hover > :not(:last-child)) { border-color: var(--color-red-500) } }',
