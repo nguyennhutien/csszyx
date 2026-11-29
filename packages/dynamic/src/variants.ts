@@ -125,7 +125,17 @@ let table: VariantTable = defaultTable();
  * @internal Called by the module the csszyx build plugin writes.
  */
 export function registerVariantTable(next: VariantTable): void {
-    if (next?.f === 1 && typeof next.s === 'object' && typeof next.g === 'object') table = next;
+    if (next?.f === 1 && isRecord(next.s) && isRecord(next.g)) table = next;
+}
+
+/**
+ * A table part `dynamic()` can read names from: an object, not null or a list.
+ *
+ * @param value - The part.
+ * @returns Whether it is one.
+ */
+function isRecord(value: unknown): boolean {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -162,7 +172,8 @@ export function resolveVariants(
     const resolved: ResolvedVariants = { atRules: [], before: '', after: '', key: [] };
     for (const variant of variants) {
         const single = own(table.s, variant);
-        if (single !== undefined) {
+        // A row that is not a list is a corrupt file: no rule, never a throw.
+        if (Array.isArray(single)) {
             const [rank, before, after, ...atRules] = single;
             resolved.atRules.push(...atRules);
             resolved.before = before + resolved.before;
@@ -194,7 +205,7 @@ function familyPiece(
 ): { side: number; text: string; atRules: string[]; rank: number } | null {
     const dash = variant.indexOf('-');
     const family = dash === -1 ? undefined : own(table.g, variant.slice(0, dash));
-    if (family === undefined) return null;
+    if (!Array.isArray(family)) return null;
     const [rank, side, media, nameable, head, nameTail, tail, ...except] = family;
     let inner = variant.slice(dash + 1);
     let name = '';
