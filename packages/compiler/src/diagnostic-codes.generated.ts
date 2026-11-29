@@ -125,7 +125,8 @@ export interface SzDiagnosticArgs {
     'szv-object-as-string': Readonly<Record<string, never>>;
     'dynamic-injection-growth': { readonly count: number };
     'dynamic-unsafe-arbitrary': { readonly utility: string };
-    'dynamic-unsupported': { readonly form: 'variant' | 'css-property'; readonly className: string; readonly variant?: string };
+    'dynamic-unsupported': { readonly form: 'variant' | 'css-property' | 'class'; readonly className: string; readonly variant?: string };
+    'dynamic-rule-inert': { readonly form: 'declaration' | 'theme-variable'; readonly className: string; readonly property?: string; readonly variable?: string };
     'dynamic-non-boolean': { readonly key: string; readonly valueType: string };
     'dynamic-unresolvable': { readonly key: string; readonly valueType: string };
     'dev-warnings-partial': Readonly<Record<string, never>>;
@@ -463,6 +464,7 @@ export type SzDiagnosticId =
     | 'dynamic-injection-growth'
     | 'dynamic-unsafe-arbitrary'
     | 'dynamic-unsupported'
+    | 'dynamic-rule-inert'
     | 'dynamic-non-boolean'
     | 'dynamic-unresolvable'
     | 'dev-warnings-partial'

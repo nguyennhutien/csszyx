@@ -143,13 +143,18 @@ test.describe('@csszyx/dynamic — runtime injection', () => {
         expect(after.hasDuplicates).toBe(false);
     });
 
-    test('all 21 tier sheets are added to adoptedStyleSheets', async ({ page }) => {
-        // @csszyx/dynamic initializes 21 sheets (one per Tier). The host may
-        // already own adopted sheets, so wait for the observable lower bound.
+    test('the injected sheet is added to adoptedStyleSheets after the host ones', async ({
+        page,
+    }) => {
+        // @csszyx/dynamic adopts one sheet, every rule at its place in
+        // Tailwind's order. The host may already own adopted sheets.
         await expect
-            .poll(() => page.evaluate(() => document.adoptedStyleSheets.length))
-            .toBeGreaterThanOrEqual(21);
-        const sheetCount = await page.evaluate(() => document.adoptedStyleSheets.length);
-        expect(sheetCount).toBeGreaterThanOrEqual(21);
+            .poll(() =>
+                page.evaluate(() => {
+                    const sheets = Array.from(document.adoptedStyleSheets);
+                    return sheets.at(-1)?.cssRules.length ?? 0;
+                }),
+            )
+            .toBeGreaterThan(0);
     });
 });

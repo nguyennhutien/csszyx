@@ -8,52 +8,16 @@ import { describe, expect, it } from 'vitest';
 import { generateCSSRule, generateDeclarations, parseVariants } from '../src/css-generator.js';
 
 describe('parseVariants', () => {
-    it('returns base tier for non-variant class', () => {
-        expect(parseVariants('p-4')).toMatchObject({
-            tier: 'base',
-            pseudoSuffix: '',
-            selectorPrefix: '',
-            utility: 'p-4',
+    it('returns no variant for a bare class', () => {
+        expect(parseVariants('p-4')).toEqual({ variants: [], utility: 'p-4' });
+    });
+
+    it('returns each variant as written, first first', () => {
+        expect(parseVariants('sm:hover:bg-blue-600')).toEqual({
+            variants: ['sm', 'hover'],
+            utility: 'bg-blue-600',
         });
-    });
-
-    it('parses hover variant', () => {
-        const r = parseVariants('hover:bg-blue-500');
-        expect(r.tier).toBe('base');
-        expect(r.pseudoSuffix).toBe(':hover');
-        expect(r.utility).toBe('bg-blue-500');
-    });
-
-    it('parses dark variant', () => {
-        const r = parseVariants('dark:bg-gray-900');
-        expect(r.tier).toBe('base');
-        expect(r.selectorPrefix).toBe('.dark ');
-        expect(r.utility).toBe('bg-gray-900');
-    });
-
-    it('parses sm breakpoint', () => {
-        const r = parseVariants('sm:p-4');
-        expect(r.tier).toBe('sm');
-        expect(r.utility).toBe('p-4');
-    });
-
-    it('parses lg breakpoint', () => {
-        const r = parseVariants('lg:p-8');
-        expect(r.tier).toBe('lg');
-        expect(r.utility).toBe('p-8');
-    });
-
-    it('parses stacked sm:hover variant (breakpoint first)', () => {
-        const r = parseVariants('sm:hover:bg-blue-600');
-        expect(r.tier).toBe('sm');
-        expect(r.pseudoSuffix).toBe(':hover');
-        expect(r.utility).toBe('bg-blue-600');
-    });
-
-    it('parses max-sm tier', () => {
-        const r = parseVariants('max-sm:p-4');
-        expect(r.tier).toBe('max-sm');
-        expect(r.utility).toBe('p-4');
+        expect(parseVariants('max-sm:p-4').variants).toEqual(['max-sm']);
     });
 });
 
@@ -109,11 +73,11 @@ describe('generateDeclarations', () => {
     });
 
     it('handles fractional width w-1/2', () => {
-        expect(generateDeclarations('w-1/2')).toBe('width: 50%');
+        expect(generateDeclarations('w-1/2')).toBe('width: calc(1 / 2 * 100%)');
     });
 
     it('handles fractional width w-3/4', () => {
-        expect(generateDeclarations('w-3/4')).toBe('width: 75%');
+        expect(generateDeclarations('w-3/4')).toBe('width: calc(3 / 4 * 100%)');
     });
 
     it('handles arbitrary spacing p-[13px]', () => {
@@ -144,8 +108,8 @@ describe('generateDeclarations', () => {
         expect(generateDeclarations('border-gray-200')).toBe('border-color: var(--color-gray-200)');
     });
 
-    it('handles bg-white as direct keyword', () => {
-        expect(generateDeclarations('bg-white')).toBe('background-color: white');
+    it('handles bg-white as its theme variable', () => {
+        expect(generateDeclarations('bg-white')).toBe('background-color: var(--color-white)');
     });
 
     it('handles bg-transparent', () => {
@@ -294,18 +258,23 @@ describe('generateCSSRule', () => {
 
     it('generates rule with :hover pseudo for hover:bg-blue-600', () => {
         const rule = generateCSSRule('hover:bg-blue-600');
-        expect(rule).toBe('.hover\\:bg-blue-600:hover { background-color: var(--color-blue-600) }');
+        expect(rule).toBe(
+            '@media (hover: hover) { .hover\\:bg-blue-600:hover { background-color: var(--color-blue-600) } }',
+        );
     });
 
-    it('generates rule with .dark prefix for dark:bg-gray-900', () => {
+    it('generates rule in the dark media query for dark:bg-gray-900', () => {
         const rule = generateCSSRule('dark:bg-gray-900');
-        expect(rule).toBe('.dark .dark\\:bg-gray-900 { background-color: var(--color-gray-900) }');
+        expect(rule).toBe(
+            '@media (prefers-color-scheme: dark) { .dark\\:bg-gray-900 { background-color: var(--color-gray-900) } }',
+        );
     });
 
-    it('generates plain rule body for sm:p-4 (no @media — tier handles wrapping)', () => {
-        // generateCSSRule returns the rule; the @media is added by injector.wrapForTier
+    it('wraps sm:p-4 in the breakpoint query Tailwind writes', () => {
         const rule = generateCSSRule('sm:p-4');
-        expect(rule).toBe('.sm\\:p-4 { padding: calc(var(--spacing) * 4) }');
+        expect(rule).toBe(
+            '@media (width >= 40rem) { .sm\\:p-4 { padding: calc(var(--spacing) * 4) } }',
+        );
     });
 
     it('handles stacked sm:hover:bg-blue-600', () => {

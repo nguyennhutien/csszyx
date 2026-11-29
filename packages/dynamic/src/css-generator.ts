@@ -15,14 +15,17 @@
 
 import {
     inferDataType,
+    isBackgroundGradientString,
     isShadowValue,
     modifierOp,
     SHADOW_SIZE_KEYWORDS,
     slashOpacitySplit,
+    topLevelParts,
 } from '@csszyx/compiler/color-modifier';
 import { DYNAMIC_UNSAFE_ARBITRARY, DYNAMIC_UNSUPPORTED, szReport } from '@csszyx/compiler/report';
 import { classify } from '@csszyx/runtime/split';
 import { isUtilityArbitrarySafe, isUtilityStructureSafe } from './css-sanitize.js';
+import { resolveVariants, variantTable } from './variants.js';
 
 /**
  * A table's own entry for text a class carries. An index or `in` reads
@@ -53,15 +56,19 @@ export function __resetUnsupportedWarningsForTests(): void {
 }
 
 /**
- * Say once per form, in development, that a class writes no rule because
- * `dynamic()` cannot write it correctly.
+ * Say once per form, in development, that a class writes no rule: a variant
+ * the variant table has no rule for, a `css:` declaration, or a class the
+ * generator has no rule for.
  *
+ * @param form - Why no rule is written.
  * @param className - The class as given.
- * @param variant - The variant with no selector, or undefined for a `css:`
- *   declaration.
+ * @param variant - The variant the table has no rule for, for that form.
  */
-function warnUnsupported(className: string, variant: string | undefined): void {
-    const form = variant === undefined ? 'css-property' : 'variant';
+function warnUnsupported(
+    form: 'variant' | 'css-property' | 'class',
+    className: string,
+    variant?: string,
+): void {
     if (process.env.NODE_ENV !== 'production' && !warnedUnsupported.has(form)) {
         warnedUnsupported.add(form);
         szReport({
@@ -288,13 +295,18 @@ function borderSide(prefix: string): string | undefined {
 
 /**
  * @param value - A class's value.
- * @returns Whether it is a whole `[…]` or `(…)`.
+ * @returns Whether it is a whole `[…]` or `(…)`: the bracket it opens with
+ *   closes at its end, so `[1px]/[2px]` is two.
  */
 function delimited(value: string): boolean {
-    return (
-        (value.startsWith('[') && value.endsWith(']')) ||
-        (value.startsWith('(') && value.endsWith(')'))
-    );
+    const close = value.startsWith('[') ? ']' : ')';
+    if (!value.startsWith('[') && !value.startsWith('(')) return false;
+    let depth = 0;
+    for (let at = 0; at < value.length; at++) {
+        depth += Number(value[at] === value[0]) - Number(value[at] === close);
+        if (depth === 0) return at === value.length - 1;
+    }
+    return false;
 }
 
 /**
@@ -320,47 +332,6 @@ function declare(property: string, value: string): string {
 function arbitraryDeclaration(property: string, value: string): string | null {
     return delimited(value) ? declare(property, delimitedValue(value)) : null;
 }
-
-// ── Variant metadata ──────────────────────────────────────────────────────────
-
-/** Breakpoint tiers (min-width values, Tailwind v4 defaults). */
-export const BREAKPOINTS: Record<string, string> = {
-    sm: '40rem',
-    md: '48rem',
-    lg: '64rem',
-    xl: '80rem',
-    '2xl': '96rem',
-    'max-sm': '40rem',
-    'max-md': '48rem',
-    'max-lg': '64rem',
-    'max-xl': '80rem',
-    'max-2xl': '96rem',
-};
-
-/** Pseudo-class suffixes for common state variants. */
-const PSEUDO_CLASS_MAP: Record<string, string> = {
-    hover: ':hover',
-    focus: ':focus',
-    'focus-visible': ':focus-visible',
-    'focus-within': ':focus-within',
-    active: ':active',
-    visited: ':visited',
-    disabled: ':disabled',
-    checked: ':checked',
-    required: ':required',
-    optional: ':optional',
-    valid: ':valid',
-    invalid: ':invalid',
-    placeholder: '::placeholder',
-    before: '::before',
-    after: '::after',
-    first: ':first-child',
-    last: ':last-child',
-    odd: ':nth-child(odd)',
-    even: ':nth-child(even)',
-    empty: ':empty',
-    open: '[open]',
-};
 
 // ── Spacing utilities ─────────────────────────────────────────────────────────
 
@@ -446,7 +417,8 @@ export const SPACING_PROPS: Readonly<Record<string, readonly string[]>> = {
     'scroll-py': ['scroll-padding-block'],
     'scroll-ps': ['scroll-padding-inline-start'],
     'scroll-pe': ['scroll-padding-inline-end'],
-    // Border spacing (CSS custom properties in Tailwind v4)
+    // Border spacing: custom properties, read by `READERS`.
+    'border-spacing': ['--tw-border-spacing-x', '--tw-border-spacing-y'],
     'border-spacing-x': ['--tw-border-spacing-x'],
     'border-spacing-y': ['--tw-border-spacing-y'],
     // Ring offset (CSS custom property)
@@ -486,10 +458,11 @@ const SIZE_KEYWORDS: Record<string, string> = {
 const HEIGHT_SIZE_PROPERTIES = new Set(['height', 'min-height', 'max-height']);
 
 /**
- * Resolve a finite fraction token to a percentage.
+ * Resolve a finite fraction token to the percentage Tailwind writes,
+ * `calc(1 / 2 * 100%)`.
  *
  * @param value Candidate fraction token.
- * @returns Percentage string or null when invalid.
+ * @returns The percentage, or null when invalid.
  */
 function resolveFraction(value: string): string | null {
     const slash = value.indexOf('/');
@@ -501,8 +474,8 @@ function resolveFraction(value: string): string | null {
     if (Number.isNaN(numerator) || Number.isNaN(denominator) || denominator === 0) {
         return null;
     }
-    const percentage = (numerator / denominator) * 100;
-    return `${Number.parseFloat(percentage.toFixed(6))}%`;
+    // As Tailwind writes it, so a negative wraps it the same way.
+    return `calc(${value.slice(0, slash)} / ${value.slice(slash + 1)} * 100%)`;
 }
 
 /**
@@ -519,12 +492,7 @@ function resolveNamedSpacingValue(value: string, property?: string): string | nu
     }
     const keyword = own(SIZE_KEYWORDS, value);
     if (keyword !== undefined) return keyword;
-    if (
-        (value.startsWith('[') && value.endsWith(']')) ||
-        (value.startsWith('(') && value.endsWith(')'))
-    ) {
-        return delimitedValue(value);
-    }
+    if (delimited(value)) return delimitedValue(value);
     return null;
 }
 
@@ -540,18 +508,13 @@ function resolveSpacingValue(v: string, prop?: string): string {
     const namedValue = resolveNamedSpacingValue(v, prop);
     if (namedValue !== null) return namedValue;
 
-    // Fraction: 1/2 → 50%
+    // Fraction: 1/2 → calc(1 / 2 * 100%), as Tailwind writes it.
     const fraction = resolveFraction(v);
     if (fraction !== null) {
         return fraction;
     }
 
-    // Negative numeric: -4 → calc(var(--spacing) * -4)
-    if (v.startsWith('-') && !Number.isNaN(Number.parseFloat(v.slice(1)))) {
-        return `calc(var(--spacing) * ${v})`;
-    }
-
-    // Numeric: 4 → calc(var(--spacing) * 4)
+    // Numeric: 4 → calc(var(--spacing) * 4); a negative is `negated`'s.
     if (!Number.isNaN(Number.parseFloat(v))) {
         return `calc(var(--spacing) * ${v})`;
     }
@@ -580,6 +543,8 @@ export const COLOR_PROPS: Readonly<Record<string, string>> = {
     'border-y': 'border-block-color',
     'border-s': 'border-inline-start-color',
     'border-e': 'border-inline-end-color',
+    'border-bs': 'border-block-start-color',
+    'border-be': 'border-block-end-color',
     divide: 'border-color',
     outline: 'outline-color',
     fill: 'fill',
@@ -607,15 +572,11 @@ const SHADOW_PREFIXES: ReadonlySet<string> = new Set([
     'text-shadow',
 ]);
 
-/** Colors that don't use CSS custom properties in Tailwind v4. */
-const DIRECT_COLOR_KEYWORDS = new Set([
-    'white',
-    'black',
-    'transparent',
-    'inherit',
-    'current',
-    'currentColor',
-]);
+/**
+ * Colours Tailwind 4 writes as keywords; `white` and `black` are theme
+ * variables, `current` is `currentcolor`.
+ */
+const DIRECT_COLOR_KEYWORDS = new Set(['transparent', 'inherit', 'currentcolor']);
 
 /**
  * The percentage an opacity modifier names, as Tailwind reads it: the `op`
@@ -654,18 +615,12 @@ function resolveColorValue(v: string): string {
             : `color-mix(in oklab, ${colorVar} ${opacityPct}, transparent)`;
     }
 
-    if (DIRECT_COLOR_KEYWORDS.has(v)) {
-        if (v === 'current') {
-            return 'currentColor';
-        }
-        return v;
-    }
+    const keyword = v === 'current' ? 'currentcolor' : v;
+    if (DIRECT_COLOR_KEYWORDS.has(keyword)) return keyword;
 
     // Arbitrary: [#ff6b35], [color:var(--my)]; a variable: (--my-color),
     // (color:--my-color).
-    if ((v.startsWith('[') && v.endsWith(']')) || (v.startsWith('(') && v.endsWith(')'))) {
-        return delimitedValue(v);
-    }
+    if (delimited(v)) return delimitedValue(v);
 
     return `var(--color-${v})`;
 }
@@ -744,8 +699,8 @@ const KEYWORD_RULES: Record<string, string> = {
     'flex-nowrap': 'flex-wrap: nowrap',
     'flex-wrap-reverse': 'flex-wrap: wrap-reverse',
     // Flex sizing
-    'flex-1': 'flex: 1 1 0%',
-    'flex-auto': 'flex: 1 1 auto',
+    'flex-1': 'flex: 1',
+    'flex-auto': 'flex: auto',
     'flex-none': 'flex: none',
     // Align
     'items-start': 'align-items: flex-start',
@@ -857,6 +812,21 @@ const KEYWORD_RULES: Record<string, string> = {
     'border-dotted': 'border-style: dotted',
     'border-double': 'border-style: double',
     'border-none': 'border-style: none',
+    // Keyword names under a prefix whose resolver would read them as a value
+    // (a colour, a scale, a rotation).
+    'border-collapse': 'border-collapse: collapse',
+    'border-separate': 'border-collapse: separate',
+    'stroke-none': 'stroke: none',
+    'fill-none': 'fill: none',
+    'accent-auto': 'accent-color: auto',
+    'ring-inset': '--tw-ring-inset: inset',
+    'via-none': '--tw-gradient-via-stops: initial',
+    'shadow-initial': '--tw-shadow-color: initial',
+    'inset-shadow-initial': '--tw-inset-shadow-color: initial',
+    'text-shadow-initial': '--tw-text-shadow-color: initial',
+    'outline-none': '--tw-outline-style: none; outline-style: none',
+    'scale-none': 'scale: none',
+    'rotate-none': 'rotate: none',
     // Rounded special values
     'rounded-none': 'border-radius: 0',
     'rounded-full': 'border-radius: calc(infinity * 1px)',
@@ -875,10 +845,10 @@ const KEYWORD_RULES: Record<string, string> = {
     'pointer-events-none': 'pointer-events: none',
     'pointer-events-auto': 'pointer-events: auto',
     // User select
-    'select-none': 'user-select: none',
-    'select-text': 'user-select: text',
-    'select-all': 'user-select: all',
-    'select-auto': 'user-select: auto',
+    'select-none': '-webkit-user-select: none; user-select: none',
+    'select-text': '-webkit-user-select: text; user-select: text',
+    'select-all': '-webkit-user-select: all; user-select: all',
+    'select-auto': '-webkit-user-select: auto; user-select: auto',
     // Object fit
     'object-contain': 'object-fit: contain',
     'object-cover': 'object-fit: cover',
@@ -931,72 +901,35 @@ const RADIUS_SIZES = new Set(['sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']);
 // ── CSS escaping ──────────────────────────────────────────────────────────────
 
 /**
- * Escapes a Tailwind class name for use as a CSS selector.
+ * Escapes a Tailwind class name for use as a CSS selector. A leading digit is
+ * escaped by its code point, as Tailwind writes it: `1280:p-4` is
+ * `.\31 280\:p-4`, where `\1` would be a different character.
  * @param cls - Tailwind class name to escape
  * @returns escaped CSS selector string safe to use in a rule
  */
-function escapeCSSSelector(cls: string): string {
+export function escapeCSSSelector(cls: string): string {
     // Escape: : / [ ] . # @ ( ) % + ~ = | ^ $ * ,
-    return cls.replace(/[^\w-]/g, c => `\\${c}`);
+    return cls
+        .replace(/[^\w-]/g, c => `\\${c}`)
+        .replace(/^(-?)(\d)/, (_, dash: string, digit: string) => String.raw`${dash}\3${digit} `);
 }
 
 // ── Variant parsing ───────────────────────────────────────────────────────────
 
-const MIN_BREAKPOINTS = new Set(['sm', 'md', 'lg', 'xl', '2xl']);
-const MAX_BREAKPOINTS = new Set(['max-sm', 'max-md', 'max-lg', 'max-xl', 'max-2xl']);
-const CONTAINER_MIN = new Set(['@sm', '@md', '@lg', '@xl', '@2xl']);
-const CONTAINER_MAX = new Set(['@max-sm', '@max-md', '@max-lg', '@max-xl', '@max-2xl']);
-const RESPONSIVE_TIERS = new Set([
-    ...MIN_BREAKPOINTS,
-    ...MAX_BREAKPOINTS,
-    ...CONTAINER_MIN,
-    ...CONTAINER_MAX,
-]);
-
 /**
+ * A breakpoint tier name, kept only so imports of the type still compile.
  *
+ * @deprecated A class's place in the cascade is its variants' ranks
+ * (`variantKey`), not one of a fixed set of tiers.
  */
-export type Tier =
-    | 'base'
-    | 'sm'
-    | 'md'
-    | 'lg'
-    | 'xl'
-    | '2xl'
-    | 'max-2xl'
-    | 'max-xl'
-    | 'max-lg'
-    | 'max-md'
-    | 'max-sm'
-    | '@sm'
-    | '@md'
-    | '@lg'
-    | '@xl'
-    | '@2xl'
-    | '@max-2xl'
-    | '@max-xl'
-    | '@max-lg'
-    | '@max-md'
-    | '@max-sm';
+export type Tier = string; // NOSONAR: S6564, a public name kept so imports of it still compile
 
-/**
- *
- */
+/** A class read apart: its variants and its utility. */
 export interface ParsedVariants {
-    tier: Tier;
-    /** Pseudo-class suffix to append to selector (e.g. ":hover"). */
-    pseudoSuffix: string;
-    /** For dark: variant — selector prefix (e.g. ".dark "). */
-    selectorPrefix: string;
+    /** The variants as written, the project prefix left out. */
+    variants: string[];
     /** The base utility class name (e.g. "p-4", "bg-blue-500"). */
     utility: string;
-    /**
-     * The first variant with no selector here (`group-hover`), if any. The
-     * class then writes no rule: applying the utility without its variant
-     * styled the wrong state, and let a runtime value put any utility after a
-     * `:` (`w-'a';position:fixed`).
-     */
-    unknownVariant?: string;
 }
 
 /**
@@ -1032,42 +965,31 @@ function splitVariants(cls: string): string[] {
 }
 
 /**
- * Parses variant prefixes from a Tailwind class name.
- * Handles stacked variants: sm:hover:bg-blue-600 → tier=sm, pseudo=:hover, utility=bg-blue-600
- *
- * Tailwind stacking convention: breakpoint FIRST, then state variant.
- * e.g. sm:hover: → @media(min-width: 40rem) { :hover { ... } }
+ * Read a class into its variants and its utility. The project's prefix, the
+ * first part of every class under one (`tw:hover:p-4`), is not a variant.
  *
  * @param cls - full Tailwind class name including variant prefixes (e.g. "sm:hover:bg-blue-600")
- * @returns parsed variant metadata including tier, pseudoSuffix, selectorPrefix, and utility
+ * @returns its variants, first first, and its utility
  */
 export function parseVariants(cls: string): ParsedVariants {
-    const parts = splitVariants(cls);
-    let tier: Tier = 'base';
-    let pseudoSuffix = '';
-    let selectorPrefix = '';
-    let utilityIdx = 0;
-    let unknownVariant: string | undefined;
+    const variants = splitVariants(cls);
+    const utility = variants.pop() as string;
+    const { p } = variantTable();
+    if (p !== '' && variants[0] === p) variants.shift();
+    return { variants, utility };
+}
 
-    for (let i = 0; i < parts.length - 1; i++) {
-        const variant = parts[i];
-        utilityIdx = i + 1;
-
-        if (RESPONSIVE_TIERS.has(variant)) {
-            tier = variant as Tier;
-        } else if (variant === 'dark' || variant === 'light') {
-            selectorPrefix = `.${variant} `;
-        } else if (own(PSEUDO_CLASS_MAP, variant) !== undefined) {
-            pseudoSuffix += own(PSEUDO_CLASS_MAP, variant);
-        } else {
-            unknownVariant ??= variant;
-        }
-    }
-
-    const utility = parts.slice(utilityIdx).join(':');
-    return unknownVariant === undefined
-        ? { tier, pseudoSuffix, selectorPrefix, utility }
-        : { tier, pseudoSuffix, selectorPrefix, utility, unknownVariant };
+/**
+ * Where a class goes in the cascade: its variants' ranks, highest first, as
+ * Tailwind orders the stack. A class whose variants the table does not know
+ * writes no rule, so its key is never read.
+ *
+ * @param cls - The class.
+ * @returns The key; empty for a class with no variant, or one the table does not know.
+ */
+export function variantKey(cls: string): number[] {
+    const resolved = resolveVariants(parseVariants(cls).variants, escapeCSSSelector);
+    return 'key' in resolved ? resolved.key : [];
 }
 
 /** A plain number: `4`, `2.5`. */
@@ -1077,6 +999,8 @@ const NUMBER_TEXT = /^\d+(?:\.\d+)?$/;
 type DeclarationResolver = (utility: string) => string | null;
 
 const BORDER_SIDES: Record<string, string> = {
+    bs: 'border-block-start-width',
+    be: 'border-block-end-width',
     t: 'border-top-width',
     r: 'border-right-width',
     b: 'border-bottom-width',
@@ -1103,12 +1027,15 @@ const DECLARATION_RESOLVERS: readonly DeclarationResolver[] = [
     resolveOpacityDeclaration,
     resolveZIndexDeclaration,
     resolveBorderDeclaration,
+    resolveDivideDeclaration,
+    resolveBackgroundDeclaration,
     resolveRadiusDeclaration,
     resolveTextDeclaration,
     resolveLeadingDeclaration,
     resolveTrackingDeclaration,
     resolveFontDeclaration,
     resolveShadowDeclaration,
+    resolveBareWidthDeclaration,
     resolveOutlineDeclaration,
     resolveRingDeclaration,
     resolveFlexOrderDeclaration,
@@ -1153,16 +1080,74 @@ function resolveZIndexDeclaration(utility: string): string | null {
  * @param utility
  */
 function resolveBorderDeclaration(utility: string): string | null {
-    if (utility === 'border') return 'border-width: 1px';
-    if (/^border-[trblxyse]$/.test(utility)) {
-        const property = BORDER_SIDES[utility.slice(7)];
-        return `${property}: 1px`;
+    const match = /^border(?:-([a-z]+))?(?:-(\d+))?$/.exec(utility);
+    if (match === null) return null;
+    const property = match[1] === undefined ? 'border-width' : own(BORDER_SIDES, match[1]);
+    return property === undefined ? null : `${property}: ${match[2] ?? 1}px`;
+}
+
+/**
+ * Resolves a divide's width, reverse and style; a colour is the colour
+ * resolver's. Each is written on the children ({@link generateCSSRule}).
+ * @param utility
+ */
+function resolveDivideDeclaration(utility: string): string | null {
+    const [, axis, width = ''] = /^divide-([xy])(?:-(.+))?$/.exec(utility) ?? [];
+    if (axis === undefined) {
+        const style = /^divide-(solid|dashed|dotted|double|none)$/.exec(utility)?.[1];
+        return style === undefined ? null : `--tw-border-style: ${style}; border-style: ${style}`;
     }
-    if (/^border-\d+$/.test(utility)) return `border-width: ${utility.slice(7)}px`;
-    const sideWidth = /^border-([trblxse])-(\d+)$/.exec(utility);
-    if (!sideWidth) return null;
-    const property = BORDER_SIDES[sideWidth[1]];
-    return `${property}: ${sideWidth[2]}px`;
+    const reverse = `--tw-divide-${axis}-reverse`;
+    if (width === 'reverse') return `${reverse}: 1`;
+    const size = divideWidth(width);
+    const [style, start, end] =
+        axis === 'x'
+            ? ['border-inline-style: var(--tw-border-style)', 'inline-start', 'inline-end']
+            : [
+                  'border-bottom-style: var(--tw-border-style); border-top-style: var(--tw-border-style)',
+                  'top',
+                  'bottom',
+              ];
+    return (
+        size &&
+        `${reverse}: 0; ${style}; border-${start}-width: calc(${size} * var(${reverse})); border-${end}-width: calc(${size} * calc(1 - var(${reverse})))`
+    );
+}
+
+/**
+ * @param width - What follows `divide-x-`, or `''` for none.
+ * @returns The width, or `''` for one Tailwind does not read.
+ */
+function divideWidth(width: string): string {
+    if (width === '') return '1px';
+    if (delimited(width)) return delimitedValue(width);
+    return /^\d+$/.test(width) ? `${width}px` : '';
+}
+
+/** What each `bg-clip-*` and `bg-origin-*` name writes. */
+const BACKGROUND_BOXES: Readonly<Record<string, string>> = {
+    border: 'border-box',
+    padding: 'padding-box',
+    content: 'content-box',
+};
+
+/** The blend modes `bg-blend-*` names, as Tailwind lists them. */
+const BLEND_MODES: ReadonlySet<string> = new Set(
+    'normal multiply screen overlay darken lighten color-dodge color-burn hard-light soft-light difference exclusion hue saturation color luminosity'.split(
+        ' ',
+    ),
+);
+
+/**
+ * Resolves the background names under `bg-` that are not a colour.
+ * @param utility
+ */
+function resolveBackgroundDeclaration(utility: string): string | null {
+    const [, kind, name = ''] = /^bg-(blend|clip|origin)-(.+)$/.exec(utility) ?? [];
+    if (kind === undefined) return null;
+    if (kind === 'blend') return BLEND_MODES.has(name) ? `background-blend-mode: ${name}` : '';
+    const box = kind === 'clip' && name === 'text' ? 'text' : own(BACKGROUND_BOXES, name);
+    return box === undefined ? '' : `background-${kind}: ${box}`;
 }
 
 /**
@@ -1207,9 +1192,31 @@ function resolveTextDeclaration(utility: string): string | null {
     if (TEXT_SIZES.has(value)) {
         return `font-size: var(--text-${value}); line-height: var(--tw-leading, var(--text-${value}--line-height))`;
     }
-    // A bracket is the shared prefixes' (`resolveSharedPrefixDeclaration`),
-    // or the colour resolver's when it is a colour.
-    return null;
+    // A size's modifier is its line height (`text-sm/7`); a colour's is its
+    // opacity, the colour resolver's. A bracket alone is the shared prefixes'.
+    const [size = '', leading = ''] = slashOpacitySplit(value) ?? [];
+    let fontSize: string | undefined;
+    if (TEXT_SIZES.has(size)) fontSize = `var(--text-${size})`;
+    else if (delimited(size) && sharedPrefixProperty('text', size) === 'font-size') {
+        fontSize = delimitedValue(size);
+    }
+    if (fontSize === undefined) return null;
+    const lineHeight = leadingValue(leading);
+    return lineHeight && `font-size: ${fontSize}; line-height: ${lineHeight}`;
+}
+
+/** The line heights a name reads, as a size's modifier and `leading-*`. */
+const LEADING_NAMES: ReadonlySet<string> = new Set(['tight', 'snug', 'normal', 'relaxed', 'loose']);
+
+/**
+ * @param leading - A size's modifier: `7`, `none`, `tight`, `[20px]`, `(--l)`.
+ * @returns The line height, as Tailwind writes it, or `''` for none.
+ */
+function leadingValue(leading: string): string {
+    if (NUMBER_TEXT.test(leading)) return `calc(var(--spacing) * ${leading})`;
+    if (delimited(leading)) return delimitedValue(leading);
+    if (leading === 'none') return '1';
+    return LEADING_NAMES.has(leading) ? `var(--leading-${leading})` : '';
 }
 
 /**
@@ -1279,7 +1286,7 @@ function resolveShadowDeclaration(utility: string): string | null {
     const value = utility.slice(7);
     // A bracket Tailwind reads as a colour (`shadow-[#f00]`) is the colour
     // resolver's: it sets the shadow's colour, not the shadow.
-    if (value.startsWith('[') && value.endsWith(']')) {
+    if (value.startsWith('[') && delimited(value)) {
         return isShadowValue(value) ? `box-shadow: ${delimitedValue(value)}` : null;
     }
     if (!SHADOW_SIZE_KEYWORDS.has(value)) return null;
@@ -1287,11 +1294,25 @@ function resolveShadowDeclaration(utility: string): string | null {
 }
 
 /**
+ * Resolves a text decoration's thickness and a stroke's width with no
+ * bracket (`decorationThickness: 2`, `strokeWidth: 2`); a colour is the
+ * colour resolver's.
+ * @param utility
+ */
+function resolveBareWidthDeclaration(utility: string): string | null {
+    const [, prefix, value = ''] = /^(decoration|stroke)-(.+)$/.exec(utility) ?? [];
+    const integer = /^\d+$/.test(value);
+    if (prefix === 'decoration' && (integer || value === 'auto' || value === 'from-font')) {
+        return `text-decoration-thickness: ${value}${integer ? 'px' : ''}`;
+    }
+    return prefix === 'stroke' && integer ? `stroke-width: ${value}` : null;
+}
+
+/**
  * Resolves outline utilities.
  * @param utility
  */
 function resolveOutlineDeclaration(utility: string): string | null {
-    if (utility === 'outline-none') return 'outline: 2px solid transparent; outline-offset: 2px';
     if (!utility.startsWith('outline-')) return null;
     const value = utility.slice(8);
     return /^\d+$/.test(value) ? `outline-width: ${value}px` : null;
@@ -1315,21 +1336,30 @@ function resolveRingDeclaration(utility: string): string | null {
  * @param utility
  */
 function resolveFlexOrderDeclaration(utility: string): string | null {
-    if (utility.startsWith('grow-')) return `flex-grow: ${utility.slice(5)}`;
-    if (utility.startsWith('shrink-')) return `flex-shrink: ${utility.slice(7)}`;
+    if (utility.startsWith('grow-')) return `flex-grow: ${plainValue(utility.slice(5))}`;
+    if (utility.startsWith('shrink-')) return `flex-shrink: ${plainValue(utility.slice(7))}`;
     if (utility.startsWith('order-')) {
         const value = utility.slice(6);
         if (value === 'first') return 'order: -9999';
         if (value === 'last') return 'order: 9999';
-        return value === 'none' ? 'order: 0' : `order: ${value}`;
+        return value === 'none' ? 'order: 0' : `order: ${plainValue(value)}`;
     }
     if (!utility.startsWith('columns-')) return null;
     const value = utility.slice(8);
     const arbitrary = arbitraryDeclaration('columns', value);
     if (arbitrary !== null) return arbitrary;
-    return Number.isNaN(Number.parseInt(value, 10))
-        ? `columns: var(--container-${value})`
-        : `columns: ${value}`;
+    // A number and `auto` as written; any other name is a container size.
+    return /^(?:\d+|auto)$/.test(value)
+        ? `columns: ${value}`
+        : `columns: var(--container-${value})`;
+}
+
+/**
+ * @param value - A class's value.
+ * @returns It decoded when it is a bracket or a variable, else as written.
+ */
+function plainValue(value: string): string {
+    return delimited(value) ? delimitedValue(value) : value;
 }
 
 /**
@@ -1362,9 +1392,9 @@ function resolveGridTemplate(value: string, axis: 'columns' | 'rows'): string | 
  * @param axis
  */
 function resolveGridSpan(value: string, axis: 'column' | 'row'): string {
-    return value === 'full'
-        ? `grid-${axis}: 1 / -1`
-        : `grid-${axis}: span ${value} / span ${value}`;
+    if (value === 'full') return `grid-${axis}: 1 / -1`;
+    const span = plainValue(value);
+    return `grid-${axis}: span ${span} / span ${span}`;
 }
 
 /**
@@ -1372,27 +1402,39 @@ function resolveGridSpan(value: string, axis: 'column' | 'row'): string {
  * @param utility
  */
 function resolveTransformDeclaration(utility: string): string | null {
-    if (utility.startsWith('scale-x-'))
-        return `--tw-scale-x: ${Number.parseFloat(utility.slice(8)) / 100}; scale: var(--tw-scale-x) var(--tw-scale-y, 1)`;
-    if (utility.startsWith('scale-y-'))
-        return `--tw-scale-y: ${Number.parseFloat(utility.slice(8)) / 100}; scale: var(--tw-scale-x, 1) var(--tw-scale-y)`;
-    if (utility.startsWith('scale-')) return `scale: ${Number.parseFloat(utility.slice(6)) / 100}`;
-    if (utility.startsWith('rotate-')) {
-        const value = utility.slice(7);
-        return NUMBER_TEXT.test(value)
-            ? `rotate: ${value}deg`
-            : arbitraryDeclaration('rotate', value);
+    // Each axis sets its own variable, which `READERS` reads, so
+    // `translate-x-4 translate-y-2` keeps both axes.
+    const [, kind, axis, value = ''] = /^(scale|translate)-(?:([xyz])-)?(.+)$/.exec(utility) ?? [];
+    if (kind === 'translate') {
+        return axis === 'x' || axis === 'y'
+            ? declare(`--tw-translate-${axis}`, resolveSpacingValue(value, AXIS_SIZE[axis]))
+            : null;
     }
-    if (utility.startsWith('translate-x-')) {
-        const x = resolveSpacingValue(utility.slice(12), 'width');
-        return x && `translate: ${x} var(--tw-translate-y, 0)`;
-    }
-    if (utility.startsWith('translate-y-')) {
-        const y = resolveSpacingValue(utility.slice(12), 'height');
-        return y && `translate: var(--tw-translate-x, 0) ${y}`;
-    }
-    return null;
+    if (kind === 'scale') return scaleDeclarations(axis, value);
+    if (!utility.startsWith('rotate-')) return null;
+    const rotate = utility.slice(7);
+    return NUMBER_TEXT.test(rotate)
+        ? `rotate: ${rotate}deg`
+        : arbitraryDeclaration('rotate', rotate);
 }
+
+/**
+ * @param axis - The axis, or undefined for all of them.
+ * @param value - The scale's value.
+ * @returns Each axis's variable, the `scale` itself for a bracket on all
+ *   axes as Tailwind writes it, or `''` for a value Tailwind does not read.
+ */
+function scaleDeclarations(axis: string | undefined, value: string): string | null {
+    if (axis === undefined && delimited(value)) return arbitraryDeclaration('scale', value);
+    const scale = /^\d+$/.test(value) ? `${value}%` : delimited(value) && delimitedValue(value);
+    if (!scale) return '';
+    return (axis === undefined ? ['x', 'y', 'z'] : [axis])
+        .map(name => `--tw-scale-${name}: ${scale}`)
+        .join('; ');
+}
+
+/** The size property a translate axis reads `screen` by. */
+const AXIS_SIZE: Readonly<Record<string, string>> = { x: 'width', y: 'height' };
 
 /**
  * Resolves transition utilities.
@@ -1409,13 +1451,9 @@ function resolveTransitionDeclaration(utility: string): string | null {
     if (utility.startsWith('delay-')) return resolveTimedTransition(utility.slice(6), 'delay');
     if (!utility.startsWith('ease-')) return null;
     const value = utility.slice(5);
-    const eases: Record<string, string> = {
-        linear: 'linear',
-        in: 'cubic-bezier(0.4, 0, 1, 1)',
-        out: 'cubic-bezier(0, 0, 0.2, 1)',
-        'in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
-    };
-    const timingFunction = own(eases, value) ?? `var(--ease-${value})`;
+    // An easing name is its theme variable, as Tailwind 4 writes it.
+    const timingFunction =
+        delimited(value) || value === 'linear' ? plainValue(value) : `var(--ease-${value})`;
     return `transition-timing-function: ${timingFunction}`;
 }
 
@@ -1477,8 +1515,9 @@ function colorDeclaration(utility: string, prefix: string, value: string): strin
         return '';
     }
     const color = slashOpacitySplit(value)?.[0] ?? value;
-    // Digits name no colour (`bg-2`); Tailwind writes no rule.
-    if (/^\d+$/.test(color)) return null;
+    // Digits name no colour (`bg-2`), nor does a gradient (`bg-linear-45`),
+    // which this writes no rule for.
+    if (/^\d+$/.test(color) || (prefix === 'bg' && isBackgroundGradientString(color))) return null;
     if (delimited(color)) {
         // A bracket another property of the prefix reads (`bg-[12px]/50`,
         // `bg-(image:--x)/50`) is not the colour, whatever its slash says.
@@ -1496,19 +1535,28 @@ function colorDeclaration(utility: string, prefix: string, value: string): strin
  * @param utility
  */
 function resolveSpacingDeclaration(utility: string): string | null {
-    const negative = utility.startsWith('-');
-    const base = negative ? utility.slice(1) : utility;
-    const prefix = prefixOf(base);
+    const prefix = prefixOf(utility);
     const properties = prefix === undefined ? undefined : own(SPACING_PROPS, prefix);
     if (prefix === undefined || properties === undefined) return null;
-    const value = base.slice(prefix.length + 1);
-    const sign = negative ? '-' : '';
-    // An offset's number is pixels, not the spacing scale (`outline-offset-2`).
-    const resolved =
-        PIXEL_SCALE_PREFIXES.has(prefix) && /^\d+$/.test(value)
-            ? `${sign}${value}px`
-            : resolveSpacingValue(`${sign}${value}`, properties[0]);
+    const value = utility.slice(prefix.length + 1);
+    const resolved = PIXEL_SCALE_PREFIXES.has(prefix)
+        ? offsetValue(prefix, value)
+        : resolveSpacingValue(value, properties[0]);
     return resolved ? properties.map(property => `${property}: ${resolved}`).join('; ') : null;
+}
+
+/**
+ * An offset's value: a number is pixels, not the spacing scale
+ * (`outline-offset-2`), and no size keyword reads (`outline-offset-px`).
+ *
+ * @param prefix - The offset's prefix.
+ * @param value - Its value.
+ * @returns The CSS value, or `''` for none.
+ */
+function offsetValue(prefix: string, value: string): string {
+    if (/^\d+$/.test(value)) return `${value}px`;
+    if (delimited(value)) return delimitedValue(value);
+    return value === 'auto' && prefix === 'underline-offset' ? value : '';
 }
 
 /** The spacing prefixes whose bare number is pixels. */
@@ -1591,35 +1639,161 @@ export function generateDeclarations(utility: string): string {
         return '';
     }
 
+    const base = unimportant(utility);
+    if (base === utility) return baseDeclarations(utility);
+    // Each declaration at the top level, so a `;` inside a value stays in it.
+    const declarations = base && baseDeclarations(base);
+    return (
+        declarations &&
+        topLevelParts(declarations, ';')
+            .map(declaration => `${declaration.trim()} !important`)
+            .join('; ')
+    );
+}
+
+/**
+ * A utility without the trailing `!` the lowering writes for `!important`
+ * (`mt: '4!'`). The leading `!` of Tailwind 3 is no spelling `sz` has (ADR
+ * 0038), so it is read as part of the class.
+ *
+ * @param utility - The utility.
+ * @returns It without its `!`, itself when it has none, or `''` when it has
+ *   two.
+ */
+function unimportant(utility: string): string {
+    if (!utility.endsWith('!')) return utility;
+    const base = utility.slice(0, -1);
+    return base.endsWith('!') ? '' : base;
+}
+
+/**
+ * The declaration that reads a custom property a utility sets, as Tailwind
+ * writes it in the same rule: a variable no declaration reads styles
+ * nothing. A utility gets the reader of the first entry its first
+ * declaration starts with. A fallback is the initial value Tailwind
+ * registers. `dynamic()` registers the same ones (`REGISTERED_PROPERTIES` in
+ * `injector.ts`), so the fallback serves a browser with no
+ * `CSS.registerProperty`.
+ */
+const READERS: ReadonlyArray<readonly [property: string, reader: string]> = [
+    [
+        '--tw-border-spacing-',
+        'border-spacing: var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)',
+    ],
+    ['--tw-translate-', 'translate: var(--tw-translate-x, 0) var(--tw-translate-y, 0)'],
+    ['--tw-scale-z', 'scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1) var(--tw-scale-z, 1)'],
+    ['--tw-scale-', 'scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1)'],
+    [
+        '--tw-ring-offset-width',
+        '--tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color, #fff)',
+    ],
+];
+
+/**
+ * @param utility - A utility with no `!`.
+ * @returns Its declarations, a negative's negated, each custom property with
+ *   its reader, or `''` for none.
+ */
+function baseDeclarations(utility: string): string {
+    const declarations = utility.startsWith('-')
+        ? negated(utility.slice(1))
+        : positiveDeclarations(utility);
+    const reader = READERS.find(([property]) => declarations.startsWith(property))?.[1];
+    return reader === undefined ? declarations : `${declarations}; ${reader}`;
+}
+
+/**
+ * @param utility - A utility with no `!` and no leading `-`.
+ * @returns Its declarations, or `''` for none.
+ */
+function positiveDeclarations(utility: string): string {
     // ── 1. Keyword lookup (fastest path) ───────────────────────────────────
     const keywordRule = own(KEYWORD_RULES, utility);
     if (keywordRule !== undefined) {
         return keywordRule;
     }
     for (const resolver of DECLARATION_RESOLVERS) {
-        const declaration = resolver(utility);
-        if (declaration !== null) return declaration;
+        const declarations = resolver(utility);
+        if (declarations !== null) return declarations;
     }
     return '';
 }
 
 /**
+ * @param value - A positive's CSS value.
+ * @param token - The class's value, `px` in `-mt-px`.
+ * @returns The value negated as Tailwind writes it.
+ */
+function negatedValue(value: string, token: string): string {
+    if (token === 'px' || token === 'full') return `-${value}`;
+    const spacing = /^calc\(var\(--spacing\) \* ([\d.]+)\)$/.exec(value)?.[1];
+    return spacing === undefined ? `calc(${value} * -1)` : `calc(var(--spacing) * -${spacing})`;
+}
+
+/** The prefixes Tailwind writes a negative for, longest first. */
+const NEGATED_PREFIXES: readonly string[] = [
+    ...'m mt mr mb ml mx my ms me mbs mbe top right bottom left inset inset-x inset-y start end inset-s inset-e indent outline-offset underline-offset z order tracking rotate scale scale-x scale-y scale-z translate-x translate-y'.split(
+        ' ',
+    ),
+    ...'m mt mr mb ml mx my ms me'.split(' ').map(side => `scroll-${side}`),
+].sort((a, b) => b.length - a.length);
+
+/**
+ * The declarations of a negative, `-mt-4`, as Tailwind writes them: the
+ * positive's, each value negated, on a prefix Tailwind negates and whose
+ * longest prefix it is (`-inset-ring-2` is `inset-ring`'s, which it does not).
+ * A spacing number takes the sign, `px` and `full` take a `-`, and any other
+ * value is multiplied by -1.
+ *
+ * @param utility - The utility, its `-` taken off.
+ * @returns The declarations, or `''` for none.
+ */
+function negated(utility: string): string {
+    const prefix = NEGATED_PREFIXES.find(name => utility.startsWith(`${name}-`));
+    if (prefix === undefined || (prefixOf(utility)?.length ?? 0) > prefix.length) return '';
+    const token = utility.slice(prefix.length + 1);
+    // A static utility's name has no negative in Tailwind (`order: '-first'`
+    // lowers to `-order-first`, which writes no rule), nor does a keyword
+    // value such as `auto`.
+    if (STATIC_NAMES.has(token)) return '';
+    const parts = topLevelParts(positiveDeclarations(utility), ';')
+        .filter(declaration => declaration.trim())
+        .map(declaration => declaration.trim().split(/: (.*)/s) as [string, string]);
+    if (parts.length === 0 || parts.some(([, value]) => /^[a-z-]+$/i.test(value))) return '';
+    return parts
+        .map(([property, value]) => `${property}: ${negatedValue(value, token)}`)
+        .join('; ');
+}
+
+/** A marker class a `group-*` or `peer-*` variant selects on. */
+const MARKER_CLASS = /^(?:group|peer)(?:\/[\w-]+)?$/;
+
+/** The names of the static utilities on a negated prefix: `order-first`. */
+const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
+
+/**
  * Generates a complete CSS rule string for a Tailwind class name.
  *
  * @param className - full Tailwind class (e.g. "hover:bg-blue-500", "sm:p-4", "p-4")
- * @returns CSS rule string (e.g. ".hover\\:bg-blue-500:hover { background-color: var(--color-blue-500) }")
+ * @returns CSS rule string (e.g. "@media (hover: hover) { .hover\\:bg-blue-500:hover { background-color: var(--color-blue-500) } }")
  *          or empty string for unknown classes
  */
 export function generateCSSRule(className: string): string {
-    const { utility, pseudoSuffix, selectorPrefix, unknownVariant } = parseVariants(className);
-    // A variant with no selector here, or a `css:` declaration (a whole-utility
-    // arbitrary property, build-time only): no rule rather than a wrong one.
-    if (unknownVariant !== undefined) {
-        warnUnsupported(className, unknownVariant);
+    const { utility, variants } = parseVariants(className);
+    // A marker class (`group`, `peer/name`) has no declaration: the variants
+    // of its children select on it, so it is not a class with no rule.
+    if (variants.length === 0 && MARKER_CLASS.test(utility)) return '';
+    const resolved = resolveVariants(variants, escapeCSSSelector);
+    // A variant with no rule in the table, or a `css:` declaration (a
+    // whole-utility arbitrary property, build-time only): no rule rather than
+    // a wrong one.
+    if ('unknown' in resolved) {
+        warnUnsupported('variant', className, resolved.unknown);
         return '';
     }
-    if (utility.startsWith('[') && utility.endsWith(']') && utility.includes(':')) {
-        warnUnsupported(className, undefined);
+    const base = unimportant(utility);
+    if (base.startsWith('[') && base.endsWith(']') && base.includes(':')) {
+        warnUnsupported('css-property', className);
         return '';
     }
     // Text a runtime value put into the utility reaches the declaration only
@@ -1628,13 +1802,21 @@ export function generateCSSRule(className: string): string {
         warnUnsafeArbitrary(utility);
         return '';
     }
-    const declarations = generateDeclarations(utility);
+    // A stylesheet that imports Tailwind `important` makes every declaration
+    // `!important`, as the trailing `!` does for one.
+    const declarations = generateDeclarations(
+        variantTable().i === 1 && base === utility ? `${utility}!` : utility,
+    );
 
     if (!declarations) {
+        warnUnsupported('class', className);
         return '';
     }
 
-    const escapedClass = escapeCSSSelector(className);
-    const selector = `${selectorPrefix}.${escapedClass}${pseudoSuffix}`;
-    return `${selector} { ${declarations} }`;
+    const selector = `${resolved.before}.${escapeCSSSelector(className)}${resolved.after}`;
+    // A divide styles the children between which it draws, as Tailwind does.
+    const rule = base.startsWith('divide-')
+        ? `:where(${selector} > :not(:last-child)) { ${declarations} }`
+        : `${selector} { ${declarations} }`;
+    return resolved.atRules.reduceRight((inner, atRule) => `${atRule} { ${inner} }`, rule);
 }

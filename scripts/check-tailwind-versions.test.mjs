@@ -8,6 +8,7 @@ import test from 'node:test';
 import {
     compareVersions,
     compareWithBaseline,
+    cssDifferences,
     deadBeyondPin,
     readBaseline,
     regressions,
@@ -130,7 +131,9 @@ test('writes the baseline so a regenerated file is already the formatted one', (
             table: [],
             variant: [],
             underscore: [],
+            css: [],
             cells: [],
+            wrapper: [],
         },
     };
     const text = renderBaseline('4.3.3', found);
@@ -165,4 +168,28 @@ test('names an `_` one version reads as a space and the pin keeps, both ways', (
     for (const [, value, className] of UNDERSCORE_CASES) {
         assert.ok(className.includes(value), `${className} carries ${value}`);
     }
+});
+
+test('names a class two versions both serve with other CSS, and nothing else', () => {
+    const pinned = new Map([
+        ['w-4', '.w-4 {\n  width: calc(var(--spacing) * 4);\n}\n'],
+        ['scale-50', '.scale-50 { scale: 50%; }'],
+        ['p-4', '.p-4 { padding: 1rem; }'],
+    ]);
+    const here = new Map([
+        // Only the whitespace differs.
+        ['w-4', '.w-4 {  width: calc(var(--spacing) * 4);  }'],
+        ['scale-50', '.scale-50 { scale: 0.5; }'],
+        // Absent from the pin: a class only one side serves is `dead` or
+        // `regressed`, not this.
+        ['bs-4', '.bs-4 { x: 1; }'],
+    ]);
+    assert.deepEqual(cssDifferences(here, pinned), ['scale-50']);
+    // A form that reads two spellings as one, as the gate's flattening does.
+    const form = css =>
+        css
+            .replaceAll(/\s+/g, ' ')
+            .trim()
+            .replace(/0\.5|50%/, 'half');
+    assert.deepEqual(cssDifferences(here, pinned, form), []);
 });

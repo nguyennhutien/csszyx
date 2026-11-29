@@ -41,6 +41,7 @@ import {
     type StylesheetFacts,
     type StylesheetImportCandidates,
     type TailwindLoader,
+    type VariantTableResult,
 } from '@csszyx/tailwind-oracle';
 import { diagnosticError, diagnosticMessage } from './diagnostic-message.js';
 import { inertUnderEveryRoot } from './inert-keyword.js';
@@ -180,6 +181,14 @@ export interface ProjectStyleModel {
      * @returns A model whose merge signature is null for those classes too.
      */
     withSourceHooks(hooks: ClassHooks): ProjectStyleModel;
+    /**
+     * How the project's Tailwind wraps each variant, for `dynamic()` (ADR
+     * 0039): the table every compiled root agrees on, or a null table when
+     * none compiled or two disagree.
+     *
+     * @returns The table, and the variants a value could spell.
+     */
+    variantTable(): VariantTableResult;
 }
 
 /** What a message calls the setting that names the stylesheets an app loads, by default. */
@@ -398,6 +407,7 @@ interface CompiledEntry {
     findDead(classes: readonly string[]): string[];
     signature(candidate: string): MergeSignature | null;
     cssFor(classes: readonly string[]): Array<string | null>;
+    variantTable(): VariantTableResult;
     /** Null when this root cannot tell. */
     origin(candidate: string): ClassOrigin | null;
 }
@@ -703,6 +713,7 @@ async function compileRoot(
             facts: oracle.facts,
             findDead: classes => oracle.findDead(classes),
             cssFor: classes => oracle.cssFor(classes),
+            variantTable: () => oracle.variantTable(),
             origin(candidate) {
                 if (!origins.ok) return null;
                 let origin = originOf.get(candidate);
@@ -861,6 +872,23 @@ export async function openProjectStyleModel(
     };
     addClassHooks(hooks, variantHooks(hooks.applied));
     const [first, ...rest] = compiled;
+    let variantTable: VariantTableResult | undefined;
+    /**
+     * The variant table every compiled root gives, read once.
+     *
+     * @returns The shared table, or a null table when missing or disputed.
+     */
+    const agreedVariantTable = (): VariantTableResult => {
+        if (variantTable !== undefined) return variantTable;
+        const tables = compiled.map(entry => entry.variantTable());
+        const [one] = tables;
+        const text = JSON.stringify(one?.table ?? null);
+        variantTable =
+            one !== undefined && tables.every(other => JSON.stringify(other.table) === text)
+                ? one
+                : { table: null, dropped: [] };
+        return variantTable;
+    };
     /**
      * The model, with the hooks its sources were read to have.
      *
@@ -934,6 +962,7 @@ export async function openProjectStyleModel(
             signature: agreedSignature,
             variantHooks,
             withSourceHooks,
+            variantTable: agreedVariantTable,
         };
     };
     return withSourceHooks(noClassHooks());

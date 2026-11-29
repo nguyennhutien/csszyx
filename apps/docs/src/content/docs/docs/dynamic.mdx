@@ -172,6 +172,68 @@ class still works when the build's Tailwind generated it — the manifest, or th
 same class used statically anywhere in the app. A shadow colour, with or without an
 opacity (`shadowColor: { color: 'black', op: 50 }`), is generated as usual.
 
+## What a generated rule covers
+
+A rule `dynamic()` writes itself is the rule Tailwind writes for the same class, for the
+values these docs show on a key. Some edges are worth knowing before you rely on it.
+
+**Tailwind versions.** The rules are written as Tailwind **4.3.3** writes them, and checked
+to mean the same on every version from **4.0.0** to **4.3.3**. A key Tailwind added later
+than 4.0 still gets a rule at runtime on an older project, where the same value written
+statically has none: `borderBs` and `borderBe` need Tailwind 4.2. `dynamic()` does not know
+which Tailwind your project installed.
+
+**Theme variables.** A rule names the theme's variable, `var(--color-red-500)` for
+`bg: 'red-500'`. Tailwind writes a theme variable into your CSS only when a class in the
+build uses it, so a colour or a size that only `dynamic()` uses has no value. In
+development the console names the variable (`dynamic-rule-inert`). Import Tailwind with
+every theme variable written to fix it for the whole app:
+
+```css
+@import "tailwindcss" theme(static);
+```
+
+**Variants follow your stylesheet.** The csszyx plugin reads how your project's Tailwind
+writes each variant and hands that to `dynamic()`, so a rule it writes wraps the class
+the way your build does:
+
+- your breakpoints and container sizes, with their values and their order, including a
+  theme that replaces the defaults (`--breakpoint-*: initial`);
+- your `@custom-variant`s, a `dark` you redefined (`&:where(.theme-dark, .theme-dark *)`)
+  and a redefined `hover` included;
+- `!important` on every declaration when you import Tailwind with `important`;
+- your `prefix(...)` on every class it returns.
+
+`not-*`, `has-*` and `in-*` work with any of those variants that select on the element.
+`hover:` is written inside `@media (hover: hover)`, as Tailwind 4 writes it, so a tap on a
+touch screen leaves no hover style on. Rules go in at the place Tailwind gives them, so
+`focus:` wins over `hover:` and `md:` over `sm:` whatever the order of your keys.
+
+Without the plugin (a plain script, a test without a build), `dynamic()` writes Tailwind's
+default breakpoints and state variants, and `dark:` in Tailwind's default
+`@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
+gets its own `dark` from the plugin.
+
+To keep a class-based `dark:` (the default up to 0.18.0, `.dark .dark\:p-4`), build with
+the plugin and declare `@custom-variant dark (&:where(.dark, .dark *));` in your
+stylesheet.
+
+A variant whose name starts with a utility's prefix and `-` (`w-hover`, `text-big`) gets no
+rule, and the build says so once: a value written after that prefix
+(`w: 'hover:fixed'`, which lowers to `w-hover:fixed`) would otherwise pick the variant.
+
+**A class it has no rule for** writes nothing, and development names it once
+(`dynamic-unsupported`). For a runtime value on such a property, keep the property fixed
+in `css:` and pass the value as a CSS variable, so the build writes the rule and the value
+changes without a new one:
+
+```tsx
+<div
+  sz={{ css: { 'background-blend-mode': 'var(--blend)' } }}
+  style={{ '--blend': mode }}
+/>
+```
+
 ## Build-time extraction (Layer-1 prescan)
 
 When `dynamic()` receives a **static literal** or a **module-level `const` reference**,
@@ -260,6 +322,11 @@ purifySz(input, {
   onDrop: (path, reason) => console.warn(`dropped ${path}: ${reason}`),
 });
 ```
+
+It also drops a key that writes a selector or an at-rule (`'[&>*]'`, `'[@media_print]'`):
+from untrusted data, that key would choose the selector of every class under it. A key
+with a bracket parameter is kept only as csszyx writes it: `'data-[state=open]'`,
+`'has-[:checked]'`, `'aria-[busy]'`, with letters, digits, `-` and `_`.
 
 Compiled or hand-authored sz from your own code does **not** need `purifySz` —
 use it only at the untrusted boundary. See the

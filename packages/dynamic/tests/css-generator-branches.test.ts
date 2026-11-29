@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runtimeMessage } from '../../compiler/tests/engine-message.js';
 
-import { generateDeclarations, parseVariants } from '../src/css-generator.js';
+import { generateCSSRule, generateDeclarations } from '../src/css-generator.js';
 
 describe('warnUnsafeArbitrary — production gate', () => {
     // This must be the first test in the file to touch an unsafe arbitrary
@@ -82,8 +82,8 @@ describe('generateDeclarations — resolveSpacingValue edge cases', () => {
 });
 
 describe('generateDeclarations — resolveColorValue edge cases', () => {
-    it('maps the "current" keyword to currentColor', () => {
-        expect(generateDeclarations('text-current')).toBe('color: currentColor');
+    it('maps the "current" keyword to currentcolor', () => {
+        expect(generateDeclarations('text-current')).toBe('color: currentcolor');
     });
 
     it('unwraps an arbitrary "color:" prefixed value', () => {
@@ -96,7 +96,9 @@ describe('generateDeclarations — resolveColorValue edge cases', () => {
 
     it('keeps a direct color keyword bare under an opacity modifier', () => {
         const result = generateDeclarations('bg-white/50');
-        expect(result).toBe('background-color: color-mix(in oklab, white 50%, transparent)');
+        expect(result).toBe(
+            'background-color: color-mix(in oklab, var(--color-white) 50%, transparent)',
+        );
     });
 
     it('reads a bare decimal modifier as a percent, as Tailwind does', () => {
@@ -123,13 +125,10 @@ describe('generateDeclarations — resolveColorValue edge cases', () => {
     });
 });
 
-describe('parseVariants — container query tiers', () => {
-    it('recognizes a container min-width tier (@sm)', () => {
-        expect(parseVariants('@sm:flex').tier).toBe('@sm');
-    });
-
-    it('recognizes a container max-width tier (@max-sm)', () => {
-        expect(parseVariants('@max-sm:flex').tier).toBe('@max-sm');
+describe('container query variants', () => {
+    it('wraps @sm at the container size, @max-sm below it', () => {
+        expect(generateCSSRule('@sm:flex')).toMatch(/^@container \(width >= 24rem\) \{/);
+        expect(generateCSSRule('@max-sm:flex')).toMatch(/^@container \(width < 24rem\) \{/);
     });
 });
 
@@ -156,7 +155,7 @@ describe('generateDeclarations — named-lookup-miss fall-through paths', () => 
         // font: no family/bracket match
         ['font-foo', ''],
         // columns: non-numeric value falls back to a container var
-        ['columns-auto', 'columns: var(--container-auto)'],
+        ['columns-prose', 'columns: var(--container-prose)'],
         // ease: not a named easing curve — falls back to a CSS var
         ['ease-custom', 'transition-timing-function: var(--ease-custom)'],
         // color-prefix loop: bare prefix / trailing-dash-with-no-value are skipped
@@ -346,7 +345,7 @@ describe('generateDeclarations — a shadow with its own opacity', () => {
     it('still writes a shadow and a shadow colour with an opacity', () => {
         expect(generateDeclarations('shadow-sm')).toBe('box-shadow: var(--shadow-sm)');
         expect(generateDeclarations('shadow-black/50')).toBe(
-            '--tw-shadow-color: color-mix(in oklab, black 50%, transparent)',
+            '--tw-shadow-color: color-mix(in oklab, var(--color-black) 50%, transparent)',
         );
         expect(generateDeclarations('drop-shadow-[#f00]/50')).toBe(
             '--tw-drop-shadow-color: color-mix(in oklab, #f00 50%, transparent)',

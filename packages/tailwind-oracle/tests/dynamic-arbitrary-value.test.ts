@@ -1,24 +1,31 @@
 /**
- * The value `dynamic()` writes for an arbitrary or variable class, asked of
- * the Tailwind this repository installs.
+ * The rule `dynamic()` writes, asked of the Tailwind this repository installs.
+ *
+ * ADR 0038: `dynamic()` serves what the documented `sz` values lower to, so
+ * the classes come from the runtime lowering (`dynamic()` lowers through it)
+ * of every sz key and value shape the multi-version gate uses
+ * (`sz-capability-cases.ts`), plus a few token shapes, on the keys
+ * `dynamic()` has a rule for. Where Tailwind serves a class, `dynamic()`
+ * writes the rule Tailwind writes: the same `@media`, selector and
+ * declarations, both ways. Where Tailwind serves none, what `dynamic()`
+ * writes is not checked: a value the docs do not teach is not served, and a
+ * declaration that cannot apply is reported in development
+ * (`dynamic-rule-inert`).
  *
  * Tailwind decodes a bracket before it writes it: a type hint (`length:`,
  * `color:`) names the value and is dropped, `_` is a space except inside
- * `url()` and the variable name a `var()` starts with, and `\_` is an `_`. A
- * parenthesis holds a variable and nothing else. `dynamic()` writes its own
- * rule for a class the build did not serve, so each declaration it writes is
- * one Tailwind writes for the same class.
+ * `url()` and the variable name a `var()` starts with. A parenthesis holds a
+ * variable and nothing else.
  */
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import {
-    COLOR_PROPS,
-    generateDeclarations,
-    SPACING_PROPS,
-} from '../../dynamic/src/css-generator.js';
+import { PROPERTY_MAP } from '../../compiler/src/transform-core.js';
+import { generateCSSRule, generateDeclarations } from '../../dynamic/src/css-generator.js';
+import { REGISTERED_PROPERTIES } from '../../dynamic/src/injector.js';
 import { createEmittedClassOracle } from '../src/index.js';
+import { runtimeCase, SHAPES, tokensOf } from './sz-capability-cases.js';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 
@@ -77,126 +84,192 @@ const SERVED = [
     'shadow-(color:--s)',
 ];
 
-/**
- * Every type hint Tailwind reads, and one it does not (`weight`), which a
- * shared prefix reads as its colour.
- */
-const HINTS = [
-    'color',
-    'length',
-    'percentage',
-    'number',
-    'integer',
-    'ratio',
-    'angle',
-    'url',
-    'image',
-    'position',
-    'size',
-    'bg-size',
-    'line-width',
-    'absolute-size',
-    'relative-size',
-    'family-name',
-    'generic-name',
-    'vector',
-    'weight',
-];
-
-/** Values with no hint, which Tailwind infers a type for. */
-const UNTYPED = [
-    '2',
-    'red-500',
-    '[12px]',
-    '[2]',
-    '[var(--x)]',
-    '[#f00]',
-    '[linear-gradient(red,blue)]',
-    // A colour with a math call is still the colour.
-    '[rgb(calc(255)_0_0)]',
-    // Relative colour syntax; its math spacing is TASK-13.61.
-    '[oklch(from_var(--c)_calc(l)_c_h)]',
-    '(--x)',
-    // A slash on a bracket another property of the prefix reads.
-    '[12px]/50',
-    '[var(--x)]/50',
-    // Three numbers: a vector on `rotate`, a colour or size elsewhere.
-    '[1_0_0]',
-];
-
-/** Prefixes with a bracket form `dynamic()` reads outside the two tables. */
-const OTHER_PREFIXES = [
-    'opacity',
-    'z',
-    'rounded',
-    'rounded-t',
-    'rounded-tl',
-    'rounded-s',
-    'leading',
-    'tracking',
-    'font',
-    'grid-cols',
-    'grid-rows',
-    'rotate',
-    'duration',
-    'delay',
+/** Token values beside the gate's shapes: a colour, sizes, an object, a negated variable. */
+const TOKEN_SHAPES: ReadonlyArray<readonly [shape: string, value: unknown]> = [
+    ['token', 'red-500'],
+    ['size-token', 'sm'],
+    ['large-token', '2xl'],
+    ['colour-object', { color: 'red-500', op: 50 }],
+    ['negative-var', '-(--v)'],
 ];
 
 /**
- * Every prefix `dynamic()` knows, with every untyped value and every hint, in
- * each form. A hint or the type Tailwind infers picks the property on a prefix
- * several share (`bg-(image:--x)`, `text-[12px]`) and is dropped on one a
- * single property owns; the longest prefix owns the class (`outline-offset-2`).
- * Whatever `dynamic()` writes, Tailwind writes; it may write no rule.
+ * Every class the runtime lowering writes for a key, over every shape.
+ *
+ * @param key - The sz key.
+ * @returns Its classes, each once.
  */
-const SWEEP = [...new Set([...Object.keys(COLOR_PROPS), ...Object.keys(SPACING_PROPS)])]
-    .concat(OTHER_PREFIXES)
-    .flatMap(prefix => [
-        ...UNTYPED.map(value => `${prefix}-${value}`),
-        ...HINTS.flatMap(hint => [
-            `${prefix}-[${hint}:var(--x)]`,
-            `${prefix}-[${hint}:12px]`,
-            `${prefix}-(${hint}:--x)`,
-        ]),
-    ]);
+function classesOf(key: string): string[] {
+    const objects = [
+        ...SHAPES.map(([, sz]) => sz(key)),
+        ...TOKEN_SHAPES.map(([, value]) => ({ [key]: value })),
+    ];
+    return [...new Set(objects.flatMap(sz => tokensOf(runtimeCase(sz).className)))];
+}
+
+/**
+ * The domain: each key `dynamic()` writes a rule for at least one class of,
+ * with every class of it. A key it has no rule for writes none, and says so
+ * in development (`dynamic-unsupported`).
+ */
+const DOMAIN: ReadonlyMap<string, readonly string[]> = new Map(
+    Object.keys(PROPERTY_MAP)
+        .map(key => [key, classesOf(key)] as const)
+        .filter(([, classes]) => classes.some(cls => !cls.includes(':') && generateCSSRule(cls))),
+);
 
 /** Classes Tailwind writes no rule for, so `dynamic()` writes none either. */
 const UNSERVED = ['bg-(--a:b)', 'w-(--a:b)', 'p-(length:b)'];
 
-/**
- * @param declarations - `prop: value` pairs joined by `; `.
- * @returns Each pair.
- */
-function pairs(declarations: string): string[] {
-    return declarations
-        .split(/;\s*/)
-        .filter(Boolean)
-        .map(pair => pair.trim());
+/** One rule: the `@media` around it, its selector and its declarations, in order. */
+interface Rule {
+    readonly media: string;
+    readonly selector: string;
+    readonly declarations: readonly string[];
 }
 
 /**
- * @param css - The CSS Tailwind writes for a class, or null for none.
- * @param pair - One `prop: value` pair `dynamic()` writes for it.
- * @returns Whether Tailwind writes that pair; a colour it writes inside the
- *   alpha's `color-mix()`.
+ * The CSS with each `@property … { … }` block cut out, in one pass: a regex
+ * with `[^{]*` before the brace retries from every `@property` of a run that
+ * never opens one, which is quadratic on Tailwind's output.
+ *
+ * @param css - The CSS.
+ * @returns It without the blocks.
  */
-function writes(css: string | null | undefined, pair: string): boolean {
-    const [property, value] = pair.split(/: (.*)/s) as [string, string];
-    // `dynamic()` writes a shadow as the `box-shadow` itself, where Tailwind
-    // composes it from `--tw-shadow` (TASK-13.63).
-    const shadow = property === 'box-shadow' ? `--tw-shadow: ${value}` : pair;
-    // Each starts a declaration, so `color: red;` is not found in `--tw-color: red;`.
-    return [`${pair};`, `${shadow};`, `${property}: color-mix(in oklab, ${value} `].some(text =>
-        [' ', '\n', '{', ';'].some(before => css?.includes(before + text)),
+function withoutPropertyBlocks(css: string): string {
+    let out = '';
+    let from = 0;
+    for (let at = css.indexOf('@property', from); at !== -1; at = css.indexOf('@property', from)) {
+        const open = css.indexOf('{', at);
+        const close = open === -1 ? -1 : css.indexOf('}', open);
+        if (close === -1) break;
+        out += css.slice(from, at);
+        from = close + 1;
+    }
+    return out + css.slice(from);
+}
+
+/**
+ * @param css - The CSS written for one class, or null for none.
+ * @returns Its first rule, `@property` blocks aside, or null.
+ */
+function firstRule(css: string | null | undefined): Rule | null {
+    let text = withoutPropertyBlocks(css ?? '').trim();
+    const media: string[] = [];
+    while (text.startsWith('@media') || text.startsWith('@container')) {
+        media.push(text.slice(0, text.indexOf('{')).trim());
+        text = text.slice(text.indexOf('{') + 1, text.lastIndexOf('}')).trim();
+    }
+    const open = text.indexOf('{');
+    if (open === -1) return null;
+    return {
+        media: media.join(' '),
+        selector: text.slice(0, open).trim(),
+        declarations: text
+            .slice(open + 1, text.indexOf('}', open))
+            .split(/;\s*/)
+            // Tailwind spells one fraction two ways (`calc(1/2 * 100%)` on
+            // `start`, `calc(1 / 2 * 100%)` on `w`); only the spaces differ.
+            .map(declaration => declaration.trim().replaceAll(/(\d) \/ (\d)/g, '$1/$2'))
+            .filter(Boolean),
+    };
+}
+
+/**
+ * The `initial-value` of each custom property Tailwind registers, from the
+ * CSS it wrote for any class.
+ *
+ * @param css - The CSS Tailwind wrote.
+ * @returns Each registered property's initial value.
+ */
+function initialValues(css: ReadonlyArray<string | null>): ReadonlyMap<string, string> {
+    const initial = new Map<string, string>();
+    for (const text of css) {
+        for (const [, name, value] of (text ?? '').matchAll(
+            /@property (--[\w-]+) \{[^}]*?initial-value: ([^;]*);/g,
+        )) {
+            initial.set(name as string, value as string);
+        }
+    }
+    return initial;
+}
+
+/**
+ * A declaration `dynamic()` writes, with each fallback Tailwind's registered
+ * initial value gives anyway taken off: `dynamic()` keeps the fallback for a
+ * browser with no `CSS.registerProperty`, so it spells
+ * `var(--tw-translate-y, 0)` where Tailwind writes `var(--tw-translate-y)`
+ * and registers 0.
+ *
+ * @param declaration - The declaration.
+ * @param initial - From {@link initialValues}.
+ * @returns It as Tailwind spells it.
+ */
+function asRegistered(declaration: string, initial: ReadonlyMap<string, string>): string {
+    return declaration.replaceAll(/var\((--[\w-]+), ([^()]*)\)/g, (call, name: string, value) =>
+        initial.get(name) === value ? `var(${name})` : call,
     );
 }
 
-/** What `dynamic()` writes unlike Tailwind, each with the task that fixes it. */
-const KNOWN_UNLIKE: readonly string[] = [
-    // TASK-13.63: a bracket shadow with no colour, which Tailwind gives the shadow colour.
-    'shadow-[1_0_0] -> box-shadow: 1 0 0',
-    // TASK-13.63: a ring with no offset and no `box-shadow`.
-    'ring-2 -> --tw-ring-shadow: 0 0 0 2px var(--tw-ring-color, #3b82f680)',
+/**
+ * How the rule `dynamic()` writes for a class Tailwind serves differs from
+ * Tailwind's: `no rule` when it writes none, `media <m>` and `selector <s>`
+ * for Tailwind's when they are other, and each declaration only one side
+ * writes, `- <Tailwind's>` and `+ <dynamic()'s>`. A class Tailwind serves no
+ * rule for has none.
+ *
+ * @param tailwind - Tailwind's CSS for the class.
+ * @param dynamic - The rule `dynamic()` writes.
+ * @param initial - From {@link initialValues}.
+ * @returns The differences, none when the rules agree.
+ */
+function differences(
+    tailwind: string | null | undefined,
+    dynamic: string,
+    initial: ReadonlyMap<string, string>,
+): string[] {
+    const theirs = firstRule(tailwind);
+    const ours = firstRule(dynamic);
+    if (theirs === null) return [];
+    if (ours === null) return ['no rule'];
+    const written = ours.declarations.map(declaration => asRegistered(declaration, initial));
+    return [
+        ...(theirs.media === ours.media ? [] : [`media ${theirs.media}`]),
+        ...(theirs.selector === ours.selector ? [] : [`selector ${theirs.selector}`]),
+        ...theirs.declarations.filter(d => !written.includes(d)).map(d => `- ${d}`),
+        ...written.filter(d => !theirs.declarations.includes(d)).map(d => `+ ${d}`),
+    ];
+}
+
+/**
+ * The rule `dynamic()` writes for a class. An arbitrary property is the
+ * build's alone, so `generateCSSRule` writes none for it
+ * (`variant-and-css-refusal.test.ts`); its declarations are asked for under
+ * Tailwind's selector.
+ *
+ * @param utility - The class.
+ * @param tailwind - Tailwind's CSS for it.
+ * @returns The rule.
+ */
+function dynamicRule(utility: string, tailwind: string | null | undefined): string {
+    if (!utility.startsWith('[')) return generateCSSRule(utility);
+    return `${firstRule(tailwind)?.selector} { ${generateDeclarations(utility)} }`;
+}
+
+/**
+ * Where `dynamic()` writes unlike Tailwind, by cause: each difference,
+ * `<class> <difference>`, is one cause's, and each cause still has one.
+ */
+const KNOWN_UNLIKE: ReadonlyArray<readonly [task: string, difference: RegExp]> = [
+    // A shadow or a ring without Tailwind's composition, and a shadow colour
+    // without its alpha.
+    ['TASK-13.63', /^(?:\S+:)?(?:(?:inset-|text-|drop-)?shadow-|(?:inset-)?ring-(?!offset|inset))/],
+    ['TASK-13.65', / - --tw-gradient-(?:via-)?stops: /],
+    ['TASK-13.66', / - --tw-(?:leading|tracking|font-weight|duration|ease): /],
+    [
+        'TASK-13.67',
+        / - (?:(?:border(?:-[a-z]+)*|outline)-style: var\(--tw-(?:border|outline)-style\)|--tw-border-style: [a-z]+)(?: !important)?$/,
+    ],
 ];
 
 describe('an arbitrary value written by dynamic(), as Tailwind writes it', async () => {
@@ -207,26 +280,53 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
     });
     if (!oracle.ok) throw new Error(`expected a ready oracle, got: ${oracle.reason}`);
 
-    it.each(SERVED)('%s', utility => {
-        const [css] = oracle.cssFor([utility]);
-        expect(css, utility).toBeTruthy();
-        const written = pairs(generateDeclarations(utility));
-        expect(written.length, utility).toBeGreaterThan(0);
+    it.each(SERVED)('%s gets a rule on both sides', utility => {
+        expect(oracle.cssFor([utility])[0], utility).toBeTruthy();
+        expect(generateDeclarations(utility), utility).not.toBe('');
+    });
+
+    const classes = [...new Set([...SERVED, ...[...DOMAIN.values()].flat()])];
+    it(`each of ${classes.length} classes, over ${DOMAIN.size} keys, gets the rule Tailwind writes`, () => {
+        const css = oracle.cssFor(classes);
+        const initial = initialValues(css);
+        const unlike = classes.flatMap((utility, index) =>
+            differences(css[index], dynamicRule(utility, css[index]), initial)
+                // A class `dynamic()` writes no rule for says so in development
+                // (`dynamic-unsupported`); a rule it writes is Tailwind's.
+                .filter(difference => difference !== 'no rule')
+                .map(difference => `${utility} ${difference}`),
+        );
+        // Both ways, so a cause that is fixed fails until it leaves the list.
+        expect(unlike.filter(line => !KNOWN_UNLIKE.some(([, cause]) => cause.test(line)))).toEqual(
+            [],
+        );
         expect(
-            written.filter(pair => !writes(css, pair)),
-            css ?? '',
+            KNOWN_UNLIKE.filter(([, cause]) => !unlike.some(line => cause.test(line))).map(
+                ([task, cause]) => `${task} ${cause.source}`,
+            ),
         ).toEqual([]);
     });
 
-    it(`every prefix and value writes nothing Tailwind does not, over ${SWEEP.length} classes`, () => {
-        const css = oracle.cssFor(SWEEP);
-        const unlike = SWEEP.flatMap((utility, index) =>
-            pairs(generateDeclarations(utility))
-                .filter(pair => !writes(css[index], pair))
-                .map(pair => `${utility} -> ${pair}`),
-        );
-        // Exact, so a fixed entry fails until it leaves the list.
-        expect(unlike).toEqual(KNOWN_UNLIKE);
+    it('registers each custom property as Tailwind registers it', () => {
+        const css = oracle
+            .cssFor([
+                'translate-x-4',
+                'scale-z-50',
+                'border-spacing-2',
+                'divide-x',
+                'divide-y',
+                'border-2',
+                'outline-2',
+            ])
+            .join('\n');
+        for (const [name, initial, syntax = '*'] of REGISTERED_PROPERTIES) {
+            const start = css.indexOf(`@property ${name} {`);
+            const body =
+                start === -1 ? '' : css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+            expect(body.replace(/\s+/g, ' ').trim(), name).toBe(
+                `syntax: "${syntax}"; inherits: false; initial-value: ${initial};`,
+            );
+        }
     });
 
     it.each(UNSERVED)('%s gets no rule', utility => {

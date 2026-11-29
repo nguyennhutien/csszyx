@@ -27,6 +27,15 @@ export const THEME_GROUPS_VIRTUAL_ID = 'virtual:csszyx/theme-groups';
 /** Resolved theme-groups virtual module ID (null-byte prefixed). */
 export const RESOLVED_THEME_GROUPS_VIRTUAL_ID: string = `\0${THEME_GROUPS_VIRTUAL_ID}`;
 
+/**
+ * Virtual module ID for the variant table `dynamic()` reads (ADR 0039),
+ * imported for its side effect from every module that loads `@csszyx/dynamic`.
+ */
+export const VARIANT_TABLE_VIRTUAL_ID = 'virtual:csszyx/variants';
+
+/** Resolved variant-table virtual module ID (null-byte prefixed). */
+export const RESOLVED_VARIANT_TABLE_VIRTUAL_ID: string = `\0${VARIANT_TABLE_VIRTUAL_ID}`;
+
 import type { CssVariableMangleValue } from '@csszyx/compiler';
 import type { MergeSignatureTable } from '@csszyx/runtime';
 import { escapeJsonForInlineScript } from './inline-script-escape.js';
@@ -134,7 +143,8 @@ export function isVirtualModule(id: string): boolean {
         id === VIRTUAL_CHECKSUM_ID ||
         id === THEME_GROUPS_VIRTUAL_ID ||
         id === MANGLE_RUNTIME_VIRTUAL_ID ||
-        id === UNSERVED_VIRTUAL_ID
+        id === UNSERVED_VIRTUAL_ID ||
+        id === VARIANT_TABLE_VIRTUAL_ID
     );
 }
 
@@ -159,6 +169,9 @@ export function resolveVirtualModule(id: string): string | undefined {
     }
     if (id === UNSERVED_VIRTUAL_ID) {
         return RESOLVED_UNSERVED_VIRTUAL_ID;
+    }
+    if (id === VARIANT_TABLE_VIRTUAL_ID) {
+        return RESOLVED_VARIANT_TABLE_VIRTUAL_ID;
     }
     return undefined;
 }

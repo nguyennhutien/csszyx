@@ -65,6 +65,7 @@ import {
     hasFindings,
     routeTransformDiagnostics,
 } from './transform-diagnostics.js';
+import { importVariantTableFile, variantTablePath } from './variant-table-file.js';
 
 /** The compiled output and what it needs, as both sources shape it. */
 interface CompiledFile extends NextRuntimeImportUsage {
@@ -534,8 +535,13 @@ function withMergeRegistration(
     root: string,
     format: 'esm' | 'cjs',
 ): string {
-    if (!loadsCsszyxRuntime(code)) return code;
-    return importMergeRegistration(code, sourcePath, root, format).code;
+    // The variant table `dynamic()` reads, when a build wrote it (ADR 0039).
+    // The table file imports `@csszyx/dynamic`, which ships ES only, so only an
+    // ES-format module imports it.
+    const withVariants =
+        format === 'esm' ? (importVariantTableFile(code, sourcePath, root) ?? code) : code;
+    if (!loadsCsszyxRuntime(withVariants)) return withVariants;
+    return importMergeRegistration(withVariants, sourcePath, root, format).code;
 }
 
 /**
@@ -735,6 +741,9 @@ export function createTransformer(options: JestTransformOptions = {}): JestTrans
                     // The table the file's own merge reads, which a build or
                     // `next prebuild` settles apart from the registration.
                     .update(project === null ? '' : textOrEmpty(mergeTablePath(project.root)))
+                    .update('\0')
+                    // Whether the file imports the variant table depends on it existing.
+                    .update(project === null ? '' : textOrEmpty(variantTablePath(project.root)))
                     .digest('hex')
             );
         },

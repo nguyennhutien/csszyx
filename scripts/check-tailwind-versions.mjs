@@ -31,6 +31,14 @@
  *   reads as a space and the pin keeps, or the other way round — the docs say
  *   where Tailwind keeps an `_`, and the build's `underscore-space` asks the
  *   project's own Tailwind either way;
+ * - `css`: a class `dynamic()` writes a rule for that this version and the
+ *   pin both serve with other CSS — `dynamic()` writes the pin's rule, the
+ *   highest version of the list (ADR 0038), so it must be every version's;
+ * - `wrapper`: a rule `dynamic()` writes, with the variant table the build
+ *   reads off this version (ADR 0039), that this version writes otherwise, or
+ *   two rules in another order than this version's — over every single
+ *   variant, every family with every single one and stacks of them
+ *   (`tailwind-oracle/tests/variant-table-sweep.ts`);
  * - `cells`: a key of the numeric-key tables in `sz-key-tables.ts` this version
  *   puts in another cell (`numeric-key-cells.mjs`) — the lanes would write a
  *   bare class this version does not serve, or a bracket that means something
@@ -116,7 +124,33 @@ export const TAILWIND_VERSIONS = [
 export const BASELINE_FORMAT = 1;
 
 /** The finding lists, in the order they are reported. */
-const KINDS = ['regressed', 'dead', 'spelling', 'table', 'variant', 'underscore', 'cells'];
+const KINDS = [
+    'regressed',
+    'dead',
+    'spelling',
+    'table',
+    'variant',
+    'underscore',
+    'css',
+    'cells',
+    'wrapper',
+];
+
+/**
+ * The stylesheets the `wrapper` kind reads a variant table off (ADR 0039):
+ * the stock import, and the three things dems sets — `important`, a class
+ * `dark`, breakpoints of its own (one starting with a digit).
+ */
+const WRAPPER_STYLESHEETS = [
+    ['stock', '@import "tailwindcss";'],
+    [
+        'dems',
+        `@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) important;
+@custom-variant dark (&:where(.theme-dark, .theme-dark *));
+@theme inline { --breakpoint-*: initial; --breakpoint-mobile: 20rem; --breakpoint-1280: 80rem; }`,
+    ],
+];
 
 /**
  * An `_` in each place the docs and the AI docs name, as the engine reports
@@ -149,6 +183,26 @@ export function underscoreDifferences(here, pinned) {
             ([value, className]) =>
                 `${className}: ${here.has(className) ? 'reads' : 'keeps'} the \`_\` of \`${value}\`, the pin ${pinned.has(className) ? 'reads' : 'keeps'} it`,
         )
+        .sort();
+}
+
+/**
+ * The classes one version and the pin both serve, with other CSS once each
+ * is put in one form. Older versions answer in nested CSS (`.x { &:hover {
+ * … } }`) where the pin answers flat, so text alone differs on hundreds of
+ * classes that mean the same. A class only one of them serves is `dead` or
+ * `regressed`, not this.
+ *
+ * @param {ReadonlyMap<string, string>} here - CSS this version writes, by class.
+ * @param {ReadonlyMap<string, string>} pinned - CSS the pin writes, by class.
+ * @param {(css: string) => string} [form] - The one form, default whitespace
+ *   set aside; the gate passes Tailwind's own `optimize`, which flattens.
+ * @returns {string[]} The classes, sorted.
+ */
+export function cssDifferences(here, pinned, form = css => css.replaceAll(/\s+/g, ' ').trim()) {
+    return [...here]
+        .filter(([cls, css]) => pinned.has(cls) && form(css) !== form(pinned.get(cls)))
+        .map(([cls]) => cls)
         .sort();
 }
 
@@ -482,6 +536,57 @@ async function main() {
         '../packages/unplugin/src/underscore-space.js'
     );
     const engines = await loadEngines();
+    // Tailwind's own optimize pass, which flattens nesting, so a version that
+    // answers nested and the pin that answers flat compare in one form.
+    const { optimize } = createRequire(path.join(repoRoot, 'packages/unplugin/package.json'))(
+        '@tailwindcss/node',
+    );
+    // A fraction is `1/2` before 4.2 and `1 / 2` after, inside the same `calc`.
+    const flatCss = css =>
+        optimize(css, { minify: true }).code.replaceAll(/(\d) \/ (\d)/g, '$1/$2');
+    const { generateCSSRule, variantKey } = await import(
+        '../packages/dynamic/src/css-generator.js'
+    );
+    const { registerVariantTable, __resetVariantTableForTests } = await import(
+        '../packages/dynamic/src/variants.js'
+    );
+    const { sweepVariantTable } = await import(
+        '../packages/tailwind-oracle/tests/variant-table-sweep.js'
+    );
+    const { createEmittedClassOracle } = await import('@csszyx/tailwind-oracle');
+    /**
+     * The `wrapper` findings for one version.
+     *
+     * @param {string} dir - Where this version resolves from.
+     * @returns {Promise<string[]>} One line per finding.
+     */
+    const wrapperFindings = async dir => {
+        const lines = [];
+        for (const [name, css] of WRAPPER_STYLESHEETS) {
+            const oracle = await createEmittedClassOracle({ resolveFrom: dir, css, cssBase: dir });
+            const table = oracle.ok ? oracle.variantTable().table : null;
+            if (table === null) {
+                lines.push(`${name}: no table`);
+                continue;
+            }
+            registerVariantTable(table);
+            try {
+                const found = sweepVariantTable(table, oracle, { generateCSSRule, variantKey });
+                lines.push(
+                    ...found.unlike.map(cls => `${name} unlike ${cls}`),
+                    ...found.order.map(pair => `${name} order ${pair}`),
+                );
+            } finally {
+                __resetVariantTableForTests();
+            }
+        }
+        return lines.sort();
+    };
+    const writes = new Map();
+    const dynamicWrites = token => {
+        if (!writes.has(token)) writes.set(token, generateCSSRule(token) !== '');
+        return writes.get(token);
+    };
     const lowered = lowerEveryCase(engines).map(c => ({
         id: c.id,
         outputs: [
@@ -534,6 +639,10 @@ async function main() {
             throw new Error(`asked for tailwindcss ${version}, got ${resolved}`);
         const dead = new Set(oracle.findDead(asked));
         const alive = token => !dead.has(token);
+        // The classes `dynamic()` writes a rule for: what it writes, from the
+        // pin's output, must hold on every version that serves the class.
+        const servedTokens = tokens.filter(token => alive(token) && dynamicWrites(token));
+        const tokenCss = oracle.cssFor(servedTokens);
         served.set(version, servedCases(lowered, alive));
         const existing = new Set(prefixes.filter(prefix => utilityOf.get(prefix).some(alive)));
         perVersion.set(version, {
@@ -555,6 +664,8 @@ async function main() {
             cells: numericKeyCellFindings(numericTables, PROPERTY_MAP, classes =>
                 oracle.cssFor(classes),
             ),
+            css: new Map(servedTokens.map((token, index) => [token, tokenCss[index] ?? ''])),
+            wrapper: await wrapperFindings(dir),
             timing: { install: t1 - t0, ask: performance.now() - t1, cached },
         });
     }
@@ -574,7 +685,9 @@ async function main() {
                     perVersion.get(version).underscore,
                     perVersion.get(pin).underscore,
                 ),
+                css: cssDifferences(perVersion.get(version).css, perVersion.get(pin).css, flatCss),
                 cells: perVersion.get(version).cells,
+                wrapper: perVersion.get(version).wrapper,
             },
         ]),
     );

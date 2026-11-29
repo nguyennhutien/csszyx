@@ -100,3 +100,16 @@ export {
     findThemeCollisions,
     type ThemeCollisionFinding,
 } from './theme-collision.js';
+export {
+    cssEscape,
+    type FamilyVariantRow,
+    type FlatRule,
+    readFlatRule,
+    readVariantTable,
+    type SingleVariantRow,
+    VARIANT_FAMILIES,
+    VARIANT_TABLE_FORMAT,
+    type VariantDesignSystem,
+    type VariantTable,
+    type VariantTableResult,
+} from './variant-table.js';

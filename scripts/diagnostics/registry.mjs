@@ -1818,17 +1818,22 @@ export const DIAGNOSTICS = [
     {
         id: 'dynamic-unsupported',
         summary:
-            'A class dynamic() writes no rule for: a variant it has no selector for, or a `css:` declaration.',
+            'A class dynamic() writes no rule for: a variant it has no selector for, a `css:` declaration, or a class it has no rule for.',
         surfaces: { runtime: { production: false, host: 'browser' } },
         position: 'none',
-        // `variant`: `group-hover:`, `peer-focus:`, or text a runtime value put
-        // before a `:`; applying the utility without it styled the wrong state
+        // `variant`: a variant the variant table has no rule for (a family
+        // with no table from the build, or text a runtime value put before a
+        // `:`); applying the utility without it styled the wrong state
         // and let a value inject any utility `dynamic()` knows. `css-property`:
         // the whole-utility arbitrary property `css:` lowers to, build-time
-        // only by decision (2026-11-22).
-        forms: ['variant', 'css-property'],
+        // only by decision (2026-11-22). `class`: any other class the
+        // generator has no rule for; it serves what the docs-taught spellings
+        // lower to (ADR 0038), and the runtime cannot ask Tailwind whether
+        // the class has CSS at all, so the text says only that no rule is
+        // written.
+        forms: ['variant', 'css-property', 'class'],
         args: {
-            form: formArg(['variant', 'css-property']),
+            form: formArg(['variant', 'css-property', 'class']),
             className: STRING,
             variant: OPTIONAL_STRING,
         },
@@ -1837,15 +1842,51 @@ export const DIAGNOSTICS = [
                 '`dynamic()` has no selector for the `{variant}` variant, so `{className}` writes no rule.',
             'css-property':
                 '`{className}` is a `css:` declaration, which `dynamic()` does not write at runtime, so it writes no rule.',
+            class: '`dynamic()` writes no rule for `{className}`.',
         },
         help: {
             variant:
                 'write the value as a literal so the build lowers it, or use a variant `dynamic()` knows: the breakpoints, `dark`, and the state variants such as `hover` and `focus`.',
             'css-property':
                 "for a runtime value, use the property's own key or the `style` prop; `css:` is lowered at build time only.",
+            class: "write the value as a literal so the build lowers it, or keep the property fixed in `css:` and set the runtime value as a CSS variable in `style`, such as `css: { 'background-blend-mode': 'var(--blend)' }` with `style={{ '--blend': mode }}`.",
         },
         note: 'only the first class of each form in a session is reported.',
         sources: ['packages/dynamic/src/css-generator.ts'],
+    },
+    {
+        id: 'dynamic-rule-inert',
+        summary:
+            'A rule dynamic() injected that does not apply: the browser dropped a declaration, or it reads a theme variable the page does not define.',
+        surfaces: { runtime: { production: false, host: 'browser' } },
+        position: 'none',
+        // `declaration`: the browser kept the rule but not the declaration
+        // (`calc(auto * -1)`); a value holding `var()` passes this check, since
+        // it is read only at computed-value time. `theme-variable`: Tailwind
+        // writes a theme variable only when a class the build kept uses it,
+        // unless the stylesheet imports it with `theme(static)` (measured on
+        // 4.3.3, 2026-11-28), so a colour or a size only `dynamic()` uses has
+        // no value.
+        forms: ['declaration', 'theme-variable'],
+        args: {
+            form: formArg(['declaration', 'theme-variable']),
+            className: STRING,
+            property: OPTIONAL_STRING,
+            variable: OPTIONAL_STRING,
+        },
+        text: {
+            declaration:
+                'The browser dropped `{property}` from the rule `dynamic()` injected for `{className}`, so it does not apply.',
+            'theme-variable':
+                '`{className}` reads `{variable}`, which the page does not define, so it does not apply.',
+        },
+        help: {
+            declaration: 'write a value the property accepts.',
+            'theme-variable':
+                'import Tailwind with `@import "tailwindcss" theme(static);` so every theme variable is written, or use the class statically once so the build writes its variable.',
+        },
+        note: 'only the first rule of each form in a session is reported.',
+        sources: ['packages/dynamic/src/injector.ts'],
     },
     {
         id: 'dynamic-non-boolean',

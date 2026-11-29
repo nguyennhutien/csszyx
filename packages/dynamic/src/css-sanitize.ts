@@ -18,6 +18,8 @@
 interface CssValueScanState {
     quote: string | null;
     parenDepth: number;
+    /** Inside an unquoted `url(…)`, the one parenthesis where a `;` is CSS. */
+    url: boolean;
 }
 
 /**
@@ -34,9 +36,10 @@ function scanUnquotedCssCharacter(char: string, state: CssValueScanState): boole
         state.parenDepth++;
     } else if (char === ')') {
         state.parenDepth = Math.max(0, state.parenDepth - 1);
+        state.url = false;
     } else if (char === '{' || char === '}' || char === '<' || char === '>') {
         return false;
-    } else if (char === ';' && state.parenDepth === 0) {
+    } else if (char === ';' && !state.url) {
         return false;
     }
     return true;
@@ -57,6 +60,21 @@ function scanQuotedCssCharacter(value: string, index: number, state: CssValueSca
 }
 
 /**
+ * True when the `(` at `open` opens a `url(`: the name `url`, in any case, not
+ * the end of a longer name such as `curl`.
+ *
+ * @param value - The candidate CSS value.
+ * @param open - The index of a `(`.
+ * @returns Whether a url starts here.
+ */
+function isUrlOpen(value: string, open: number): boolean {
+    return (
+        value.slice(open - 3, open).toLowerCase() === 'url' &&
+        !/[\w\u0080-\uffff-]/.test(value[open - 4] ?? '')
+    );
+}
+
+/**
  * True when the `(` at `open` starts an unquoted url that CSS reads as a bad
  * url. `url(` not preceded by a name character is a url token unless a quote
  * comes first; that token ends at the first `)`, and a quote, a `(`, an
@@ -70,12 +88,7 @@ function scanQuotedCssCharacter(value: string, index: number, state: CssValueSca
  * @returns Whether CSS reads a bad url from here.
  */
 function isBadUrl(value: string, open: number): boolean {
-    if (
-        value.slice(open - 3, open).toLowerCase() !== 'url' ||
-        /[\w\u0080-\uffff-]/.test(value[open - 4] ?? '')
-    ) {
-        return false;
-    }
+    if (!isUrlOpen(value, open)) return false;
     const rest = value.slice(open + 1);
     const close = rest.indexOf(')');
     return !/^(?:["']|[^\s"'(\\\x7f]*$)/.test((close === -1 ? rest : rest.slice(0, close)).trim());
@@ -85,39 +98,53 @@ function isBadUrl(value: string, open: number): boolean {
  * True when a single CSS *property value* cannot break out of its declaration.
  * Tracks quote and parenthesis state with a linear scan (no backtracking regex):
  * `{`/`}`/`<`/`>` are rejected outside quotes (never valid in a value), a `;` is
- * rejected only at paren depth 0 (so it stays legal inside `url(data:…;base64,…)`),
+ * rejected everywhere but in a quoted string and in `url(data:…;base64,…)`,
  * and raw control characters (incl. CR/LF) are rejected anywhere.
  *
  * @param value - the candidate value (bracket contents, `_` not yet expanded).
  * @returns true if safe to interpolate into a declaration.
  */
 export function isSafeCssValue(value: string): boolean {
-    const state: CssValueScanState = { quote: null, parenDepth: 0 };
+    const state: CssValueScanState = { quote: null, parenDepth: 0, url: false };
     let i = 0;
     while (i < value.length) {
         const codePoint = value.codePointAt(i);
         if (codePoint !== undefined && codePoint < 0x20) {
             return false; // raw control char / CR / LF / tab
         }
-        const char = value[i] as string;
         if (state.quote !== null) {
             i = scanQuotedCssCharacter(value, i, state);
             continue;
         }
-        // Outside a string, an escape and a comment are refused rather than
-        // read. `\\(` is no parenthesis to CSS and a bracket inside a comment
-        // opens nothing, so `x\\(;position:fixed;--z:\\)` and
-        // `/*(*/;position:fixed;/*)*/` hid a top-level `;` from this scan; an
-        // escape can also spell a function name, `u\\72l(` being `url(`. No
-        // arbitrary value needs either outside a quoted string.
-        if (char === '\\' || (char === '/' && value[i + 1] === '*')) return false;
-        if (char === '(' && isBadUrl(value, i)) return false;
-        if (!scanUnquotedCssCharacter(char, state)) {
-            return false;
-        }
+        if (!unquotedCharIsSafe(value, i, state)) return false;
         i++;
     }
     return state.quote === null && state.parenDepth === 0;
+}
+
+/**
+ * Read one character outside a quoted string, updating the scan state.
+ *
+ * Outside a string, an escape and a comment are refused rather than read.
+ * `\\(` is no parenthesis to CSS and a bracket inside a comment opens nothing,
+ * so `x\\(;position:fixed;--z:\\)` and `/*(*\/;position:fixed;/*)*\/` hid a
+ * top-level `;` from the scan; an escape can also spell a function name,
+ * `u\\72l(` being `url(`. No arbitrary value needs either outside a quoted
+ * string.
+ *
+ * @param value - The value.
+ * @param i - Where the character is.
+ * @param state - The scan state.
+ * @returns Whether the value can still be safe.
+ */
+function unquotedCharIsSafe(value: string, i: number, state: CssValueScanState): boolean {
+    const char = value[i] as string;
+    if (char === '\\' || (char === '/' && value[i + 1] === '*')) return false;
+    if (char === '(') {
+        if (isBadUrl(value, i)) return false;
+        state.url = isUrlOpen(value, i);
+    }
+    return scanUnquotedCssCharacter(char, state);
 }
 
 /**
@@ -163,6 +190,9 @@ function innerBracketsBalance(inner: string): boolean {
 
 /** A utility with no bracket or parenthesis: letters, digits and `-_.%/!#`. */
 const BARE_UTILITY = /^[\w.%/!#-]+$/;
+
+/** A bracket modifier at the end of a utility, `/[.5]`, holding no bracket. */
+const BRACKET_MODIFIER = /\/\[([^[\]]*)\]!?$/;
 
 /** A modifier: a plain one or a custom property, `/50`, `/(--alpha)`. */
 const MODIFIER = /^\/(?:[\w.%]+|\(--[\w-]+\))$/;
@@ -220,6 +250,26 @@ export function isUtilityStructureSafe(utility: string): boolean {
  * @returns true if no arbitrary segment, or the arbitrary segment is safe.
  */
 export function isUtilityArbitrarySafe(utility: string): boolean {
+    // A bracket modifier after a bracket value, `text-[12px]/[20px]` (a size
+    // and its line height): each bracket is its own value, checked alone.
+    // One modifier only, as Tailwind reads one: the rest is checked as a
+    // bracket with no modifier, so a chain of them stays one unbalanced value.
+    const modifier = BRACKET_MODIFIER.exec(utility);
+    if (modifier !== null && utility[modifier.index - 1] === ']') {
+        return (
+            isSafeCssValue(modifier[1] as string) && isBracketSafe(utility.slice(0, modifier.index))
+        );
+    }
+    return isBracketSafe(utility);
+}
+
+/**
+ * {@link isUtilityArbitrarySafe} for a utility with no bracket modifier.
+ *
+ * @param utility - The utility class, variant prefix already stripped.
+ * @returns Whether its arbitrary segment, if any, is safe to emit.
+ */
+function isBracketSafe(utility: string): boolean {
     const open = utility.indexOf('[');
     if (open === -1) {
         return true;

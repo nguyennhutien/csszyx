@@ -710,6 +710,11 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
         "args": "form className variant?"
     },
     {
+        "id": "dynamic-rule-inert",
+        "position": "none",
+        "args": "form className property? variable?"
+    },
+    {
         "id": "dynamic-non-boolean",
         "position": "none",
         "args": "key valueType"

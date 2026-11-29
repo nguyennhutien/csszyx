@@ -197,7 +197,7 @@ describe('a known variant still applies', () => {
     it.each([
         ['hover:bg-red-500', ':hover'],
         ['focus:hover:bg-red-500', ':focus:hover'],
-        ['dark:text-white', '.dark '],
+        ['dark:text-white', '@media (prefers-color-scheme: dark)'],
         ['md:p-4', 'padding'],
     ])('%s', (className, part) => {
         expect(generateCSSRule(className)).toContain(part);
@@ -227,6 +227,19 @@ describe('development says why nothing was emitted', () => {
         expect(lines[0]).toContain('group-hover');
         expect(lines[1]).toContain('dynamic-unsupported');
         expect(lines[1]).toContain('css:');
+    });
+
+    it('names a class it writes no rule for once, and points at `css:` with a variable', () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        expect(generateCSSRule('bg-2')).toBe('');
+        expect(generateCSSRule('-p-4')).toBe('');
+        expect(generateCSSRule('p-4')).not.toBe('');
+        const lines = warn.mock.calls.map(([line]) => String(line));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('dynamic-unsupported');
+        expect(lines[0]).toContain('`bg-2`');
+        expect(lines[0]).toContain("'var(--blend)'");
     });
 
     it('stays quiet in production', () => {

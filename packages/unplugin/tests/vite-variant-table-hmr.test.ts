@@ -1,0 +1,91 @@
+/**
+ * A dev server follows a variant that changes in the stylesheet while it runs.
+ *
+ * `virtual:csszyx/variants` hands `dynamic()` the wrappers the project's
+ * Tailwind writes. A stylesheet edit is a CSS hot update, which re-runs no JS
+ * module, so a page that loaded the table keeps the old breakpoints until it
+ * reloads. An edit that leaves every variant alone keeps its hot update.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { vitePlugin } from '../src/unplugin.js';
+import { RESOLVED_VARIANT_TABLE_VIRTUAL_ID } from '../src/virtual-modules.js';
+import { callHooks, removeTailwindProjects, tailwindProject } from './tailwind-project.js';
+
+const APP = 'export const App = () => <div sz={{ p: 4 }} />;\n';
+const STOCK = '@import "tailwindcss";\n';
+
+afterEach(() => {
+    removeTailwindProjects();
+    vi.restoreAllMocks();
+});
+
+/**
+ * A running dev server over a stock project whose page loaded the table.
+ *
+ * @returns The edit helper, and what the server was told and invalidated.
+ */
+async function devServer() {
+    const root = tailwindProject('csszyx-variant-hmr-', {
+        'src/index.css': STOCK,
+        'src/App.tsx': APP,
+    });
+    vi.spyOn(process, 'cwd').mockReturnValue(root);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const call = callHooks(
+        vitePlugin({ build: { cache: false }, production: { mangle: false } }) as unknown as Record<
+            string,
+            unknown
+        >[],
+    );
+    await call('configResolved', { root, command: 'serve' });
+    await call('buildStart');
+    await call('load', RESOLVED_VARIANT_TABLE_VIRTUAL_ID);
+
+    const sent: unknown[] = [];
+    const invalidated: string[] = [];
+    const graph = {
+        getModuleById: (id: string) => ({ id }),
+        invalidateModule(module_: { id: string }) {
+            invalidated.push(module_.id);
+        },
+        getModulesByFile: () => undefined,
+        invalidateAll() {},
+    };
+    const server = {
+        config: { root },
+        watcher: { emit() {} },
+        ws: { send: (message: unknown) => sent.push(message) },
+        moduleGraph: graph,
+        environments: { client: { moduleGraph: graph } },
+    };
+    const edit = async (css: string) => {
+        const file = join(root, 'src/index.css');
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, css, 'utf8');
+        await call('hotUpdate', { type: 'update', file, modules: [], server });
+    };
+    return { edit, sent, invalidated };
+}
+
+describe('a variant that changes during a dev session', () => {
+    it('reloads the table module and the page when a breakpoint changes', async () => {
+        const dev = await devServer();
+
+        await dev.edit(`${STOCK}@theme { --breakpoint-md: 52rem; }\n`);
+
+        expect(dev.invalidated).toContain(RESOLVED_VARIANT_TABLE_VIRTUAL_ID);
+        expect(dev.sent).toContainEqual({ type: 'full-reload' });
+    }, 60_000);
+
+    it('keeps the hot update for an edit that changes no variant', async () => {
+        const dev = await devServer();
+
+        await dev.edit(`${STOCK}.card { color: red; }\n`);
+
+        expect(dev.sent).not.toContainEqual({ type: 'full-reload' });
+    }, 60_000);
+});
