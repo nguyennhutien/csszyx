@@ -116,6 +116,18 @@ function defaultTable(): VariantTable {
 }
 
 let table: VariantTable = defaultTable();
+/** The family rank's denominator, fixed for a table: read once, not per class. */
+let span = spanOf(table);
+
+/**
+ * Past every rank a family piece can add to its family's own.
+ *
+ * @param of - The table.
+ * @returns The denominator.
+ */
+function spanOf(of: VariantTable): number {
+    return 2 * (Object.keys(of.s).length + Object.keys(of.g).length + 1);
+}
 
 /**
  * Use the table the build read off the project's Tailwind. A table in any
@@ -125,7 +137,10 @@ let table: VariantTable = defaultTable();
  * @internal Called by the module the csszyx build plugin writes.
  */
 export function registerVariantTable(next: VariantTable): void {
-    if (next?.f === 1 && isRecord(next.s) && isRecord(next.g)) table = next;
+    if (next?.f === 1 && isRecord(next.s) && isRecord(next.g)) {
+        table = next;
+        span = spanOf(next);
+    }
 }
 
 /**
@@ -154,6 +169,7 @@ export function variantTable(): VariantTable {
  */
 export function __resetVariantTableForTests(): void {
     table = defaultTable();
+    span = spanOf(table);
 }
 
 /**
@@ -226,7 +242,6 @@ function familyPiece(
     const text = head + named + nameTail + after + tail;
     // Inside the family's own place in the order, by the inner variant's rank,
     // a named one just after the same unnamed one, as Tailwind orders them.
-    const span = 2 * (Object.keys(table.s).length + Object.keys(table.g).length + 1);
     return { side, text, atRules, rank: rank + (2 * innerRank + 1 + (name === '' ? 0 : 1)) / span };
 }
 
