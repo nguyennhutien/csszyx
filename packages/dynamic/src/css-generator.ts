@@ -921,7 +921,7 @@ export function escapeCSSSelector(cls: string): string {
  * @deprecated A class's place in the cascade is its variants' ranks
  * (`variantKey`), not one of a fixed set of tiers.
  */
-export type Tier = string;
+export type Tier = string; // NOSONAR: S6564, a public name kept so imports of it still compile
 
 /** A class read apart: its variants and its utility. */
 export interface ParsedVariants {

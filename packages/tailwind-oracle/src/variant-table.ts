@@ -102,13 +102,14 @@ export function cssEscape(name: string): string {
     let out = '';
     for (let i = 0; i < name.length; i++) {
         const char = name.charAt(i);
-        const code = name.charCodeAt(i);
+        // A pair's two halves are each >= 0x80 and kept as they are.
+        const code = name.codePointAt(i) as number;
         const digit = code >= 0x30 && code <= 0x39;
         if (code === 0) out += '�';
         else if (
             (code >= 0x01 && code <= 0x1f) ||
             code === 0x7f ||
-            (digit && (i === 0 || (i === 1 && name.charAt(0) === '-')))
+            (digit && (i === 0 || (i === 1 && name.startsWith('-'))))
         ) {
             out += `\\${code.toString(16)} `;
         } else if (i === 0 && char === '-' && name.length === 1) out += String.raw`\-`;

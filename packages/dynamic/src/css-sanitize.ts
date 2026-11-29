@@ -112,28 +112,39 @@ export function isSafeCssValue(value: string): boolean {
         if (codePoint !== undefined && codePoint < 0x20) {
             return false; // raw control char / CR / LF / tab
         }
-        const char = value[i] as string;
         if (state.quote !== null) {
             i = scanQuotedCssCharacter(value, i, state);
             continue;
         }
-        // Outside a string, an escape and a comment are refused rather than
-        // read. `\\(` is no parenthesis to CSS and a bracket inside a comment
-        // opens nothing, so `x\\(;position:fixed;--z:\\)` and
-        // `/*(*/;position:fixed;/*)*/` hid a top-level `;` from this scan; an
-        // escape can also spell a function name, `u\\72l(` being `url(`. No
-        // arbitrary value needs either outside a quoted string.
-        if (char === '\\' || (char === '/' && value[i + 1] === '*')) return false;
-        if (char === '(') {
-            if (isBadUrl(value, i)) return false;
-            state.url = isUrlOpen(value, i);
-        }
-        if (!scanUnquotedCssCharacter(char, state)) {
-            return false;
-        }
+        if (!unquotedCharIsSafe(value, i, state)) return false;
         i++;
     }
     return state.quote === null && state.parenDepth === 0;
+}
+
+/**
+ * Read one character outside a quoted string, updating the scan state.
+ *
+ * Outside a string, an escape and a comment are refused rather than read.
+ * `\\(` is no parenthesis to CSS and a bracket inside a comment opens nothing,
+ * so `x\\(;position:fixed;--z:\\)` and `/*(*\/;position:fixed;/*)*\/` hid a
+ * top-level `;` from the scan; an escape can also spell a function name,
+ * `u\\72l(` being `url(`. No arbitrary value needs either outside a quoted
+ * string.
+ *
+ * @param value - The value.
+ * @param i - Where the character is.
+ * @param state - The scan state.
+ * @returns Whether the value can still be safe.
+ */
+function unquotedCharIsSafe(value: string, i: number, state: CssValueScanState): boolean {
+    const char = value[i] as string;
+    if (char === '\\' || (char === '/' && value[i + 1] === '*')) return false;
+    if (char === '(') {
+        if (isBadUrl(value, i)) return false;
+        state.url = isUrlOpen(value, i);
+    }
+    return scanUnquotedCssCharacter(char, state);
 }
 
 /**

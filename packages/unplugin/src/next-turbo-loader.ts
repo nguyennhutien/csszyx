@@ -177,6 +177,43 @@ function assertRuntimeOnce(root: string): void {
 }
 
 /**
+ * Import the tables the Next commands write into a module that reads them.
+ *
+ * The merge table and the unserved list, settled by `csszyx next prebuild`
+ * or `csszyx next watch`, since only they can compile the project's CSS. A
+ * module that loads the runtime imports the file by path and depends on
+ * it, so a rewrite by the watcher re-runs the loader here. Not only one
+ * that calls `szcn`: a `cn` helper re-exporting it is the only module that
+ * names it. The variant table `dynamic()` reads (ADR 0039) is written by the
+ * same commands beside the merge table.
+ *
+ * @param code - The module, transformed.
+ * @param loaderContext - The loader context, for its dependencies.
+ * @param root - The project root.
+ * @returns The module with its imports.
+ */
+function importRuntimeTables(
+    code: string,
+    loaderContext: NextTurboLoaderContext,
+    root: string,
+): string {
+    let out = code;
+    if (loadsCsszyxRuntime(out)) {
+        ensureMergeRegistration(root);
+        out = importMergeRegistration(out, loaderContext.resourcePath, root).code;
+        // On the path, not on what was imported: a module whose table could not
+        // be written yet still re-runs when a Next command writes it.
+        loaderContext.addDependency?.(mergeRegistrationPath(root));
+    }
+    const variants = importVariantTableFile(out, loaderContext.resourcePath, root);
+    if (variants !== null) {
+        out = variants;
+        loaderContext.addDependency?.(variantTablePath(root));
+    }
+    return out;
+}
+
+/**
  * Run the csszyx Next Turbopack loader as a pure, synchronous operation.
  *
  * @param source Source module contents.
@@ -322,31 +359,7 @@ export function runNextTurboLoader(
                   injected.code,
                   `import '${themeGroupsSpecifier(loaderContext.resourcePath, themeGroups.file)}';\n`,
               );
-    // The merge table and the unserved list, settled by `csszyx next prebuild`
-    // or `csszyx next watch`, since only they can compile the project's CSS. A
-    // module that loads the runtime imports the file by path and depends on
-    // it, so a rewrite by the watcher re-runs the loader here. Not only one
-    // that calls `szcn`: a `cn` helper re-exporting it is the only module that
-    // names it.
-    if (loadsCsszyxRuntime(code)) {
-        ensureMergeRegistration(context.root);
-        const registration = importMergeRegistration(
-            code,
-            loaderContext.resourcePath,
-            context.root,
-        );
-        code = registration.code;
-        // On the path, not on what was imported: a module whose table could not
-        // be written yet still re-runs when a Next command writes it.
-        loaderContext.addDependency?.(mergeRegistrationPath(context.root));
-    }
-    // The variant table `dynamic()` reads (ADR 0039), written by the same
-    // Next commands beside the merge table.
-    const variants = importVariantTableFile(code, loaderContext.resourcePath, context.root);
-    if (variants !== null) {
-        code = variants;
-        loaderContext.addDependency?.(variantTablePath(context.root));
-    }
+    code = importRuntimeTables(code, loaderContext, context.root);
     const metadata = collectNextTransformMetadata(
         transform.result,
         source,
