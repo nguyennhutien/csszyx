@@ -237,6 +237,7 @@ import {
     originWarning,
     type ProjectStyleModel,
     realPath,
+    rootStylesheetNames,
     styleModelError,
     styleModelWarning,
     unresolvedImportWarning,
@@ -289,6 +290,7 @@ import {
 import { unservedAuthoredClasses } from './unserved-classes.js';
 import {
     createVariantTableModule,
+    disputedVariantTableWarning,
     droppedVariantWarning,
     importVariantTableFile,
     importVariantTableModule,
@@ -6256,9 +6258,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @param model - The model just opened.
      */
     function deliverVariantTable(model: ProjectStyleModel): void {
-        const { table, dropped } = model.variantTable();
+        const { table, dropped, disputed } = model.variantTable();
         const own = projectVariantNames(model, dropped);
         if (own.length > 0) emitWarning(droppedVariantWarning(own));
+        if (disputed) {
+            emitWarning(disputedVariantTableWarning(rootStylesheetNames(model, state.rootDir)));
+        }
         // webpack and esbuild import a file; the rollup lanes a virtual module.
         if (activeFramework !== 'webpack' && activeFramework !== 'esbuild') return;
         try {

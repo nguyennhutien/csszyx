@@ -223,6 +223,11 @@ default breakpoints and state variants, and `dark:` in Tailwind's default
 `@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
 gets its own `dark` from the plugin.
 
+A project with two Tailwind stylesheets that declare different variants (another `dark`,
+other breakpoints) has no one set to hand over: the build says so once, and `dynamic()`
+keeps the defaults. Declare the same variants in each, or name the stylesheet your pages
+load in `tailwindStylesheet`.
+
 To keep a class-based `dark:` (the default up to 0.18.0, `.dark .dark\:p-4`), build with
 the plugin and declare `@custom-variant dark (&:where(.dark, .dark *));` in your
 stylesheet.

@@ -186,9 +186,16 @@ export interface ProjectStyleModel {
      * 0039): the table every compiled root agrees on, or a null table when
      * none compiled or two disagree.
      *
-     * @returns The table, and the variants a value could spell.
+     * @returns The table, the variants a value could spell, and whether two
+     *   roots disagree.
      */
-    variantTable(): VariantTableResult;
+    variantTable(): ModelVariantTable;
+}
+
+/** The variant table of a whole project. */
+export interface ModelVariantTable extends VariantTableResult {
+    /** Two compiled roots give different tables, so the table is null. */
+    disputed: boolean;
 }
 
 /** What a message calls the setting that names the stylesheets an app loads, by default. */
@@ -381,6 +388,19 @@ function failedStylesheets(
  */
 function relativeName(root: string, file: string): string {
     return path.relative(root, file).split(path.sep).join('/');
+}
+
+/**
+ * The model's root stylesheets, named from the project root.
+ *
+ * @param model - The model.
+ * @param root - The project root.
+ * @returns The names, in entry order.
+ */
+export function rootStylesheetNames(model: ProjectStyleModel, root: string): string[] {
+    return model.entries
+        .filter(entry => entry.role === 'root')
+        .map(entry => relativeName(root, entry.file));
 }
 
 /**
@@ -872,21 +892,22 @@ export async function openProjectStyleModel(
     };
     addClassHooks(hooks, variantHooks(hooks.applied));
     const [first, ...rest] = compiled;
-    let variantTable: VariantTableResult | undefined;
+    let variantTable: ModelVariantTable | undefined;
     /**
      * The variant table every compiled root gives, read once.
      *
      * @returns The shared table, or a null table when missing or disputed.
      */
-    const agreedVariantTable = (): VariantTableResult => {
+    const agreedVariantTable = (): ModelVariantTable => {
         if (variantTable !== undefined) return variantTable;
         const tables = compiled.map(entry => entry.variantTable());
         const [one] = tables;
         const text = JSON.stringify(one?.table ?? null);
+        const disputed = tables.some(other => JSON.stringify(other.table) !== text);
         variantTable =
-            one !== undefined && tables.every(other => JSON.stringify(other.table) === text)
-                ? one
-                : { table: null, dropped: [] };
+            one !== undefined && !disputed
+                ? { ...one, disputed }
+                : { table: null, dropped: [], disputed };
         return variantTable;
     };
     /**

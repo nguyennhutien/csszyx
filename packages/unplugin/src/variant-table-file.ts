@@ -253,6 +253,23 @@ export function droppedVariantWarning(names: readonly string[]): string {
 }
 
 /**
+ * The build warning for Tailwind roots that write variants differently: no
+ * one table holds for every page, so `dynamic()` gets none (TASK-13.81).
+ *
+ * @param roots - The root stylesheets, as the project names them.
+ * @returns The warning.
+ */
+export function disputedVariantTableWarning(roots: readonly string[]): string {
+    return (
+        `[csszyx] The Tailwind stylesheets ${roots.join(', ')} write variants differently ` +
+        '(breakpoints, `dark`, `@custom-variant`s or `important`), so dynamic() ' +
+        'keeps its default variants instead of either set.\n' +
+        '  fix: declare the same variants in each, or name the one the pages load in ' +
+        '`tailwindStylesheet`.'
+    );
+}
+
+/**
  * The build warning for a module that loads `dynamic()` in a project whose
  * root resolves neither `@csszyx/dynamic` nor `csszyx/dynamic`: the table
  * module registers nothing there, so `dynamic()` keeps its defaults.

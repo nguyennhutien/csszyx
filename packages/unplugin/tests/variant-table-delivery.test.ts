@@ -166,6 +166,51 @@ describe('a build whose root cannot resolve dynamic says so', () => {
     }, 60_000);
 });
 
+describe('a build whose Tailwind roots write variants differently says so', () => {
+    it('warns once that dynamic() keeps its default variants', async () => {
+        loadNativeBinding();
+        const root = tailwindProject('csszyx-variants-disputed-', {
+            'package.json': '{"name":"app","type":"module"}',
+            'src/a.css': '@import "tailwindcss";\n',
+            'src/b.css':
+                '@import "tailwindcss";\n@custom-variant dark (&:where(.theme-dark, .theme-dark *));\n',
+            'src/main.ts':
+                "import { dynamic } from '@csszyx/dynamic';\nexport const b = dynamic;\n",
+        });
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await build({
+            root,
+            logLevel: 'silent',
+            plugins: [
+                vitePlugin({
+                    tailwindStylesheet: ['src/a.css', 'src/b.css'],
+                    build: { cache: false },
+                    production: { mangle: false },
+                }),
+            ],
+            resolve: {
+                alias: [
+                    {
+                        find: '@csszyx/dynamic',
+                        replacement: resolve(import.meta.dirname, '../../dynamic/src/index.ts'),
+                    },
+                ],
+            },
+            build: {
+                minify: false,
+                lib: { entry: join(root, 'src/main.ts'), formats: ['es'], fileName: 'bundle' },
+                rollupOptions: { external: ['tailwindcss', 'react'] },
+            },
+        });
+        const warnings = warn.mock.calls.map(([line]) => String(line));
+        warn.mockRestore();
+
+        const disputed = warnings.filter(line => line.includes('write variants differently'));
+        expect(disputed).toHaveLength(1);
+        expect(disputed[0]).toContain('src/a.css, src/b.css');
+    }, 60_000);
+});
+
 describe('the variant table module and file', () => {
     it('registers the table as a JSON literal, or nothing without one', () => {
         const table = {
