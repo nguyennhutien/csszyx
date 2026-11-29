@@ -1215,7 +1215,9 @@ export const SIZE_BUDGETS = [
         // cache takes csszyx as a build dependency and in its version, and
         // every Vite environment's output directory stays out of the
         // prescan. ~290 bytes of headroom, on the user's call.
-        maxGzipBytes: 126_500,
+        // 130,300 on 2026-11-29, measured 130,008: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039). ~290 bytes of
+        // headroom.
+        maxGzipBytes: 130_300,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1268,7 +1270,8 @@ export const SIZE_BUDGETS = [
         // runtime loads read by the forward lexer. 82,700 on 2026-11-15,
         // measured 82,416: a directive ends where JavaScript ends its
         // statement, read past comments by the shared lexer.
-        maxGzipBytes: 82_700,
+        // 86,300 on 2026-11-29, measured 86,020: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
+        maxGzipBytes: 86_300,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1286,7 +1289,8 @@ export const SIZE_BUDGETS = [
         // shared lexer. 72,300 on 2026-11-16, measured 72,230: the shared
         // lexer ends a line comment at every line terminator and reads a `/*`
         // that never closes as JSX text.
-        maxGzipBytes: 72_300,
+        // 75,950 on 2026-11-29, measured 75,662: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
+        maxGzipBytes: 75_950,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1316,7 +1320,8 @@ export const SIZE_BUDGETS = [
         // JavaScript ends its statement, read past comments by the shared
         // lexer. 63,700 on 2026-11-16, measured 63,408: comments and code
         // are read through the shared lexer.
-        maxGzipBytes: 63_700,
+        // 67,400 on 2026-11-29, measured 67,116: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
+        maxGzipBytes: 67_400,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
