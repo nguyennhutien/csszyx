@@ -7143,7 +7143,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @returns The module's text.
      */
     function variantModuleOf(model: ProjectStyleModel): string {
-        return createVariantTableModule(model.variantTable().table);
+        return createVariantTableModule(model.variantTable().table, state.rootDir);
     }
 
     /**
@@ -8254,7 +8254,10 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     return createThemeGroupsModule(themeGroupTokens());
                 }
                 if (id === RESOLVED_VARIANT_TABLE_VIRTUAL_ID) {
-                    return createVariantTableModule(styleModel?.variantTable().table ?? null);
+                    return createVariantTableModule(
+                        styleModel?.variantTable().table ?? null,
+                        state.rootDir,
+                    );
                 }
                 return null;
             },

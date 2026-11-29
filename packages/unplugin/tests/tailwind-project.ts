@@ -20,7 +20,7 @@ const REPO = resolve(import.meta.dirname, '../../..');
 const created: string[] = [];
 
 /**
- * Create a project root with Tailwind and the runtime installed.
+ * Create a project root with Tailwind, the runtime and `@csszyx/dynamic` installed.
  *
  * @param prefix - Temporary directory prefix, unique per suite.
  * @param files - Files to write, keyed by path relative to the root.
@@ -42,6 +42,8 @@ export function tailwindProject(prefix: string, files: Record<string, string>): 
         'dir',
     );
     symlinkSync(join(REPO, 'packages/runtime'), join(root, 'node_modules/@csszyx/runtime'), 'dir');
+    // The variant table module imports `registerVariantTable` from it.
+    symlinkSync(join(REPO, 'packages/dynamic'), join(root, 'node_modules/@csszyx/dynamic'), 'dir');
     return root;
 }
 

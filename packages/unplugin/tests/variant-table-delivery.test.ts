@@ -129,10 +129,30 @@ describe('the variant table module and file', () => {
             s: { x: [0, '', '\'");'] as [number, string, string] },
             g: {},
         };
-        const module_ = createVariantTableModule(table);
+        const root = project({ 'node_modules/@csszyx/dynamic/package.json': '{}' });
+        const module_ = createVariantTableModule(table, root);
 
         expect(module_).toContain(`registerVariantTable(${JSON.stringify(table)});`);
-        expect(createVariantTableModule(null)).not.toContain('registerVariantTable');
+        expect(createVariantTableModule(null, root)).not.toContain('registerVariantTable');
+    });
+
+    it('imports registerVariantTable through the package the project installed', () => {
+        const table = { f: 1 as const, i: 0 as const, p: '', s: {}, g: {} };
+        const scoped = project({ 'node_modules/@csszyx/dynamic/package.json': '{}' });
+        // A strict install of the umbrella alone: `@csszyx/dynamic` is not
+        // reachable from the project, `csszyx/dynamic` is.
+        const umbrella = project({ 'node_modules/csszyx/package.json': '{}', 'app/x.ts': '' });
+        const neither = project({ 'src/a.ts': '' });
+
+        expect(createVariantTableModule(table, scoped)).toContain(
+            "import { registerVariantTable } from '@csszyx/dynamic';",
+        );
+        expect(createVariantTableModule(table, join(umbrella, 'app'))).toContain(
+            "import { registerVariantTable } from 'csszyx/dynamic';",
+        );
+        // Nothing to import from: a module that registers nothing, not a
+        // build that fails on an import it cannot resolve.
+        expect(createVariantTableModule(table, neither)).not.toContain('import');
     });
 
     it('is imported by a module that loads @csszyx/dynamic in its code, not by one naming it in a string', () => {

@@ -15,6 +15,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import * as dynamicEntry from '../src/dynamic.js';
 import * as browserEntry from '../src/index.browser.js';
 import * as csszyx from '../src/index.js';
 
@@ -69,6 +70,13 @@ describe('csszyx umbrella exports', () => {
         const config = { diagnostics: { preset: 'atomic' as const } };
         expect(csszyx.defineConfig(config)).toBe(config);
         expect(browserEntry.defineConfig(config)).toBe(config);
+    });
+
+    // The variant table module the build writes imports it from
+    // `csszyx/dynamic` when the project installed the umbrella alone.
+    it('exposes registerVariantTable on csszyx/dynamic', () => {
+        expect(typeof dynamicEntry.registerVariantTable).toBe('function');
+        expect(typeof dynamicEntry.dynamic).toBe('function');
     });
 
     it('keeps the build-time surface off the browser entry', () => {
