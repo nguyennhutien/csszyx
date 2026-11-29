@@ -191,4 +191,25 @@ describe('the table on a design system of its own', () => {
 
         expect(table?.g.in?.slice(1)).toEqual([1, 0, 1, ':where(.in', '', ') ']);
     });
+
+    it('reads the family unnamed when the named sample takes another shape', () => {
+        const { table } = readVariantTable(
+            fake(
+                {
+                    'p-4': rule('.p-4'),
+                    'focus:p-4': rule('.focus\\:p-4:focus'),
+                    'in-focus:p-4': rule(':where(.in:focus) .in-focus\\:p-4'),
+                    'in-focus/csszyxprobe:p-4': rule(
+                        ':is(.in\\/csszyxprobe:focus) .in-focus\\/csszyxprobe\\:p-4',
+                    ),
+                },
+                ['focus', 'in=focus'],
+                { focus: 0 },
+            ),
+            facts,
+        );
+
+        // Not nameable (0): `in-focus/x` gets no rule, where a wrong one would match.
+        expect(table?.g.in?.slice(1)).toEqual([1, 0, 0, ':where(.in', '', ') ']);
+    });
 });

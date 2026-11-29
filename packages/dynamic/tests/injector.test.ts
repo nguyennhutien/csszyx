@@ -339,6 +339,30 @@ describe('development says when an injected rule does not apply', () => {
         warn.mockRestore();
     });
 
+    it('reads the style rule inside the at-rules a variant wraps it in', () => {
+        /** A sheet that nests a rule in the `@media` blocks around it, as a browser does. */
+        class GroupingSheet extends ReadingSheet {
+            override insertRule(text: string, index: number): void {
+                super.insertRule(text, index);
+                let wrapped = this.cssRules[index] as unknown as Record<string, unknown>;
+                for (const at of text.match(/@media[^{]*\{/g) ?? []) {
+                    wrapped = { cssText: at, cssRules: [wrapped] };
+                }
+                this.cssRules[index] = wrapped as never;
+            }
+        }
+        vi.stubGlobal('CSSStyleSheet', GroupingSheet);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule(
+            'dark:hover:m-a',
+            '@media (prefers-color-scheme: dark) { @media (hover: hover) { .x:hover { margin: calc(auto * -1) } } }',
+        );
+        const lines = warn.mock.calls.map(([line]) => String(line));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('`margin`');
+        warn.mockRestore();
+    });
+
     it('names a theme variable the page does not define, once, and not a defined one or a --tw- one', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         injectRule('bg-red-500', '.bg-red-500 { background-color: var(--color-red-500) }');
