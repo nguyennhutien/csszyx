@@ -168,7 +168,7 @@ describe('a marker class (ADR 0039 item 7)', () => {
             expect(generateCSSRule(cls), cls).toBe('');
         }
         expect(warn).not.toHaveBeenCalled();
-        // A class with no rule still is.
+        // Any other class with no rule is still reported.
         generateCSSRule('groupx');
         expect(String(warn.mock.calls[0]?.[0])).toContain('`groupx`');
         vi.unstubAllEnvs();

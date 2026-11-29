@@ -4,10 +4,10 @@
  * The build reads how the project's Tailwind wraps each variant off the style
  * model and hands it to `registerVariantTable`, in a module imported from
  * every module that loads `@csszyx/dynamic`. Vite and rollup resolve it as
- * `virtual:csszyx/variants`; webpack, Turbopack and jest import a real file
- * under `.csszyx/`, as they do the theme groups and the merge table, because
- * webpack reads `virtual:` as a URI scheme and the other two have no bundler
- * to resolve it.
+ * `virtual:csszyx/variants`; webpack, esbuild, Turbopack and jest import a
+ * real file under `.csszyx/`, as they do the theme groups and the merge
+ * table, because webpack reads `virtual:` as a URI scheme, and a Turbopack
+ * loader and jest have nothing to resolve it.
  *
  * Without a table the module registers nothing and `dynamic()` keeps its
  * default, Tailwind's default theme.

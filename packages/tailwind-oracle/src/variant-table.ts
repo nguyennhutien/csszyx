@@ -13,9 +13,10 @@
  * variant at run time; every single variant the rule does not compose as
  * Tailwind does is listed with the family.
  *
- * Cost: one `candidatesToCss` call over the singles, one per family over the
- * singles again, and one `getVariantOrder`, so O(v · f) renders for v singles
- * and f families, once per build.
+ * Cost: one `candidatesToCss` call for the bare sample and one over the
+ * singles, two per family (its probe, then the singles again), and one
+ * `getVariantOrder`, so O(v · f) renders for v singles and f families, once
+ * per build.
  *
  * @module
  */
@@ -287,7 +288,7 @@ function composeFamily(row: FamilyVariantRow, single: Wrapper): Wrapper {
 
 /** What {@link readVariantTable} found. */
 export interface VariantTableResult {
-    /** The table, or null when the bare sample renders nothing. */
+    /** The table, or null when the bare sample does not render as one plain rule. */
     table: VariantTable | null;
     /** Variants left out because a value can spell them (ADR 0039 5a), sorted. */
     dropped: string[];

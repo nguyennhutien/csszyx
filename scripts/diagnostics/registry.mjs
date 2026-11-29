@@ -1821,8 +1821,9 @@ export const DIAGNOSTICS = [
             'A class dynamic() writes no rule for: a variant it has no selector for, a `css:` declaration, or a class it has no rule for.',
         surfaces: { runtime: { production: false, host: 'browser' } },
         position: 'none',
-        // `variant`: `group-hover:`, `peer-focus:`, or text a runtime value put
-        // before a `:`; applying the utility without it styled the wrong state
+        // `variant`: a variant the variant table has no rule for (a family
+        // with no table from the build, or text a runtime value put before a
+        // `:`); applying the utility without it styled the wrong state
         // and let a value inject any utility `dynamic()` knows. `css-property`:
         // the whole-utility arbitrary property `css:` lowers to, build-time
         // only by decision (2026-11-22). `class`: any other class the

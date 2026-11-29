@@ -180,7 +180,8 @@ test('names a class two versions both serve with other CSS, and nothing else', (
         // Only the whitespace differs.
         ['w-4', '.w-4 {  width: calc(var(--spacing) * 4);  }'],
         ['scale-50', '.scale-50 { scale: 0.5; }'],
-        // Absent here: a class this version lacks is `dead`, not this.
+        // Absent from the pin: a class only one side serves is `dead` or
+        // `regressed`, not this.
         ['bs-4', '.bs-4 { x: 1; }'],
     ]);
     assert.deepEqual(cssDifferences(here, pinned), ['scale-50']);

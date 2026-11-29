@@ -57,12 +57,12 @@ export function __resetUnsupportedWarningsForTests(): void {
 
 /**
  * Say once per form, in development, that a class writes no rule: a variant
- * with no selector here, a `css:` declaration, or a class the generator has
- * no rule for.
+ * the variant table has no rule for, a `css:` declaration, or a class the
+ * generator has no rule for.
  *
  * @param form - Why no rule is written.
  * @param className - The class as given.
- * @param variant - The variant with no selector, for that form.
+ * @param variant - The variant the table has no rule for, for that form.
  */
 function warnUnsupported(
     form: 'variant' | 'css-property' | 'class',
@@ -508,7 +508,7 @@ function resolveSpacingValue(v: string, prop?: string): string {
     const namedValue = resolveNamedSpacingValue(v, prop);
     if (namedValue !== null) return namedValue;
 
-    // Fraction: 1/2 → 50%
+    // Fraction: 1/2 → calc(1 / 2 * 100%), as Tailwind writes it.
     const fraction = resolveFraction(v);
     if (fraction !== null) {
         return fraction;
@@ -812,7 +812,8 @@ const KEYWORD_RULES: Record<string, string> = {
     'border-dotted': 'border-style: dotted',
     'border-double': 'border-style: double',
     'border-none': 'border-style: none',
-    // Names a colour prefix holds that are not a colour.
+    // Keyword names under a prefix whose resolver would read them as a value
+    // (a colour, a scale, a rotation).
     'border-collapse': 'border-collapse: collapse',
     'border-separate': 'border-collapse: separate',
     'stroke-none': 'stroke: none',
@@ -916,7 +917,7 @@ export function escapeCSSSelector(cls: string): string {
 // ── Variant parsing ───────────────────────────────────────────────────────────
 
 /**
- * A rank key, kept for the type `@csszyx/dynamic` has exported.
+ * A breakpoint tier name, kept only so imports of the type still compile.
  *
  * @deprecated A class's place in the cascade is its variants' ranks
  * (`variantKey`), not one of a fixed set of tiers.
@@ -984,7 +985,7 @@ export function parseVariants(cls: string): ParsedVariants {
  * writes no rule, so its key is never read.
  *
  * @param cls - The class.
- * @returns The key; empty for a class with no variant.
+ * @returns The key; empty for a class with no variant, or one the table does not know.
  */
 export function variantKey(cls: string): number[] {
     const resolved = resolveVariants(parseVariants(cls).variants, escapeCSSSelector);
@@ -1670,7 +1671,9 @@ function unimportant(utility: string): string {
  * writes it in the same rule: a variable no declaration reads styles
  * nothing. A utility gets the reader of the first entry its first
  * declaration starts with. A fallback is the initial value Tailwind
- * registers, which `dynamic()` cannot.
+ * registers. `dynamic()` registers the same ones (`REGISTERED_PROPERTIES` in
+ * `injector.ts`), so the fallback serves a browser with no
+ * `CSS.registerProperty`.
  */
 const READERS: ReadonlyArray<readonly [property: string, reader: string]> = [
     [
@@ -1772,7 +1775,7 @@ const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
  * Generates a complete CSS rule string for a Tailwind class name.
  *
  * @param className - full Tailwind class (e.g. "hover:bg-blue-500", "sm:p-4", "p-4")
- * @returns CSS rule string (e.g. ".hover\\:bg-blue-500:hover { background-color: var(--color-blue-500) }")
+ * @returns CSS rule string (e.g. "@media (hover: hover) { .hover\\:bg-blue-500:hover { background-color: var(--color-blue-500) } }")
  *          or empty string for unknown classes
  */
 export function generateCSSRule(className: string): string {

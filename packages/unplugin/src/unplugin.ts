@@ -6248,9 +6248,10 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
 
     /**
      * Hand `dynamic()` the variant table the model read (ADR 0039): webpack
-     * imports it from a file under `.csszyx/`, written here; Vite and rollup
-     * load it as a virtual module. A variant of the project's own that a value
-     * could spell is left out, and said once (5a).
+     * and esbuild import it from a file under `.csszyx/`, written here; Vite
+     * and rollup load it as a virtual module. A variant of the project's own
+     * that a value could spell is left out, and said each time the model
+     * opens (5a).
      *
      * @param model - The model just opened.
      */
@@ -8044,7 +8045,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     /**
      * Import the variant table `dynamic()` reads from a module that loads
      * `@csszyx/dynamic` (ADR 0039): the virtual module on Vite and rollup,
-     * the file under `.csszyx/` on webpack.
+     * the file under `.csszyx/` on webpack and esbuild.
      *
      * @param transformedCode - Current transformed source.
      * @param id - Bundler module identifier.

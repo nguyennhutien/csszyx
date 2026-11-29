@@ -1,10 +1,11 @@
 /**
  * Rules `dynamic()` writes as Tailwind writes them, one block per cause the
- * two-way sweep found (`tailwind-oracle/tests/dynamic-arbitrary-value.test.ts`,
- * TASK-13.64). Each expected rule is the one Tailwind 4.3.3 writes for the
- * class, with a fallback where Tailwind registers the variable's initial
- * value. Two variants are csszyx's own and are marked where tested: `dark:`
- * is a `.dark` ancestor, and a breakpoint's `@media` is the injector's.
+ * two-way sweep found (`tailwind-oracle/tests/dynamic-arbitrary-value.test.ts`).
+ * Each expected rule is the one Tailwind 4.3.3 writes for the class, with a
+ * fallback where Tailwind registers the variable's initial value. Every
+ * variant comes from the default table (`variants.ts`), Tailwind's default
+ * theme: `dark:` is its media query and `hover:` sits inside
+ * `@media (hover: hover)`.
  */
 import { describe, expect, it } from 'vitest';
 

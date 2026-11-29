@@ -223,7 +223,7 @@ export const SIZE_BUDGETS = [
         // Raised on 2026-11-28, measured 13,868 / 13,568 / 11,105, Vite
         // 13,792 / 13,505 / 10,955 (12,153 / 11,845 / 9,377 at the raise
         // above, so `.` +1,723): the rule Tailwind writes for each class the
-        // two-way sweep found unlike it (TASK-13.64), the custom properties
+        // two-way sweep found unlike it, the custom properties
         // registered as Tailwind registers them, and `hover:` inside its media
         // query. The development reports fold away in production. Measured by
         // `pnpm check:package-size` after building each package.
@@ -235,10 +235,11 @@ export const SIZE_BUDGETS = [
         // Tailwind's query, no rule for a `;` outside a string).
         maxGzipBytes: 14_750,
         // Measured 2026-10-08: 10,358 / 7,897. `./react` raised to 9,650 on
-        // 2026-11-27, measured 9,377: the raises above.
+        // 2026-11-27, measured 9,377, then with the 2026-11-28 raise above.
         entryBudgets: { '.': 14_400, './react': 11_900 },
         // Built by Vite, measured 2026-10-19: 10,659, then 10,373 / 7,800.
-        // `./react` raised to 9,500 on 2026-11-27, measured 9,248.
+        // `./react` raised to 9,500 on 2026-11-27, measured 9,248, then with
+        // the 2026-11-28 raise above.
         vite: { maxGzipBytes: 14_600, entryBudgets: { '.': 14_300, './react': 11_700 } },
         // None today: its one production failure, an unreachable manifest, is
         // a rejected fetch it catches. Read from the registry all the same, so
@@ -517,8 +518,8 @@ export const SIZE_BUDGETS = [
         // own; see `@csszyx/dynamic`, whose app bundle grew 270 for it).
         // Raised to 46,000 on 2026-11-28, measured 45,737 (43,957 at the raise
         // above, +1,780): `dynamic()` writes the rule Tailwind writes for the
-        // classes the two-way sweep found (TASK-13.64; see `@csszyx/dynamic`,
-        // whose `.` grew 1,723).
+        // classes the two-way sweep found (see `@csszyx/dynamic`, whose `.` grew
+        // 1,723).
         // Raised to 46,550 on 2026-11-28, measured 46,274 (+537): the variant
         // table `dynamic()` composes by (ADR 0039; see `@csszyx/dynamic`).
         maxGzipBytes: 46_550,

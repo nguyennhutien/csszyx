@@ -178,7 +178,8 @@ const THEME_VARIABLE =
  * @param inserted - The rule the sheet holds, or the `@media` rules around it.
  */
 function reportInert(className: string, cssRule: string, inserted: CSSRule | undefined): void {
-    // A tier's `@media`, and a hover's, hold the style rule.
+    // The at-rules a variant adds (`@media`, `@container`, `@supports`) hold
+    // the style rule.
     let styled = inserted;
     while ((styled as CSSGroupingRule | undefined)?.cssRules?.[0]) {
         styled = (styled as CSSGroupingRule).cssRules[0];
@@ -265,8 +266,9 @@ export function cleanup(): void {
  * `inherits: false`, each with Tailwind's syntax and initial value. Without
  * the registration a child reads its parent's axis (`translate-x-4` on a
  * parent shifts a `translate-y-2` child sideways) and `--tw-border-style`
- * has no value, so a divide draws nothing. A build whose Tailwind wrote
- * none of these utilities registers none of them.
+ * has no value, so a divide draws nothing. Tailwind's stylesheet registers
+ * only the ones its kept utilities use, so `dynamic()` registers all of them
+ * itself.
  *
  * @internal Exported so the oracle sweep checks each against Tailwind's own.
  */

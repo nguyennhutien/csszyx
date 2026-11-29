@@ -196,9 +196,10 @@ function initialValues(css: ReadonlyArray<string | null>): ReadonlyMap<string, s
 
 /**
  * A declaration `dynamic()` writes, with each fallback Tailwind's registered
- * initial value gives anyway taken off: `dynamic()` registers no property, so
- * it spells `var(--tw-translate-y, 0)` where Tailwind writes
- * `var(--tw-translate-y)` and registers 0.
+ * initial value gives anyway taken off: `dynamic()` keeps the fallback for a
+ * browser with no `CSS.registerProperty`, so it spells
+ * `var(--tw-translate-y, 0)` where Tailwind writes `var(--tw-translate-y)`
+ * and registers 0.
  *
  * @param declaration - The declaration.
  * @param initial - From {@link initialValues}.

@@ -536,7 +536,8 @@ function withMergeRegistration(
     format: 'esm' | 'cjs',
 ): string {
     // The variant table `dynamic()` reads, when a build wrote it (ADR 0039).
-    // `@csszyx/dynamic` is an ES module, so only its ES twin exists.
+    // The table file imports `@csszyx/dynamic`, which ships ES only, so only an
+    // ES-format module imports it.
     const withVariants =
         format === 'esm' ? (importVariantTableFile(code, sourcePath, root) ?? code) : code;
     if (!loadsCsszyxRuntime(withVariants)) return withVariants;

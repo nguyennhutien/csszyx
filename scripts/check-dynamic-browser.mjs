@@ -5,7 +5,8 @@
  * The oracle sweep (`packages/tailwind-oracle/tests/dynamic-arbitrary-value.test.ts`)
  * proves a rule's text is Tailwind's; what a page does with several injected
  * rules is outside it. This bundles the generator and the injector, loads
- * them into a blank page of each browser Playwright can launch, and checks:
+ * them into a page holding Tailwind's built CSS, in each browser Playwright
+ * can launch, and checks:
  *
  * - `inherit`: a parent's `translate-x-4` and a child's `translate-y-2`, both
  *   injected, leave the child moved down only, as Tailwind's `inherits: false`
