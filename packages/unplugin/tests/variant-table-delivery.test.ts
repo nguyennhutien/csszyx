@@ -309,4 +309,38 @@ describe('the Next lanes read the table a Next command wrote', () => {
         expect(result.code).toContain("import '../.csszyx/variant-table.mjs';");
         expect(dependencies).toContain(variantTablePath(root));
     }, 60_000);
+
+    it('depends on the file before a Next command wrote it, so the module re-runs once it does', async () => {
+        // `csszyx next watch` records the stylesheet facts before its first
+        // write: a module lowered in that gap must still re-run on the write.
+        const root = tailwindProject('csszyx-variants-next-early-', {
+            'package.json': '{ "name": "app" }\n',
+            'app.css': '@import "tailwindcss";',
+            'src/App.tsx':
+                "import { dynamic } from '@csszyx/dynamic';\nexport const a = dynamic({ p: 4 });\n",
+        });
+        await prepareNextStylesheetFacts({ explicitRoot: root });
+        const filename = join(root, 'src/App.tsx');
+        const dependencies: string[] = [];
+        const result = runNextTurboLoader(
+            readFileSync(filename, 'utf8'),
+            {
+                resourcePath: filename,
+                rootContext: root,
+                context: join(root, 'src'),
+                mode: 'development',
+                addDependency: (file: string) => {
+                    dependencies.push(file);
+                },
+            } as NextTurboLoaderContext,
+            {
+                parserMode: 'auto',
+                config: { mangleVars: false },
+                writeOptions: { retryDelayMs: 0 },
+            },
+        );
+
+        expect(result.code).not.toContain('variant-table.mjs');
+        expect(dependencies).toContain(variantTablePath(root));
+    }, 60_000);
 });

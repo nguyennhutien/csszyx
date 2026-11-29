@@ -62,7 +62,11 @@ import { normalizePathSeparators } from './path-normalization.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
 import { ensureThemeGroupsFile, themeGroupsSpecifier } from './theme-groups-file.js';
 import { resolveTransformCacheDir } from './transform-cache.js';
-import { importVariantTableFile, variantTablePath } from './variant-table-file.js';
+import {
+    importVariantTableFile,
+    loadsCsszyxDynamic,
+    variantTablePath,
+} from './variant-table-file.js';
 
 /** Serializable options accepted by the Next Turbopack csszyx loader. */
 export interface NextTurboLoaderOptions extends NextLaneOptions {
@@ -205,9 +209,11 @@ function importRuntimeTables(
         // be written yet still re-runs when a Next command writes it.
         loaderContext.addDependency?.(mergeRegistrationPath(root));
     }
-    const variants = importVariantTableFile(out, loaderContext.resourcePath, root);
-    if (variants !== null) {
-        out = variants;
+    if (loadsCsszyxDynamic(out)) {
+        out = importVariantTableFile(out, loaderContext.resourcePath, root) ?? out;
+        // On the path as well: `csszyx next watch` records the stylesheet
+        // facts before its first write, and a module lowered in that gap
+        // re-runs when the file appears.
         loaderContext.addDependency?.(variantTablePath(root));
     }
     return out;
