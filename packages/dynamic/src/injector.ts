@@ -233,7 +233,9 @@ const definedVariables = new Set<string>();
  * Say once per form, in development, that a rule was injected but does not
  * apply: the browser dropped one of its declarations, or it reads a theme
  * variable the page does not define (Tailwind writes those only when a kept
- * class uses them, unless the stylesheet imports `theme(static)`).
+ * class uses them, unless the stylesheet imports `theme(static)`). The
+ * declarations are read here; the variables are queued for
+ * {@link readThemeVariables}.
  *
  * @param className - The class the rule is for.
  * @param cssRule - The rule as generated.

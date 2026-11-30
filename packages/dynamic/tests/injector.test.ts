@@ -404,8 +404,7 @@ describe('development says when an injected rule does not apply', () => {
         );
         const computed = vi.fn(() => ({ getPropertyValue: read }));
         vi.stubGlobal('getComputedStyle', computed);
-        // Each read flushes style: measured 2026-11-30, 242 rules over 6,000
-        // elements took 972 ms in WebKit, 150 ms in Chromium, against 12 and 9.
+        // Each read of the root flushes style.
         injectRule('bg-red-500', '.bg-red-500 { background-color: var(--color-red-500) }');
         injectRule(
             'hover:bg-red-500',

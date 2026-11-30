@@ -134,8 +134,6 @@ export function ensureThemeGroupsFile(
     if (hasTokens) {
         const target = path.join(outputDir, THEME_GROUPS_FILE);
         try {
-            // Renamed over the target: a link there is replaced, not written
-            // through, and a parallel reader never sees half a module.
             atomicWriteFileSync(target, createThemeGroupsModule(tokens));
             file = target;
         } catch {
@@ -186,8 +184,9 @@ export function themeGroupsSpecifier(fromFile: string, themeGroupsFile: string):
  * The side-effect import of a generated file, as one module writes it.
  *
  * The specifier is a JSON string literal: a module outside the root reaches
- * the file through the root's own directory names, and a quote, a backslash
- * or a newline there would otherwise end the string (TASK-13.97).
+ * the file through the root's own directory names, and a quote or a newline
+ * there would otherwise end the string (TASK-13.97). A backslash is already
+ * a `/` here (TASK-1.3).
  *
  * @param fromFile - Module being transformed.
  * @param file - The generated file it imports.
