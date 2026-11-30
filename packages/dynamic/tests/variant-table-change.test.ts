@@ -72,17 +72,40 @@ describe('a variant table registered after rules went in', () => {
         expect(rules()).toHaveLength(3);
     });
 
-    it('drops the copy of a built class, and the next call makes it under the new table', async () => {
+    it('writes the copy of a built class again under the new table, with no call (TASK-13.96)', async () => {
         await built(['md:p-8']);
         dynamic({ p: 4, md: { p: 8 } });
         expect(rules()[1]).toContain('(width >= 48rem)');
 
+        // A mounted element keeps its classes: no call runs after the change.
+        registerVariantTable(NEXT);
+        expect(rules()).toHaveLength(2);
+        expect(rules()[1]).toContain('(width >= 50rem)');
+        expect(rules()[1]).toContain(String.raw`.md\:p-8:where(.p-4)`);
+
+        // The next call adds no second copy.
+        dynamic({ p: 4, md: { p: 8 } });
+        expect(rules()).toHaveLength(2);
+    });
+
+    it('drops the copy a new table orders before the runtime class, and writes it back after', async () => {
+        await built(['lg:p-8']);
+        dynamic({ md: { p: 4 }, lg: { p: 8 } });
+        expect(rules()).toHaveLength(2);
+
+        // `lg` before `md`: the built class no longer outranks the runtime one.
         registerVariantTable(NEXT);
         expect(rules()).toHaveLength(1);
 
-        dynamic({ p: 4, md: { p: 8 } });
-        expect(rules()[1]).toContain('(width >= 50rem)');
-        expect(rules()[1]).toContain(String.raw`.md\:p-8:where(.p-4)`);
+        registerVariantTable({
+            ...NEXT,
+            s: {
+                md: [0, '', '', '@media (width >= 50rem)'],
+                lg: [1, '', '', '@media (width >= 60rem)'],
+            },
+        });
+        expect(rules()).toHaveLength(2);
+        expect(rules()[1]).toContain(String.raw`.lg\:p-8:where(.md\:p-4)`);
     });
 
     it('adds no sheet for a table that arrives before any rule', () => {

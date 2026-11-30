@@ -178,23 +178,33 @@ function insert(cssRule: string, key: readonly number[]): CSSRule | undefined | 
     return target.cssRules[index];
 }
 
-/** The copies of built classes made this session, by {@link injectCopy} id. */
-const copies = new Set<string>();
+/**
+ * How to write each copy of a built class made this session, by
+ * {@link injectCopy} id: once, then again under each new table (TASK-13.96).
+ */
+const copies = new Map<string, () => void>();
 
 /**
  * Inserts the copy of a built class at its place in the order, once per id
- * (TASK-13.72). A copy is not an injected class: the build has the class, so
- * the report does not count it.
+ * (TASK-13.72), and again whenever a new table rewrites the sheet. A copy is
+ * not an injected class: the build has the class, so the report does not
+ * count it.
  *
  * @param id - The copy's id: the built name and the runtime class.
- * @param copy - Writes the copy; `''` for none.
- * @param key - The built class's place in the cascade.
+ * @param copy - The copy and the built class's place in the cascade, under
+ *   the table in use; null for none.
  */
-export function injectCopy(id: string, copy: () => string, key: readonly number[]): void {
+export function injectCopy(
+    id: string,
+    copy: () => { rule: string; key: readonly number[] } | null,
+): void {
     if (copies.has(id)) return;
-    copies.add(id);
-    const cssRule = copy();
-    if (cssRule !== '') insert(cssRule, key);
+    const write = (): void => {
+        const made = copy();
+        if (made !== null) insert(made.rule, made.key);
+    };
+    copies.set(id, write);
+    write();
 }
 
 /** The forms of `dynamic-rule-inert` already reported this session. */
@@ -307,18 +317,18 @@ function releaseSheet(): void {
 }
 
 /**
- * Writes every injected rule again from the variant table in use, each at
- * that table's place in the order, after a new table arrives. The copies of
- * built classes go: the next `dynamic()` call makes them under the new table.
+ * Writes every injected rule and every copy of a built class again from the
+ * variant table in use, each at that table's place in the order, after a new
+ * table arrives: a mounted element keeps its classes, and no call follows.
  */
 export function rewriteInjected(): void {
     if (sheet === null && fallbackStyle === null) return;
     releaseSheet();
-    copies.clear();
     for (const className of injected) {
         const cssRule = generateCSSRule(className);
         if (cssRule !== '') insert(cssRule, variantKey(className));
     }
+    for (const write of copies.values()) write();
 }
 
 /**
