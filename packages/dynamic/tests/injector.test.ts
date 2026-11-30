@@ -381,7 +381,7 @@ describe('development says when an injected rule does not apply', () => {
         warn.mockRestore();
     });
 
-    it('names a theme variable the page does not define, once, and not a defined one or a --tw- one', () => {
+    it('names a theme variable the page does not define, once, and not a defined one or a --tw- one', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         injectRule('bg-red-500', '.bg-red-500 { background-color: var(--color-red-500) }');
         injectRule(
@@ -390,6 +390,7 @@ describe('development says when an injected rule does not apply', () => {
         );
         injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
         injectRule('bg-sky-500', '.bg-sky-500 { background-color: var(--color-sky-500) }');
+        await Promise.resolve();
         const lines = warn.mock.calls.map(([line]) => String(line));
         expect(lines).toHaveLength(1);
         expect(lines[0]).toContain('`--color-blue-500`');
@@ -397,11 +398,64 @@ describe('development says when an injected rule does not apply', () => {
         warn.mockRestore();
     });
 
-    it('stays quiet in production', () => {
+    it('reads the root once for the rules of one task, and a variable found there once (TASK-13.85)', async () => {
+        const read = vi.fn((name: string) =>
+            name === '--color-red-500' ? 'oklch(63.7% 0.237 25.331)' : '',
+        );
+        const computed = vi.fn(() => ({ getPropertyValue: read }));
+        vi.stubGlobal('getComputedStyle', computed);
+        // Each read of the root flushes style.
+        injectRule('bg-red-500', '.bg-red-500 { background-color: var(--color-red-500) }');
+        injectRule(
+            'hover:bg-red-500',
+            '.hover\\:bg-red-500:hover { background-color: var(--color-red-500) }',
+        );
+        injectRule('p-4', '.p-4 { padding: 1rem }');
+        expect(computed).not.toHaveBeenCalled();
+        await Promise.resolve();
+        expect(computed).toHaveBeenCalledTimes(1);
+        expect(read).toHaveBeenCalledTimes(1);
+
+        injectRule('text-red-500', '.text-red-500 { color: var(--color-red-500) }');
+        await Promise.resolve();
+        expect(computed).toHaveBeenCalledTimes(1);
+    });
+
+    it('looks for no variable once it named one, and names none if production is set before the read', async () => {
+        const computed = vi.fn(() => ({ getPropertyValue: () => '' }));
+        vi.stubGlobal('getComputedStyle', computed);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        await Promise.resolve();
+        injectRule('bg-sky-500', '.bg-sky-500 { background-color: var(--color-sky-500) }');
+        await Promise.resolve();
+        expect(computed).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        cleanup();
+        warn.mockClear();
+        injectRule('bg-lime-500', '.bg-lime-500 { background-color: var(--color-lime-500) }');
+        vi.stubEnv('NODE_ENV', 'production');
+        await Promise.resolve();
+        expect(warn).not.toHaveBeenCalled();
+        warn.mockRestore();
+    });
+
+    it('reads nothing when a cleanup emptied the queue before the read', async () => {
+        const computed = vi.fn(() => ({ getPropertyValue: () => '' }));
+        vi.stubGlobal('getComputedStyle', computed);
+        injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        cleanup();
+        await Promise.resolve();
+        expect(computed).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet in production', async () => {
         vi.stubEnv('NODE_ENV', 'production');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         injectRule('a', '.a { margin: calc(auto * -1) }');
         injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        await Promise.resolve();
         expect(warn).not.toHaveBeenCalled();
         warn.mockRestore();
     });

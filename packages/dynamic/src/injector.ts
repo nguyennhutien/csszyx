@@ -178,23 +178,33 @@ function insert(cssRule: string, key: readonly number[]): CSSRule | undefined | 
     return target.cssRules[index];
 }
 
-/** The copies of built classes made this session, by {@link injectCopy} id. */
-const copies = new Set<string>();
+/**
+ * How to write each copy of a built class made this session, by
+ * {@link injectCopy} id: once, then again under each new table (TASK-13.96).
+ */
+const copies = new Map<string, () => void>();
 
 /**
  * Inserts the copy of a built class at its place in the order, once per id
- * (TASK-13.72). A copy is not an injected class: the build has the class, so
- * the report does not count it.
+ * (TASK-13.72), and again whenever a new table rewrites the sheet. A copy is
+ * not an injected class: the build has the class, so the report does not
+ * count it.
  *
  * @param id - The copy's id: the built name and the runtime class.
- * @param copy - Writes the copy; `''` for none.
- * @param key - The built class's place in the cascade.
+ * @param copy - The copy and the built class's place in the cascade, under
+ *   the table in use; null for none.
  */
-export function injectCopy(id: string, copy: () => string, key: readonly number[]): void {
+export function injectCopy(
+    id: string,
+    copy: () => { rule: string; key: readonly number[] } | null,
+): void {
     if (copies.has(id)) return;
-    copies.add(id);
-    const cssRule = copy();
-    if (cssRule !== '') insert(cssRule, key);
+    const write = (): void => {
+        const made = copy();
+        if (made !== null) insert(made.rule, made.key);
+    };
+    copies.set(id, write);
+    write();
 }
 
 /** The forms of `dynamic-rule-inert` already reported this session. */
@@ -209,10 +219,23 @@ const THEME_VARIABLE =
     /^--(?:color|spacing|text|radius|font|leading|tracking|shadow|inset-shadow|drop-shadow|text-shadow|container|ease|blur|perspective|aspect|animate)\b/;
 
 /**
+ * The theme variables to look for on the root, each with the first class
+ * that read it. Read together once the current task ends: reading the root
+ * flushes style, which cost 972 ms in WebKit for 242 rules over 6,000
+ * elements when it ran per rule (TASK-13.85).
+ */
+const pendingVariables = new Map<string, string>();
+
+/** The theme variables found on the root this session, not looked for again. */
+const definedVariables = new Set<string>();
+
+/**
  * Say once per form, in development, that a rule was injected but does not
  * apply: the browser dropped one of its declarations, or it reads a theme
  * variable the page does not define (Tailwind writes those only when a kept
- * class uses them, unless the stylesheet imports `theme(static)`).
+ * class uses them, unless the stylesheet imports `theme(static)`). The
+ * declarations are read here; the variables are queued for
+ * {@link readThemeVariables}.
  *
  * @param className - The class the rule is for.
  * @param cssRule - The rule as generated.
@@ -237,19 +260,42 @@ function reportInert(className: string, cssRule: string, inserted: CSSRule | und
             args: { form: 'declaration', className, property: dropped },
         });
     }
-    const read = typeof getComputedStyle === 'function' && document.documentElement;
-    if (!read || warnedInert.has('theme-variable')) return;
-    const root = getComputedStyle(read);
+    if (warnedInert.has('theme-variable')) return;
+    const queued = pendingVariables.size > 0;
     for (const [, variable = ''] of body.matchAll(/var\((--[\w-]+)/g)) {
-        if (THEME_VARIABLE.test(variable) && root.getPropertyValue(variable) === '') {
-            warnedInert.add('theme-variable');
+        if (
+            THEME_VARIABLE.test(variable) &&
+            !definedVariables.has(variable) &&
+            !pendingVariables.has(variable)
+        ) {
+            pendingVariables.set(variable, className);
+        }
+    }
+    if (!queued && pendingVariables.size > 0) queueMicrotask(readThemeVariables);
+}
+
+/** Look for the pending theme variables on the root, and name the first missing. */
+function readThemeVariables(): void {
+    // A cleanup in the same task emptied it: nothing to read, no style flush.
+    if (pendingVariables.size === 0) return;
+    const element = typeof getComputedStyle === 'function' && document.documentElement;
+    const root = element ? getComputedStyle(element) : null;
+    for (const [variable, className] of pendingVariables) {
+        if (root === null || warnedInert.has('theme-variable')) break;
+        if (root.getPropertyValue(variable) !== '') {
+            definedVariables.add(variable);
+            continue;
+        }
+        warnedInert.add('theme-variable');
+        // Its own check: a microtask runs this, so no guarded caller is seen.
+        if (process.env.NODE_ENV !== 'production') {
             szReport({
                 diagnostic: DYNAMIC_RULE_INERT,
                 args: { form: 'theme-variable', className, variable },
             });
-            return;
         }
     }
+    pendingVariables.clear();
 }
 
 /**
@@ -287,6 +333,8 @@ export function cleanup(): void {
     warnedInjectedGrowth = false;
     propertiesRegistered = false;
     warnedInert.clear();
+    pendingVariables.clear();
+    definedVariables.clear();
 }
 
 /** Takes the sheet out of the document, with every rule and key in it. */
@@ -307,18 +355,18 @@ function releaseSheet(): void {
 }
 
 /**
- * Writes every injected rule again from the variant table in use, each at
- * that table's place in the order, after a new table arrives. The copies of
- * built classes go: the next `dynamic()` call makes them under the new table.
+ * Writes every injected rule and every copy of a built class again from the
+ * variant table in use, each at that table's place in the order, after a new
+ * table arrives: a mounted element keeps its classes, and no call follows.
  */
 export function rewriteInjected(): void {
     if (sheet === null && fallbackStyle === null) return;
     releaseSheet();
-    copies.clear();
     for (const className of injected) {
         const cssRule = generateCSSRule(className);
         if (cssRule !== '') insert(cssRule, variantKey(className));
     }
+    for (const write of copies.values()) write();
 }
 
 /**

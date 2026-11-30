@@ -228,6 +228,10 @@ gets its own `dark` from the plugin. Tailwind has no `light:` variant, and neith
 writes no CSS for it. Declare `@custom-variant light (…);` in your stylesheet and the plugin
 hands it to `dynamic()` with the rest.
 
+`before:` and `after:` write no rule in `dynamic()`, with or without the plugin: Tailwind's
+rule for them also sets `content` from a property it declares for the whole page, and a
+runtime rule cannot rely on it. Write those classes as literals, so the build lowers them.
+
 A project with two Tailwind stylesheets that declare different variants (another `dark`,
 other breakpoints) has no one set to hand over: the build says so once, and `dynamic()`
 keeps the defaults. Declare the same variants in each, or name the stylesheet your pages

@@ -11,6 +11,7 @@ import {
     readdirSync,
     readFileSync,
     rmSync,
+    symlinkSync,
     writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -360,11 +361,39 @@ describe('the variant table module and file', () => {
         expect(writeVariantTableFile(root, null)).toBe(true);
         expect(writeVariantTableFile(root, null)).toBe(false);
         const imported = importVariantTableFile(code, from, root);
-        expect(imported).toBe(`import '../.csszyx/variant-table.mjs';\n${code}`);
+        expect(imported).toBe(`import "../.csszyx/variant-table.mjs";\n${code}`);
         expect(importVariantTableFile(imported as string, from, root)).toBeNull();
         // The file loads @csszyx/dynamic itself, and does not import itself.
         const file = variantTablePath(root);
         expect(importVariantTableFile(readFileSync(file, 'utf8'), file, root)).toBeNull();
+    });
+
+    it('imports it by a specifier written as a string literal, with a quote or a newline in the path (TASK-13.97)', () => {
+        // A module outside the root, a linked package say, reaches the file
+        // through the root's own directory names.
+        // A backslash is TASK-1.3: the specifier turns it into a slash.
+        const base = project({ "it's\nweb/package.json": '{}', 'lib/a.ts': '' });
+        const root = join(base, "it's\nweb");
+        const from = join(base, 'lib/a.ts');
+        writeVariantTableFile(root, null);
+        const imported = importVariantTableFile(
+            "import '@csszyx/dynamic';\n",
+            from,
+            root,
+        ) as string;
+        const specifier = "../it's\nweb/.csszyx/variant-table.mjs";
+        expect(imported.startsWith(`import ${JSON.stringify(specifier)};\n`)).toBe(true);
+        expect(importVariantTableFile(imported, from, root)).toBeNull();
+    });
+
+    it('writes it through a fresh staging file, not one a link planted at a known name (TASK-13.97)', () => {
+        const root = project({ 'victim.txt': 'kept' });
+        const target = variantTablePath(root);
+        mkdirSync(join(target, '..'), { recursive: true });
+        symlinkSync(join(root, 'victim.txt'), `${target}.${process.pid}.tmp`);
+        writeVariantTableFile(root, null);
+        expect(readFileSync(join(root, 'victim.txt'), 'utf8')).toBe('kept');
+        expect(readFileSync(target, 'utf8')).toContain('No variant table');
     });
 
     it('reports only the left-out variants the project stylesheets name', () => {
@@ -492,7 +521,7 @@ export const rule = generateCSSRule('dark:p-4');
         const unwritten = warnings.filter(line => line.includes('.csszyx/variant-table.mjs'));
         expect(unwritten).toHaveLength(1);
         expect(unwritten[0]).toContain("keeps Tailwind's default variants");
-        expect(readdirSync(join(root, '.csszyx')).filter(file => file.endsWith('.tmp'))).toEqual(
+        expect(readdirSync(join(root, '.csszyx')).filter(file => file.includes('.tmp'))).toEqual(
             [],
         );
     }, 60_000);
@@ -568,7 +597,7 @@ describe('the Next lanes read the table a Next command wrote', () => {
                 writeOptions: { retryDelayMs: 0 },
             },
         );
-        expect(result.code).toContain("import '../.csszyx/variant-table.mjs';");
+        expect(result.code).toContain('import "../.csszyx/variant-table.mjs";');
         expect(dependencies).toContain(variantTablePath(root));
     }, 60_000);
 
@@ -589,9 +618,34 @@ describe('the Next lanes read the table a Next command wrote', () => {
 
         expect(readFileSync(result.path, 'utf8')).toContain('registerUnserved');
         expect(result.variantTableError).toMatch(/^E[A-Z]+/);
-        expect(readdirSync(join(root, '.csszyx')).filter(file => file.endsWith('.tmp'))).toEqual(
+        expect(readdirSync(join(root, '.csszyx')).filter(file => file.includes('.tmp'))).toEqual(
             [],
         );
+    }, 60_000);
+
+    it('writes the no-table module with no style model (TASK-13.98)', () => {
+        const root = project({ 'package.json': '{ "name": "app" }\n' });
+        const result = writeMergeRegistration({
+            root,
+            model: null,
+            classes: [],
+            authoredClasses: [],
+            mergeLiterals: [],
+        });
+
+        expect(result.variantTableError).toBeNull();
+        expect(readFileSync(variantTablePath(root), 'utf8')).toBe(
+            createVariantTableModule(null, root),
+        );
+    });
+
+    it('reads no table off a model with no compiled root (TASK-13.98)', async () => {
+        const root = tailwindProject('csszyx-variants-no-root-', {
+            'plain.css': '.a { color: red; }',
+        });
+        const model = await openProjectStyleModel(root, [join(root, 'plain.css')]);
+
+        expect(model.variantTable()).toEqual({ table: null, dropped: [], disputed: false });
     }, 60_000);
 
     it('depends on the file before a Next command wrote it, so the module re-runs once it does', async () => {

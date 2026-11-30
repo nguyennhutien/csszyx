@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { atomicWriteFileSync } from './atomic-write.js';
 import { discoverProjectTheme } from './theme-discovery.js';
 import { createThemeGroupsModule } from './virtual-modules.js';
 
@@ -133,8 +134,7 @@ export function ensureThemeGroupsFile(
     if (hasTokens) {
         const target = path.join(outputDir, THEME_GROUPS_FILE);
         try {
-            fs.mkdirSync(outputDir, { recursive: true });
-            fs.writeFileSync(target, createThemeGroupsModule(tokens), 'utf8');
+            atomicWriteFileSync(target, createThemeGroupsModule(tokens));
             file = target;
         } catch {
             // A read-only or unwritable output directory is not worth failing a
@@ -178,6 +178,22 @@ export function themeGroupsSpecifier(fromFile: string, themeGroupsFile: string):
     // directory, so a sibling import reads `.csszyx/theme-groups.mjs`, which a
     // bundler resolves as a package name rather than a path.
     return relative.startsWith('./') || relative.startsWith('../') ? relative : `./${relative}`;
+}
+
+/**
+ * The side-effect import of a generated file, as one module writes it.
+ *
+ * The specifier is a JSON string literal: a module outside the root reaches
+ * the file through the root's own directory names, and a quote or a newline
+ * there would otherwise end the string (TASK-13.97). A backslash is already
+ * a `/` here (TASK-1.3).
+ *
+ * @param fromFile - Module being transformed.
+ * @param file - The generated file it imports.
+ * @returns The statement, newline included.
+ */
+export function sideEffectImport(fromFile: string, file: string): string {
+    return `import ${JSON.stringify(themeGroupsSpecifier(fromFile, file))};\n`;
 }
 
 /**

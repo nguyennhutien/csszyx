@@ -181,7 +181,7 @@ describe('the Turbopack loader and the registration file', () => {
 
         const code = output.code;
         const directive = code.indexOf("'use client'");
-        const registration = code.indexOf(`import '../.csszyx/${MERGE_REGISTRATION_FILE}';`);
+        const registration = code.indexOf(`import "../.csszyx/${MERGE_REGISTRATION_FILE}";`);
         expect(directive).toBe(0);
         expect(registration).toBeGreaterThan(directive);
         expect(context.dependencies).toContain(file);
@@ -199,7 +199,7 @@ describe('the Turbopack loader and the registration file', () => {
             OPTIONS,
         );
 
-        expect(output.code).toContain(`import '../.csszyx/${MERGE_REGISTRATION_FILE}';`);
+        expect(output.code).toContain(`import "../.csszyx/${MERGE_REGISTRATION_FILE}";`);
         expect(context.dependencies).toContain(file);
     }, 60_000);
 
@@ -213,7 +213,7 @@ describe('the Turbopack loader and the registration file', () => {
 
         const output = runNextTurboLoader(SOURCE, context, OPTIONS);
 
-        expect(output.code).toContain(`import '../.csszyx/${MERGE_REGISTRATION_FILE}';`);
+        expect(output.code).toContain(`import "../.csszyx/${MERGE_REGISTRATION_FILE}";`);
         expect(context.dependencies).toContain(file);
         expect(registrations(file)).toEqual({ unserved: [], table: [{}, []] });
     }, 60_000);

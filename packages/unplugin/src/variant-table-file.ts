@@ -14,15 +14,16 @@
  *
  * @module
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { VariantTable } from '@csszyx/tailwind-oracle';
 
+import { atomicWriteFileSync } from './atomic-write.js';
 import { insertAfterUseDirective } from './directive-prologue.js';
 import { walkJsLiterals } from './js-lexer.js';
-import { themeGroupsSpecifier } from './theme-groups-file.js';
+import { sideEffectImport } from './theme-groups-file.js';
 import { VARIANT_TABLE_VIRTUAL_ID } from './virtual-modules.js';
 
 /** The file the other lanes import, under the project's `.csszyx/`. */
@@ -114,16 +115,8 @@ export function writeVariantTableFile(root: string, table: VariantTable | null):
     } catch {
         // Not there yet.
     }
-    mkdirSync(path.dirname(target), { recursive: true });
     // Written then renamed, so a compiler reading it in parallel never sees half.
-    const staging = `${target}.${process.pid}.tmp`;
-    try {
-        writeFileSync(staging, content, 'utf8');
-        renameSync(staging, target);
-    } catch (error) {
-        rmSync(staging, { force: true });
-        throw error;
-    }
+    atomicWriteFileSync(target, content);
     return true;
 }
 
@@ -201,9 +194,9 @@ export function importVariantTableFile(
     // The file loads `@csszyx/dynamic` itself. The stat last: most modules
     // never name the package, and they skip it.
     if (fromFile === file || !loadsCsszyxDynamic(code) || !existsSync(file)) return null;
-    const specifier = themeGroupsSpecifier(fromFile, file);
-    if (code.includes(specifier)) return null;
-    return insertAfterUseDirective(code, `import '${specifier}';\n`);
+    const statement = sideEffectImport(fromFile, file);
+    if (code.includes(statement)) return null;
+    return insertAfterUseDirective(code, statement);
 }
 
 /** What the model says about the stylesheets it read. */

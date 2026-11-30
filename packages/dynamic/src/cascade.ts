@@ -70,24 +70,18 @@ export function copyOutrankingBuilt(
     if (runtime.length === 0 || built.length === 0) return;
     const sources = runtime.map(({ className, rule }) => ({
         className,
-        key: variantKey(className),
         groups: propertyGroups(rule),
     }));
     for (const [className, name] of built) {
-        const key = variantKey(className);
         for (const source of sources) {
-            if (compareKeys(key, source.key) <= 0) continue;
-            injectCopy(
-                `${name} ${source.className}`,
-                () => {
-                    const rule = scopedCopyRule(className, name, source.className);
-                    const shared = [...propertyGroups(rule)].some(group =>
-                        source.groups.has(group),
-                    );
-                    return shared ? rule : '';
-                },
-                key,
-            );
+            // Keys are read inside: a new table writes the copy again, by its order.
+            injectCopy(`${name} ${source.className}`, () => {
+                const key = variantKey(className);
+                if (compareKeys(key, variantKey(source.className)) <= 0) return null;
+                const rule = scopedCopyRule(className, name, source.className);
+                const shared = [...propertyGroups(rule)].some(group => source.groups.has(group));
+                return shared ? { rule, key } : null;
+            });
         }
     }
 }

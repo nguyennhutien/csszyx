@@ -161,7 +161,7 @@ describe('the merge table on the webpack lane', () => {
             | string;
         const code = typeof output === 'string' ? output : output.code;
 
-        expect(code).toContain("import '../.csszyx/unserved-runtime.mjs';");
+        expect(code).toContain('import "../.csszyx/unserved-runtime.mjs";');
         expect(code.trimStart().startsWith("'use client'")).toBe(true);
 
         // A module transformed twice, as a loader chain can, imports it once.
@@ -172,6 +172,6 @@ describe('the merge table on the webpack lane', () => {
         let twice = code;
         if (typeof again === 'string') twice = again;
         else if (again !== null) twice = again.code;
-        expect(twice.split("import '../.csszyx/unserved-runtime.mjs';")).toHaveLength(2);
+        expect(twice.split('import "../.csszyx/unserved-runtime.mjs";')).toHaveLength(2);
     }, 60_000);
 });

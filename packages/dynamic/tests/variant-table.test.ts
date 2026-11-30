@@ -227,6 +227,12 @@ describe('the default table, with no table from the build', () => {
         );
         expect(generateCSSRule('in-focus:p-4')).toMatch(/^:where\(:focus\) \.in-focus\\:p-4 \{/);
     });
+
+    it('writes no rule for before: or after:, whose Tailwind rule sets a content of its own (TASK-13.95)', () => {
+        expect(generateCSSRule('before:p-4')).toBe('');
+        expect(generateCSSRule('after:hover:p-4')).toBe('');
+        expect(generateCSSRule('placeholder:p-4')).toMatch(/^\.placeholder\\:p-4::placeholder \{/);
+    });
 });
 
 describe('a marker class (ADR 0039 item 7)', () => {

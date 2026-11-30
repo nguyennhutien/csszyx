@@ -10,7 +10,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { generateCSSRule, variantKey } from '../../dynamic/src/css-generator.js';
-import { __resetVariantTableForTests, registerVariantTable } from '../../dynamic/src/variants.js';
+import {
+    __resetVariantTableForTests,
+    registerVariantTable,
+    variantTable,
+} from '../../dynamic/src/variants.js';
 import { createEmittedClassOracle } from '../src/emitted-class-oracle.js';
 import { sweepVariantTable } from './variant-table-sweep.js';
 
@@ -73,9 +77,12 @@ describe('dynamic() with the table read off Tailwind', { timeout: 60_000 }, () =
         expect(found.written).toBeGreaterThan(600);
         expect(found.unlike).toEqual([]);
         expect(found.order).toEqual([]);
-        // The read leaves out `before` and `after`, whose rules carry a
-        // `content` of their own, so the sweep never asks them (TASK-13.95).
-        expect(Object.keys(table.s)).not.toContain('before');
-        expect(Object.keys(table.s)).not.toContain('after');
+        // The sweep asks only what the read holds, so the default holds no
+        // more: `before` and `after`, whose rules carry a `content` of their
+        // own, are in neither (TASK-13.95).
+        const read = new Set(Object.keys(table.s));
+        expect(Object.keys(variantTable().s).filter(name => !read.has(name))).toEqual([]);
+        expect(Object.keys(variantTable().g).filter(name => !(name in table.g))).toEqual([]);
+        expect(read.has('before') || read.has('after')).toBe(false);
     });
 });

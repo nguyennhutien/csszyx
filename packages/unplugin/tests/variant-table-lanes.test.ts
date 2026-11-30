@@ -86,7 +86,7 @@ describe('the jest transformer imports the table a build wrote', () => {
 
         const { code } = transformer.process(LOADS_DYNAMIC, file, { supportsStaticESM: true });
 
-        expect(code).toContain("import '../.csszyx/variant-table.mjs';");
+        expect(code).toContain('import "../.csszyx/variant-table.mjs";');
     });
 
     it('not into a CommonJS module, which cannot load the ES-only package', () => {
