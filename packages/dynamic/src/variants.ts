@@ -137,7 +137,7 @@ function spanOf(of: VariantTable): number {
  * @internal Called by the module the csszyx build plugin writes.
  */
 export function registerVariantTable(next: VariantTable): void {
-    if (next?.f === 1 && isRecord(next.s) && isRecord(next.g)) {
+    if (next?.f === 1 && typeof next.p === 'string' && isRecord(next.s) && isRecord(next.g)) {
         table = next;
         span = spanOf(next);
     }
@@ -232,7 +232,7 @@ function familyPiece(
         if (nameable !== 1 || !GROUP_NAME.test(name)) return null;
     }
     const single = own(table.s, inner);
-    if (single === undefined || except.includes(inner)) return null;
+    if (!Array.isArray(single) || except.includes(inner)) return null;
     const [innerRank, before, after, ...atRules] = single;
     // A family composes a variant that selects after the class and is not a
     // pseudo-element; an at-rule variant only where the family's rule says.

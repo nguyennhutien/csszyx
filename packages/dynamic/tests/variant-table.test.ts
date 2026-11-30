@@ -134,15 +134,20 @@ describe('a variant wrapped by the table the build wrote', () => {
         ['no singles', { f: 1, s: null, g: {} }],
         ['no families', { f: 1, s: {}, g: null }],
         ['singles as a list', { f: 1, s: [], g: {} }],
+        ['no prefix', { f: 1, i: 0, s: {}, g: {} }],
+        ['a number for the prefix', { f: 1, i: 0, p: 1, s: {}, g: {} }],
     ])('keeps the default for a table with %s', (_, table) => {
         registerVariantTable(table as unknown as VariantTable);
         expect(generateCSSRule('md:p-4')).toMatch(/^@media \(width >= 48rem\)/);
+        expect(dynamic({ p: 4 })).toBe('p-4');
     });
 
     it.each([
         ['an empty single', { hover: null }, {}],
         ['a number for a single', { hover: 5 }, {}],
         ['an empty family', {}, { group: null }],
+        ['an empty single a family composes', { hover: null }, { group: DEMS.g.group }],
+        ['a string for a single a family composes', { hover: 'x' }, { group: DEMS.g.group }],
     ])('writes no rule, and does not throw, for %s', (_, s, g) => {
         registerVariantTable({ f: 1, i: 0, p: '', s, g } as unknown as VariantTable);
         expect(generateCSSRule('hover:p-4')).toBe('');
