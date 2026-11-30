@@ -79,9 +79,8 @@ const GROUP_NAME = /^[\w-]+$/;
 /**
  * The default table: the variants `dynamic()` has written without one, in
  * Tailwind's order, with Tailwind's default breakpoints and container sizes.
- * `dark` is Tailwind's media query; `light`, which Tailwind does not have,
- * keeps the class on an ancestor that `dynamic()` wrote before there was a
- * table.
+ * `dark` is Tailwind's media query. Tailwind has no `light`, so neither has
+ * the table: a project that declares one gets it from the build.
  *
  * @returns The table.
  */
@@ -126,7 +125,6 @@ function defaultTable(): VariantTable {
     tiers('', '@media', ['40rem', '48rem', '64rem', '80rem', '96rem']);
     tiers('@', '@container', ['24rem', '28rem', '32rem', '36rem', '42rem']);
     add('dark', '', '', '@media (prefers-color-scheme: dark)');
-    add('light', '.light ', '');
     return { f: 1, i: 0, p: '', s, g };
 }
 

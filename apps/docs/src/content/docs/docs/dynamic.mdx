@@ -223,16 +223,20 @@ Without the plugin (a plain script, a test without a build), `dynamic()` writes 
 default breakpoints, state variants and `group-*`, `peer-*`, `not-*`, `has-*` and `in-*` over
 them, and `dark:` in Tailwind's default
 `@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
-gets its own `dark` from the plugin.
+gets its own `dark` from the plugin. Tailwind has no `light:` variant, and neither does
+`dynamic()`: `light:p-4` writes no rule and reports `dynamic-unsupported`, as the build
+writes no CSS for it. Declare `@custom-variant light (…);` in your stylesheet and the plugin
+hands it to `dynamic()` with the rest.
 
 A project with two Tailwind stylesheets that declare different variants (another `dark`,
 other breakpoints) has no one set to hand over: the build says so once, and `dynamic()`
 keeps the defaults. Declare the same variants in each, or name the stylesheet your pages
 load in `tailwindStylesheet`.
 
-To keep a class-based `dark:` (the default up to 0.18.0, `.dark .dark\:p-4`), build with
-the plugin and declare `@custom-variant dark (&:where(.dark, .dark *));` in your
-stylesheet.
+To keep a class-based `dark:` or `light:` (the default up to 0.18.0, `.dark .dark\:p-4` and
+`.light .light\:p-4`), build with the plugin and declare
+`@custom-variant dark (&:where(.dark, .dark *));` and
+`@custom-variant light (&:where(.light, .light *));` in your stylesheet.
 
 A variant whose name starts with a utility's prefix and `-` (`w-hover`, `text-big`) gets no
 rule, and the build says so once: a value written after that prefix

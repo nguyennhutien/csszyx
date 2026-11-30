@@ -104,11 +104,11 @@ describe('variants by the default table', () => {
         );
     });
 
-    it('writes dark in Tailwind’s media query, and light on an ancestor', () => {
+    it('writes dark in Tailwind’s media query, and no light, which Tailwind has not', () => {
         expect(generateCSSRule('dark:text-white')).toBe(
             '@media (prefers-color-scheme: dark) { .dark\\:text-white { color: var(--color-white) } }',
         );
-        expect(generateCSSRule('light:text-black')).toMatch(/^\.light \.light\\:text-black \{/);
+        expect(generateCSSRule('light:text-black')).toBe('');
     });
 
     it('wraps a breakpoint in its query, a max- one below it', () => {
