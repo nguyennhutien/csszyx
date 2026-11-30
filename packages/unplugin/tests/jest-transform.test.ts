@@ -576,7 +576,7 @@ describe('the merge registration the build wrote', () => {
 
         const code = createTransformer({ root }).process(MERGES, join(root, 'src/a.tsx')).code;
 
-        expect(code).toContain(`import '../.csszyx/${MERGE_REGISTRATION_CJS_FILE}';`);
+        expect(code).toContain(`import "../.csszyx/${MERGE_REGISTRATION_CJS_FILE}";`);
     });
 
     it('is imported as an ES module by a jest that runs native ESM', () => {
@@ -588,7 +588,7 @@ describe('the merge registration the build wrote', () => {
             supportsStaticESM: true,
         }).code;
 
-        expect(code).toContain(`import '../.csszyx/${MERGE_REGISTRATION_FILE}';`);
+        expect(code).toContain(`import "../.csszyx/${MERGE_REGISTRATION_FILE}";`);
     });
 
     it.each([
@@ -605,7 +605,7 @@ describe('the merge registration the build wrote', () => {
 
         const code = createTransformer({ root }).process(source, join(root, 'src/cn.ts')).code;
 
-        expect(code).toContain(`import '../.csszyx/${MERGE_REGISTRATION_CJS_FILE}';`);
+        expect(code).toContain(`import "../.csszyx/${MERGE_REGISTRATION_CJS_FILE}";`);
     });
 
     it('is not imported by a module that only spells the runtime in a string', () => {

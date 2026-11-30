@@ -350,7 +350,7 @@ describe('szcn theme groups on the Turbopack lane', () => {
         const generated = join(root, '.csszyx/theme-groups.mjs');
         expect(existsSync(generated)).toBe(true);
         expect(readFileSync(generated, 'utf8')).toContain('"colors":["brand"]');
-        expect(result.code).toContain("import '../.csszyx/theme-groups.mjs';");
+        expect(result.code).toContain('import "../.csszyx/theme-groups.mjs";');
         // The directive must stay the first statement in the module.
         expect(result.code.indexOf('"use client"')).toBeLessThan(
             result.code.indexOf('theme-groups.mjs'),

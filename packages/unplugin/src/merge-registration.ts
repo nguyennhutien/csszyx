@@ -35,7 +35,7 @@ import {
 import type { NextClassOrigin, NextUnderscoreOrigin } from './next-safelist-state.js';
 import type { ProjectStyleModel } from './project-style-model.js';
 import { readStyleHooks } from './source-hooks.js';
-import { themeGroupsSpecifier } from './theme-groups-file.js';
+import { sideEffectImport } from './theme-groups-file.js';
 import { type UnderscoreSpaceFinding, underscoreSpaceFindings } from './underscore-space.js';
 import { unservedAuthoredClasses } from './unserved-classes.js';
 import { writeVariantTableFile } from './variant-table-file.js';
@@ -324,7 +324,7 @@ export function importMergeRegistration(
     const file = mergeRegistrationPath(root, format);
     if (!existsSync(file)) return { code, file: null };
     return {
-        code: insertAfterUseDirective(code, `import '${themeGroupsSpecifier(fromFile, file)}';\n`),
+        code: insertAfterUseDirective(code, sideEffectImport(fromFile, file)),
         file,
     };
 }

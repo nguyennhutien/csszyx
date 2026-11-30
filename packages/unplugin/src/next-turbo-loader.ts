@@ -60,7 +60,7 @@ import { runNextWatcherCycle } from './next-watcher-cycle.js';
 import { projectRelative } from './path-case.js';
 import { normalizePathSeparators } from './path-normalization.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
-import { ensureThemeGroupsFile, themeGroupsSpecifier } from './theme-groups-file.js';
+import { ensureThemeGroupsFile, sideEffectImport } from './theme-groups-file.js';
 import { resolveTransformCacheDir } from './transform-cache.js';
 import {
     importVariantTableFile,
@@ -363,7 +363,7 @@ export function runNextTurboLoader(
             ? injected.code
             : insertAfterUseDirective(
                   injected.code,
-                  `import '${themeGroupsSpecifier(loaderContext.resourcePath, themeGroups.file)}';\n`,
+                  sideEffectImport(loaderContext.resourcePath, themeGroups.file),
               );
     code = importRuntimeTables(code, loaderContext, context.root);
     const metadata = collectNextTransformMetadata(

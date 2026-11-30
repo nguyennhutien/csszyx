@@ -181,6 +181,21 @@ export function themeGroupsSpecifier(fromFile: string, themeGroupsFile: string):
 }
 
 /**
+ * The side-effect import of a generated file, as one module writes it.
+ *
+ * The specifier is a JSON string literal: a module outside the root reaches
+ * the file through the root's own directory names, and a quote, a backslash
+ * or a newline there would otherwise end the string (TASK-13.97).
+ *
+ * @param fromFile - Module being transformed.
+ * @param file - The generated file it imports.
+ * @returns The statement, newline included.
+ */
+export function sideEffectImport(fromFile: string, file: string): string {
+    return `import ${JSON.stringify(themeGroupsSpecifier(fromFile, file))};\n`;
+}
+
+/**
  * Forget the cached answer for a root. Test-only.
  *
  * @param root - Project root to drop, or omit to clear everything.

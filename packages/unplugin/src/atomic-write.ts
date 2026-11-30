@@ -115,7 +115,8 @@ export function atomicWriteFileSync(
         `.tmp-${path.basename(file)}-${process.pid}-${Date.now()}-${randomUUID()}`,
     );
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(tmp, content, 'utf8');
+    // `wx`: a link planted at that name is refused, not written through.
+    fs.writeFileSync(tmp, content, { encoding: 'utf8', flag: 'wx' });
 
     try {
         atomicRenameWithRetry(tmp, file, options);

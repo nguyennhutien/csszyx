@@ -249,8 +249,8 @@ import { loadCurrentDiagnosticPolicy } from './sync-lane-policy.js';
 import { discoverProjectTheme } from './theme-discovery.js';
 import {
     ensureThemeGroupsFile,
+    sideEffectImport,
     THEME_GROUPS_FILE_MARKER,
-    themeGroupsSpecifier,
 } from './theme-groups-file.js';
 import {
     mergeThemes,
@@ -7995,10 +7995,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             const [from] = id.split('?');
             // After any directive prologue: Next rejects a module whose
             // `'use client'` is not its first statement.
-            return insertRuntimeImport(
-                transformedCode,
-                `import '${themeGroupsSpecifier(from, groups.file)}';\n`,
-            );
+            return insertRuntimeImport(transformedCode, sideEffectImport(from, groups.file));
         }
         return insertRuntimeImport(transformedCode, `import '${THEME_GROUPS_VIRTUAL_ID}';\n`);
     }
@@ -8091,9 +8088,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             // `processAssets` fills it in every chunk.
             if (webpackUnservedFile === null) return null;
             const [from] = id.split('?');
-            const specifier = themeGroupsSpecifier(from, webpackUnservedFile);
-            if (transformedCode.includes(specifier)) return null;
-            return insertRuntimeImport(transformedCode, `import '${specifier}';\n`);
+            const statement = sideEffectImport(from, webpackUnservedFile);
+            if (transformedCode.includes(statement)) return null;
+            return insertRuntimeImport(transformedCode, statement);
         }
         if (activeFramework !== 'vite' && activeFramework !== 'rollup') return null;
         if (transformedCode.includes(UNSERVED_VIRTUAL_ID)) return null;
