@@ -95,7 +95,11 @@ export function sweepVariantTable(
         // comes without the layer its compile puts it in, which ours names.
         const flat = readFlatRule(ours);
         if (table.l !== undefined && flat?.atRules[0] === `@layer ${table.l}`) flat.atRules.shift();
-        const same = css != null && JSON.stringify(flat) === JSON.stringify(readFlatRule(css));
+        // Two rules neither reads as one are not the same rule (TASK-13.83).
+        const same =
+            css != null &&
+            flat !== null &&
+            JSON.stringify(flat) === JSON.stringify(readFlatRule(css));
         if (!same) unlike.push(cls);
     });
     const twOrder = oracle.classOrder(written);
