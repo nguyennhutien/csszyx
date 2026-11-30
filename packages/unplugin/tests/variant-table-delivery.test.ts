@@ -35,6 +35,7 @@ import {
     loadsCsszyxDynamic,
     projectVariantNames,
     variantTablePath,
+    variantTableWriteWarning,
     writeVariantTableFile,
 } from '../src/variant-table-file.js';
 import { VARIANT_TABLE_VIRTUAL_ID } from '../src/virtual-modules.js';
@@ -301,6 +302,17 @@ describe('the variant table module and file', () => {
 
         expect(module_).toContain(`registerVariantTable(${JSON.stringify(table)});`);
         expect(createVariantTableModule(null, root)).not.toContain('registerVariantTable');
+    });
+
+    it('says what dynamic() reads when the file cannot be written, by who reads it', () => {
+        // The build plugin imports only a file it wrote; Turbopack and jest
+        // import whatever file is there.
+        expect(variantTableWriteWarning('EISDIR', false)).toContain(
+            "dynamic() keeps Tailwind's default variants instead of the project's",
+        );
+        expect(variantTableWriteWarning('EISDIR', true)).toContain(
+            'reads the variants of the file an earlier run left there',
+        );
     });
 
     it('imports registerVariantTable through the package the project installed', () => {

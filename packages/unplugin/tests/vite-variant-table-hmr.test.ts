@@ -98,4 +98,29 @@ describe('a variant that changes during a dev session', () => {
         expect(dev.invalidated).not.toContain(RESOLVED_VARIANT_TABLE_VIRTUAL_ID);
         expect(dev.sent).not.toContainEqual({ type: 'full-reload' });
     }, 60_000);
+
+    it('hands the table on once the model opens, when the page asked first', async () => {
+        const root = tailwindProject('csszyx-variant-early-', {
+            'src/index.css': `${STOCK}@custom-variant w-hover (&:hover);\n`,
+            'src/App.tsx': APP,
+        });
+        vi.spyOn(process, 'cwd').mockReturnValue(root);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const call = callHooks(
+            vitePlugin({
+                build: { cache: false },
+                production: { mangle: false },
+            }) as unknown as Record<string, unknown>[],
+        );
+        // Before any model: the page gets no table yet.
+        expect(await call('load', RESOLVED_VARIANT_TABLE_VIRTUAL_ID)).not.toContain(
+            'registerVariantTable',
+        );
+
+        await call('configResolved', { root, command: 'serve' });
+        await call('buildStart');
+
+        // The variant a value could spell is said once the table is read.
+        expect(warn.mock.calls.map(([line]) => String(line)).join('\n')).toContain('w-hover');
+    }, 60_000);
 });
