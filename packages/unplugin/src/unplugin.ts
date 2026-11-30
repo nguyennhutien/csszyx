@@ -6258,7 +6258,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      */
     let variantTableFileWritten = false;
     /**
-     * Whether a module has loaded `dynamic()`. Until one does, the table is
+     * Whether a module that loads `dynamic()`, or the page through
+     * `virtual:csszyx/variants`, has asked for the table. Until then it is
      * not read: reading it costs about 27 ms against 4 ms for the rest of the
      * model, on every stylesheet edit of a dev server (TASK-13.84).
      */
@@ -6277,7 +6278,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         if (variantTableWanted) handVariantTable(model);
     }
 
-    /** The first module that loads `dynamic()` asks for the table. */
+    /** The first module that loads `dynamic()`, or the page, asks for the table. */
     function wantVariantTable(): void {
         if (variantTableWanted) return;
         variantTableWanted = true;

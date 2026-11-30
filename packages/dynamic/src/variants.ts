@@ -143,8 +143,9 @@ function spanOf(of: VariantTable): number {
 }
 
 /**
- * Use the table the build read off the project's Tailwind. A table in any
- * other format is ignored, and the default stays.
+ * Use the table the build read off the project's Tailwind. A table in
+ * another format, or missing a part `dynamic()` reads, is ignored, and the
+ * table in use stays.
  *
  * @param next - The table.
  * @returns Whether the table is now in use.

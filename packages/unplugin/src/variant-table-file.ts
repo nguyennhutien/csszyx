@@ -132,7 +132,8 @@ export function writeVariantTableFile(root: string, table: VariantTable | null):
  *
  * @param reason - What the write threw, its code first.
  * @param readsEarlier - Whether a lane goes on importing the file that is
- * there (the Next lanes), rather than none (webpack and esbuild).
+ * there (Turbopack and jest, fed by the Next commands), rather than none
+ * (webpack and esbuild).
  * @returns The warning.
  */
 export function variantTableWriteWarning(reason: string, readsEarlier: boolean): string {

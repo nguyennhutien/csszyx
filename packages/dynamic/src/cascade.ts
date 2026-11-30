@@ -2,8 +2,9 @@
  * A runtime class beside a built class of the same `dynamic()` call
  * (TASK-13.72).
  *
- * Injected rules are unlayered and Tailwind's are in `@layer utilities`, so
- * an injected `p-4` beats a built `md:p-8` at every width. The build would
+ * Injected rules come after Tailwind's in the cascade (unlayered, or in the
+ * layer of an `important` stylesheet after the page's), so an injected `p-4`
+ * beats a built `md:p-8` at every width. The build would
  * order `md:p-8` after `p-4`; so a built class of the call that Tailwind
  * orders after one of its runtime classes, on a property the two share, gets
  * a copy in the runtime sheet at its own place in the order, scoped to the

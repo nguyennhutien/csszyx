@@ -830,14 +830,12 @@ async function importantLayer(
         return readUtilitiesLayer(classes => compiled.build(classes), prefix);
     } catch {
         // The design system compiled, so this one fails only on something
-        // unusual: no layer, and the rules stay as they were.
+        // unusual: the table then names no layer, and `dynamic()` writes its
+        // rules unlayered.
         return '';
     }
 }
 
-/**
- *
- */
 /**
  * Build an oracle over the project's own Tailwind and stylesheet.
  *

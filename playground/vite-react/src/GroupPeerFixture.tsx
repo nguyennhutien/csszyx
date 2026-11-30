@@ -2,7 +2,7 @@ import { dynamic } from '@csszyx/dynamic';
 
 /**
  * `group-*` and `peer-*` with the marker and the styled element each static
- * or from `dynamic()`, for `vite-react-group-peer.spec.ts` (TASK-13.76). The
+ * or from `dynamic()`, for `group-peer-mangle.spec.ts` (TASK-13.76). The
  * production build mangles, so a marker renamed on one side and not on the
  * other leaves its case unstyled. A static case pads 32px, a runtime one
  * 13px, a value the build has no class for.
