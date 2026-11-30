@@ -521,7 +521,7 @@ export const rule = generateCSSRule('dark:p-4');
         const unwritten = warnings.filter(line => line.includes('.csszyx/variant-table.mjs'));
         expect(unwritten).toHaveLength(1);
         expect(unwritten[0]).toContain("keeps Tailwind's default variants");
-        expect(readdirSync(join(root, '.csszyx')).filter(file => file.endsWith('.tmp'))).toEqual(
+        expect(readdirSync(join(root, '.csszyx')).filter(file => file.includes('.tmp'))).toEqual(
             [],
         );
     }, 60_000);
@@ -618,9 +618,34 @@ describe('the Next lanes read the table a Next command wrote', () => {
 
         expect(readFileSync(result.path, 'utf8')).toContain('registerUnserved');
         expect(result.variantTableError).toMatch(/^E[A-Z]+/);
-        expect(readdirSync(join(root, '.csszyx')).filter(file => file.endsWith('.tmp'))).toEqual(
+        expect(readdirSync(join(root, '.csszyx')).filter(file => file.includes('.tmp'))).toEqual(
             [],
         );
+    }, 60_000);
+
+    it('writes the no-table module with no style model (TASK-13.98)', () => {
+        const root = project({ 'package.json': '{ "name": "app" }\n' });
+        const result = writeMergeRegistration({
+            root,
+            model: null,
+            classes: [],
+            authoredClasses: [],
+            mergeLiterals: [],
+        });
+
+        expect(result.variantTableError).toBeNull();
+        expect(readFileSync(variantTablePath(root), 'utf8')).toBe(
+            createVariantTableModule(null, root),
+        );
+    });
+
+    it('reads no table off a model with no compiled root (TASK-13.98)', async () => {
+        const root = tailwindProject('csszyx-variants-no-root-', {
+            'plain.css': '.a { color: red; }',
+        });
+        const model = await openProjectStyleModel(root, [join(root, 'plain.css')]);
+
+        expect(model.variantTable()).toEqual({ table: null, dropped: [], disputed: false });
     }, 60_000);
 
     it('depends on the file before a Next command wrote it, so the module re-runs once it does', async () => {

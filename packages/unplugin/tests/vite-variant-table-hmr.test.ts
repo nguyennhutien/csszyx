@@ -124,3 +124,29 @@ describe('a variant that changes during a dev session', () => {
         expect(warn.mock.calls.map(([line]) => String(line)).join('\n')).toContain('w-hover');
     }, 60_000);
 });
+
+describe('a page that asks for the table before the model opens (TASK-13.98)', () => {
+    it('gets no table, and the table is read once the model opens', async () => {
+        const root = tailwindProject('csszyx-variant-early-', {
+            'src/index.css': `${STOCK}@custom-variant w-wide (&.wide);\n`,
+            'src/App.tsx': APP,
+        });
+        vi.spyOn(process, 'cwd').mockReturnValue(root);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const call = callHooks(
+            vitePlugin({
+                build: { cache: false },
+                production: { mangle: false },
+            }) as unknown as Record<string, unknown>[],
+        );
+        const early = await call('load', RESOLVED_VARIANT_TABLE_VIRTUAL_ID);
+        expect(early).toContain('No variant table');
+        expect(warn.mock.calls.flat().join('\n')).not.toContain('`w-wide:`');
+
+        await call('configResolved', { root, command: 'serve' });
+        expect(warn.mock.calls.flat().join('\n')).toContain('`w-wide:`');
+        expect(await call('load', RESOLVED_VARIANT_TABLE_VIRTUAL_ID)).toContain(
+            'registerVariantTable(',
+        );
+    }, 60_000);
+});

@@ -19,7 +19,14 @@
  *   `md:p-[13px]` beside a built `p-4`, and an injected `p-[13px]` beside a
  *   built `md:p-8`, at 1280px and at 600px. A layered `!important` beats an
  *   unlayered one, so the injected rules go into the `utilities` layer the
- *   table names (TASK-13.94).
+ *   table names (TASK-13.94);
+ * - `prefix`: under `@import "tailwindcss" prefix(tw)`, an injected
+ *   `tw:p-[13px]` beside a built `tw:md:p-8`, at 1280px and at 600px.
+ *
+ * The last two register the table the build reads off that same stylesheet
+ * (`readVariantTable`, through the oracle), so a read that stopped writing
+ * the layer or the prefix fails here, not only in the oracle tests
+ * (TASK-13.98).
  *
  * A browser Playwright cannot launch here is reported as skipped.
  *
@@ -29,6 +36,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { createEmittedClassOracle } from '../packages/tailwind-oracle/src/emitted-class-oracle.ts';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const requireFrom = createRequire(path.join(repoRoot, 'packages/e2e/package.json'));
@@ -58,9 +67,10 @@ async function bundle() {
 /**
  * Tailwind's CSS for the cascade cases, theme variables included.
  *
- * @param important - Whether the stylesheet imports Tailwind `important`.
+ * @param source - The stylesheet, `theme(static)` added to its import.
+ * @param classes - The built classes.
  */
-async function builtCss(important) {
+async function builtCss(source, classes) {
     const root = path.dirname(
         createRequire(path.join(repoRoot, 'package.json')).resolve('tailwindcss/package.json'),
     );
@@ -69,19 +79,116 @@ async function builtCss(important) {
         const file = id === 'tailwindcss' ? path.join(root, 'index.css') : path.resolve(base, id);
         return { path: file, base: path.dirname(file), content: readFileSync(file, 'utf8') };
     };
-    const compiler = await tw.compile(
-        `@import "tailwindcss" ${important ? 'important ' : ''}theme(static);`,
-        {
-            base: root,
-            loadStylesheet: load,
-        },
+    const compiler = await tw.compile(source.replace(';', ' theme(static);'), {
+        base: root,
+        loadStylesheet: load,
+    });
+    return compiler.build(classes);
+}
+
+/**
+ * The table the build reads off a stylesheet.
+ *
+ * @param source - The stylesheet.
+ */
+async function readTable(source) {
+    const oracle = await createEmittedClassOracle({
+        resolveFrom: repoRoot,
+        css: source,
+        cssBase: repoRoot,
+    });
+    if (!oracle.ok) throw new Error(oracle.reason);
+    const { table } = oracle.variantTable();
+    if (table === null) throw new Error(`no variant table read off ${source}`);
+    return table;
+}
+
+/**
+ * Cases on a stylesheet of their own, with the table read off it: what is
+ * injected, which built class is copied beside which runtime one, and the
+ * padding each element must have at 1280px and at 600px.
+ */
+const TABLE_CASES = [
+    {
+        name: 'important',
+        source: '@import "tailwindcss" important;',
+        built: ['md:p-8', 'p-4'],
+        inject: ['md:p-[13px]', 'p-[13px]'],
+        copy: ['p-[13px]', 'md:p-8'],
+        elements: [
+            ['p-4 md:p-[13px]', '13px', '16px'],
+            ['p-[13px] md:p-8', '32px', '13px'],
+        ],
+    },
+    {
+        name: 'prefix',
+        source: '@import "tailwindcss" prefix(tw);',
+        built: ['tw:md:p-8'],
+        inject: ['tw:p-[13px]'],
+        copy: ['tw:p-[13px]', 'tw:md:p-8'],
+        elements: [['tw:p-[13px] tw:md:p-8', '32px', '13px']],
+    },
+];
+
+for (const tableCase of TABLE_CASES) {
+    tableCase.css = await builtCss(tableCase.source, tableCase.built);
+    tableCase.table = await readTable(tableCase.source);
+}
+
+/**
+ * Run one table case in a page.
+ *
+ * @param page - The page.
+ * @param script - The bundle.
+ * @param tableCase - The case.
+ * @returns What differs from Tailwind, as [what, got, want].
+ */
+async function runTableCase(page, script, tableCase) {
+    const { css, table, inject, copy, elements } = tableCase;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setContent(
+        `<!doctype html><style>${css}</style>${elements.map(() => '<div></div>').join('')}`,
     );
-    return compiler.build(['md:p-8', 'lg:p-12', 'p-4']);
+    await page.addScriptTag({ content: script });
+    await page.evaluate(
+        ({ table, inject, copy, classes }) => {
+            const {
+                injectRule,
+                generateCSSRule,
+                variantKey,
+                copyOutrankingBuilt,
+                registerVariantTable,
+            } = window.dyn;
+            registerVariantTable(table);
+            for (const cls of inject) injectRule(cls, generateCSSRule(cls), variantKey(cls));
+            const [runtime, built] = copy;
+            copyOutrankingBuilt(
+                [{ className: runtime, rule: generateCSSRule(runtime) }],
+                [[built, built]],
+            );
+            [...document.body.children].forEach((element, index) => {
+                element.className = classes[index];
+            });
+        },
+        { table, inject, copy, classes: elements.map(([classes]) => classes) },
+    );
+    const read = () =>
+        page.evaluate(() =>
+            [...document.body.children].map(element => getComputedStyle(element).paddingTop),
+        );
+    const wide = await read();
+    await page.setViewportSize({ width: 600, height: 800 });
+    const narrow = await read();
+    return elements.flatMap(([classes, wantWide, wantNarrow], index) =>
+        [
+            [`${classes} at 1280px`, wide[index], wantWide],
+            [`${classes} at 600px`, narrow[index], wantNarrow],
+        ].filter(([, got, want]) => got !== want),
+    );
 }
 
 const script = await bundle();
-const css = await builtCss(false);
-const importantCss = await builtCss(true);
+const css = await builtCss('@import "tailwindcss";', ['md:p-8', 'lg:p-12', 'p-4']);
 let failed = false;
 
 for (const name of ['chromium', 'firefox', 'webkit']) {
@@ -124,45 +231,10 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
     await page.setViewportSize({ width: 600, height: 800 });
     const narrow = await read();
 
-    await page.setContent(
-        `<!doctype html><style>${importantCss}</style><div id="box"></div><div id="base"></div>`,
-    );
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.addScriptTag({ content: script });
-    const readImportant = () =>
-        page.evaluate(() => ({
-            box: getComputedStyle(document.getElementById('box')).paddingTop,
-            base: getComputedStyle(document.getElementById('base')).paddingTop,
-        }));
-    await page.evaluate(() => {
-        const {
-            injectRule,
-            generateCSSRule,
-            variantKey,
-            copyOutrankingBuilt,
-            registerVariantTable,
-        } = window.dyn;
-        // The table the build reads off `@import "tailwindcss" important`.
-        registerVariantTable({
-            f: 1,
-            i: 1,
-            p: '',
-            l: 'utilities',
-            s: { md: [0, '', '', '@media (width >= 48rem)'] },
-            g: {},
-        });
-        for (const cls of ['md:p-[13px]', 'p-[13px]'])
-            injectRule(cls, generateCSSRule(cls), variantKey(cls));
-        copyOutrankingBuilt(
-            [{ className: 'p-[13px]', rule: generateCSSRule('p-[13px]') }],
-            [['md:p-8', 'md:p-8']],
-        );
-        document.getElementById('box').className = 'p-4 md:p-[13px]';
-        document.getElementById('base').className = 'p-[13px] md:p-8';
-    });
-    const importantWide = await readImportant();
-    await page.setViewportSize({ width: 600, height: 800 });
-    const importantNarrow = await readImportant();
+    const tables = [];
+    for (const tableCase of TABLE_CASES) {
+        tables.push([tableCase.name, await runTableCase(page, script, tableCase)]);
+    }
     const version = browser.version();
     await browser.close();
 
@@ -172,19 +244,13 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
         ['p-4 md:p-8 at 600px', narrow.box, '16px'],
         ['built md:p-8 lg:p-12 at 1280px', wide.other, '48px'],
     ].filter(([, got, want]) => got !== want);
-    const important = [
-        ['p-4 md:p-[13px] at 1280px', importantWide.box, '13px'],
-        ['p-4 md:p-[13px] at 600px', importantNarrow.box, '16px'],
-        ['p-[13px] md:p-8 at 1280px', importantWide.base, '32px'],
-        ['p-[13px] md:p-8 at 600px', importantNarrow.base, '13px'],
-    ].filter(([, got, want]) => got !== want);
-    failed ||= !inheritOk || cascade.length > 0 || important.length > 0;
+    failed ||= !inheritOk || cascade.length > 0 || tables.some(([, found]) => found.length > 0);
     const verdict = found =>
         found.length === 0
             ? 'ok'
             : `FAIL (${found.map(([what, got, want]) => `${what}: ${got}, Tailwind ${want}`).join('; ')})`;
     console.log(
-        `  ${name} ${version}: inherit ${inheritOk ? 'ok' : `FAIL (child translate ${wide.child})`}, cascade ${verdict(cascade)}, important ${verdict(important)}`,
+        `  ${name} ${version}: inherit ${inheritOk ? 'ok' : `FAIL (child translate ${wide.child})`}, cascade ${verdict(cascade)}, ${tables.map(([what, found]) => `${what} ${verdict(found)}`).join(', ')}`,
     );
 }
 process.exit(failed ? 1 : 0);
