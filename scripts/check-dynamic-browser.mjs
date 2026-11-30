@@ -15,10 +15,11 @@
  *   gives Tailwind's padding at 1280px and at 600px, through the scoped copy
  *   of `md:p-8` (TASK-13.72), and an element with only the built `md:p-8
  *   lg:p-12` keeps Tailwind's padding, so the copy reaches no other element;
- * - `important` (reported, not failed): under `@import "tailwindcss"
- *   important`, an injected `md:p-[13px]` beside a built `p-4`. An
- *   `!important` declaration in a layer beats an unlayered one, so the built
- *   one wins at every width.
+ * - `important`: under `@import "tailwindcss" important`, an injected
+ *   `md:p-[13px]` beside a built `p-4`, and an injected `p-[13px]` beside a
+ *   built `md:p-8`, at 1280px and at 600px. A layered `!important` beats an
+ *   unlayered one, so the injected rules go into the `utilities` layer the
+ *   table names (TASK-13.94).
  *
  * A browser Playwright cannot launch here is reported as skipped.
  *
@@ -39,7 +40,7 @@ async function bundle() {
     const result = await esbuild.build({
         stdin: {
             contents:
-                "export { generateCSSRule, variantKey } from './src/css-generator.ts';\nexport { injectRule } from './src/injector.ts';\nexport { copyOutrankingBuilt } from './src/cascade.ts';",
+                "export { generateCSSRule, variantKey } from './src/css-generator.ts';\nexport { injectRule } from './src/injector.ts';\nexport { copyOutrankingBuilt } from './src/cascade.ts';\nexport { registerVariantTable } from './src/variants.ts';",
             resolveDir: path.join(repoRoot, 'packages/dynamic'),
             loader: 'ts',
         },
@@ -123,18 +124,45 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
     await page.setViewportSize({ width: 600, height: 800 });
     const narrow = await read();
 
-    await page.setContent(`<!doctype html><style>${importantCss}</style><div id="box"></div>`);
+    await page.setContent(
+        `<!doctype html><style>${importantCss}</style><div id="box"></div><div id="base"></div>`,
+    );
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addScriptTag({ content: script });
-    const important = await page.evaluate(() => {
-        window.dyn.injectRule(
-            'md:p-[13px]',
-            String.raw`@media (width >= 48rem) { .md\:p-\[13px\] { padding: 13px !important } }`,
-            [1],
+    const readImportant = () =>
+        page.evaluate(() => ({
+            box: getComputedStyle(document.getElementById('box')).paddingTop,
+            base: getComputedStyle(document.getElementById('base')).paddingTop,
+        }));
+    await page.evaluate(() => {
+        const {
+            injectRule,
+            generateCSSRule,
+            variantKey,
+            copyOutrankingBuilt,
+            registerVariantTable,
+        } = window.dyn;
+        // The table the build reads off `@import "tailwindcss" important`.
+        registerVariantTable({
+            f: 1,
+            i: 1,
+            p: '',
+            l: 'utilities',
+            s: { md: [0, '', '', '@media (width >= 48rem)'] },
+            g: {},
+        });
+        for (const cls of ['md:p-[13px]', 'p-[13px]'])
+            injectRule(cls, generateCSSRule(cls), variantKey(cls));
+        copyOutrankingBuilt(
+            [{ className: 'p-[13px]', rule: generateCSSRule('p-[13px]') }],
+            [['md:p-8', 'md:p-8']],
         );
         document.getElementById('box').className = 'p-4 md:p-[13px]';
-        return getComputedStyle(document.getElementById('box')).paddingTop;
+        document.getElementById('base').className = 'p-[13px] md:p-8';
     });
+    const importantWide = await readImportant();
+    await page.setViewportSize({ width: 600, height: 800 });
+    const importantNarrow = await readImportant();
     const version = browser.version();
     await browser.close();
 
@@ -144,9 +172,19 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
         ['p-4 md:p-8 at 600px', narrow.box, '16px'],
         ['built md:p-8 lg:p-12 at 1280px', wide.other, '48px'],
     ].filter(([, got, want]) => got !== want);
-    failed ||= !inheritOk || cascade.length > 0;
+    const important = [
+        ['p-4 md:p-[13px] at 1280px', importantWide.box, '13px'],
+        ['p-4 md:p-[13px] at 600px', importantNarrow.box, '16px'],
+        ['p-[13px] md:p-8 at 1280px', importantWide.base, '32px'],
+        ['p-[13px] md:p-8 at 600px', importantNarrow.base, '13px'],
+    ].filter(([, got, want]) => got !== want);
+    failed ||= !inheritOk || cascade.length > 0 || important.length > 0;
+    const verdict = found =>
+        found.length === 0
+            ? 'ok'
+            : `FAIL (${found.map(([what, got, want]) => `${what}: ${got}, Tailwind ${want}`).join('; ')})`;
     console.log(
-        `  ${name} ${version}: inherit ${inheritOk ? 'ok' : `FAIL (child translate ${wide.child})`}, cascade ${cascade.length === 0 ? 'ok' : `FAIL (${cascade.map(([what, got, want]) => `${what}: ${got}, Tailwind ${want}`).join('; ')})`}, important: injected md:p-[13px] beside built p-4 at 1280px gives ${important} (Tailwind alone: 13px)`,
+        `  ${name} ${version}: inherit ${inheritOk ? 'ok' : `FAIL (child translate ${wide.child})`}, cascade ${verdict(cascade)}, important ${verdict(important)}`,
     );
 }
 process.exit(failed ? 1 : 0);

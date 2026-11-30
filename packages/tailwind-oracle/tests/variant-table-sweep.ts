@@ -91,9 +91,11 @@ export function sweepVariantTable(
         written.push(cls);
         const css = theirs[index];
         // Under a prefix the declarations read the theme variables by the
-        // prefixed name (`--tw-spacing`), as Tailwind's do.
-        const same =
-            css != null && JSON.stringify(readFlatRule(ours)) === JSON.stringify(readFlatRule(css));
+        // prefixed name (`--tw-spacing`), as Tailwind's do. Tailwind's rule
+        // comes without the layer its compile puts it in, which ours names.
+        const flat = readFlatRule(ours);
+        if (table.l !== undefined && flat?.atRules[0] === `@layer ${table.l}`) flat.atRules.shift();
+        const same = css != null && JSON.stringify(flat) === JSON.stringify(readFlatRule(css));
         if (!same) unlike.push(cls);
     });
     const twOrder = oracle.classOrder(written);

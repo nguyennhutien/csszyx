@@ -7,7 +7,11 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { __resetUnsupportedWarningsForTests, generateCSSRule } from '../src/css-generator.js';
+import {
+    __resetUnsupportedWarningsForTests,
+    generateCSSRule,
+    scopedCopyRule,
+} from '../src/css-generator.js';
 import { dynamic } from '../src/index.js';
 import {
     __resetVariantTableForTests,
@@ -178,6 +182,32 @@ describe('a variant wrapped by the table the build wrote', () => {
         // A variable Tailwind keeps its own name for.
         expect(generateCSSRule('tw:translate-x-4')).toContain(
             '--tw-translate-x: calc(var(--tw-spacing) * 4)',
+        );
+    });
+});
+
+describe('an important stylesheet that puts utilities in a layer (TASK-13.94)', () => {
+    it('writes each rule, and each copy of a built class, into that layer', () => {
+        registerVariantTable({ ...DEMS, l: 'utilities' });
+
+        expect(generateCSSRule('p-4')).toBe(
+            '@layer utilities { .p-4 { padding: calc(var(--spacing) * 4) !important } }',
+        );
+        expect(generateCSSRule('tablet:p-4')).toBe(
+            '@layer utilities { @media (width >= 48rem) { .tablet\\:p-4 { padding: calc(var(--spacing) * 4) !important } } }',
+        );
+        expect(scopedCopyRule('tablet:p-8', 'q0', 'p-4')).toMatch(
+            /^@layer utilities \{ @media \(width >= 48rem\) \{ \.q0:where\(\.p-4\) \{/,
+        );
+    });
+
+    it('writes no layer for a stylesheet that is not important, or a table with none', () => {
+        registerVariantTable({ ...DEMS, i: 0, l: 'utilities' });
+        expect(generateCSSRule('p-4')).toBe('.p-4 { padding: calc(var(--spacing) * 4) }');
+
+        registerVariantTable(DEMS);
+        expect(generateCSSRule('p-4')).toBe(
+            '.p-4 { padding: calc(var(--spacing) * 4) !important }',
         );
     });
 });

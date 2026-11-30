@@ -1887,5 +1887,12 @@ function ruleFor(
     const rule = base.startsWith('divide-')
         ? `:where(${selector} > :not(:last-child)) { ${declarations} }`
         : `${selector} { ${declarations} }`;
-    return resolved.atRules.reduceRight((inner, atRule) => `${atRule} { ${inner} }`, rule);
+    // An `important` stylesheet's utilities in a layer (TASK-13.94): a layered
+    // `!important` beats an unlayered one, so the rule goes into that layer,
+    // where the injected sheet comes after the page's.
+    const { i, l } = variantTable();
+    return (i === 1 && l ? [`@layer ${l}`, ...resolved.atRules] : resolved.atRules).reduceRight(
+        (inner, atRule) => `${atRule} { ${inner} }`,
+        rule,
+    );
 }

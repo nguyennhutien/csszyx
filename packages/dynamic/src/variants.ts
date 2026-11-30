@@ -44,6 +44,8 @@ export interface VariantTable {
     i: number;
     /** The utility prefix, `''` for none. */
     p: string;
+    /** The layer an `important` stylesheet puts its utilities in; absent for none. */
+    l?: string;
     s: Record<string, SingleRow>;
     g: Record<string, FamilyRow>;
 }

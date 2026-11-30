@@ -57,6 +57,13 @@ export interface VariantTable {
     i: 0 | 1;
     /** The utility prefix, `''` for none. */
     p: string;
+    /**
+     * The cascade layer an `important` stylesheet puts its utilities in
+     * (`utilities`, nested ones joined by `.`); absent when it puts them in
+     * none, or is not `important`. A layered `!important` beats an unlayered
+     * one, so `dynamic()` writes its rules into this layer.
+     */
+    l?: string;
     /** Single variants by name. */
     s: Record<string, SingleVariantRow>;
     /** Families by name. */
@@ -301,11 +308,12 @@ export interface VariantTableResult {
  * @param facts - What its import settled.
  * @param facts.prefix - The utility prefix, or null.
  * @param facts.important - Whether every declaration is `!important`.
+ * @param facts.layer - The layer the utilities are in, from {@link readUtilitiesLayer}.
  * @returns The table, and the variants left out.
  */
 export function readVariantTable(
     design: VariantDesignSystem,
-    facts: { prefix: string | null; important: boolean },
+    facts: { prefix: string | null; important: boolean; layer?: string },
 ): VariantTableResult {
     const prefix = facts.prefix === null ? '' : `${facts.prefix}:`;
     // The bare rule's own body is what every sample must hold.
@@ -378,9 +386,82 @@ export function readVariantTable(
         g[family] = row;
     });
     return {
-        table: { f: VARIANT_TABLE_FORMAT, i: facts.important ? 1 : 0, p: facts.prefix ?? '', s, g },
+        table: {
+            f: VARIANT_TABLE_FORMAT,
+            i: facts.important ? 1 : 0,
+            p: facts.prefix ?? '',
+            ...layerField(facts),
+            s,
+            g,
+        },
         dropped: sortStrings(dropped),
     };
+}
+
+/**
+ * The table's `l`, written only where an `important` stylesheet has a layer,
+ * so every other table is as it was.
+ *
+ * @param facts - What the import settled.
+ * @param facts.important - Whether every declaration is `!important`.
+ * @param facts.layer - The layer the utilities are in.
+ * @returns The field, or nothing.
+ */
+function layerField(facts: { important: boolean; layer?: string }): { l?: string } {
+    return facts.important && facts.layer ? { l: facts.layer } : {};
+}
+
+/**
+ * The cascade layer a compiled stylesheet puts its utilities in, read off
+ * the output around the sample class.
+ *
+ * @param build - Compiles the stylesheet with the classes given, as
+ * Tailwind's `compile(...).build` does.
+ * @param prefix - The utility prefix, or null.
+ * @returns The layer, nested ones joined by `.` as CSS names them; `''`
+ * when the rule is in no layer, or under a condition such as `@media`.
+ */
+export function readUtilitiesLayer(
+    build: (classes: string[]) => string,
+    prefix: string | null,
+): string {
+    const sample = prefix === null ? SAMPLE : `${prefix}:${SAMPLE}`;
+    const preludes = blocksAround(build([sample]), `.${cssEscape(sample)}`);
+    if (!preludes?.every(prelude => prelude.startsWith('@layer '))) return '';
+    return preludes.map(prelude => prelude.slice('@layer '.length).trim()).join('.');
+}
+
+/**
+ * The preludes of the blocks around the first rule with this selector,
+ * outermost first, skipping comments, strings and escapes.
+ *
+ * @param css - Compiled CSS.
+ * @param selector - The rule's selector.
+ * @returns The preludes, or null when no rule has the selector.
+ */
+function blocksAround(css: string, selector: string): string[] | null {
+    const text = css.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+    const open: string[] = [];
+    let start = 0;
+    let quote = '';
+    for (let i = 0; i < text.length; i++) {
+        const char = text.charAt(i);
+        if (char === '\\') i++;
+        // Closes the string open; no character equals `''`.
+        else if (char === quote) quote = '';
+        else if (quote !== '') continue;
+        else if (char === '"' || char === "'") quote = char;
+        else if (char === '{') {
+            const prelude = text.slice(start, i).trim();
+            if (prelude === selector) return open;
+            open.push(prelude);
+            start = i + 1;
+        } else if (char === '}') {
+            open.pop();
+            start = i + 1;
+        } else if (char === ';') start = i + 1;
+    }
+    return null;
 }
 
 /**

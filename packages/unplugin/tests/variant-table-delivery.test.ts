@@ -107,9 +107,10 @@ export const rules = ['dark:p-4', '1280:p-4', 'md:p-4', 'w-hover:p-4'].map(gener
             rules: string[];
         };
 
+        // An `important` import into a layer: the rules go in that layer.
         expect(rules).toEqual([
-            '.dark\\:p-4:where(.theme-dark, .theme-dark *) { padding: calc(var(--spacing) * 4) !important }',
-            '@media (width >= 80rem) { .\\31 280\\:p-4 { padding: calc(var(--spacing) * 4) !important } }',
+            '@layer utilities { .dark\\:p-4:where(.theme-dark, .theme-dark *) { padding: calc(var(--spacing) * 4) !important } }',
+            '@layer utilities { @media (width >= 80rem) { .\\31 280\\:p-4 { padding: calc(var(--spacing) * 4) !important } } }',
             // The project took `md` out, and `w-hover` is one a value could spell.
             '',
             '',

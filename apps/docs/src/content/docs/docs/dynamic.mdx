@@ -201,7 +201,8 @@ the way your build does:
   theme that replaces the defaults (`--breakpoint-*: initial`);
 - your `@custom-variant`s, a `dark` you redefined (`&:where(.theme-dark, .theme-dark *)`)
   and a redefined `hover` included;
-- `!important` on every declaration when you import Tailwind with `important`;
+- `!important` on every declaration when you import Tailwind with `important`, and each rule
+  in the layer your utilities are in, so it is ordered with the built ones;
 - your `prefix(...)` on every class it returns.
 
 `group-*`, `peer-*`, `not-*`, `has-*` and `in-*` work with any of those variants that select

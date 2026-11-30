@@ -18,6 +18,9 @@
  *   one gets a copy here, scoped to the element (`cascade.ts`, TASK-13.72)
  * - Any other built class on the element loses to an injected one
  * - Stale manifest → injected rule overrides built rule (same CSS value)
+ * - Under an `important` import the order flips: a layered `!important`
+ *   beats an unlayered one, so each rule goes into the layer the table
+ *   names (`l`), where this sheet comes after the page's (TASK-13.94)
  */
 
 import { DYNAMIC_INJECTION_GROWTH, DYNAMIC_RULE_INERT, szReport } from '@csszyx/compiler/report';
