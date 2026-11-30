@@ -76,6 +76,12 @@ let warnedInjectedGrowth = false;
  */
 function targetSheet(): CSSStyleSheet | null {
     if (sheet !== null) return sheet;
+    // A `<style>` element in a document with no CSSOM keeps a null sheet:
+    // the one element stays, and is asked again.
+    if (fallbackStyle !== null) {
+        sheet = fallbackStyle.sheet;
+        return sheet;
+    }
     if (supportsConstructableSheets()) {
         adopted = new CSSStyleSheet();
         // Append to end — does NOT replace existing adoptedStyleSheets.
