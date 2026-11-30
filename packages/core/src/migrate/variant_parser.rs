@@ -862,6 +862,12 @@ mod tests {
             ),
             ("peer-data-[active]", vec!["peer", "data", "active"]),
             ("peer-data-active", vec!["peer", "data", "active"]),
+            // Only a `has` compound names a variant; a data attribute keeps
+            // its name even when a variant is spelled the same.
+            (
+                "group-data-focus-visible",
+                vec!["group", "data", "focus-visible"],
+            ),
             ("peer-data-[state=open]", vec!["peer", "data", "state=open"]),
             ("data-[active]", vec!["data", "active"]),
             ("data-[state=open]", vec!["data", "state=open"]),
