@@ -56,7 +56,7 @@ describe('dynamic() with the table read off Tailwind', { timeout: 60_000 }, () =
         },
     );
 
-    it('stock: the default table, with no table registered, is Tailwind’s but for before and after', async () => {
+    it('stock: the default table, with no table registered, is Tailwind’s', async () => {
         const oracle = await createEmittedClassOracle({
             resolveFrom: REPO,
             css: '@import "tailwindcss";',
@@ -71,8 +71,11 @@ describe('dynamic() with the table read off Tailwind', { timeout: 60_000 }, () =
         // Not vacuous: a default table that wrote nothing would pass the rest.
         // 625 measured 2026-11-30; 340 without the families (TASK-13.86).
         expect(found.written).toBeGreaterThan(600);
-        // `before` and `after` keep no `content`.
-        expect(found.unlike.filter(cls => !/\b(?:before|after)\b/.test(cls))).toEqual([]);
-        expect(found.order.filter(pair => !/\b(?:before|after)\b/.test(pair))).toEqual([]);
+        expect(found.unlike).toEqual([]);
+        expect(found.order).toEqual([]);
+        // The read leaves out `before` and `after`, whose rules carry a
+        // `content` of their own, so the sweep never asks them (TASK-13.95).
+        expect(Object.keys(table.s)).not.toContain('before');
+        expect(Object.keys(table.s)).not.toContain('after');
     });
 });
