@@ -102,6 +102,8 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         // Only an ASCII capital starts a word: U+212A KELVIN SIGN is no `k`,
         // so the key is a selector on every lane.
         [{ has: { 'chec\u212Aed': { p: 4 } } }, 'has-[chec\u212Aed]:p-4'],
+        // A doubled `-` raises no letter on either lane: no camelCase to read.
+        [{ has: { 'first--child': { p: 4 } } }, 'has-[first--child]:p-4'],
     ])('%j writes %s with no report', (sz, className) => {
         const { className: written, codes } = lower(sz);
         expect(written).toBe(className);
@@ -180,7 +182,8 @@ describe('the runtime reports a has argument once per process', () => {
         try {
             expect(runtimeLane({ has: { dark: { p: 4 } } }).codes).toEqual([]);
         } finally {
-            process.env.NODE_ENV = env;
+            if (env === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = env;
         }
     });
 });
