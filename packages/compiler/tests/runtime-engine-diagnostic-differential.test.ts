@@ -195,6 +195,15 @@ const CASES: Readonly<Record<string, readonly SzObject[]>> = {
         { group: { focus: { p: { a: 1, b: 2, c: 3, d: 4 } } } },
     ],
     'non-variant-object': [{ container: { p: 4 } }, { data: { open: { container: { p: 4 } } } }],
+    'has-argument-variant/has': [{ has: { sm: { p: 4 } } }, { hover: { has: { dark: { p: 4 } } } }],
+    'has-argument-variant/group': [{ group: { has: { print: { p: 4 } } } }],
+    'has-argument-variant/peer': [{ peer: { has: { motionReduce: { p: 4 } } } }],
+    'has-nested-state/has': [
+        { has: { input: { disabled: { p: 4 } } } },
+        { md: { has: { a: { focusVisible: { p: 4 } } } } },
+    ],
+    'has-nested-state/group': [{ group: { has: { input: { checked: { p: 4 } } } } }],
+    'has-nested-state/peer': [{ peer: { has: { a: { hover: { p: 4 } } } } }],
     'unknown-field': [{ maskLinear: { form: 'black' } }],
     'moved-value/value': [
         { touch: 'pan-x' },
@@ -292,7 +301,7 @@ describe('runtime and engine diagnostics', () => {
     });
 
     it('has a case for every (id, form) both lanes report', () => {
-        expect(SHARED.map(spec => spec.id)).toHaveLength(19);
+        expect(SHARED.map(spec => spec.id)).toHaveLength(21);
         expect([...Object.keys(CASES), ...Object.keys(ONE_LANE_FORMS)].sort()).toEqual(
             [...SHARED_FORMS].sort(),
         );

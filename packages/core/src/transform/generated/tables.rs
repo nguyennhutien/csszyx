@@ -1384,6 +1384,50 @@ pub(crate) fn is_aria_state(key: &str) -> bool {
     )
 }
 
+/// Returns true when Tailwind can test a variant name inside `:has()`: it
+/// writes `has-<name>:`, `group-has-<name>:` and `peer-has-<name>:`.
+/// Measured from the pinned Tailwind (`state-variants.generated.ts`).
+pub(crate) fn is_has_argument_variant(name: &str) -> bool {
+    matches!(
+        name,
+        "active"
+            | "autofill"
+            | "checked"
+            | "default"
+            | "disabled"
+            | "empty"
+            | "enabled"
+            | "even"
+            | "first"
+            | "first-of-type"
+            | "focus"
+            | "focus-visible"
+            | "focus-within"
+            | "hover"
+            | "in-range"
+            | "indeterminate"
+            | "inert"
+            | "invalid"
+            | "last"
+            | "last-of-type"
+            | "ltr"
+            | "odd"
+            | "only"
+            | "only-of-type"
+            | "open"
+            | "out-of-range"
+            | "placeholder-shown"
+            | "read-only"
+            | "required"
+            | "rtl"
+            | "target"
+            | "user-invalid"
+            | "user-valid"
+            | "valid"
+            | "visited"
+    )
+}
+
 /// Returns true when a key is a parametric/scope variant stem (group, peer,
 /// has, not, data, aria, supports) that combines with dash/bracket syntax.
 pub(crate) fn is_special_variant(key: &str) -> bool {

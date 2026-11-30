@@ -447,7 +447,11 @@
                 "via-red-500/50": true
             },
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {
+                "user-invalid: served by the pin, not here": true,
+                "user-valid: served by the pin, not here": true
+            }
         },
         "4.0.17": {
             "regressed": {
@@ -868,7 +872,11 @@
                 "shadow-red-500/50": true
             },
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {
+                "user-invalid: served by the pin, not here": true,
+                "user-valid: served by the pin, not here": true
+            }
         },
         "4.1.0": {
             "regressed": {},
@@ -1220,7 +1228,8 @@
                 "text-shadow-inherit": true
             },
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {}
         },
         "4.1.18": {
             "regressed": {},
@@ -1564,7 +1573,8 @@
                 "shadow-[1/2]": true
             },
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {}
         },
         "4.2.0": {
             "regressed": {},
@@ -1637,7 +1647,8 @@
                 "shadow-[1/2]": true
             },
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {}
         },
         "4.2.4": {
             "regressed": {},
@@ -1710,7 +1721,8 @@
                 "shadow-[1/2]": true
             },
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {}
         },
         "4.3.0": {
             "regressed": {},
@@ -1736,7 +1748,8 @@
                 "shadow-[1/2]": true
             },
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {}
         },
         "4.3.3": {
             "regressed": {},
@@ -1747,7 +1760,8 @@
             "underscore": {},
             "css": {},
             "cells": {},
-            "wrapper": {}
+            "wrapper": {},
+            "has": {}
         }
     }
 }

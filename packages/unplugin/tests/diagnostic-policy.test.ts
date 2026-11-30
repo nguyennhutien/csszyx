@@ -32,6 +32,7 @@ describe('the recommended preset', () => {
             ['class-precedence', 'info'],
             ['duplicate-sz', 'info'],
             ['fallback-nudge', 'info'],
+            ['has-nested-state', 'info'],
             ['merge-classifier-unavailable', 'warn'],
             ['mangle-vars-hoist-skipped', 'info'],
             // The brackets spell the class the value without them writes.

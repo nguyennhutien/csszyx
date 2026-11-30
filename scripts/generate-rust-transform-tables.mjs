@@ -71,6 +71,9 @@ function readTables() {
         const keyTables = readTableSource(
             path.join(repoRoot, 'packages/compiler/src/sz-key-tables.ts'),
         );
+        const stateVariants = readTableSource(
+            path.join(repoRoot, 'packages/compiler/src/state-variants.generated.ts'),
+        );
         const units = readTableSource(path.join(repoRoot, 'packages/compiler/src/css-units.ts'));
         const keywords = readTableSource(
             path.join(repoRoot, 'packages/compiler/src/shadow-size-keywords.ts'),
@@ -120,6 +123,7 @@ function readTables() {
             replacedKeys: core.stringSet('REPLACED_KEYS'),
             knownVariants: keyTables.stringSet('KNOWN_VARIANTS'),
             ariaStates: core.stringSet('ARIA_STATES'),
+            hasArgumentVariants: stateVariants.stringSet('HAS_ARGUMENT_VARIANTS'),
             specialVariants: core.stringSet('SPECIAL_VARIANTS'),
             suggestionMap: keyTables.stringObject('SUGGESTION_MAP'),
             splitShorthandKeys: keyTables.stringObject('SPLIT_SHORTHAND_KEYS'),
@@ -202,6 +206,7 @@ function renderRust({
     replacedKeys,
     knownVariants,
     ariaStates,
+    hasArgumentVariants,
     specialVariants,
     suggestionMap,
     splitShorthandKeys,
@@ -516,6 +521,16 @@ pub(crate) fn is_aria_state(key: &str) -> bool {
     matches!(
         key,
 ${renderMatchPatterns(ariaStates)}
+    )
+}
+
+/// Returns true when Tailwind can test a variant name inside \`:has()\`: it
+/// writes \`has-<name>:\`, \`group-has-<name>:\` and \`peer-has-<name>:\`.
+/// Measured from the pinned Tailwind (\`state-variants.generated.ts\`).
+pub(crate) fn is_has_argument_variant(name: &str) -> bool {
+    matches!(
+        name,
+${renderMatchPatterns(hasArgumentVariants)}
     )
 }
 

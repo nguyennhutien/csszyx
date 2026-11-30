@@ -134,6 +134,7 @@ test('writes the baseline so a regenerated file is already the formatted one', (
             css: [],
             cells: [],
             wrapper: [],
+            has: [],
         },
     };
     const text = renderBaseline('4.3.3', found);
@@ -153,6 +154,18 @@ test('holds the served state variants to the baseline like every other finding',
     ]);
     const text = renderBaseline('4.3.3', { '4.0.0': found });
     assert.match(text, /"variant": \{\n {16}"inert: served by the pin, not here": true\n {12}\}/);
+});
+
+test('holds the has arguments to the baseline like every other finding', () => {
+    // The lanes write `has-<name>` for each name the pin takes as a has
+    // argument; a version that takes another set is a difference a person reads.
+    const found = { has: ['user-valid: served by the pin, not here'] };
+
+    assert.deepEqual(compareWithBaseline(found, {}), [
+        'has: user-valid: served by the pin, not here (not in the baseline)',
+    ]);
+    const text = renderBaseline('4.3.3', { '4.0.0': found });
+    assert.match(text, /"has": \{\n {16}"user-valid: served by the pin, not here": true\n {12}\}/);
 });
 
 test('names an `_` one version reads as a space and the pin keeps, both ways', () => {

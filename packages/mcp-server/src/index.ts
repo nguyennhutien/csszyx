@@ -133,7 +133,7 @@ export const TOOLS = [
     {
         name: 'csszyx_lookup',
         description:
-            'Look up how a CSS property maps to csszyx sz syntax. Search by CSS property name, sz key, or keyword. Returns sz key, Tailwind prefix, and usage examples.',
+            'Look up how a CSS property or a variant maps to csszyx sz syntax. Search by CSS property name, sz key, variant name (hover, focus-visible, has, group), or keyword. Returns sz key, Tailwind prefix, and usage examples with the class each one writes.',
         inputSchema: {
             type: 'object' as const,
             properties: {

@@ -146,13 +146,31 @@ error rather than reporting the object valid.
 
 ### `csszyx_lookup`
 
-Look up how a CSS property or keyword maps to an sz key. Accepts CSS property
-names (kebab-case or camelCase), sz keys, or free-text keywords.
+Look up how a CSS property, keyword or variant maps to an sz key. Accepts CSS
+property names (kebab-case or camelCase), sz keys, variant names, or free-text
+keywords.
 
 ```
 Input:  "background-color"
 Output: { szKey: "bg", tailwindPrefix: "bg", examples: [...] }
 ```
+
+A variant answers with the key `SzProps` types and examples lowered by the
+compiler itself, so each one shows the class it writes. `focus-visible` answers
+`focusVisible`; `has` shows a state of the element inside and a state of this
+element, and notes what a state nested under an element means:
+
+```
+Input:  "has"
+Output: { szKey: "has", tailwindPrefix: "has", examples: [
+  "{ has: { checked: { bg: 'green-50' } } } → has-checked:bg-green-50",
+  "{ has: { 'input:disabled': { opacity: 50 } } } → has-[input:disabled]:opacity-50",
+  "{ disabled: { has: { input: { opacity: 50 } } } } → disabled:has-[input]:opacity-50"
+], note: "A state nested under an element, … tests this element, not the input …" }
+```
+
+`variant` lists the variants that take a nested target: `group`, `peer`, `has`,
+`not`, `data`, `aria` and `supports`.
 
 ### `csszyx_migrate`
 

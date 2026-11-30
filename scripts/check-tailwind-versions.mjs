@@ -39,6 +39,10 @@
  *   two rules in another order than this version's — over every single
  *   variant, every family with every single one and stacks of them
  *   (`tailwind-oracle/tests/variant-table-sweep.ts`);
+ * - `has`: a variant name this version takes as a `has` argument (writes
+ *   `has-<name>:`) and the pin's `HAS_ARGUMENT_VARIANTS` does not list, or
+ *   the other way round — the lanes write the compound for every listed name
+ *   and report every other known variant there;
  * - `cells`: a key of the numeric-key tables in `sz-key-tables.ts` this version
  *   puts in another cell (`numeric-key-cells.mjs`) — the lanes would write a
  *   bare class this version does not serve, or a bracket that means something
@@ -71,7 +75,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
     HTML_STATE_ATTRIBUTES,
+    hasArgumentNames,
     htmlOnlyStateNames,
+    servedHasArguments,
     servedStateVariants,
     stateVariantDifferences,
 } from './gen-state-variants.mjs';
@@ -134,6 +140,7 @@ const KINDS = [
     'css',
     'cells',
     'wrapper',
+    'has',
 ];
 
 /**
@@ -508,7 +515,7 @@ async function main() {
         throw new Error(`the pinned tailwindcss ${pin} is not in TAILWIND_VERSIONS; add it`);
     }
 
-    const { ARIA_STATES, PROPERTY_MAP } = await import(
+    const { ARIA_STATES, PROPERTY_MAP, getVariantPrefix } = await import(
         '../packages/compiler/src/transform-core.js'
     );
     const { SZ_CAPABILITIES } = await import(
@@ -521,7 +528,7 @@ async function main() {
         factorString: keyTables.FACTOR_STRING_KEYS,
         clampedFactor: keyTables.CLAMPED_FACTOR_KEYS,
     };
-    const { SERVED_STATE_VARIANTS, STATE_VARIANT_FORMS } = await import(
+    const { HAS_ARGUMENT_VARIANTS, SERVED_STATE_VARIANTS, STATE_VARIANT_FORMS } = await import(
         '../packages/compiler/src/state-variants.generated.js'
     );
     // The HTML attributes the table leaves out are served bare by the pin (its
@@ -529,6 +536,7 @@ async function main() {
     const htmlOnly = htmlOnlyStateNames(ARIA_STATES, HTML_STATE_ATTRIBUTES);
     const stateNames = [...Object.keys(STATE_VARIANT_FORMS), ...htmlOnly];
     const pinnedStates = [...SERVED_STATE_VARIANTS, ...htmlOnly];
+    const hasNames = hasArgumentNames(keyTables.KNOWN_VARIANTS, getVariantPrefix);
     const { lowerEveryCase } = await import(
         '../packages/tailwind-oracle/tests/sz-capability-cases.js'
     );
@@ -666,6 +674,11 @@ async function main() {
             ),
             css: new Map(servedTokens.map((token, index) => [token, tokenCss[index] ?? ''])),
             wrapper: await wrapperFindings(dir),
+            has: stateVariantDifferences(
+                servedHasArguments(hasNames, oracle.findDead),
+                [...HAS_ARGUMENT_VARIANTS],
+                hasNames,
+            ),
             timing: { install: t1 - t0, ask: performance.now() - t1, cached },
         });
     }
@@ -688,6 +701,7 @@ async function main() {
                 css: cssDifferences(perVersion.get(version).css, perVersion.get(pin).css, flatCss),
                 cells: perVersion.get(version).cells,
                 wrapper: perVersion.get(version).wrapper,
+                has: perVersion.get(version).has,
             },
         ]),
     );

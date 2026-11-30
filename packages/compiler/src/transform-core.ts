@@ -124,6 +124,8 @@ import {
     DEV_WARNINGS_PARTIAL,
     DIAGNOSTICS_CAPPED,
     GLOBAL_BEFORE_GROUP,
+    HAS_ARGUMENT_VARIANT,
+    HAS_NESTED_STATE,
     MOVED_VALUE,
     NON_VARIANT_OBJECT,
     NUMERIC_KEY,
@@ -147,6 +149,7 @@ import { CSS_WIDE_KEYWORDS, isShadowValue } from './shadow-size-keywords.js';
 
 export { CSS_WIDE_KEYWORDS };
 
+import { HAS_ARGUMENT_VARIANTS } from './state-variants.generated.js';
 import { unservedStateVariantForm } from './state-variants.js';
 
 /** A value in the sz object that is not a nested object. */
@@ -1911,14 +1914,27 @@ function camelToKebab(prop: string): string {
 export function getVariantPrefix(key: string): string {
     let prefix = variantPrefixes.get(key);
     if (prefix === undefined) {
-        // VARIANT_MAP first, then camelCase to kebab-case.
-        prefix = own(VARIANT_MAP, key) || key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+        // VARIANT_MAP first, then camelCase to kebab-case. ASCII letters only,
+        // as the engine's `kebab_case`: `toLowerCase` folds `\u212A` (Kelvin)
+        // to `k`, which the engine keeps.
+        prefix =
+            own(VARIANT_MAP, key) ||
+            key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[A-Z]/g, asciiLower);
         // Keys are author text, so the memo is bounded: a project names a few
         // dozen variants, and one that names more pays the regex again.
         if (variantPrefixes.size >= VARIANT_PREFIX_MEMO_LIMIT) variantPrefixes.clear();
         variantPrefixes.set(key, prefix);
     }
     return prefix;
+}
+
+/**
+ * One ASCII capital in lower case.
+ * @param letter - `A` to `Z`.
+ * @returns The letter in lower case.
+ */
+function asciiLower(letter: string): string {
+    return letter.toLowerCase();
 }
 
 /** Variant keys already resolved by {@link getVariantPrefix}. */
@@ -1982,6 +1998,7 @@ function collectGroupPeerAttributes(
 ): void {
     for (const [attribute, value] of Object.entries(values)) {
         if (isInactiveVariantValue(value)) continue;
+        if (kind === 'has') reportHasArgument(type, attribute, value);
         const segment = groupPeerAttributeSegment(kind, attribute);
         const suffix = name ? `/${name}` : '';
         appendVariantClasses(value, `${prefix}${type}-${segment}${suffix}:`, classes);
@@ -1990,7 +2007,10 @@ function collectGroupPeerAttributes(
 
 /** Builds the Tailwind segment for a group/peer attribute variant. */
 function groupPeerAttributeSegment(kind: 'has' | 'data' | 'aria', attribute: string): string {
-    if (kind === 'has') return `has-[${attribute}]`;
+    if (kind === 'has') {
+        const compound = hasCompoundName(attribute);
+        return compound === null ? `has-[${attribute}]` : `has-${compound}`;
+    }
     if (kind === 'data') return `data-[${attribute}]`;
     return ARIA_STATES.has(attribute) ? `aria-${attribute}` : `aria-[${attribute}]`;
 }
@@ -2102,9 +2122,12 @@ function isKnownVariantKey(key: string): boolean {
 /* eslint-enable jsdoc/require-param, jsdoc/require-returns */
 
 /**
- * Handles has variant with special syntax
+ * Handles the has variant: a variant Tailwind can test inside `:has()` writes
+ * its compound, anything else a selector.
+ * { has: { checked: { bg: "blue" }}} → has-checked:bg-blue
  * { has: { img: { bg: "blue" }}} → has-[img]:bg-blue
- * { has: { checked: { bg: "blue" }}} → has-[:checked]:bg-blue
+ * { has: { ':checked': { bg: "blue" }}} → has-[:checked]:bg-blue
+ * Any other known variant keeps `has-[:<key>]` and is reported.
  * @param hasObj - the has variant object with selector-value pairs
  * @param prefix - the current class name prefix
  * @returns array of generated class names
@@ -2116,20 +2139,126 @@ function handleHas(hasObj: SzObject, prefix: string): string[] {
         if (value === null || value === undefined || value === false) {
             continue;
         }
-
-        // Determine the selector format
-        let selectorStr: string;
-        // Check if it's a state (needs colon prefix)
-        if (KNOWN_VARIANTS.has(selector) || selector.startsWith(':')) {
-            selectorStr = selector.startsWith(':') ? selector : `:${selector}`;
+        reportHasArgument('has', selector, value);
+        const compound = hasCompoundName(selector);
+        let segment: string;
+        if (compound !== null) {
+            segment = `has-${compound}`;
+        } else if (KNOWN_VARIANTS.has(selector) && !selector.startsWith(':')) {
+            segment = `has-[:${selector}]`;
         } else {
-            selectorStr = selector;
+            segment = `has-[${selector}]`;
         }
 
-        classes.push(...nestedClasses(value as SzObject, `${prefix}has-[${selectorStr}]:`));
+        classes.push(...nestedClasses(value as SzObject, `${prefix}${segment}:`));
     }
 
     return classes;
+}
+
+/**
+ * The name Tailwind's `has-*` compound takes for a `has` argument: the
+ * variant name the key writes at the top level (`focusVisible` →
+ * `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
+ * `:has()`; a kebab spelling of a mapped key is read through its camelCase
+ * (`first-child` → `first`). Null for a selector (`img`, `:checked`) and for a variant it
+ * cannot test there (`sm`, `dark`, `before`). Mirrors `has_compound_name` in
+ * the engine's `lower.rs`.
+ * @param key - The `has` argument as written.
+ * @returns The compound's name, or null.
+ */
+function hasCompoundName(key: string): string | null {
+    const name = getVariantPrefix(key);
+    if (HAS_ARGUMENT_VARIANTS.has(name)) return name;
+    // A kebab spelling of a key the top level maps: `first-child` is
+    // `firstChild`, which writes `first`.
+    const mapped = own(VARIANT_MAP, key.replace(/-([a-z])/g, kebabLetterUpper));
+    return mapped !== undefined && HAS_ARGUMENT_VARIANTS.has(mapped) ? mapped : null;
+}
+
+/**
+ * The letter after a `-`, raised: the replacer of a kebab-to-camelCase pass.
+ * @param _dash - The `-` and its letter.
+ * @param letter - The letter.
+ * @returns The letter in upper case.
+ */
+function kebabLetterUpper(_dash: string, letter: string): string {
+    return letter.toUpperCase();
+}
+
+/** The scope a `has` is written under, which names a report's form. */
+type HasScope = 'has' | 'group' | 'peer';
+
+/** `has` arguments already reported, by scope, argument and nested state. */
+const _warnedHasArguments = new Set<string>();
+
+/**
+ * Report a `has` argument the way the engine does: a known variant Tailwind
+ * cannot test inside `:has()` (`has-argument-variant`), or a state written
+ * directly under an element argument (`has-nested-state`), which tests the
+ * element carrying `sz`. Development only, once per argument and state.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - The argument as written.
+ * @param body - What the argument holds.
+ */
+function reportHasArgument(scope: HasScope, argument: string, body: SzValue): void {
+    if (
+        process.env.NODE_ENV !== 'production' &&
+        szNodeWarningsUnmuted() &&
+        isRecordValue(body) &&
+        !argument.startsWith(':') &&
+        hasCompoundName(argument) === null
+    ) {
+        // A value that is no object lowers to nothing on every lane, so there
+        // is no class to report, as the engine skips it.
+        if (isKnownVariantKey(argument)) {
+            reportHasArgumentVariant(scope, argument);
+        } else {
+            reportHasNestedStates(scope, argument, body);
+        }
+    }
+}
+
+/**
+ * `has-argument-variant`, once per scope and argument. The caller checks
+ * `NODE_ENV`.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - A known variant with no `has-*` compound.
+ */
+function reportHasArgumentVariant(scope: HasScope, argument: string): void {
+    const seen = `${scope}\0${argument}`;
+    if (_warnedHasArguments.has(seen)) return;
+    _warnedHasArguments.add(seen);
+    szReport({
+        diagnostic: HAS_ARGUMENT_VARIANT,
+        args: { form: scope, key: argument },
+        at: szWarnLocation,
+    });
+}
+
+/**
+ * `has-nested-state` for each state directly under an element argument, once
+ * per scope, argument and state. The caller checks `NODE_ENV`.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - The element argument.
+ * @param body - What the argument holds.
+ */
+function reportHasNestedStates(
+    scope: HasScope,
+    argument: string,
+    body: Record<string, unknown>,
+): void {
+    for (const [state, inner] of Object.entries(body)) {
+        const seen = `${scope}\0${argument}\0${state}`;
+        if (!isRecordValue(inner) || hasCompoundName(state) === null) continue;
+        if (_warnedHasArguments.has(seen)) continue;
+        _warnedHasArguments.add(seen);
+        szReport({
+            diagnostic: HAS_NESTED_STATE,
+            args: { form: scope, argument, state },
+            at: szWarnLocation,
+        });
+    }
 }
 
 /**
@@ -4623,6 +4752,7 @@ export function __resetSzWarnDedupForTests(): void {
     _warnedBracketedValues.clear();
     _warnedSlashOpacities.clear();
     _warnedPropertyObjects.clear();
+    _warnedHasArguments.clear();
     _warnedClosedEnumValues.clear();
     _warnedOwnedKeyVariants.clear();
     _warnedUnservedVariants.clear();

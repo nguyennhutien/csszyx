@@ -41,17 +41,21 @@ describe('has variant', () => {
         expect(t({ has: { svg: { fill: 'current' } } })).toBe('has-[svg]:fill-current');
     });
 
-    // --- Pseudo-class selectors ---
-    it('pseudo-class: checked', () => {
-        expect(t({ has: { checked: { bg: 'green-500' } } })).toBe('has-[:checked]:bg-green-500');
+    // --- States: Tailwind's has-* compound ---
+    it('state: checked', () => {
+        expect(t({ has: { checked: { bg: 'green-500' } } })).toBe('has-checked:bg-green-500');
     });
 
-    it('pseudo-class: hover', () => {
-        expect(t({ has: { hover: { opacity: 75 } } })).toBe('has-[:hover]:opacity-75');
+    it('state: hover', () => {
+        expect(t({ has: { hover: { opacity: 75 } } })).toBe('has-hover:opacity-75');
     });
 
-    it('pseudo-class: focus', () => {
-        expect(t({ has: { focus: { ring: 2 } } })).toBe('has-[:focus]:ring-2');
+    it('state: focus', () => {
+        expect(t({ has: { focus: { ring: 2 } } })).toBe('has-focus:ring-2');
+    });
+
+    it('pseudo-class written with its colon stays a selector', () => {
+        expect(t({ has: { ':checked': { bg: 'green-500' } } })).toBe('has-[:checked]:bg-green-500');
     });
 
     // --- Multiple selectors ---

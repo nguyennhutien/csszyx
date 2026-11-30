@@ -53,6 +53,11 @@ export const CODE_SOURCES: ReadonlyArray<
         "export const A = () => <div sz={{ hover: { borderT: 'dashed' } }} />;",
     ],
     ['property-object', 'export const A = () => <div sz={{ p: { x: 4 } }} />;'],
+    ['has-argument-variant', 'export const A = () => <div sz={{ has: { sm: { p: 4 } } }} />;'],
+    [
+        'has-nested-state',
+        'export const A = () => <div sz={{ has: { input: { disabled: { p: 4 } } } }} />;',
+    ],
     ['non-variant-object', 'export const A = () => <div sz={{ container: { x: 1 } }} />;'],
     ['unknown-field', 'export const A = () => <div sz={{ maskLinear: { zzz: 1 } }} />;'],
     ['runtime-value', 'export const A = ({ v }) => <div sz={{ alignContent: v }} />;'],

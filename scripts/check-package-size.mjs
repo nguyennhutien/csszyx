@@ -359,7 +359,7 @@ export const SIZE_BUDGETS = [
         // Raised to 20,350 on 2026-11-27, measured 20,077: `./color-modifier`
         // +979 for the type reading `dynamic()` takes a bracket with (see
         // `@csszyx/dynamic`, which grew 270 for it); `./browser` did not grow.
-        maxGzipBytes: 20_350,
+        maxGzipBytes: 20_500,
         // Measured 2026-10-08: 15,104 / 346 / 675 / 366 / 257 / 691.
         // `./browser` raised from 15,250 the same day: the special-key box
         // roles took it to 15,104, 146 under, so it went back to the usual
@@ -436,7 +436,7 @@ export const SIZE_BUDGETS = [
             // Raised to 19,100 on 2026-11-25, measured 18,828: the shadow size
             // object and the shadow-value test (see the esbuild budget).
             // Raised to 20,200 on 2026-11-27, measured 19,942 (see esbuild).
-            maxGzipBytes: 20_200,
+            maxGzipBytes: 20_350,
             entryBudgets: {
                 // 16,589 on 2026-11-07 with grid line names lowering (see the
                 // esbuild union), so raised from 16,650. 17,021 on 2026-11-21
@@ -829,7 +829,12 @@ export const SIZE_BUDGETS = [
         // `main`'s 607,897 and +498 over the raise above, from each slash
         // report carrying the member it replaces and from Tailwind's
         // shadow-bracket test on the engine, not measured one by one.
-        maxGzipBytes: 610_450,
+        // Raised to 612,400 on 2026-11-30: 612,272, +2,028 over `main` at
+        // `fe5c4507` (610,244), both built in one container and read as this
+        // gate reads them, from Tailwind's `has-*` compound: the measured
+        // `is_has_argument_variant` table, the `has` argument collector and
+        // its two diagnostics.
+        maxGzipBytes: 612_400,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
@@ -883,7 +888,7 @@ export const SIZE_BUDGETS = [
         // `color-slash-opacity`), whose words only a development build prints.
         // Raised to 53,500 on 2026-11-26, measured 53,216: the two slash
         // reports name the member they replace and the shadow's colour key.
-        maxGzipBytes: 53_500,
+        maxGzipBytes: 53_800,
         // Built as production, so the leak gate reads it, except for the ids
         // whose words the extension shows as its own editor diagnostics
         // (`diagnostic-provider.ts`, from `SZ_EDITOR_DIAGNOSTIC_TEMPLATES`).
@@ -1012,7 +1017,7 @@ export const SIZE_BUDGETS = [
         // Raised to 26,450 on 2026-11-26, measured 26,165: a shadow bracket is
         // a colour by Tailwind's own test (a `color:` hint, a leading `#` or
         // colour function, one colour word).
-        maxGzipBytes: 26_450,
+        maxGzipBytes: 26_900,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1129,7 +1134,7 @@ export const SIZE_BUDGETS = [
         // reports carry a note.
         // Raised to 32,350 on 2026-11-25, measured 32,062 (31,960 on `main`):
         // `{ size, op }` on the shadow keys and `variable-shadow-opacity`.
-        maxGzipBytes: 32_350,
+        maxGzipBytes: 32_550,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1158,7 +1163,7 @@ export const SIZE_BUDGETS = [
         // the numeric lowering (see `./engine`).
         // 32,750 on 2026-11-25, measured 32,471 (32,366 on `main`): the shadow
         // size object (see `./engine`).
-        maxGzipBytes: 32_750,
+        maxGzipBytes: 32_950,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1180,7 +1185,7 @@ export const SIZE_BUDGETS = [
         // the numeric lowering (see `./engine`).
         // 34,400 on 2026-11-25, measured 34,139 (34,034 on `main`): the shadow
         // size object (see `./engine`).
-        maxGzipBytes: 34_400,
+        maxGzipBytes: 34_650,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     // The plugin and the CLI run in Node at the start of every build, dev
@@ -1416,7 +1421,7 @@ export const SIZE_BUDGETS = [
         // Raised to 64,200 on 2026-11-26, measured 63,903: the slash reports
         // name the member and the colour key, and a shadow bracket is read by
         // its parts outside a colour function.
-        maxGzipBytes: 64_200,
+        maxGzipBytes: 65_250,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1434,7 +1439,7 @@ export const SIZE_BUDGETS = [
         // reports carry a note, which the migrate entry's words ship.
         // Raised to 29,600 on 2026-11-25, measured 29,316 (29,206 on `main`):
         // the shadow size object's words (see `./engine`).
-        maxGzipBytes: 29_600,
+        maxGzipBytes: 29_800,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',
@@ -1446,7 +1451,7 @@ export const SIZE_BUDGETS = [
         // 32,072 (31,883 before): the `dynamic-unsupported` registry entry.
         // 32,650 on 2026-11-26, measured 32,364: the `slash-opacity-string`
         // forms and the `member` argument in the registry.
-        maxGzipBytes: 32_650,
+        maxGzipBytes: 33_100,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.
@@ -1462,7 +1467,7 @@ export const SIZE_BUDGETS = [
         // 2026-11-11, measured 14,598 with the other 0.18.1 changes merged
         // (14,482 alone): the preview names a classPrefix the build does not
         // lower under, and validate shows the engine's prefixed classes.
-        maxGzipBytes: 14_900,
+        maxGzipBytes: 15_650,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

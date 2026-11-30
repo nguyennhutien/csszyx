@@ -119,9 +119,9 @@ const FULL_PARITY: Array<{ name: string; src: string; contains: string[] }> = [
         contains: ['peer-hover:bg-red-500', 'peer-hover:bg-blue-500'],
     },
     {
-        name: 'has parametric variant (bracketed selector)',
+        name: 'has parametric variant (compound state)',
         src: 'export const A = ({ c }) => <div sz={{ has: { checked: { bg: { color: c ? "red-500" : "blue-500" } } } }} />;',
-        contains: ['has-[:checked]:bg-red-500', 'has-[:checked]:bg-blue-500'],
+        contains: ['has-checked:bg-red-500', 'has-checked:bg-blue-500'],
     },
     {
         name: 'data parametric variant (bracketed attribute)',

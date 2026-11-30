@@ -263,11 +263,28 @@ attributes emit bracket form (`group-aria-[current=page]:`).
 ```tsx
 <form sz={{
   has: {
-    '[data-error]': { borderColor: 'red-500' },
-    checked: { bg: 'green-50' },
+    '[data-error]': { borderColor: 'red-500' }, // has-[[data-error]]
+    checked: { bg: 'green-50' },                // has-checked
+    'input:disabled': { opacity: 75 },          // has-[input:disabled]
   },
 }} />
 ```
+
+A state key under `has` writes Tailwind's own form: `checked` → `has-checked`,
+`focusVisible` → `has-focus-visible`, and the same under `group` and `peer`
+(`group-has-checked`). Any other key is a selector the element must contain;
+write a pseudo-class with its colon (`':checked'`) to keep it a selector.
+
+A state nested under an element applies to this element, not the one inside:
+`has: { input: { disabled: … } }` → `has-[input]:disabled:` styles this element
+while it is disabled. For the input, write `has: { 'input:disabled': … }`; to
+say it plainly, write `disabled: { has: { input: … } }`. The build reports the
+nested form as `has-nested-state` (`info`).
+
+A breakpoint, `dark`, `print` or a pseudo-element cannot be tested inside
+`:has()`: `has: { sm: … }` keeps `has-[:sm]`, which matches nothing, and is
+reported as `has-argument-variant`. Put the condition around the `has`
+instead: `sm: { has: { … } }`.
 
 ## :not() Selector
 

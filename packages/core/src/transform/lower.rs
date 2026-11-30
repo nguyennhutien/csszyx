@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 use super::{
     generated::tables::{
-        boolean_class, css_var_type_hint, is_aria_state, is_known_variant,
+        boolean_class, css_var_type_hint, is_aria_state, is_has_argument_variant, is_known_variant,
         is_removed_boolean_sugar, is_special_variant, key_migration_note, key_suggestion,
         property_prefix, split_shorthand_form, variant_prefix,
     },
@@ -2086,18 +2086,166 @@ fn lower_aria_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<S
     }
 }
 
-/// Lowers the `has` variant: `{ has: { checked: {...} } }` → `has-[:checked]:…`
-/// for states, `{ has: { img: {...} } }` → `has-[img]:…` for raw selectors.
+/// Lowers the `has` variant: `{ has: { checked: {...} } }` → `has-checked:…`,
+/// Tailwind's compound, for a variant it can test inside `:has()`;
+/// `{ has: { img: {...} } }` → `has-[img]:…` for a selector. Any other known
+/// variant keeps `has-[:<key>]:` and is reported (`has-argument-variant`).
 fn lower_has_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<String>) {
     for (selector, body) in object_children(object) {
-        let next_prefix = if selector.starts_with(':') {
-            format!("{prefix}has-[{selector}]:")
-        } else if is_known_variant(selector) {
-            format!("{prefix}has-[:{selector}]:")
-        } else {
-            format!("{prefix}has-[{selector}]:")
-        };
+        let next_prefix = has_compound_name(selector).map_or_else(
+            || {
+                if is_known_variant(selector) && !selector.starts_with(':') {
+                    format!("{prefix}has-[:{selector}]:")
+                } else {
+                    format!("{prefix}has-[{selector}]:")
+                }
+            },
+            |name| format!("{prefix}has-{name}:"),
+        );
         lower_object_into(body, &next_prefix, classes);
+    }
+}
+
+/// The name Tailwind's `has-*` compound takes for a `has` argument: the
+/// variant name the key writes at the top level (`focusVisible` →
+/// `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
+/// `:has()`. A kebab spelling of a key the top level maps is read through its
+/// camelCase (`first-child` is `firstChild`, which writes `first`). `None` for
+/// a selector (`img`, `:checked`) and for a variant Tailwind cannot test there
+/// (`sm`, `dark`, `before`). Mirrors `hasCompoundName` in `transform-core.ts`.
+pub(crate) fn has_compound_name(key: &str) -> Option<Cow<'static, str>> {
+    let name = get_variant_prefix(key);
+    if is_has_argument_variant(&name) {
+        return Some(name);
+    }
+    let mapped = variant_prefix(&camel_case_of_kebab(key)?)?;
+    is_has_argument_variant(mapped).then_some(Cow::Borrowed(mapped))
+}
+
+/// `first-child` as `firstChild`: each `-` before an ASCII lowercase letter
+/// dropped and the letter raised, as `/-([a-z])/g` does in
+/// `transform-core.ts`. `None` when the key has no such `-`.
+fn camel_case_of_kebab(key: &str) -> Option<String> {
+    if !key.contains('-') {
+        return None;
+    }
+    let mut out = String::with_capacity(key.len());
+    let mut chars = key.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match chars.peek() {
+            Some(next) if ch == '-' && next.is_ascii_lowercase() => {
+                out.push(next.to_ascii_uppercase());
+                chars.next();
+            }
+            _ => out.push(ch),
+        }
+    }
+    (out != key).then_some(out)
+}
+
+/// The scope a `has` argument is written under.
+#[cfg(feature = "native-engine")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HasScope {
+    /// `has: { … }`.
+    Has,
+    /// `group: { has: { … } }`.
+    Group,
+    /// `peer: { has: { … } }`.
+    Peer,
+}
+
+/// A `has` argument a reader is told about: a known variant Tailwind cannot
+/// test inside `:has()` (`state` is `None`, `has-argument-variant`), or a
+/// state written directly under an element argument (`has-nested-state`),
+/// which tests the element carrying `sz`.
+#[cfg(feature = "native-engine")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct HasArgumentFinding {
+    pub scope: HasScope,
+    /// The argument as written.
+    pub argument: String,
+    /// The nested state as written, for `has-nested-state`.
+    pub state: Option<String>,
+    /// The argument's offset, or the state's.
+    pub at: u32,
+}
+
+/// Every `has` argument of `object` a reader is told about, at any depth the
+/// lowering reaches, in source order.
+///
+/// `n` is the properties of the object, nested ones included: each is visited
+/// once, and a `has` argument's direct children once more, so linear.
+#[cfg(feature = "native-engine")]
+pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasArgumentFinding>) {
+    for property in &object.properties {
+        let StaticSzValue::Object(nested) = &property.value else {
+            continue;
+        };
+        if is_value_object(&property.key, nested) {
+            continue;
+        }
+        match property.key.as_str() {
+            "has" => has_argument_findings(HasScope::Has, nested, out),
+            scope @ ("group" | "peer") => {
+                let scope = if scope == "group" {
+                    HasScope::Group
+                } else {
+                    HasScope::Peer
+                };
+                for (key, arguments) in object_children(nested) {
+                    if key == "has" {
+                        has_argument_findings(scope, arguments, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+        for_each_sz_object_in(&property.key, nested, &mut |object| {
+            collect_has_arguments(object, out);
+        });
+    }
+}
+
+/// The findings of one `has` object's arguments. A selector written with its
+/// colon (`':checked'`) and a compound argument are what they say; a known
+/// variant without a compound is reported; any other argument is an element,
+/// and a state directly under it is reported.
+#[cfg(feature = "native-engine")]
+fn has_argument_findings(
+    scope: HasScope,
+    arguments: &StaticSzObject,
+    out: &mut Vec<HasArgumentFinding>,
+) {
+    for property in &arguments.properties {
+        let StaticSzValue::Object(body) = &property.value else {
+            continue;
+        };
+        let argument = property.key.as_str();
+        if argument.starts_with(':') || has_compound_name(argument).is_some() {
+            continue;
+        }
+        if is_known_variant(argument) || is_known_variant(&get_variant_prefix(argument)) {
+            out.push(HasArgumentFinding {
+                scope,
+                argument: argument.to_string(),
+                state: None,
+                at: property.span.start,
+            });
+            continue;
+        }
+        for state in &body.properties {
+            if matches!(state.value, StaticSzValue::Object(_))
+                && has_compound_name(&state.key).is_some()
+            {
+                out.push(HasArgumentFinding {
+                    scope,
+                    argument: argument.to_string(),
+                    state: Some(state.key.clone()),
+                    at: state.span.start,
+                });
+            }
+        }
     }
 }
 
@@ -2118,11 +2266,12 @@ fn lower_group_peer_variant(
 
         match nested_key {
             "has" => {
-                for selector in &nested.properties {
-                    if let StaticSzValue::Object(body) = &selector.value {
-                        let np = format!("{prefix}{scope}-has-[{}]:", selector.key);
-                        lower_object_into(body, &np, classes);
-                    }
+                for (selector, body) in object_children(nested) {
+                    let np = has_compound_name(selector).map_or_else(
+                        || format!("{prefix}{scope}-has-[{selector}]:"),
+                        |name| format!("{prefix}{scope}-has-{name}:"),
+                    );
+                    lower_object_into(body, &np, classes);
                 }
                 continue;
             }
@@ -7013,7 +7162,7 @@ mod tests {
             [
                 "[z-index:2]",
                 "has-[:focus]:p-1",
-                "has-[:hover]:p-2",
+                "has-hover:p-2",
                 "perspective-origin-top-right",
             ]
         );
@@ -7412,6 +7561,120 @@ mod tests {
         // 1.5 is a quarter step, "1.4rem" carries a unit, and leading falls
         // back to the unitless-ratio bracket — none of those warn.
         assert_eq!(keys, [("p", 1.4), ("gap", 1.1), ("p", 2.3)]);
+    }
+
+    #[cfg(feature = "native-engine")]
+    #[test]
+    fn collects_has_arguments_where_the_lowering_reaches_them() {
+        use super::{collect_has_arguments, HasArgumentFinding, HasScope};
+        let body = || object(vec![property("p", StaticSzValue::Number(4.0))]);
+        let at = |key: &str, value: StaticSzValue, start: u32| StaticSzProperty {
+            key: key.to_string(),
+            span: TextSpan { start, end: start },
+            value,
+        };
+        let has = object(vec![
+            // A compound state and a colon selector say what they mean.
+            at("checked", body(), 1),
+            at(":hover", body(), 2),
+            // A known variant with no compound, by its key or its prefix.
+            at("sm", body(), 3),
+            at("screenPortrait", body(), 4),
+            // An element with a state, a variant that is no state and a
+            // value under it: only the state is reported.
+            at(
+                "input",
+                object(vec![
+                    at("disabled", body(), 6),
+                    at("md", body(), 7),
+                    at("p", StaticSzValue::Number(1.0), 8),
+                ]),
+                5,
+            ),
+            // A value where an argument belongs is not an argument.
+            at("img", StaticSzValue::String("x".into()), 9),
+        ]);
+        let scoped = |scope: &str, start: u32| {
+            property(
+                scope,
+                object(vec![
+                    property("hover", body()),
+                    property("has", object(vec![at("dark", body(), start)])),
+                ]),
+            )
+        };
+        let root = StaticSzObject {
+            properties: vec![
+                property("has", has),
+                // A has under a variant is reached, and so is one under a group.
+                property(
+                    "md",
+                    object(vec![property("has", object(vec![at("print", body(), 10)]))]),
+                ),
+                scoped("group", 11),
+                scoped("peer", 12),
+                // A colour object is a value, never a variant.
+                property(
+                    "bg",
+                    object(vec![
+                        property("color", StaticSzValue::String("red-500".into())),
+                        property("op", StaticSzValue::Number(50.0)),
+                    ]),
+                ),
+                property("p", StaticSzValue::Number(4.0)),
+            ],
+        };
+        let mut found = Vec::new();
+        collect_has_arguments(&root, &mut found);
+        let finding = |scope, argument: &str, state: Option<&str>, at| HasArgumentFinding {
+            scope,
+            argument: argument.to_string(),
+            state: state.map(str::to_string),
+            at,
+        };
+        assert_eq!(
+            found,
+            [
+                finding(HasScope::Has, "sm", None, 3),
+                finding(HasScope::Has, "screenPortrait", None, 4),
+                finding(HasScope::Has, "input", Some("disabled"), 6),
+                finding(HasScope::Has, "print", None, 10),
+                finding(HasScope::Group, "dark", None, 11),
+                finding(HasScope::Peer, "dark", None, 12),
+            ]
+        );
+    }
+
+    #[test]
+    fn has_compound_name_maps_the_key_as_the_top_level_does() {
+        use super::has_compound_name;
+        assert_eq!(
+            has_compound_name("focusVisible").as_deref(),
+            Some("focus-visible")
+        );
+        assert_eq!(has_compound_name("firstChild").as_deref(), Some("first"));
+        assert_eq!(
+            has_compound_name("userInvalid").as_deref(),
+            Some("user-invalid")
+        );
+        assert_eq!(has_compound_name("checked").as_deref(), Some("checked"));
+        // A kebab spelling of a mapped key, through its camelCase.
+        assert_eq!(has_compound_name("first-child").as_deref(), Some("first"));
+        assert_eq!(has_compound_name("only-child").as_deref(), Some("only"));
+        for key in [
+            "first--child",
+            "first-",
+            "-x",
+            "chec\u{212A}ed",
+            "sm",
+            "dark",
+            "before",
+            "img",
+            ":checked",
+            "not",
+        ] {
+            assert_eq!(has_compound_name(key), None, "{key}");
+        }
     }
 
     #[cfg(feature = "native-engine")]
