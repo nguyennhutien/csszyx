@@ -22,6 +22,8 @@
  */
 import { PROPERTY_MAP, sortStrings } from '@csszyx/compiler';
 
+import { cssOpaqueEnd, stripCssBlockComments } from './css-comments.js';
+
 /** The format of {@link VariantTable}; a reader refuses any other. */
 export const VARIANT_TABLE_FORMAT = 1;
 
@@ -433,33 +435,31 @@ export function readUtilitiesLayer(
 
 /**
  * The preludes of the blocks around the first rule with this selector,
- * outermost first, skipping comments, strings and escapes.
+ * outermost first. One forward pass over `n` characters, O(n); comments,
+ * strings and escapes are read past by the shared CSS reader.
  *
  * @param css - Compiled CSS.
  * @param selector - The rule's selector.
  * @returns The preludes, or null when no rule has the selector.
  */
 function blocksAround(css: string, selector: string): string[] | null {
-    const text = css.replaceAll(/\/\*[\s\S]*?\*\//g, '');
     const open: string[] = [];
     let start = 0;
-    let quote = '';
-    for (let i = 0; i < text.length; i++) {
-        const char = text.charAt(i);
-        if (char === '\\') i++;
-        // Closes the string open; no character equals `''`.
-        else if (char === quote) quote = '';
-        else if (quote !== '') continue;
-        else if (char === '"' || char === "'") quote = char;
-        else if (char === '{') {
-            const prelude = text.slice(start, i).trim();
+    let index = 0;
+    while (index < css.length) {
+        const skipped = cssOpaqueEnd(css, index);
+        if (skipped !== -1) {
+            index = skipped;
+            continue;
+        }
+        const char = css[index];
+        if (char === '{') {
+            const prelude = stripCssBlockComments(css.slice(start, index)).trim();
             if (prelude === selector) return open;
             open.push(prelude);
-            start = i + 1;
-        } else if (char === '}') {
-            open.pop();
-            start = i + 1;
-        } else if (char === ';') start = i + 1;
+        } else if (char === '}') open.pop();
+        if (char === '{' || char === '}' || char === ';') start = index + 1;
+        index++;
     }
     return null;
 }
