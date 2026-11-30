@@ -442,6 +442,15 @@ describe('development says when an injected rule does not apply', () => {
         warn.mockRestore();
     });
 
+    it('reads nothing when a cleanup emptied the queue before the read', async () => {
+        const computed = vi.fn(() => ({ getPropertyValue: () => '' }));
+        vi.stubGlobal('getComputedStyle', computed);
+        injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        cleanup();
+        await Promise.resolve();
+        expect(computed).not.toHaveBeenCalled();
+    });
+
     it('stays quiet in production', async () => {
         vi.stubEnv('NODE_ENV', 'production');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

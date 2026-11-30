@@ -274,6 +274,8 @@ function reportInert(className: string, cssRule: string, inserted: CSSRule | und
 
 /** Look for the pending theme variables on the root, and name the first missing. */
 function readThemeVariables(): void {
+    // A cleanup in the same task emptied it: nothing to read, no style flush.
+    if (pendingVariables.size === 0) return;
     const element = typeof getComputedStyle === 'function' && document.documentElement;
     const root = element ? getComputedStyle(element) : null;
     for (const [variable, className] of pendingVariables) {
