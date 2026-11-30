@@ -153,7 +153,13 @@ function spanOf(of: VariantTable): number {
  * @internal Called by the module the csszyx build plugin writes.
  */
 export function registerVariantTable(next: VariantTable): boolean {
-    if (next?.f !== 1 || typeof next.p !== 'string' || !isRecord(next.s) || !isRecord(next.g)) {
+    if (
+        next?.f !== 1 ||
+        typeof next.p !== 'string' ||
+        !isRecord(next.s) ||
+        !isRecord(next.g) ||
+        (next.l !== undefined && typeof next.l !== 'string')
+    ) {
         return false;
     }
     table = next;

@@ -140,6 +140,7 @@ describe('a variant wrapped by the table the build wrote', () => {
         ['singles as a list', { f: 1, s: [], g: {} }],
         ['no prefix', { f: 1, i: 0, s: {}, g: {} }],
         ['a number for the prefix', { f: 1, i: 0, p: 1, s: {}, g: {} }],
+        ['an object for the layer', { f: 1, i: 1, p: '', l: {}, s: {}, g: {} }],
     ])('keeps the default for a table with %s', (_, table) => {
         registerVariantTable(table as unknown as VariantTable);
         expect(generateCSSRule('md:p-4')).toMatch(/^@media \(width >= 48rem\)/);

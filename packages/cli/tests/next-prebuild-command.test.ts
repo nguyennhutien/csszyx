@@ -267,6 +267,11 @@ describe('csszyx next-prebuild command', () => {
 
     it('names the variant table, not the merge table, when only it cannot be written (TASK-13.82)', async () => {
         const root = tailwindApp('@import "tailwindcss";\n');
+        // A dead class, whose finding is computed before the table is written.
+        writeFileSync(
+            join(root, 'app/page.tsx'),
+            "export default () => <div sz={{ break: 'bogus', p: 4 }} />;\n",
+        );
         mkdirSync(join(root, '.csszyx/variant-table.mjs'), { recursive: true });
         const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -275,7 +280,7 @@ describe('csszyx next-prebuild command', () => {
                 await nextPrebuild({
                     root,
                     cwd: root,
-                    mode: 'development',
+                    mode: 'production',
                     parserMode: 'wasm',
                     json: true,
                 }),
@@ -283,6 +288,8 @@ describe('csszyx next-prebuild command', () => {
             const warned = warnSpy.mock.calls.flat().join('\n');
             expect(warned).toContain('could not write .csszyx/variant-table.mjs');
             expect(warned).not.toContain('merge-registration.mjs');
+            expect(warned).toContain('reads the variants of the file an earlier run left there');
+            expect(warned).toContain('[csszyx] dead-class: app/page.tsx');
         } finally {
             logSpy.mockRestore();
             warnSpy.mockRestore();

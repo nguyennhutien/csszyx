@@ -24,11 +24,12 @@ afterEach(() => {
 });
 
 /**
- * A running dev server over a stock project whose page loaded the table.
+ * A running dev server over a stock project.
  *
+ * @param loaded - Whether its page loaded the table.
  * @returns The edit helper, and what the server was told and invalidated.
  */
-async function devServer() {
+async function devServer(loaded = true) {
     const root = tailwindProject('csszyx-variant-hmr-', {
         'src/index.css': STOCK,
         'src/App.tsx': APP,
@@ -43,7 +44,7 @@ async function devServer() {
     );
     await call('configResolved', { root, command: 'serve' });
     await call('buildStart');
-    await call('load', RESOLVED_VARIANT_TABLE_VIRTUAL_ID);
+    if (loaded) await call('load', RESOLVED_VARIANT_TABLE_VIRTUAL_ID);
 
     const sent: unknown[] = [];
     const invalidated: string[] = [];
@@ -86,6 +87,15 @@ describe('a variant that changes during a dev session', () => {
 
         await dev.edit(`${STOCK}.card { color: red; }\n`);
 
+        expect(dev.sent).not.toContainEqual({ type: 'full-reload' });
+    }, 60_000);
+
+    it('reloads nothing while no page loaded the table (TASK-13.84)', async () => {
+        const dev = await devServer(false);
+
+        await dev.edit(`${STOCK}@theme { --breakpoint-md: 52rem; }\n`);
+
+        expect(dev.invalidated).not.toContain(RESOLVED_VARIANT_TABLE_VIRTUAL_ID);
         expect(dev.sent).not.toContainEqual({ type: 'full-reload' });
     }, 60_000);
 });

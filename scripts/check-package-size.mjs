@@ -1236,7 +1236,8 @@ export const SIZE_BUDGETS = [
         // 130,300 on 2026-11-29, measured 130,008: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039). ~290 bytes of
         // headroom.
         // 130,750 on 2026-11-29, measured 130,459: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 130_750,
+        // 131,700 on 2026-11-30, measured 131,397: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 131_700,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1291,7 +1292,8 @@ export const SIZE_BUDGETS = [
         // statement, read past comments by the shared lexer.
         // 86,300 on 2026-11-29, measured 86,020: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 86,650 on 2026-11-29, measured 86,376: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 86_650,
+        // 87,400 on 2026-11-30, measured 87,088: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 87_400,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1311,7 +1313,8 @@ export const SIZE_BUDGETS = [
         // that never closes as JSX text.
         // 75,950 on 2026-11-29, measured 75,662: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 76,300 on 2026-11-29, measured 76,010: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 76_300,
+        // 77,050 on 2026-11-30, measured 76,750: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 77_050,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1343,7 +1346,8 @@ export const SIZE_BUDGETS = [
         // are read through the shared lexer.
         // 67,400 on 2026-11-29, measured 67,116: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 67,750 on 2026-11-29, measured 67,473: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 67_750,
+        // 68,500 on 2026-11-30, measured 68,184: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 68_500,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
