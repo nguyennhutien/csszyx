@@ -80,7 +80,9 @@ const GROUP_NAME = /^[\w-]+$/;
  * The default table: the variants `dynamic()` has written without one, in
  * Tailwind's order, with Tailwind's default breakpoints and container sizes.
  * `dark` is Tailwind's media query. Tailwind has no `light`, so neither has
- * the table: a project that declares one gets it from the build.
+ * the table: a project that declares one gets it from the build. No `before`
+ * or `after` either: Tailwind's rule for them sets a `content` of its own,
+ * which the build's read leaves out too (TASK-13.95).
  *
  * @returns The table.
  */
@@ -101,7 +103,7 @@ function defaultTable(): VariantTable {
     family('not', 0, 0, 0, ':not(', '', ')');
     family('group', 0, 1, 1, ':is(:where(.group', ')', ' *)');
     family('peer', 0, 1, 1, ':is(:where(.peer', ')', ' ~ *)');
-    for (const pair of 'placeholder:::placeholder before:::before after:::after first::first-child last::last-child odd::nth-child(odd) even::nth-child(even) visited::visited open::is([open],_:popover-open,_:open) checked::checked optional::optional required::required valid::valid invalid::invalid empty::empty focus-within::focus-within hover::hover focus::focus focus-visible::focus-visible active::active disabled::disabled'.split(
+    for (const pair of 'placeholder:::placeholder first::first-child last::last-child odd::nth-child(odd) even::nth-child(even) visited::visited open::is([open],_:popover-open,_:open) checked::checked optional::optional required::required valid::valid invalid::invalid empty::empty focus-within::focus-within hover::hover focus::focus focus-visible::focus-visible active::active disabled::disabled'.split(
         ' ',
     )) {
         const at = pair.indexOf(':');
