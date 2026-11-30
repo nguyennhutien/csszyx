@@ -92,6 +92,17 @@ export default defineConfig({
             },
         },
         {
+            // The same mangled production build: `group-*` and `peer-*` with
+            // the marker and the styled element each static or from
+            // `dynamic()` (TASK-13.76).
+            name: 'group-peer-mangle',
+            testMatch: /group-peer-mangle\.spec/,
+            use: {
+                ...devices['Desktop Chrome'],
+                baseURL: 'http://localhost:5180',
+            },
+        },
+        {
             name: 'dynamic',
             testMatch: /dynamic\.spec/,
             use: {

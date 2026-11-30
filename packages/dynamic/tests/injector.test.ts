@@ -163,6 +163,24 @@ describe('a page with no sheet to insert into', () => {
         expect(() => injectRule('p-4', '.p-4 { padding: 1rem }')).not.toThrow();
         expect(isInjected('p-4')).toBe(true);
     });
+
+    it('adds one `<style>` element, however many classes go in, and cleanup takes it out', () => {
+        const remove = vi.fn();
+        const appendChild = vi.fn();
+        vi.stubGlobal('CSSStyleSheet', undefined);
+        vi.stubGlobal('document', {
+            head: { appendChild },
+            createElement: vi.fn(() => ({ id: '', remove, sheet: null })),
+        });
+
+        injectRule('p-4', '.p-4 { padding: 1rem }');
+        injectRule('m-4', '.m-4 { margin: 1rem }');
+        injectRule('p-2', '.p-2 { padding: 2px }');
+        expect(appendChild).toHaveBeenCalledTimes(1);
+
+        cleanup();
+        expect(remove).toHaveBeenCalledTimes(1);
+    });
 });
 
 // ── cleanup ───────────────────────────────────────────────────────────────────

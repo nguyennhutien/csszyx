@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
     cssEscape,
     readFlatRule,
+    readUtilitiesLayer,
     readVariantTable,
     type VariantDesignSystem,
 } from '../src/variant-table.js';
@@ -211,5 +212,17 @@ describe('the table on a design system of its own', () => {
 
         // Not nameable (0): `in-focus/x` gets no rule, where a wrong one would match.
         expect(table?.g.in?.slice(1)).toEqual([1, 0, 0, ':where(.in', '', ') ']);
+    });
+});
+
+describe('the layer a compiled stylesheet puts its utilities in', () => {
+    it('reads past a comment, a string and an escape that hold a brace', () => {
+        const css = `/* { */ @layer theme { :root { --x: "}"; } }
+@layer a { @layer b { .\\{ { --y: '{'; } .tw\\:p-4 { padding: 1rem; } } }`;
+        expect(readUtilitiesLayer(() => css, 'tw')).toBe('a.b');
+    });
+
+    it('reads none when no rule has the sample class', () => {
+        expect(readUtilitiesLayer(() => '@layer u { .m-4 { margin: 1rem; } }', null)).toBe('');
     });
 });

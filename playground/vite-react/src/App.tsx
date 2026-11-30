@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { ThemeGroupsFixture } from './ThemeGroupsFixture';
+import { GroupPeerFixture } from './GroupPeerFixture';
 import { RecoveryFixture } from './Recovery';
 import { VerificationComponent } from './Verification';
 import { SzvStandalone } from './SzvStandalone';
@@ -80,6 +81,10 @@ function App() {
 
   if (page === 'theme-groups') {
     return <ThemeGroupsFixture />;
+  }
+
+  if (page === 'group-peer') {
+    return <GroupPeerFixture />;
   }
 
   if (page === 'safelist-hmr') {

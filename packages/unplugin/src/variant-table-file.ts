@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -117,9 +117,32 @@ export function writeVariantTableFile(root: string, table: VariantTable | null):
     mkdirSync(path.dirname(target), { recursive: true });
     // Written then renamed, so a compiler reading it in parallel never sees half.
     const staging = `${target}.${process.pid}.tmp`;
-    writeFileSync(staging, content, 'utf8');
-    renameSync(staging, target);
+    try {
+        writeFileSync(staging, content, 'utf8');
+        renameSync(staging, target);
+    } catch (error) {
+        rmSync(staging, { force: true });
+        throw error;
+    }
     return true;
+}
+
+/**
+ * The warning for a variant table file the build could not write.
+ *
+ * @param reason - What the write threw, its code first.
+ * @param readsEarlier - Whether a lane goes on importing the file that is
+ * there (Turbopack and jest, fed by the Next commands), rather than none
+ * (webpack and esbuild).
+ * @returns The warning.
+ */
+export function variantTableWriteWarning(reason: string, readsEarlier: boolean): string {
+    return (
+        `[csszyx] could not write .csszyx/${VARIANT_TABLE_FILE}: ${reason}\n` +
+        (readsEarlier
+            ? "  note: until it can be written, dynamic() under Turbopack and jest reads the variants of the file an earlier run left there, or Tailwind's default variants when there is none."
+            : "  note: until it can be written, dynamic() keeps Tailwind's default variants instead of the project's.")
+    );
 }
 
 /** A text naming `@csszyx/dynamic` or `csszyx/dynamic`, quoted. */
@@ -249,6 +272,23 @@ export function droppedVariantWarning(names: readonly string[]): string {
         "a value written after a utility prefix spells such a name (`w: 'hover:fixed'` lowers to " +
         '`w-hover:fixed`), so an object from an API could choose it.\n' +
         '  fix: name the variant so it does not start with a utility prefix and `-`.'
+    );
+}
+
+/**
+ * The build warning for Tailwind roots that write variants differently: no
+ * one table holds for every page, so `dynamic()` gets none (TASK-13.81).
+ *
+ * @param roots - The root stylesheets, as the project names them.
+ * @returns The warning.
+ */
+export function disputedVariantTableWarning(roots: readonly string[]): string {
+    return (
+        `[csszyx] The Tailwind stylesheets ${roots.join(', ')} write variants differently ` +
+        '(breakpoints, `dark`, `@custom-variant`s or `important`), so dynamic() ' +
+        'keeps its default variants instead of either set.\n' +
+        '  fix: declare the same variants in each, or name the one the pages load in ' +
+        '`tailwindStylesheet`.'
     );
 }
 

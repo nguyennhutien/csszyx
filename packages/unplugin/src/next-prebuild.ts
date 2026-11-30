@@ -35,6 +35,7 @@ export { openStylesheetModel, prepareNextStylesheetFacts } from './next-styleshe
 // The CLI prunes its source watcher with the matcher the loader filters its
 // stylesheet walk with, so one pattern reads the same in both.
 export { createRootIgnoreMatcher, type RootIgnoreMatcher } from './root-ignore-matcher.js';
+export { variantTableWriteWarning } from './variant-table-file.js';
 
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
 import {

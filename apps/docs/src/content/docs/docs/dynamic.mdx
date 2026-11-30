@@ -201,22 +201,42 @@ the way your build does:
   theme that replaces the defaults (`--breakpoint-*: initial`);
 - your `@custom-variant`s, a `dark` you redefined (`&:where(.theme-dark, .theme-dark *)`)
   and a redefined `hover` included;
-- `!important` on every declaration when you import Tailwind with `important`;
+- `!important` on every declaration when you import Tailwind with `important`, and each rule
+  in the layer your utilities are in, so it is ordered with the built ones;
 - your `prefix(...)` on every class it returns.
 
-`not-*`, `has-*` and `in-*` work with any of those variants that select on the element.
+`group-*`, `peer-*`, `not-*`, `has-*` and `in-*` work with any of those variants that select
+on the element, in a mangled build too, whether the `group` or `peer` marker comes from `sz`
+or from `dynamic()`.
 `hover:` is written inside `@media (hover: hover)`, as Tailwind 4 writes it, so a tap on a
 touch screen leaves no hover style on. Rules go in at the place Tailwind gives them, so
 `focus:` wins over `hover:` and `md:` over `sm:` whatever the order of your keys.
 
-Without the plugin (a plain script, a test without a build), `dynamic()` writes Tailwind's
-default breakpoints and state variants, and `dark:` in Tailwind's default
-`@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
-gets its own `dark` from the plugin.
+**Built and runtime classes of one call** resolve as the build resolves them. In
+`dynamic({ p: size, md: { p: 8 } })` the build already has `md:p-8`, and the runtime
+`p-[13px]` still gives way to it from `md` up. A runtime class takes precedence over a
+built class of the same variant, and over a class from outside the call:
+`cn('md:p-8', dynamic({ p: size }))` keeps the runtime padding at every width. Keeping
+both in the one call keeps the breakpoint.
 
-To keep a class-based `dark:` (the default up to 0.18.0, `.dark .dark\:p-4`), build with
-the plugin and declare `@custom-variant dark (&:where(.dark, .dark *));` in your
-stylesheet.
+Without the plugin (a plain script, a test without a build), `dynamic()` writes Tailwind's
+default breakpoints, state variants and `group-*`, `peer-*`, `not-*`, `has-*` and `in-*` over
+them, and `dark:` in Tailwind's default
+`@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
+gets its own `dark` from the plugin. Tailwind has no `light:` variant, and neither does
+`dynamic()`: `light:p-4` writes no rule and reports `dynamic-unsupported`, as the build
+writes no CSS for it. Declare `@custom-variant light (…);` in your stylesheet and the plugin
+hands it to `dynamic()` with the rest.
+
+A project with two Tailwind stylesheets that declare different variants (another `dark`,
+other breakpoints) has no one set to hand over: the build says so once, and `dynamic()`
+keeps the defaults. Declare the same variants in each, or name the stylesheet your pages
+load in `tailwindStylesheet`.
+
+To keep a class-based `dark:` or `light:` (the default up to 0.18.0, `.dark .dark\:p-4` and
+`.light .light\:p-4`), build with the plugin and declare
+`@custom-variant dark (&:where(.dark, .dark *));` and
+`@custom-variant light (&:where(.light, .light *));` in your stylesheet.
 
 A variant whose name starts with a utility's prefix and `-` (`w-hover`, `text-big`) gets no
 rule, and the build says so once: a value written after that prefix

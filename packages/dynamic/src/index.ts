@@ -26,8 +26,9 @@ import type { SzProps } from '@csszyx/compiler';
 import type { ReadonlySzObject, SzObject } from '@csszyx/compiler/browser';
 import { transform } from '@csszyx/compiler/browser';
 
+import { copyOutrankingBuilt, type RuntimeRule } from './cascade.js';
 import { generateCSSRule, variantKey } from './css-generator.js';
-import { cleanup as injectorCleanup, injectRule } from './injector.js';
+import { cleanup as injectorCleanup, injectRule, rewriteInjected } from './injector.js';
 import {
     ensureManifest,
     lookupManifest,
@@ -35,7 +36,11 @@ import {
     resetManifest,
 } from './manifest.js';
 import { isServer } from './ssr.js';
-import { variantTable } from './variants.js';
+import {
+    registerVariantTable as takeVariantTable,
+    type VariantTable,
+    variantTable,
+} from './variants.js';
 
 export type { ReadonlySzObject, SzObject } from '@csszyx/compiler/browser';
 export type { Tier } from './css-generator.js';
@@ -44,8 +49,20 @@ export type { CSSManifest } from './manifest.js';
 export { type PurifySzOptions, purifySz } from './purify.js';
 // Weigh the build-time manifest against what it actually spared this session.
 export { type DynamicReport, dynamicReport } from './report.js';
-// The build plugin hands `dynamic()` the project's variant table (ADR 0039).
-export { registerVariantTable, type VariantTable } from './variants.js';
+export type { VariantTable } from './variants.js';
+
+/**
+ * Use the variant table the build read off the project's Tailwind (ADR
+ * 0039). A table in any other format is ignored, and the one in use stays.
+ * Rules already injected are written again from the new table: a dev server
+ * runs the table module again when the project's Tailwind changes.
+ *
+ * @param next - The table.
+ * @internal Called by the module the csszyx build plugin writes.
+ */
+export function registerVariantTable(next: VariantTable): void {
+    if (takeVariantTable(next)) rewriteInjected();
+}
 
 /**
  * Transforms sz props at runtime and injects CSS only for classes not already
@@ -102,6 +119,8 @@ export function dynamic(szProps: SzObject | ReadonlySzObject | SzProps): string 
 
     const classes = className.split(' ').filter(Boolean);
     const outputClasses: string[] = [];
+    const runtime: RuntimeRule[] = [];
+    const built: Array<[string, string]> = [];
 
     for (const cls of classes) {
         const manifestResult = lookupManifest(cls);
@@ -109,13 +128,17 @@ export function dynamic(szProps: SzObject | ReadonlySzObject | SzProps): string 
         if (manifestResult !== null) {
             // Class is in built CSS. Use the resolved name (mangled in production).
             outputClasses.push(manifestResult);
+            built.push([cls, manifestResult]);
         } else {
             // Class is not in built CSS — inject CSS rule.
             const rule = generateCSSRule(cls);
             injectRule(cls, rule, rule === '' ? [] : variantKey(cls));
             outputClasses.push(cls);
+            if (rule !== '') runtime.push({ className: cls, rule });
         }
     }
+    // A built class the build orders after a runtime one keeps its place.
+    copyOutrankingBuilt(runtime, built);
 
     return outputClasses.join(' ');
 }

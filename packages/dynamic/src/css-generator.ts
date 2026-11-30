@@ -1779,6 +1779,74 @@ const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
  *          or empty string for unknown classes
  */
 export function generateCSSRule(className: string): string {
+    return ruleFor(className, `.${escapeCSSSelector(className)}`, warnUnsupported);
+}
+
+/**
+ * The rule of a built class, scoped to the elements that also carry a
+ * runtime class: `.md\:p-8:where(.p-4)`. `:where()` adds no specificity, so
+ * the copy and the runtime rule resolve by their order in the sheet, as the
+ * build orders them (TASK-13.72). Writes no diagnostic: the class is built,
+ * and a class the generator cannot write keeps only its built rule.
+ *
+ * @param className - The built class, as the lowering writes it.
+ * @param name - The name the element carries: mangled in a mangled build.
+ * @param within - The runtime class the copy is scoped to.
+ * @returns The rule, or `''` when the generator writes none for the class.
+ */
+export function scopedCopyRule(className: string, name: string, within: string): string {
+    return ruleFor(
+        className,
+        `.${escapeCSSSelector(name)}:where(.${escapeCSSSelector(within)})`,
+        () => {},
+    );
+}
+
+/**
+ * The property names a generated rule declares, in its innermost block.
+ *
+ * @param cssRule - A rule from {@link generateCSSRule} or {@link scopedCopyRule}.
+ * @returns The names, in order.
+ */
+export function declaredProperties(cssRule: string): string[] {
+    const body = cssRule.slice(cssRule.lastIndexOf('{') + 1, cssRule.indexOf('}'));
+    return topLevelParts(body, ';')
+        .map(part => part.slice(0, part.indexOf(':')).trim())
+        .filter(Boolean);
+}
+
+/**
+ * Name the theme variables a declaration reads as Tailwind does under the
+ * project's prefix (`var(--tw-spacing)` under `prefix(tw)`). Every variable
+ * the generator writes is a theme variable or one of Tailwind's own
+ * `--tw-*`, which keep their name. A variable the class spells itself
+ * (`bg-(--brand)`, `p-[calc(var(--spacing)*3)]`) is the project's own, and
+ * Tailwind leaves it as written.
+ *
+ * @param declarations - The declarations.
+ * @param className - The class they are for.
+ * @returns The declarations, renamed.
+ */
+function prefixThemeVariables(declarations: string, className: string): string {
+    const { p } = variantTable();
+    if (p === '') return declarations;
+    const spelled = new Set(className.split(/[^\w-]+/));
+    return declarations.replaceAll(/var\(--(?!tw-)([\w-]+)/g, (reference, name: string) =>
+        spelled.has(`--${name}`) ? reference : `var(--${p}-${name}`,
+    );
+}
+
+/**
+ * @param className - The class, as the lowering writes it.
+ * @param classSelector - The selector for the class itself, escaped.
+ * @param unsupported - Says why a class has no rule; a no-op for a copy.
+ * @returns The rule, or `''`.
+ */
+function ruleFor(
+    className: string,
+    classSelector: string,
+    unsupported: typeof warnUnsupported,
+): string {
     const { utility, variants } = parseVariants(className);
     // A marker class (`group`, `peer/name`) has no declaration: the variants
     // of its children select on it, so it is not a class with no rule.
@@ -1788,12 +1856,12 @@ export function generateCSSRule(className: string): string {
     // whole-utility arbitrary property, build-time only): no rule rather than
     // a wrong one.
     if ('unknown' in resolved) {
-        warnUnsupported('variant', className, resolved.unknown);
+        unsupported('variant', className, resolved.unknown);
         return '';
     }
     const base = unimportant(utility);
     if (base.startsWith('[') && base.endsWith(']') && base.includes(':')) {
-        warnUnsupported('css-property', className);
+        unsupported('css-property', className);
         return '';
     }
     // Text a runtime value put into the utility reaches the declaration only
@@ -1804,19 +1872,27 @@ export function generateCSSRule(className: string): string {
     }
     // A stylesheet that imports Tailwind `important` makes every declaration
     // `!important`, as the trailing `!` does for one.
-    const declarations = generateDeclarations(
-        variantTable().i === 1 && base === utility ? `${utility}!` : utility,
+    const declarations = prefixThemeVariables(
+        generateDeclarations(variantTable().i === 1 && base === utility ? `${utility}!` : utility),
+        className,
     );
 
     if (!declarations) {
-        warnUnsupported('class', className);
+        unsupported('class', className);
         return '';
     }
 
-    const selector = `${resolved.before}.${escapeCSSSelector(className)}${resolved.after}`;
+    const selector = `${resolved.before}${classSelector}${resolved.after}`;
     // A divide styles the children between which it draws, as Tailwind does.
     const rule = base.startsWith('divide-')
         ? `:where(${selector} > :not(:last-child)) { ${declarations} }`
         : `${selector} { ${declarations} }`;
-    return resolved.atRules.reduceRight((inner, atRule) => `${atRule} { ${inner} }`, rule);
+    // An `important` stylesheet's utilities in a layer (TASK-13.94): a layered
+    // `!important` beats an unlayered one, so the rule goes into that layer,
+    // where the injected sheet comes after the page's.
+    const { i, l } = variantTable();
+    return (i === 1 && l ? [`@layer ${l}`, ...resolved.atRules] : resolved.atRules).reduceRight(
+        (inner, atRule) => `${atRule} { ${inner} }`,
+        rule,
+    );
 }

@@ -233,14 +233,25 @@ export const SIZE_BUDGETS = [
         // (ADR 0039), one sheet with each rule at its rank in place of 21 tier
         // sheets, and the two fixes after that measurement (each breakpoint in
         // Tailwind's query, no rule for a `;` outside a string).
-        maxGzipBytes: 14_750,
+        // Raised on 2026-11-29, measured 14,913 / 14,604 / 12,068, Vite 14,756
+        // / 14,471 / 11,824 (14,500 / 14,202 on `main` the same day, so `.`
+        // +402): a built class of a `dynamic()` call that Tailwind orders
+        // after one of its runtime classes gets a copy scoped to the element
+        // (`cascade.ts`, TASK-13.72).
+        // Raised on 2026-11-30, measured 15,211 / 14,910 / 12,292, Vite 15,065
+        // / 14,774 / 12,054 (`.` +306 on the raise above): rules written again
+        // under a new variant table (+88, TASK-13.80), the default table's
+        // families (+108, TASK-13.86), theme variables under a prefix (+71,
+        // TASK-13.75), and the layer of an `important` stylesheet (+33,
+        // TASK-13.94).
+        maxGzipBytes: 15_500,
         // Measured 2026-10-08: 10,358 / 7,897. `./react` raised to 9,650 on
-        // 2026-11-27, measured 9,377, then with the 2026-11-28 raise above.
-        entryBudgets: { '.': 14_400, './react': 11_900 },
+        // 2026-11-27, measured 9,377, then with the raises above.
+        entryBudgets: { '.': 15_200, './react': 12_600 },
         // Built by Vite, measured 2026-10-19: 10,659, then 10,373 / 7,800.
         // `./react` raised to 9,500 on 2026-11-27, measured 9,248, then with
-        // the 2026-11-28 raise above.
-        vite: { maxGzipBytes: 14_600, entryBudgets: { '.': 14_300, './react': 11_700 } },
+        // the raises above.
+        vite: { maxGzipBytes: 15_350, entryBudgets: { '.': 15_050, './react': 12_350 } },
         // None today: its one production failure, an unreachable manifest, is
         // a rejected fetch it catches. Read from the registry all the same, so
         // a production line added to its sources has to be registered.
@@ -522,7 +533,13 @@ export const SIZE_BUDGETS = [
         // 1,723).
         // Raised to 46,550 on 2026-11-28, measured 46,274 (+537): the variant
         // table `dynamic()` composes by (ADR 0039; see `@csszyx/dynamic`).
-        maxGzipBytes: 46_550,
+        // Raised to 47,000 on 2026-11-29, measured 46,728 (46,312 on `main`,
+        // +416): the scoped copy of a built class (TASK-13.72; see
+        // `@csszyx/dynamic`).
+        // Raised to 47,300 on 2026-11-30, measured 47,001 (+273): the four
+        // `dynamic()` fixes after it (TASK-13.80, 13.86, 13.75, 13.94; see
+        // `@csszyx/dynamic`).
+        maxGzipBytes: 47_300,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,
@@ -1219,7 +1236,8 @@ export const SIZE_BUDGETS = [
         // 130,300 on 2026-11-29, measured 130,008: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039). ~290 bytes of
         // headroom.
         // 130,750 on 2026-11-29, measured 130,459: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 130_750,
+        // 131,700 on 2026-11-30, measured 131,397: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 131_700,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1274,7 +1292,8 @@ export const SIZE_BUDGETS = [
         // statement, read past comments by the shared lexer.
         // 86,300 on 2026-11-29, measured 86,020: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 86,650 on 2026-11-29, measured 86,376: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 86_650,
+        // 87,400 on 2026-11-30, measured 87,088: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 87_400,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1294,7 +1313,8 @@ export const SIZE_BUDGETS = [
         // that never closes as JSX text.
         // 75,950 on 2026-11-29, measured 75,662: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 76,300 on 2026-11-29, measured 76,010: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 76_300,
+        // 77,050 on 2026-11-30, measured 76,750: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 77_050,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1326,7 +1346,8 @@ export const SIZE_BUDGETS = [
         // are read through the shared lexer.
         // 67,400 on 2026-11-29, measured 67,116: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 67,750 on 2026-11-29, measured 67,473: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
-        maxGzipBytes: 67_750,
+        // 68,500 on 2026-11-30, measured 68,184: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
+        maxGzipBytes: 68_500,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',

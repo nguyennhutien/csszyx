@@ -104,11 +104,11 @@ describe('variants by the default table', () => {
         );
     });
 
-    it('writes dark in Tailwind’s media query, and light on an ancestor', () => {
+    it('writes dark in Tailwind’s media query, and no light, which Tailwind has not', () => {
         expect(generateCSSRule('dark:text-white')).toBe(
             '@media (prefers-color-scheme: dark) { .dark\\:text-white { color: var(--color-white) } }',
         );
-        expect(generateCSSRule('light:text-black')).toMatch(/^\.light \.light\\:text-black \{/);
+        expect(generateCSSRule('light:text-black')).toBe('');
     });
 
     it('wraps a breakpoint in its query, a max- one below it', () => {
@@ -117,9 +117,9 @@ describe('variants by the default table', () => {
     });
 
     it('writes no rule for a variant the table has no rule for', () => {
-        expect(generateCSSRule('group-hover:opacity-50')).toBe('');
-        expect(parseVariants('group-hover:opacity-50')).toEqual({
-            variants: ['group-hover'],
+        expect(generateCSSRule('aria-checked:opacity-50')).toBe('');
+        expect(parseVariants('aria-checked:opacity-50')).toEqual({
+            variants: ['aria-checked'],
             utility: 'opacity-50',
         });
     });

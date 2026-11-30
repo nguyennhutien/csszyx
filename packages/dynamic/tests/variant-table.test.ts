@@ -7,7 +7,11 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { __resetUnsupportedWarningsForTests, generateCSSRule } from '../src/css-generator.js';
+import {
+    __resetUnsupportedWarningsForTests,
+    generateCSSRule,
+    scopedCopyRule,
+} from '../src/css-generator.js';
 import { dynamic } from '../src/index.js';
 import {
     __resetVariantTableForTests,
@@ -134,15 +138,21 @@ describe('a variant wrapped by the table the build wrote', () => {
         ['no singles', { f: 1, s: null, g: {} }],
         ['no families', { f: 1, s: {}, g: null }],
         ['singles as a list', { f: 1, s: [], g: {} }],
+        ['no prefix', { f: 1, i: 0, s: {}, g: {} }],
+        ['a number for the prefix', { f: 1, i: 0, p: 1, s: {}, g: {} }],
+        ['an object for the layer', { f: 1, i: 1, p: '', l: {}, s: {}, g: {} }],
     ])('keeps the default for a table with %s', (_, table) => {
         registerVariantTable(table as unknown as VariantTable);
         expect(generateCSSRule('md:p-4')).toMatch(/^@media \(width >= 48rem\)/);
+        expect(dynamic({ p: 4 })).toBe('p-4');
     });
 
     it.each([
         ['an empty single', { hover: null }, {}],
         ['a number for a single', { hover: 5 }, {}],
         ['an empty family', {}, { group: null }],
+        ['an empty single a family composes', { hover: null }, { group: DEMS.g.group }],
+        ['a string for a single a family composes', { hover: 'x' }, { group: DEMS.g.group }],
     ])('writes no rule, and does not throw, for %s', (_, s, g) => {
         registerVariantTable({ f: 1, i: 0, p: '', s, g } as unknown as VariantTable);
         expect(generateCSSRule('hover:p-4')).toBe('');
@@ -154,8 +164,68 @@ describe('a variant wrapped by the table the build wrote', () => {
 
         expect(dynamic({ p: 4, hover: { m: 2 } })).toBe('tw:p-4 tw:hover:m-2');
         expect(generateCSSRule('tw:hover:m-2')).toBe(
-            '@media (hover: hover) { .tw\\:hover\\:m-2:hover { margin: calc(var(--spacing) * 2) } }',
+            '@media (hover: hover) { .tw\\:hover\\:m-2:hover { margin: calc(var(--tw-spacing) * 2) } }',
         );
+    });
+
+    it('reads the theme variables a prefix renames, and a variable the class spells as it is', () => {
+        registerVariantTable({ ...DEMS, p: 'tw', i: 0 });
+
+        // What Tailwind writes for each under `prefix(tw)`.
+        expect(generateCSSRule('tw:bg-red-500')).toBe(
+            '.tw\\:bg-red-500 { background-color: var(--tw-color-red-500) }',
+        );
+        expect(generateCSSRule('tw:font-sans')).toContain('var(--tw-font-sans,');
+        expect(generateCSSRule('tw:text-sm')).toContain('var(--tw-text-sm--line-height)');
+        expect(generateCSSRule('tw:bg-(--color-brand)')).toContain('var(--color-brand)');
+        expect(generateCSSRule('tw:p-(--spacing-x)')).toContain('padding: var(--spacing-x)');
+        expect(generateCSSRule('tw:p-[calc(var(--spacing)*3)]')).toContain('var(--spacing)');
+        // A variable Tailwind keeps its own name for.
+        expect(generateCSSRule('tw:translate-x-4')).toContain(
+            '--tw-translate-x: calc(var(--tw-spacing) * 4)',
+        );
+    });
+});
+
+describe('an important stylesheet that puts utilities in a layer (TASK-13.94)', () => {
+    it('writes each rule, and each copy of a built class, into that layer', () => {
+        registerVariantTable({ ...DEMS, l: 'utilities' });
+
+        expect(generateCSSRule('p-4')).toBe(
+            '@layer utilities { .p-4 { padding: calc(var(--spacing) * 4) !important } }',
+        );
+        expect(generateCSSRule('tablet:p-4')).toBe(
+            '@layer utilities { @media (width >= 48rem) { .tablet\\:p-4 { padding: calc(var(--spacing) * 4) !important } } }',
+        );
+        expect(scopedCopyRule('tablet:p-8', 'q0', 'p-4')).toMatch(
+            /^@layer utilities \{ @media \(width >= 48rem\) \{ \.q0:where\(\.p-4\) \{/,
+        );
+    });
+
+    it('writes no layer for a stylesheet that is not important, or a table with none', () => {
+        registerVariantTable({ ...DEMS, i: 0, l: 'utilities' });
+        expect(generateCSSRule('p-4')).toBe('.p-4 { padding: calc(var(--spacing) * 4) }');
+
+        registerVariantTable(DEMS);
+        expect(generateCSSRule('p-4')).toBe(
+            '.p-4 { padding: calc(var(--spacing) * 4) !important }',
+        );
+    });
+});
+
+describe('the default table, with no table from the build', () => {
+    it("composes Tailwind's default families", () => {
+        expect(generateCSSRule('group-hover:p-4')).toBe(
+            '@media (hover: hover) { .group-hover\\:p-4:is(:where(.group):hover *) { padding: calc(var(--spacing) * 4) } }',
+        );
+        expect(generateCSSRule('peer-checked/x:p-4')).toBe(
+            '.peer-checked\\/x\\:p-4:is(:where(.peer\\/x):checked ~ *) { padding: calc(var(--spacing) * 4) }',
+        );
+        expect(generateCSSRule('not-focus:p-4')).toMatch(/^\.not-focus\\:p-4:not\(:focus\) \{/);
+        expect(generateCSSRule('has-checked:p-4')).toMatch(
+            /^\.has-checked\\:p-4:has\(:checked\) \{/,
+        );
+        expect(generateCSSRule('in-focus:p-4')).toMatch(/^:where\(:focus\) \.in-focus\\:p-4 \{/);
     });
 });
 

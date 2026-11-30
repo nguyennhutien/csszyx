@@ -44,6 +44,8 @@ export interface VariantTable {
     i: number;
     /** The utility prefix, `''` for none. */
     p: string;
+    /** The layer an `important` stylesheet puts its utilities in; absent for none. */
+    l?: string;
     s: Record<string, SingleRow>;
     g: Record<string, FamilyRow>;
 }
@@ -77,18 +79,28 @@ const GROUP_NAME = /^[\w-]+$/;
 /**
  * The default table: the variants `dynamic()` has written without one, in
  * Tailwind's order, with Tailwind's default breakpoints and container sizes.
- * `dark` is Tailwind's media query; `light`, which Tailwind does not have,
- * keeps the class on an ancestor that `dynamic()` wrote before there was a
- * table.
+ * `dark` is Tailwind's media query. Tailwind has no `light`, so neither has
+ * the table: a project that declares one gets it from the build.
  *
  * @returns The table.
  */
 function defaultTable(): VariantTable {
     const s: Record<string, SingleRow> = {};
+    const g: Record<string, FamilyRow> = {};
     let rank = 0;
     const add = (name: string, before: string, after: string, ...atRules: string[]): void => {
         s[name] = [rank++, before, after, ...atRules];
     };
+    // Tailwind's rule for each family: side, media, nameable, head, name tail, tail.
+    const family = (
+        name: string,
+        ...row: [number, number, number, string, string, string]
+    ): void => {
+        g[name] = [rank++, ...row];
+    };
+    family('not', 0, 0, 0, ':not(', '', ')');
+    family('group', 0, 1, 1, ':is(:where(.group', ')', ' *)');
+    family('peer', 0, 1, 1, ':is(:where(.peer', ')', ' ~ *)');
     for (const pair of 'placeholder:::placeholder before:::before after:::after first::first-child last::last-child odd::nth-child(odd) even::nth-child(even) visited::visited open::is([open],_:popover-open,_:open) checked::checked optional::optional required::required valid::valid invalid::invalid empty::empty focus-within::focus-within hover::hover focus::focus focus-visible::focus-visible active::active disabled::disabled'.split(
         ' ',
     )) {
@@ -98,6 +110,8 @@ function defaultTable(): VariantTable {
         const after = pair.slice(at + 1).replaceAll('_', ' ');
         add(name, '', after, ...(name === 'hover' ? ['@media (hover: hover)'] : []));
     }
+    family('in', 1, 1, 0, ':where(', '', ') ');
+    family('has', 0, 1, 0, ':has(', '', ')');
     const sizes = ['sm', 'md', 'lg', 'xl', '2xl'];
     const tiers = (prefix: string, rule: string, values: readonly string[]): void => {
         const down = [...sizes].reverse();
@@ -111,8 +125,7 @@ function defaultTable(): VariantTable {
     tiers('', '@media', ['40rem', '48rem', '64rem', '80rem', '96rem']);
     tiers('@', '@container', ['24rem', '28rem', '32rem', '36rem', '42rem']);
     add('dark', '', '', '@media (prefers-color-scheme: dark)');
-    add('light', '.light ', '');
-    return { f: 1, i: 0, p: '', s, g: {} };
+    return { f: 1, i: 0, p: '', s, g };
 }
 
 let table: VariantTable = defaultTable();
@@ -130,17 +143,27 @@ function spanOf(of: VariantTable): number {
 }
 
 /**
- * Use the table the build read off the project's Tailwind. A table in any
- * other format is ignored, and the default stays.
+ * Use the table the build read off the project's Tailwind. A table in
+ * another format, or missing a part `dynamic()` reads, is ignored, and the
+ * table in use stays.
  *
  * @param next - The table.
+ * @returns Whether the table is now in use.
  * @internal Called by the module the csszyx build plugin writes.
  */
-export function registerVariantTable(next: VariantTable): void {
-    if (next?.f === 1 && isRecord(next.s) && isRecord(next.g)) {
-        table = next;
-        span = spanOf(next);
+export function registerVariantTable(next: VariantTable): boolean {
+    if (
+        next?.f !== 1 ||
+        typeof next.p !== 'string' ||
+        !isRecord(next.s) ||
+        !isRecord(next.g) ||
+        (next.l !== undefined && typeof next.l !== 'string')
+    ) {
+        return false;
     }
+    table = next;
+    span = spanOf(next);
+    return true;
 }
 
 /**
@@ -232,7 +255,7 @@ function familyPiece(
         if (nameable !== 1 || !GROUP_NAME.test(name)) return null;
     }
     const single = own(table.s, inner);
-    if (single === undefined || except.includes(inner)) return null;
+    if (!Array.isArray(single) || except.includes(inner)) return null;
     const [innerRank, before, after, ...atRules] = single;
     // A family composes a variant that selects after the class and is not a
     // pseudo-element; an at-rule variant only where the family's rule says.

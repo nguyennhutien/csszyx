@@ -65,6 +65,7 @@ import {
 import type { KeywordOracle } from './sibling-keyword.js';
 import type { CollisionOracle } from './theme-collision.js';
 import {
+    readUtilitiesLayer,
     readVariantTable,
     type VariantDesignSystem,
     type VariantTableResult,
@@ -803,6 +804,39 @@ async function originOracleFrom(input: {
 }
 
 /**
+ * The layer an `important` stylesheet puts its utilities in, from one compile
+ * of the sample class: the design system does not say where its utilities go.
+ *
+ * @param compile - Tailwind's `compile`, absent on a version without one.
+ * @param css - The stylesheet.
+ * @param loadOptions - How the design system's compile loaded its imports.
+ * @param prefix - The utility prefix, or null.
+ * @returns The layer, or `''` when there is none or the compile fails.
+ */
+async function importantLayer(
+    compile: unknown,
+    css: string,
+    loadOptions: LoadDesignSystemOptions,
+    prefix: string | null,
+): Promise<string> {
+    if (typeof compile !== 'function') return '';
+    try {
+        const compiled = await (
+            compile as (
+                css: string,
+                options: LoadDesignSystemOptions,
+            ) => Promise<{ build(classes: string[]): string }>
+        )(css, loadOptions);
+        return readUtilitiesLayer(classes => compiled.build(classes), prefix);
+    } catch {
+        // The design system compiled, so this one fails only on something
+        // unusual: the table then names no layer, and `dynamic()` writes its
+        // rules unlayered.
+        return '';
+    }
+}
+
+/**
  * Build an oracle over the project's own Tailwind and stylesheet.
  *
  * @param options - What to compile and where to resolve it from.
@@ -903,6 +937,10 @@ export async function createEmittedClassOracle(
                 : null,
         important: design.important === true,
     };
+    // Only an `important` stylesheet needs the layer, so only it pays the compile.
+    const layer = facts.important
+        ? await importantLayer(tailwind.compile, options.css, loadOptions, facts.prefix)
+        : '';
     // A prefixed build selects `.tw\:group`, so the marker an element carries
     // there is `tw:group`, and a bare `group` marks nothing at all.
     const markerPrefix = facts.prefix === null ? '' : `${facts.prefix}:`;
@@ -933,7 +971,10 @@ export async function createEmittedClassOracle(
                 .map(([, order]) => order);
         },
         variantTable() {
-            variants ??= readVariantTable(design as unknown as VariantDesignSystem, facts);
+            variants ??= readVariantTable(design as unknown as VariantDesignSystem, {
+                ...facts,
+                layer,
+            });
             return variants;
         },
         loadScanSources() {

@@ -9,7 +9,11 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { createEmittedClassOracle } from '../src/emitted-class-oracle.js';
+import {
+    createEmittedClassOracle,
+    defaultTailwindLoader,
+    type TailwindLoader,
+} from '../src/emitted-class-oracle.js';
 import { cssEscape, type VariantTable } from '../src/variant-table.js';
 
 /** Repository root, whose `package.json` resolves `tailwindcss`. */
@@ -27,6 +31,9 @@ const DEMS = `@layer theme, base, components, utilities;
   --breakpoint-1280: 80rem;
   --breakpoint-4k: 160rem;
 }`;
+
+/** Tailwind's theme, for a stylesheet that imports the utilities alone. */
+const THEME = '@import "tailwindcss/theme.css";\n';
 
 /**
  * The table a stylesheet gives, failing the test when there is none.
@@ -131,6 +138,55 @@ describe('the variant table, read off the project Tailwind', () => {
 
         expect(table.p).toBe('tw');
         expect(table.s.hover?.slice(1)).toEqual(['', ':hover', '@media (hover: hover)']);
+    });
+
+    it.each([
+        ['the stock import', '@import "tailwindcss" important;', 'utilities'],
+        [
+            'a layer of its own',
+            `${THEME}@import "tailwindcss/utilities.css" layer(u) important;`,
+            'u',
+        ],
+        [
+            'a nested layer',
+            `${THEME}@layer app { @import "tailwindcss/utilities.css" layer(u) important; }`,
+            'app.u',
+        ],
+        ['a prefix', '@import "tailwindcss" important prefix(tw);', 'utilities'],
+    ])('reads the layer an important stylesheet puts utilities in: %s', async (_, css, layer) => {
+        const table = await tableOf(css);
+
+        expect(table.i).toBe(1);
+        expect(table.l).toBe(layer);
+    });
+
+    it.each([
+        ['no important', '@import "tailwindcss";'],
+        ['utilities outside a layer', `${THEME}@import "tailwindcss/utilities.css" important;`],
+        [
+            'utilities under a condition',
+            `${THEME}@media screen { @import "tailwindcss/utilities.css" layer(u) important; }`,
+        ],
+    ])('writes no layer for %s', async (_, css) => {
+        expect('l' in (await tableOf(css))).toBe(false);
+    });
+
+    it.each([
+        ['a Tailwind with no compile', () => undefined],
+        ['a compile that fails', () => () => Promise.reject(new Error('refused'))],
+    ])('writes no layer for %s', async (_, compile) => {
+        const loader: TailwindLoader = async resolveFrom => {
+            const tailwind = await defaultTailwindLoader(resolveFrom);
+            return tailwind && { ...tailwind, compile: compile() };
+        };
+        const oracle = await createEmittedClassOracle(
+            { resolveFrom: REPO, css: '@import "tailwindcss" important;', cssBase: REPO },
+            loader,
+        );
+        if (!oracle.ok) throw new Error(oracle.reason);
+        const { table } = oracle.variantTable();
+        expect(table?.i).toBe(1);
+        expect(table && 'l' in table).toBe(false);
     });
 });
 

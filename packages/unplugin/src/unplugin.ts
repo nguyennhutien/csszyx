@@ -237,6 +237,7 @@ import {
     originWarning,
     type ProjectStyleModel,
     realPath,
+    rootStylesheetNames,
     styleModelError,
     styleModelWarning,
     unresolvedImportWarning,
@@ -289,12 +290,15 @@ import {
 import { unservedAuthoredClasses } from './unserved-classes.js';
 import {
     createVariantTableModule,
+    disputedVariantTableWarning,
     droppedVariantWarning,
     importVariantTableFile,
     importVariantTableModule,
+    loadsCsszyxDynamic,
     projectVariantNames,
     registerSpecifier,
     unresolvedDynamicWarning,
+    variantTableWriteWarning,
     writeVariantTableFile,
 } from './variant-table-file.js';
 import {
@@ -6246,26 +6250,75 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     /** Whether a page can hold the table: it has been settled at least once. */
     let mergeTableSettled = false;
 
+    /** The variant warnings the model's last opening gave, each said once. */
+    let saidVariantWarnings = new Set<string>();
     /**
-     * Hand `dynamic()` the variant table the model read (ADR 0039): webpack
-     * and esbuild import it from a file under `.csszyx/`, written here; Vite
-     * and rollup load it as a virtual module. A variant of the project's own
-     * that a value could spell is left out, and said each time the model
-     * opens (5a).
+     * Whether this build wrote the variant table file: webpack and esbuild
+     * import it only then, never a file an earlier build left (TASK-13.87).
+     */
+    let variantTableFileWritten = false;
+    /**
+     * Whether a module that loads `dynamic()`, or the page through
+     * `virtual:csszyx/variants`, has asked for the table. Until then it is
+     * not read: reading it costs about 27 ms against 4 ms for the rest of the
+     * model, on every stylesheet edit of a dev server (TASK-13.84).
+     */
+    let variantTableWanted = false;
+    /** The model last opened, whose table is read once a module wants it. */
+    let variantTableModel: ProjectStyleModel | undefined;
+
+    /**
+     * Keep the model just opened, and hand its table on when a module has
+     * loaded `dynamic()`.
      *
      * @param model - The model just opened.
      */
     function deliverVariantTable(model: ProjectStyleModel): void {
-        const { table, dropped } = model.variantTable();
+        variantTableModel = model;
+        if (variantTableWanted) handVariantTable(model);
+    }
+
+    /** The first module that loads `dynamic()`, or the page, asks for the table. */
+    function wantVariantTable(): void {
+        if (variantTableWanted) return;
+        variantTableWanted = true;
+        if (variantTableModel !== undefined) handVariantTable(variantTableModel);
+    }
+
+    /**
+     * Hand `dynamic()` the variant table the model read (ADR 0039): webpack
+     * and esbuild import it from a file under `.csszyx/`, written here; Vite
+     * and rollup load it as a virtual module. A variant of the project's own
+     * that a value could spell is left out, and said (5a).
+     *
+     * A dev server opens the model on every stylesheet edit, so each warning
+     * is said when it first holds, and again only after it stopped holding.
+     *
+     * @param model - The model to read the table of.
+     */
+    function handVariantTable(model: ProjectStyleModel): void {
+        const { table, dropped, disputed } = model.variantTable();
+        const warnings: string[] = [];
         const own = projectVariantNames(model, dropped);
-        if (own.length > 0) emitWarning(droppedVariantWarning(own));
-        // webpack and esbuild import a file; the rollup lanes a virtual module.
-        if (activeFramework !== 'webpack' && activeFramework !== 'esbuild') return;
-        try {
-            writeVariantTableFile(state.rootDir, table);
-        } catch {
-            // Without the file `dynamic()` keeps the default table, as before.
+        if (own.length > 0) warnings.push(droppedVariantWarning(own));
+        if (disputed) {
+            warnings.push(disputedVariantTableWarning(rootStylesheetNames(model, state.rootDir)));
         }
+        // webpack and esbuild import a file; the rollup lanes a virtual module.
+        if (activeFramework === 'webpack' || activeFramework === 'esbuild') {
+            try {
+                writeVariantTableFile(state.rootDir, table);
+                variantTableFileWritten = true;
+            } catch (error) {
+                variantTableFileWritten = false;
+                // Node's fs throws `Error`s, and nothing else runs in between.
+                warnings.push(variantTableWriteWarning((error as Error).message, false));
+            }
+        }
+        for (const warning of warnings) {
+            if (!saidVariantWarnings.has(warning)) emitWarning(warning);
+        }
+        saidVariantWarnings = new Set(warnings);
     }
 
     /**
@@ -7010,7 +7063,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         if (after === before) {
             if (objectRuleTable(previous) === objectRuleTable(current)) {
                 const told = await followMergeTableEdit({ server: ctx.server, sourceEdit: false });
-                if (!told && variantModuleOf(previous) !== variantModuleOf(current)) {
+                // No page loaded the table while no module wants it.
+                if (
+                    !told &&
+                    variantTableWanted &&
+                    variantModuleOf(previous) !== variantModuleOf(current)
+                ) {
                     // A stylesheet edit is a CSS hot update, which re-runs no
                     // JS module: the page keeps the table it loaded until a
                     // reload, so a changed breakpoint would stay the old one.
@@ -8054,8 +8112,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     function injectVariantTable(transformedCode: string, id: string): string | null {
         // Only a source module reaches here: the transform returns earlier for
         // a stylesheet and for what it does not process.
+        if (!loadsCsszyxDynamic(transformedCode)) return null;
+        // Read and written before the import below, which needs the file.
+        wantVariantTable();
         let imported: string | null = null;
         if (activeFramework === 'webpack' || activeFramework === 'esbuild') {
+            if (!variantTableFileWritten) return null;
             const [from] = id.split('?');
             imported = importVariantTableFile(transformedCode, from as string, state.rootDir);
         } else if (activeFramework === 'vite' || activeFramework === 'rollup') {
@@ -8275,6 +8337,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     return createThemeGroupsModule(themeGroupTokens());
                 }
                 if (id === RESOLVED_VARIANT_TABLE_VIRTUAL_ID) {
+                    wantVariantTable();
                     return createVariantTableModule(
                         styleModel?.variantTable().table ?? null,
                         state.rootDir,
