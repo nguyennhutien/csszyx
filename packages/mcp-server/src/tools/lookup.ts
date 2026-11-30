@@ -2,9 +2,9 @@
  * csszyx_lookup — Look up how a CSS property or keyword maps to an sz key.
  *
  * Accepts CSS property names (kebab-case or camelCase), sz keys, or free-text
- * keywords. Builds its search index dynamically from PROPERTY_MAP,
- * SUGGESTION_MAP and SPLIT_SHORTHAND_KEYS so it never drifts from the actual
- * compiler.
+ * keywords, and variant names. Builds its search index dynamically from
+ * PROPERTY_MAP, SUGGESTION_MAP, SPLIT_SHORTHAND_KEYS and the variant tables
+ * (`lookup-variants.ts`) so it never drifts from the actual compiler.
  *
  * Example: "background-color" → { szKey: "bg", tailwindPrefix: "bg", examples: [...] }
  */
@@ -18,6 +18,8 @@ import {
     SZ_DIAGNOSTIC_COMPUTED_VALUES,
 } from '@csszyx/compiler';
 import { z } from 'zod';
+
+import { SPECIAL_VARIANT_KEYS, VARIANT_TERMS, variantEntry } from './lookup-variants.js';
 
 // ============================================================================
 // SEARCH INDEX (derived from compiler data — no static drift)
@@ -90,6 +92,17 @@ for (const key of BOOLEAN_SHORTHANDS) {
     addSearch(toKebab(key), key);
 }
 
+// Index every variant under its typed key, and the variants that take a
+// nested target under their own name and under `variant`.
+for (const [term, key] of VARIANT_TERMS) {
+    addSearch(term, key);
+}
+for (const key of SPECIAL_VARIANT_KEYS) {
+    addSearch(key, key);
+    addSearch('variant', key);
+    addSearch('variants', key);
+}
+
 // ============================================================================
 // CURATED EXAMPLES (hand-written; updated as the API evolves)
 // ============================================================================
@@ -145,7 +158,7 @@ export const lookupSchema = z.object({
     query: z
         .string()
         .describe(
-            'CSS property name, sz key, or search term. Examples: "background-color", "bg", "padding", "flex-direction"',
+            'CSS property name, sz key, variant name, or search term. Examples: "background-color", "bg", "padding", "flex-direction", "has", "focus-visible"',
         ),
 });
 
@@ -163,7 +176,12 @@ export function handleLookup(input: LookupInput): {
     const query = input.query.trim().toLowerCase();
 
     const seen = new Set<string>();
-    const results: Array<{ szKey: string; tailwindPrefix: string; examples: string[] }> = [];
+    const results: Array<{
+        szKey: string;
+        tailwindPrefix: string;
+        examples: string[];
+        note?: string;
+    }> = [];
 
     /**
      * Add an sz key to results if not already present.
@@ -174,6 +192,11 @@ export function handleLookup(input: LookupInput): {
             return;
         }
         seen.add(szKey);
+        const variant = PROPERTY_MAP[szKey] === undefined ? variantEntry(szKey) : undefined;
+        if (variant !== undefined) {
+            results.push({ szKey, ...variant });
+            return;
+        }
         results.push({
             szKey,
             tailwindPrefix: PROPERTY_MAP[szKey] ?? szKey,
