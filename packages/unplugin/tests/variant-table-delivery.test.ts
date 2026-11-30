@@ -4,7 +4,15 @@
  * the rules the project's Tailwind writes. Then the file the other lanes
  * import, and what decides which module imports it.
  */
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -475,6 +483,35 @@ export const rule = generateCSSRule('dark:p-4');
         expect(readdirSync(join(root, '.csszyx')).filter(file => file.endsWith('.tmp'))).toEqual(
             [],
         );
+    }, 60_000);
+
+    it('reads no table while no module loads dynamic() (TASK-13.84)', async () => {
+        loadNativeBinding();
+        const root = tailwindProject('csszyx-variants-esbuild-unwanted-', {
+            'package.json': '{"name":"app","type":"module"}',
+            'src/app.css': '@import "tailwindcss";\n',
+            'src/main.ts': 'export const answer = 42;\n',
+        });
+        vi.spyOn(process, 'cwd').mockReturnValue(root);
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await esbuildBuild({
+            absWorkingDir: root,
+            entryPoints: ['src/main.ts'],
+            outfile: join(root, 'dist/bundle.mjs'),
+            bundle: true,
+            format: 'esm',
+            platform: 'node',
+            logLevel: 'silent',
+            plugins: [
+                esbuildPlugin({
+                    build: { cache: false, scanCss: ['src/app.css'] },
+                    production: { mangle: false },
+                }),
+            ],
+        });
+        vi.restoreAllMocks();
+
+        expect(existsSync(variantTablePath(root))).toBe(false);
     }, 60_000);
 });
 

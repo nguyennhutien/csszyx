@@ -294,6 +294,7 @@ import {
     droppedVariantWarning,
     importVariantTableFile,
     importVariantTableModule,
+    loadsCsszyxDynamic,
     projectVariantNames,
     registerSpecifier,
     unresolvedDynamicWarning,
@@ -6256,6 +6257,32 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * import it only then, never a file an earlier build left (TASK-13.87).
      */
     let variantTableFileWritten = false;
+    /**
+     * Whether a module has loaded `dynamic()`. Until one does, the table is
+     * not read: reading it costs about 27 ms against 4 ms for the rest of the
+     * model, on every stylesheet edit of a dev server (TASK-13.84).
+     */
+    let variantTableWanted = false;
+    /** The model last opened, whose table is read once a module wants it. */
+    let variantTableModel: ProjectStyleModel | undefined;
+
+    /**
+     * Keep the model just opened, and hand its table on when a module has
+     * loaded `dynamic()`.
+     *
+     * @param model - The model just opened.
+     */
+    function deliverVariantTable(model: ProjectStyleModel): void {
+        variantTableModel = model;
+        if (variantTableWanted) handVariantTable(model);
+    }
+
+    /** The first module that loads `dynamic()` asks for the table. */
+    function wantVariantTable(): void {
+        if (variantTableWanted) return;
+        variantTableWanted = true;
+        if (variantTableModel !== undefined) handVariantTable(variantTableModel);
+    }
 
     /**
      * Hand `dynamic()` the variant table the model read (ADR 0039): webpack
@@ -6266,9 +6293,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * A dev server opens the model on every stylesheet edit, so each warning
      * is said when it first holds, and again only after it stopped holding.
      *
-     * @param model - The model just opened.
+     * @param model - The model to read the table of.
      */
-    function deliverVariantTable(model: ProjectStyleModel): void {
+    function handVariantTable(model: ProjectStyleModel): void {
         const { table, dropped, disputed } = model.variantTable();
         const warnings: string[] = [];
         const own = projectVariantNames(model, dropped);
@@ -7035,7 +7062,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         if (after === before) {
             if (objectRuleTable(previous) === objectRuleTable(current)) {
                 const told = await followMergeTableEdit({ server: ctx.server, sourceEdit: false });
-                if (!told && variantModuleOf(previous) !== variantModuleOf(current)) {
+                // No page loaded the table while no module wants it.
+                if (
+                    !told &&
+                    variantTableWanted &&
+                    variantModuleOf(previous) !== variantModuleOf(current)
+                ) {
                     // A stylesheet edit is a CSS hot update, which re-runs no
                     // JS module: the page keeps the table it loaded until a
                     // reload, so a changed breakpoint would stay the old one.
@@ -8079,6 +8111,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     function injectVariantTable(transformedCode: string, id: string): string | null {
         // Only a source module reaches here: the transform returns earlier for
         // a stylesheet and for what it does not process.
+        if (!loadsCsszyxDynamic(transformedCode)) return null;
+        // Read and written before the import below, which needs the file.
+        wantVariantTable();
         let imported: string | null = null;
         if (activeFramework === 'webpack' || activeFramework === 'esbuild') {
             if (!variantTableFileWritten) return null;
@@ -8301,6 +8336,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     return createThemeGroupsModule(themeGroupTokens());
                 }
                 if (id === RESOLVED_VARIANT_TABLE_VIRTUAL_ID) {
+                    wantVariantTable();
                     return createVariantTableModule(
                         styleModel?.variantTable().table ?? null,
                         state.rootDir,
