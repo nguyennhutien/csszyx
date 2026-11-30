@@ -1914,14 +1914,27 @@ function camelToKebab(prop: string): string {
 export function getVariantPrefix(key: string): string {
     let prefix = variantPrefixes.get(key);
     if (prefix === undefined) {
-        // VARIANT_MAP first, then camelCase to kebab-case.
-        prefix = own(VARIANT_MAP, key) || key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+        // VARIANT_MAP first, then camelCase to kebab-case. ASCII letters only,
+        // as the engine's `kebab_case`: `toLowerCase` folds `\u212A` (Kelvin)
+        // to `k`, which the engine keeps.
+        prefix =
+            own(VARIANT_MAP, key) ||
+            key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[A-Z]/g, asciiLower);
         // Keys are author text, so the memo is bounded: a project names a few
         // dozen variants, and one that names more pays the regex again.
         if (variantPrefixes.size >= VARIANT_PREFIX_MEMO_LIMIT) variantPrefixes.clear();
         variantPrefixes.set(key, prefix);
     }
     return prefix;
+}
+
+/**
+ * One ASCII capital in lower case.
+ * @param letter - `A` to `Z`.
+ * @returns The letter in lower case.
+ */
+function asciiLower(letter: string): string {
+    return letter.toLowerCase();
 }
 
 /** Variant keys already resolved by {@link getVariantPrefix}. */
@@ -2147,7 +2160,8 @@ function handleHas(hasObj: SzObject, prefix: string): string[] {
  * The name Tailwind's `has-*` compound takes for a `has` argument: the
  * variant name the key writes at the top level (`focusVisible` →
  * `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
- * `:has()`. Null for a selector (`img`, `:checked`) and for a variant it
+ * `:has()`; a kebab spelling of a mapped key is read through its camelCase
+ * (`first-child` → `first`). Null for a selector (`img`, `:checked`) and for a variant it
  * cannot test there (`sm`, `dark`, `before`). Mirrors `has_compound_name` in
  * the engine's `lower.rs`.
  * @param key - The `has` argument as written.
@@ -2155,7 +2169,21 @@ function handleHas(hasObj: SzObject, prefix: string): string[] {
  */
 function hasCompoundName(key: string): string | null {
     const name = getVariantPrefix(key);
-    return HAS_ARGUMENT_VARIANTS.has(name) ? name : null;
+    if (HAS_ARGUMENT_VARIANTS.has(name)) return name;
+    // A kebab spelling of a key the top level maps: `first-child` is
+    // `firstChild`, which writes `first`.
+    const mapped = own(VARIANT_MAP, key.replace(/-([a-z])/g, kebabLetterUpper));
+    return mapped !== undefined && HAS_ARGUMENT_VARIANTS.has(mapped) ? mapped : null;
+}
+
+/**
+ * The letter after a `-`, raised: the replacer of a kebab-to-camelCase pass.
+ * @param _dash - The `-` and its letter.
+ * @param letter - The letter.
+ * @returns The letter in upper case.
+ */
+function kebabLetterUpper(_dash: string, letter: string): string {
+    return letter.toUpperCase();
 }
 
 /** `has` arguments already reported, by scope, argument and nested state. */
@@ -2174,9 +2202,12 @@ function reportHasArgument(scope: 'has' | 'group' | 'peer', argument: string, bo
     if (
         process.env.NODE_ENV !== 'production' &&
         szNodeWarningsUnmuted() &&
+        isRecordValue(body) &&
         !argument.startsWith(':') &&
         hasCompoundName(argument) === null
     ) {
+        // A value that is no object lowers to nothing on every lane, so there
+        // is no class to report, as the engine skips it.
         if (isKnownVariantKey(argument)) {
             const seen = `${scope}\0${argument}`;
             if (!_warnedHasArguments.has(seen)) {
@@ -2187,7 +2218,7 @@ function reportHasArgument(scope: 'has' | 'group' | 'peer', argument: string, bo
                     at: szWarnLocation,
                 });
             }
-        } else if (isRecordValue(body)) {
+        } else {
             for (const [state, inner] of Object.entries(body)) {
                 const seen = `${scope}\0${argument}\0${state}`;
                 if (!isRecordValue(inner) || hasCompoundName(state) === null) continue;

@@ -2109,12 +2109,38 @@ fn lower_has_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<St
 /// The name Tailwind's `has-*` compound takes for a `has` argument: the
 /// variant name the key writes at the top level (`focusVisible` →
 /// `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
-/// `:has()`. `None` for a selector (`img`, `:checked`) and for a variant it
-/// cannot test there (`sm`, `dark`, `before`). Mirrors `hasCompoundName` in
-/// `transform-core.ts`.
+/// `:has()`. A kebab spelling of a key the top level maps is read through its
+/// camelCase (`first-child` is `firstChild`, which writes `first`). `None` for
+/// a selector (`img`, `:checked`) and for a variant Tailwind cannot test there
+/// (`sm`, `dark`, `before`). Mirrors `hasCompoundName` in `transform-core.ts`.
 pub(crate) fn has_compound_name(key: &str) -> Option<Cow<'static, str>> {
     let name = get_variant_prefix(key);
-    is_has_argument_variant(&name).then_some(name)
+    if is_has_argument_variant(&name) {
+        return Some(name);
+    }
+    let mapped = variant_prefix(&camel_case_of_kebab(key)?)?;
+    is_has_argument_variant(mapped).then_some(Cow::Borrowed(mapped))
+}
+
+/// `first-child` as `firstChild`: each `-` before an ASCII lowercase letter
+/// dropped and the letter raised, as `/-([a-z])/g` does in
+/// `transform-core.ts`. `None` when the key has no such `-`.
+fn camel_case_of_kebab(key: &str) -> Option<String> {
+    if !key.contains('-') {
+        return None;
+    }
+    let mut out = String::with_capacity(key.len());
+    let mut chars = key.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match chars.peek() {
+            Some(next) if ch == '-' && next.is_ascii_lowercase() => {
+                out.push(next.to_ascii_uppercase());
+                chars.next();
+            }
+            _ => out.push(ch),
+        }
+    }
+    (out != key).then_some(out)
 }
 
 /// The scope a `has` argument is written under.
@@ -7632,13 +7658,19 @@ mod tests {
             Some("user-invalid")
         );
         assert_eq!(has_compound_name("checked").as_deref(), Some("checked"));
+        // A kebab spelling of a mapped key, through its camelCase.
+        assert_eq!(has_compound_name("first-child").as_deref(), Some("first"));
+        assert_eq!(has_compound_name("only-child").as_deref(), Some("only"));
         for key in [
+            "first--child",
+            "first-",
+            "-x",
+            "chec\u{212A}ed",
             "sm",
             "dark",
             "before",
             "img",
             ":checked",
-            "first-child",
             "not",
         ] {
             assert_eq!(has_compound_name(key), None, "{key}");

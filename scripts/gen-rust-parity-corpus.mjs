@@ -261,6 +261,7 @@ const corpus = [
     // kept as written.
     { has: { focusVisible: { p: 4 } } },
     { has: { firstChild: { p: 4 } } },
+    { has: { 'first-child': { p: 4 } } },
     { has: { hover: { p: 4 } } },
     { has: { ':checked': { p: 4 } } },
     { has: { sm: { p: 4 } } },

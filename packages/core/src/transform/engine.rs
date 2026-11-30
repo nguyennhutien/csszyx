@@ -2605,6 +2605,29 @@ mod tests {
     }
 
     #[test]
+    fn static_engine_reports_each_has_scope_in_its_own_form() {
+        let file = TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source: "export const App = () => <div sz={{ group: { has: { print: { p: 4 }, \
+                     input: { checked: { p: 4 } } } }, peer: { has: { motionReduce: { p: 4 }, \
+                     a: { hover: { p: 4 } } } } }} />;"
+                .to_string(),
+        };
+
+        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+        assert_eq!(
+            lines(&result),
+            [
+                r#"has-argument-variant {"form":"group","key":"print"}"#,
+                r#"has-nested-state {"form":"group","argument":"input","state":"checked"}"#,
+                r#"has-argument-variant {"form":"peer","key":"motionReduce"}"#,
+                r#"has-nested-state {"form":"peer","argument":"a","state":"hover"}"#,
+            ]
+        );
+    }
+
+    #[test]
     fn static_engine_reports_property_object_diagnostic() {
         let file = TransformFile {
             filename: "/repo/src/App.tsx".to_string(),

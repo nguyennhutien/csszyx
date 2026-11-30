@@ -82,11 +82,15 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         [{ has: { readOnly: { p: 4 } } }, 'has-read-only:p-4'],
         [{ has: { first: { p: 4 } } }, 'has-first:p-4'],
         [{ has: { firstChild: { p: 4 } } }, 'has-first:p-4'],
+        // A kebab spelling of a mapped key reads through its camelCase.
+        [{ has: { 'first-child': { p: 4 } } }, 'has-first:p-4'],
+        [{ has: { 'only-child': { p: 4 } } }, 'has-only:p-4'],
         [{ has: { odd: { p: 4 } } }, 'has-odd:p-4'],
         [{ has: { hover: { p: 4 } } }, 'has-hover:p-4'],
         [{ has: { inert: { p: 4 } } }, 'has-inert:p-4'],
         [{ has: { userInvalid: { p: 4 } } }, 'has-user-invalid:p-4'],
         [{ hover: { has: { checked: { p: 4 } } } }, 'hover:has-checked:p-4'],
+        [{ group: { hover: { has: { checked: { p: 4 } } } } }, 'group-hover:has-checked:p-4'],
         [{ group: { has: { checked: { p: 4 } } } }, 'group-has-checked:p-4'],
         [{ peer: { has: { focusVisible: { p: 4 } } } }, 'peer-has-focus-visible:p-4'],
         // Selectors are written as given.
@@ -95,14 +99,27 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         [{ has: { 'input:disabled': { p: 4 } } }, 'has-[input:disabled]:p-4'],
         [{ group: { has: { a: { p: 4 } } } }, 'group-has-[a]:p-4'],
         [{ group: { has: { ':checked': { p: 4 } } } }, 'group-has-[:checked]:p-4'],
-        // `not` is no variant name here, and stays a selector.
-        [{ has: { not: { checked: { p: 4 } } } }, 'has-[not]:checked:p-4'],
-    ])('%j writes %s', (sz, className) => {
+        // Only an ASCII capital starts a word: U+212A KELVIN SIGN is no `k`,
+        // so the key is a selector on every lane.
+        [{ has: { 'chec\u212Aed': { p: 4 } } }, 'has-[chec\u212Aed]:p-4'],
+    ])('%j writes %s with no report', (sz, className) => {
         const { className: written, codes } = lower(sz);
         expect(written).toBe(className);
-        expect(codes.filter(code => code.startsWith('has-'))).toEqual(
-            'not' in (sz.has ?? {}) ? ['has-nested-state'] : [],
-        );
+        expect(codes).toEqual([]);
+    });
+
+    it('keeps `not` a selector and reports the state under it', () => {
+        const { className, codes } = lower({ has: { not: { checked: { p: 4 } } } });
+        expect(className).toBe('has-[not]:checked:p-4');
+        expect(codes).toEqual(['has-nested-state']);
+    });
+
+    it.each([
+        [{ has: { sm: 'p-4' } }],
+        [{ group: { has: { sm: true } } }],
+        [{ has: { input: 4 } }],
+    ])('%j lowers to nothing and reports nothing', sz => {
+        expect(lower(sz)).toEqual({ className: '', codes: [] });
     });
 
     it.each([
@@ -137,5 +154,33 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         const { className: written, codes } = lower(sz);
         expect(written).toBe(className);
         expect(codes).toEqual([]);
+    });
+});
+
+describe('the runtime reports a has argument once per process', () => {
+    it('says a variant with no compound once, however often it lowers', () => {
+        const first = runtimeLane({ has: { sm: { p: 4 } } });
+        const again = runtimeLane({ has: { sm: { p: 2 } } });
+        expect([first.codes, again.codes]).toEqual([['has-argument-variant'], []]);
+        // Another scope is another finding.
+        expect(runtimeLane({ group: { has: { sm: { p: 4 } } } }).codes).toEqual([
+            'has-argument-variant',
+        ]);
+    });
+
+    it('says each state under one element once', () => {
+        const sz = { has: { input: { disabled: { p: 4 }, checked: { p: 2 } } } };
+        expect(runtimeLane(sz).codes).toEqual(['has-nested-state', 'has-nested-state']);
+        expect(runtimeLane(sz).codes).toEqual([]);
+    });
+
+    it('says nothing in production', () => {
+        const env = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+        try {
+            expect(runtimeLane({ has: { dark: { p: 4 } } }).codes).toEqual([]);
+        } finally {
+            process.env.NODE_ENV = env;
+        }
     });
 });

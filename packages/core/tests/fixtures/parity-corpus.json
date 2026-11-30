@@ -4234,6 +4234,53 @@
     "runtime": "has-first:p-4"
   },
   {
+    "sz": "{\"has\":{\"first-child\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "first-child",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-first:p-4"
+  },
+  {
     "sz": "{\"has\":{\"hover\":{\"p\":4}}}",
     "ir": {
       "properties": [
