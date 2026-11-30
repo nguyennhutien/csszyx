@@ -210,6 +210,73 @@ describe('a build whose Tailwind roots write variants differently says so', () =
         expect(disputed).toHaveLength(1);
         expect(disputed[0]).toContain('src/a.css, src/b.css');
     }, 60_000);
+
+    it.each([
+        [
+            'roots that write variants differently',
+            {
+                'src/a.css': '@import "tailwindcss";\n',
+                'src/b.css': '@import "tailwindcss" important;\n',
+            },
+            'write variants differently',
+        ],
+        [
+            'a variant a value could spell',
+            { 'src/a.css': '@import "tailwindcss";\n@custom-variant w-hover (&:hover);\n' },
+            '`w-hover:`',
+        ],
+    ])(
+        'says the warning for %s once, however often the model opens (TASK-13.90)',
+        async (_, sheets, said) => {
+            loadNativeBinding();
+            const root = tailwindProject('csszyx-variants-reopen-', {
+                'package.json': '{"name":"app","type":"module"}',
+                ...sheets,
+                'src/main.ts':
+                    "import { dynamic } from '@csszyx/dynamic';\nexport const b = dynamic;\n",
+            });
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            // One plugin, two builds: each opens the model, as each stylesheet
+            // edit on a dev server does.
+            const plugins = vitePlugin({
+                tailwindStylesheet: Object.keys(sheets),
+                build: { cache: false },
+                production: { mangle: false },
+            });
+            for (let run = 0; run < 2; run++) {
+                await build({
+                    root,
+                    logLevel: 'silent',
+                    plugins,
+                    resolve: {
+                        alias: [
+                            {
+                                find: '@csszyx/dynamic',
+                                replacement: resolve(
+                                    import.meta.dirname,
+                                    '../../dynamic/src/index.ts',
+                                ),
+                            },
+                        ],
+                    },
+                    build: {
+                        minify: false,
+                        lib: {
+                            entry: join(root, 'src/main.ts'),
+                            formats: ['es'],
+                            fileName: 'bundle',
+                        },
+                        rollupOptions: { external: ['tailwindcss', 'react'] },
+                    },
+                });
+            }
+            const warnings = warn.mock.calls.map(([line]) => String(line));
+            warn.mockRestore();
+
+            expect(warnings.filter(line => line.includes(said))).toHaveLength(1);
+        },
+        60_000,
+    );
 });
 
 describe('the variant table module and file', () => {
@@ -355,6 +422,60 @@ export const rule = generateCSSRule('dark:p-4');
             '.dark\\:p-4:where(.theme-dark, .theme-dark *) { padding: calc(var(--spacing) * 4) }',
         );
     }, 60_000);
+
+    it('imports no file it could not write, and says so (TASK-13.87)', async () => {
+        loadNativeBinding();
+        const root = tailwindProject('csszyx-variants-esbuild-unwritten-', {
+            'package.json': '{"name":"app","type":"module"}',
+            'src/app.css': `@import "tailwindcss";
+@custom-variant dark (&:where(.theme-dark, .theme-dark *));
+`,
+            'src/main.ts': `
+import { generateCSSRule } from '@csszyx/dynamic/css-generator';
+export const rule = generateCSSRule('dark:p-4');
+`,
+            // What takes the file's place: the write's rename fails on it.
+            '.csszyx/variant-table.mjs/kept': '',
+        });
+        vi.spyOn(process, 'cwd').mockReturnValue(root);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const outfile = join(root, 'dist/bundle.mjs');
+        await esbuildBuild({
+            absWorkingDir: root,
+            entryPoints: ['src/main.ts'],
+            outfile,
+            bundle: true,
+            format: 'esm',
+            platform: 'node',
+            logLevel: 'silent',
+            external: ['tailwindcss', 'react'],
+            alias: {
+                '@csszyx/dynamic/css-generator': resolve(
+                    import.meta.dirname,
+                    '../../dynamic/src/css-generator.ts',
+                ),
+                '@csszyx/dynamic': resolve(import.meta.dirname, '../../dynamic/src/index.ts'),
+            },
+            plugins: [
+                esbuildPlugin({
+                    build: { cache: false, scanCss: ['src/app.css'] },
+                    production: { mangle: false },
+                }),
+            ],
+        });
+        const warnings = warn.mock.calls.map(([line]) => String(line));
+        vi.restoreAllMocks();
+        const { rule } = (await import(pathToFileURL(outfile).href)) as { rule: string };
+
+        // The default table: the file in its place holds no table of this build.
+        expect(rule).toMatch(/^@media \(prefers-color-scheme: dark\)/);
+        const unwritten = warnings.filter(line => line.includes('.csszyx/variant-table.mjs'));
+        expect(unwritten).toHaveLength(1);
+        expect(unwritten[0]).toContain("keeps Tailwind's default variants");
+        expect(readdirSync(join(root, '.csszyx')).filter(file => file.endsWith('.tmp'))).toEqual(
+            [],
+        );
+    }, 60_000);
 });
 
 describe('the Next lanes read the table a Next command wrote', () => {
@@ -400,6 +521,28 @@ describe('the Next lanes read the table a Next command wrote', () => {
         );
         expect(result.code).toContain("import '../.csszyx/variant-table.mjs';");
         expect(dependencies).toContain(variantTablePath(root));
+    }, 60_000);
+
+    it('writes the merge table when the variant table cannot be written, and says which failed (TASK-13.82)', async () => {
+        const root = tailwindProject('csszyx-variants-next-unwritten-', {
+            'package.json': '{ "name": "app" }\n',
+            'app.css': '@import "tailwindcss";',
+            '.csszyx/variant-table.mjs/kept': '',
+        });
+        const model = await openProjectStyleModel(root, [join(root, 'app.css')]);
+        const result = writeMergeRegistration({
+            root,
+            model,
+            classes: [],
+            authoredClasses: [],
+            mergeLiterals: [],
+        });
+
+        expect(readFileSync(result.path, 'utf8')).toContain('registerUnserved');
+        expect(result.variantTableError).toMatch(/^E[A-Z]+/);
+        expect(readdirSync(join(root, '.csszyx')).filter(file => file.endsWith('.tmp'))).toEqual(
+            [],
+        );
     }, 60_000);
 
     it('depends on the file before a Next command wrote it, so the module re-runs once it does', async () => {

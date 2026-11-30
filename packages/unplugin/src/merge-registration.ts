@@ -150,13 +150,29 @@ export function writeMergeRegistration(input: MergeRegistrationInput): {
     changed: boolean;
     dead: DeadClassFinding[];
     underscore: UnderscoreSpaceFinding[];
+    /** What the variant table's write threw, or null when it was written. */
+    variantTableError: string | null;
 } {
     const { unserved, table, dead, underscore } = settle(input);
     const written = writeMergeRegistrationModule(input.root, unserved, table);
     // The variant table `dynamic()` reads, from the same design system: the
-    // Turbopack loader and jest import it as they import this module.
-    const variants = writeVariantTableFile(input.root, input.model?.variantTable().table ?? null);
-    return { ...written, changed: written.changed || variants, dead, underscore };
+    // Turbopack loader and jest import it as they import this module. Its own
+    // failure, reported as its own: the merge table above is written.
+    let variants = false;
+    let variantTableError: string | null = null;
+    try {
+        variants = writeVariantTableFile(input.root, input.model?.variantTable().table ?? null);
+    } catch (error) {
+        // Node's fs throws `Error`s, and nothing else runs in between.
+        variantTableError = (error as Error).message;
+    }
+    return {
+        ...written,
+        changed: written.changed || variants,
+        dead,
+        underscore,
+        variantTableError,
+    };
 }
 
 /**

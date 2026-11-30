@@ -265,6 +265,30 @@ describe('csszyx next-prebuild command', () => {
         }
     }, 60_000);
 
+    it('names the variant table, not the merge table, when only it cannot be written (TASK-13.82)', async () => {
+        const root = tailwindApp('@import "tailwindcss";\n');
+        mkdirSync(join(root, '.csszyx/variant-table.mjs'), { recursive: true });
+        const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            expect(
+                await nextPrebuild({
+                    root,
+                    cwd: root,
+                    mode: 'development',
+                    parserMode: 'wasm',
+                    json: true,
+                }),
+            ).toBe(0);
+            const warned = warnSpy.mock.calls.flat().join('\n');
+            expect(warned).toContain('could not write .csszyx/variant-table.mjs');
+            expect(warned).not.toContain('merge-registration.mjs');
+        } finally {
+            logSpy.mockRestore();
+            warnSpy.mockRestore();
+        }
+    }, 60_000);
+
     it('still succeeds, and says so, when the merge table cannot be written', async () => {
         // The safelist the build needs is already written by then; the table
         // only lets Turbopack and jest merge. Failing the prebuild over it

@@ -13,6 +13,7 @@ import type { DeadClassFinding, UnderscoreSpaceFinding } from '@csszyx/unplugin/
 import {
     MERGE_REGISTRATION_FILE,
     type MergeRegistrationInput,
+    variantTableWriteWarning,
     writeMergeRegistration,
 } from '@csszyx/unplugin/next-prebuild';
 
@@ -20,7 +21,8 @@ import {
  * Write the merge table, answering with a warning instead of throwing.
  *
  * @param input - The project's census and design system.
- * @returns A warning to print, or null when the table was written; the
+ * @returns A warning to print, or null when the merge table and the variant
+ *          table were written; the
  *          emitted classes the design system serves nothing for; and the
  *          `_` it reads as a space.
  */
@@ -30,8 +32,11 @@ export function tryWriteMergeRegistration(input: MergeRegistrationInput): {
     underscore: UnderscoreSpaceFinding[];
 } {
     try {
-        const { dead, underscore } = writeMergeRegistration(input);
-        return { warning: null, dead, underscore };
+        const { dead, underscore, variantTableError } = writeMergeRegistration(input);
+        // The merge table is written; only the variant table `dynamic()` reads is not.
+        const warning =
+            variantTableError === null ? null : variantTableWriteWarning(variantTableError, true);
+        return { warning, dead, underscore };
     } catch (error) {
         // Node's fs throws `Error`s, and nothing else runs in between.
         const reason = (error as Error).message;

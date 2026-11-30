@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -117,9 +117,31 @@ export function writeVariantTableFile(root: string, table: VariantTable | null):
     mkdirSync(path.dirname(target), { recursive: true });
     // Written then renamed, so a compiler reading it in parallel never sees half.
     const staging = `${target}.${process.pid}.tmp`;
-    writeFileSync(staging, content, 'utf8');
-    renameSync(staging, target);
+    try {
+        writeFileSync(staging, content, 'utf8');
+        renameSync(staging, target);
+    } catch (error) {
+        rmSync(staging, { force: true });
+        throw error;
+    }
     return true;
+}
+
+/**
+ * The warning for a variant table file the build could not write.
+ *
+ * @param reason - What the write threw, its code first.
+ * @param readsEarlier - Whether a lane goes on importing the file that is
+ * there (the Next lanes), rather than none (webpack and esbuild).
+ * @returns The warning.
+ */
+export function variantTableWriteWarning(reason: string, readsEarlier: boolean): string {
+    return (
+        `[csszyx] could not write .csszyx/${VARIANT_TABLE_FILE}: ${reason}\n` +
+        (readsEarlier
+            ? "  note: until it can be written, dynamic() under Turbopack and jest reads the variants of the file an earlier run left there, or Tailwind's default variants when there is none."
+            : "  note: until it can be written, dynamic() keeps Tailwind's default variants instead of the project's.")
+    );
 }
 
 /** A text naming `@csszyx/dynamic` or `csszyx/dynamic`, quoted. */
