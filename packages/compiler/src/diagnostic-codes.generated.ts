@@ -60,8 +60,8 @@ export interface SzDiagnosticArgs {
     'clamped-factor': { readonly key: string; readonly value: string };
     'per-side-border-style': { readonly key: string; readonly value: string };
     'property-object': { readonly key: string; readonly nestedKeys: readonly string[] };
-    'has-argument-variant': { readonly form: 'has' | 'group' | 'peer'; readonly key: string };
-    'has-nested-state': { readonly form: 'has' | 'group' | 'peer'; readonly argument: string; readonly state: string };
+    'has-argument-variant': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly key: string };
+    'has-nested-state': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly argument: string; readonly state: string };
     'non-variant-object': { readonly key: string };
     'unknown-field': { readonly owner: string; readonly member: string; readonly allowed: readonly string[] };
     'runtime-value': { readonly key: string };

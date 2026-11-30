@@ -2025,7 +2025,10 @@ function collectNamedGroupPeer(
 ): void {
     for (const [state, value] of Object.entries(states)) {
         if (isInactiveVariantValue(value)) continue;
-        if ((state === 'data' || state === 'aria') && typeof value === 'object') {
+        if (
+            (state === 'has' || state === 'data' || state === 'aria') &&
+            typeof value === 'object'
+        ) {
             collectGroupPeerAttributes(type, state, value as SzObject, prefix, name, classes);
         } else {
             appendVariantClasses(
@@ -2140,20 +2143,24 @@ function handleHas(hasObj: SzObject, prefix: string): string[] {
             continue;
         }
         reportHasArgument('has', selector, value);
-        const compound = hasCompoundName(selector);
-        let segment: string;
-        if (compound !== null) {
-            segment = `has-${compound}`;
-        } else if (KNOWN_VARIANTS.has(selector) && !selector.startsWith(':')) {
-            segment = `has-[:${selector}]`;
-        } else {
-            segment = `has-[${selector}]`;
-        }
-
-        classes.push(...nestedClasses(value as SzObject, `${prefix}${segment}:`));
+        classes.push(...nestedClasses(value as SzObject, `${prefix}${hasSegment(selector)}:`));
     }
 
     return classes;
+}
+
+/**
+ * The `has-*` segment for one `has` argument: Tailwind's compound
+ * (`has-checked`), a known variant with no compound as a pseudo-class
+ * (`has-[:sm]`), or a selector as written (`has-[img]`).
+ * @param selector - The `has` argument as written.
+ * @returns The segment, without its `:`.
+ */
+function hasSegment(selector: string): string {
+    const compound = hasCompoundName(selector);
+    if (compound !== null) return `has-${compound}`;
+    if (KNOWN_VARIANTS.has(selector) && !selector.startsWith(':')) return `has-[:${selector}]`;
+    return `has-[${selector}]`;
 }
 
 /**
@@ -2187,7 +2194,7 @@ function kebabLetterUpper(_dash: string, letter: string): string {
 }
 
 /** The scope a `has` is written under, which names a report's form. */
-type HasScope = 'has' | 'group' | 'peer';
+type HasScope = 'has' | 'group' | 'peer' | 'not';
 
 /** `has` arguments already reported, by scope, argument and nested state. */
 const _warnedHasArguments = new Set<string>();
@@ -2275,6 +2282,14 @@ function transformNotEntry(key: string, value: SzValue, prefix: string): string[
             nestedClasses(condValue as SzObject, `${prefix}not-supports-[${condition}]:`),
         );
     }
+    if (key === 'has' && typeof value === 'object') {
+        // `not-has-checked`, as Tailwind composes `not-*` with `has-*`.
+        return Object.entries(value as SzObject).flatMap(([selector, body]) => {
+            if (isInactiveVariantValue(body)) return [];
+            reportHasArgument('not', selector, body);
+            return nestedClasses(body as SzObject, `${prefix}not-${hasSegment(selector)}:`);
+        });
+    }
 
     return nestedClasses(value as SzObject, `${prefix}not-${getVariantPrefix(key)}:`);
 }
@@ -2283,6 +2298,7 @@ function transformNotEntry(key: string, value: SzValue, prefix: string): string[
  * Handles not variant with special syntax
  * { not: { hover: { opacity: 75 }}} → not-hover:opacity-75
  * { not: { supports: { "display:grid": { block: true }}}} → not-supports-[display:grid]:block
+ * { not: { has: { checked: { p: 4 }}}} → not-has-checked:p-4
  * @param notObj - the not variant object with condition-value pairs
  * @param prefix - the current class name prefix
  * @returns array of generated class names

@@ -157,20 +157,21 @@ A breakpoint, `dark`, `print` or a pseudo-element has no `has-*` form:
 
 Styling children based on parent `group` class.
 
-| Concept                      | Tailwind v4 Class                     | `sz` Prop (Object Syntax)                                      | Note                                     |
-| :--------------------------- | :------------------------------------ | :------------------------------------------------------------- | :--------------------------------------- |
-| **Group Hover**              | `group-hover:text-white`              | `{ group: { hover: { color: 'white' } } }`                     | **Sugar**: Nested scope.                 |
-| **Group Focus**              | `group-focus:text-white`              | `{ group: { focus: { color: 'white' } } }`                     |                                          |
-| **Group Active**             | `group-active:text-white`             | `{ group: { active: { color: 'white' } } }`                    |                                          |
-| **Nested Groups**            | `group-hover/name:text-white`         | `{ group: { name: { hover: { color: 'white' } } } }`           | **Sugar**: Scope name as nested key.     |
-| **Arbitrary Groups**         | `group-[.is-published]:block`         | `{ group: { '.is-published': { display: 'block' } } }`         |                                          |
-| **Group Has**                | `group-has-[a]:block`                 | `{ group: { has: { a: { display: 'block' } } } }`              |                                          |
-| **Group Has State**          | `group-has-checked:block`             | `{ group: { has: { checked: { display: 'block' } } } }`        | Tailwind's `has-*` form, as under `has`. |
-| **Group Data**               | `group-data-[active]:text-blue`       | `{ group: { data: { active: { color: 'blue' } } } }`           | **Sugar**: Nested `data` key.            |
-| **Group Data (named)**       | `group-data-[active]/card:text-blue`  | `{ group: { card: { data: { active: { color: 'blue' } } } } }` | Name before `data` key.                  |
-| **Group Data (value match)** | `group-data-[state=open]:block`       | `{ group: { data: { 'state=open': { display: 'block' } } } }`  | `=` in key → bracket form always.        |
-| **Group ARIA**               | `group-aria-expanded:block`           | `{ group: { aria: { expanded: { display: 'block' } } } }`      | Standard states: bare form.              |
-| **Group ARIA (arbitrary)**   | `group-aria-[current=page]:font-bold` | `{ group: { aria: { 'current=page': { weight: 'bold' } } } }`  | Non-standard: bracket form.              |
+| Concept                      | Tailwind v4 Class                     | `sz` Prop (Object Syntax)                                         | Note                                     |
+| :--------------------------- | :------------------------------------ | :---------------------------------------------------------------- | :--------------------------------------- |
+| **Group Hover**              | `group-hover:text-white`              | `{ group: { hover: { color: 'white' } } }`                        | **Sugar**: Nested scope.                 |
+| **Group Focus**              | `group-focus:text-white`              | `{ group: { focus: { color: 'white' } } }`                        |                                          |
+| **Group Active**             | `group-active:text-white`             | `{ group: { active: { color: 'white' } } }`                       |                                          |
+| **Nested Groups**            | `group-hover/name:text-white`         | `{ group: { name: { hover: { color: 'white' } } } }`              | **Sugar**: Scope name as nested key.     |
+| **Arbitrary Groups**         | `group-[.is-published]:block`         | `{ group: { '.is-published': { display: 'block' } } }`            |                                          |
+| **Group Has**                | `group-has-[a]:block`                 | `{ group: { has: { a: { display: 'block' } } } }`                 |                                          |
+| **Group Has State**          | `group-has-checked:block`             | `{ group: { has: { checked: { display: 'block' } } } }`           | Tailwind's `has-*` form, as under `has`. |
+| **Group Has (named)**        | `group-has-checked/card:block`        | `{ group: { card: { has: { checked: { display: 'block' } } } } }` | Name after the `has-*` form.             |
+| **Group Data**               | `group-data-[active]:text-blue`       | `{ group: { data: { active: { color: 'blue' } } } }`              | **Sugar**: Nested `data` key.            |
+| **Group Data (named)**       | `group-data-[active]/card:text-blue`  | `{ group: { card: { data: { active: { color: 'blue' } } } } }`    | Name before `data` key.                  |
+| **Group Data (value match)** | `group-data-[state=open]:block`       | `{ group: { data: { 'state=open': { display: 'block' } } } }`     | `=` in key → bracket form always.        |
+| **Group ARIA**               | `group-aria-expanded:block`           | `{ group: { aria: { expanded: { display: 'block' } } } }`         | Standard states: bare form.              |
+| **Group ARIA (arbitrary)**   | `group-aria-[current=page]:font-bold` | `{ group: { aria: { 'current=page': { weight: 'bold' } } } }`     | Non-standard: bracket form.              |
 
 ## Styling based on sibling state (Peers)
 
@@ -191,11 +192,12 @@ Styling based on previous sibling `peer` class.
 
 Inverse conditions.
 
-| Concept          | Tailwind v4 Class                   | `sz` Prop (Object Syntax)                                         | Note |
-| :--------------- | :---------------------------------- | :---------------------------------------------------------------- | :--- |
-| **Not Hover**    | `not-hover:opacity-75`              | `{ not: { hover: { opacity: 75 } } }`                             |      |
-| **Not First**    | `not-first:mt-4`                    | `{ not: { first: { mt: 4 } } }`                                   |      |
-| **Not Supports** | `not-supports-[display:grid]:block` | `{ not: { supports: { 'display:grid': { display: 'block' } } } }` |      |
+| Concept          | Tailwind v4 Class                   | `sz` Prop (Object Syntax)                                         | Note                                     |
+| :--------------- | :---------------------------------- | :---------------------------------------------------------------- | :--------------------------------------- |
+| **Not Hover**    | `not-hover:opacity-75`              | `{ not: { hover: { opacity: 75 } } }`                             |                                          |
+| **Not First**    | `not-first:mt-4`                    | `{ not: { first: { mt: 4 } } }`                                   |                                          |
+| **Not Supports** | `not-supports-[display:grid]:block` | `{ not: { supports: { 'display:grid': { display: 'block' } } } }` |                                          |
+| **Not Has**      | `not-has-checked:opacity-50`        | `{ not: { has: { checked: { opacity: 50 } } } }`                  | Tailwind's `has-*` form, as under `has`. |
 
 ## Pseudo-elements
 

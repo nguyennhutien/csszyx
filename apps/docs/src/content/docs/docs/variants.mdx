@@ -271,8 +271,10 @@ attributes emit bracket form (`group-aria-[current=page]:`).
 ```
 
 A state key under `has` writes Tailwind's own form: `checked` → `has-checked`,
-`focusVisible` → `has-focus-visible`, and the same under `group` and `peer`
-(`group-has-checked`). Any other key is a selector the element must contain;
+`focusVisible` → `has-focus-visible`, and the same under `group`, `peer` and
+`not` (`group-has-checked`, `not-has-checked`); a named group puts its name
+after it (`group: { card: { has: { checked: … } } }` → `group-has-checked/card`).
+Any other key is a selector the element must contain;
 write a pseudo-class with its colon (`':checked'`) to keep it a selector.
 
 A state nested under an element applies to this element, not the one inside:

@@ -658,6 +658,16 @@ pub mod issue {
         )
     }
 
+    /// `has-argument-variant` (`not`): A variant Tailwind cannot test inside `:has()`, given as a `has` argument.
+    #[must_use]
+    #[inline]
+    pub fn has_argument_variant_not(key: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasArgumentVariant,
+            Args::default().text("form", "not").text("key", key),
+        )
+    }
+
     /// `has-nested-state` (`has`): A state nested under a `has` argument, which applies to the element carrying `sz`.
     #[must_use]
     #[inline]
@@ -692,6 +702,19 @@ pub mod issue {
             DiagnosticCode::HasNestedState,
             Args::default()
                 .text("form", "peer")
+                .text("argument", argument)
+                .text("state", state),
+        )
+    }
+
+    /// `has-nested-state` (`not`): A state nested under a `has` argument, which applies to the element carrying `sz`.
+    #[must_use]
+    #[inline]
+    pub fn has_nested_state_not(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasNestedState,
+            Args::default()
+                .text("form", "not")
                 .text("argument", argument)
                 .text("state", state),
         )
@@ -1620,6 +1643,12 @@ mod tests {
         let (code, args) = issue::has_argument_variant_peer("key");
         assert_eq!(code, DiagnosticCode::HasArgumentVariant);
         assert_eq!(args.to_json(), r#"{"form":"peer","key":"key"}"#);
+        let (code, args) = issue::has_argument_variant_not("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"not","key":"key"}"#);
+        let (code, args) = issue::has_argument_variant_not("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"not","key":"key"}"#);
         let (code, args) = issue::has_nested_state_has("argument", "state");
         assert_eq!(code, DiagnosticCode::HasNestedState);
         assert_eq!(
@@ -1655,6 +1684,18 @@ mod tests {
         assert_eq!(
             args.to_json(),
             r#"{"form":"peer","argument":"argument","state":"state"}"#
+        );
+        let (code, args) = issue::has_nested_state_not("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"not","argument":"argument","state":"state"}"#
+        );
+        let (code, args) = issue::has_nested_state_not("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"not","argument":"argument","state":"state"}"#
         );
         let (code, args) = issue::non_variant_object("key");
         assert_eq!(code, DiagnosticCode::NonVariantObject);
