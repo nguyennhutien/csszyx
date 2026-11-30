@@ -2186,6 +2186,9 @@ function kebabLetterUpper(_dash: string, letter: string): string {
     return letter.toUpperCase();
 }
 
+/** The scope a `has` is written under, which names a report's form. */
+type HasScope = 'has' | 'group' | 'peer';
+
 /** `has` arguments already reported, by scope, argument and nested state. */
 const _warnedHasArguments = new Set<string>();
 
@@ -2198,7 +2201,7 @@ const _warnedHasArguments = new Set<string>();
  * @param argument - The argument as written.
  * @param body - What the argument holds.
  */
-function reportHasArgument(scope: 'has' | 'group' | 'peer', argument: string, body: SzValue): void {
+function reportHasArgument(scope: HasScope, argument: string, body: SzValue): void {
     if (
         process.env.NODE_ENV !== 'production' &&
         szNodeWarningsUnmuted() &&
@@ -2209,28 +2212,52 @@ function reportHasArgument(scope: 'has' | 'group' | 'peer', argument: string, bo
         // A value that is no object lowers to nothing on every lane, so there
         // is no class to report, as the engine skips it.
         if (isKnownVariantKey(argument)) {
-            const seen = `${scope}\0${argument}`;
-            if (!_warnedHasArguments.has(seen)) {
-                _warnedHasArguments.add(seen);
-                szReport({
-                    diagnostic: HAS_ARGUMENT_VARIANT,
-                    args: { form: scope, key: argument },
-                    at: szWarnLocation,
-                });
-            }
+            reportHasArgumentVariant(scope, argument);
         } else {
-            for (const [state, inner] of Object.entries(body)) {
-                const seen = `${scope}\0${argument}\0${state}`;
-                if (!isRecordValue(inner) || hasCompoundName(state) === null) continue;
-                if (_warnedHasArguments.has(seen)) continue;
-                _warnedHasArguments.add(seen);
-                szReport({
-                    diagnostic: HAS_NESTED_STATE,
-                    args: { form: scope, argument, state },
-                    at: szWarnLocation,
-                });
-            }
+            reportHasNestedStates(scope, argument, body);
         }
+    }
+}
+
+/**
+ * `has-argument-variant`, once per scope and argument. The caller checks
+ * `NODE_ENV`.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - A known variant with no `has-*` compound.
+ */
+function reportHasArgumentVariant(scope: HasScope, argument: string): void {
+    const seen = `${scope}\0${argument}`;
+    if (_warnedHasArguments.has(seen)) return;
+    _warnedHasArguments.add(seen);
+    szReport({
+        diagnostic: HAS_ARGUMENT_VARIANT,
+        args: { form: scope, key: argument },
+        at: szWarnLocation,
+    });
+}
+
+/**
+ * `has-nested-state` for each state directly under an element argument, once
+ * per scope, argument and state. The caller checks `NODE_ENV`.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - The element argument.
+ * @param body - What the argument holds.
+ */
+function reportHasNestedStates(
+    scope: HasScope,
+    argument: string,
+    body: Record<string, unknown>,
+): void {
+    for (const [state, inner] of Object.entries(body)) {
+        const seen = `${scope}\0${argument}\0${state}`;
+        if (!isRecordValue(inner) || hasCompoundName(state) === null) continue;
+        if (_warnedHasArguments.has(seen)) continue;
+        _warnedHasArguments.add(seen);
+        szReport({
+            diagnostic: HAS_NESTED_STATE,
+            args: { form: scope, argument, state },
+            at: szWarnLocation,
+        });
     }
 }
 
