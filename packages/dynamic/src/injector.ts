@@ -219,6 +219,17 @@ const THEME_VARIABLE =
     /^--(?:color|spacing|text|radius|font|leading|tracking|shadow|inset-shadow|drop-shadow|text-shadow|container|ease|blur|perspective|aspect|animate)\b/;
 
 /**
+ * The theme variables to look for on the root, each with the first class
+ * that read it. Read together once the current task ends: reading the root
+ * flushes style, which cost 972 ms in WebKit for 242 rules over 6,000
+ * elements when it ran per rule (TASK-13.85).
+ */
+const pendingVariables = new Map<string, string>();
+
+/** The theme variables found on the root this session, not looked for again. */
+const definedVariables = new Set<string>();
+
+/**
  * Say once per form, in development, that a rule was injected but does not
  * apply: the browser dropped one of its declarations, or it reads a theme
  * variable the page does not define (Tailwind writes those only when a kept
@@ -247,19 +258,37 @@ function reportInert(className: string, cssRule: string, inserted: CSSRule | und
             args: { form: 'declaration', className, property: dropped },
         });
     }
-    const read = typeof getComputedStyle === 'function' && document.documentElement;
-    if (!read || warnedInert.has('theme-variable')) return;
-    const root = getComputedStyle(read);
+    if (warnedInert.has('theme-variable')) return;
+    const queued = pendingVariables.size > 0;
     for (const [, variable = ''] of body.matchAll(/var\((--[\w-]+)/g)) {
-        if (THEME_VARIABLE.test(variable) && root.getPropertyValue(variable) === '') {
-            warnedInert.add('theme-variable');
-            szReport({
-                diagnostic: DYNAMIC_RULE_INERT,
-                args: { form: 'theme-variable', className, variable },
-            });
-            return;
+        if (
+            THEME_VARIABLE.test(variable) &&
+            !definedVariables.has(variable) &&
+            !pendingVariables.has(variable)
+        ) {
+            pendingVariables.set(variable, className);
         }
     }
+    if (!queued && pendingVariables.size > 0) queueMicrotask(readThemeVariables);
+}
+
+/** Look for the pending theme variables on the root, and name the first missing. */
+function readThemeVariables(): void {
+    const element = typeof getComputedStyle === 'function' && document.documentElement;
+    const root = element ? getComputedStyle(element) : null;
+    for (const [variable, className] of pendingVariables) {
+        if (root === null || warnedInert.has('theme-variable')) break;
+        if (root.getPropertyValue(variable) !== '') {
+            definedVariables.add(variable);
+            continue;
+        }
+        warnedInert.add('theme-variable');
+        szReport({
+            diagnostic: DYNAMIC_RULE_INERT,
+            args: { form: 'theme-variable', className, variable },
+        });
+    }
+    pendingVariables.clear();
 }
 
 /**
@@ -297,6 +326,8 @@ export function cleanup(): void {
     warnedInjectedGrowth = false;
     propertiesRegistered = false;
     warnedInert.clear();
+    pendingVariables.clear();
+    definedVariables.clear();
 }
 
 /** Takes the sheet out of the document, with every rule and key in it. */
