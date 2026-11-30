@@ -862,6 +862,27 @@ fn push_property_object_diagnostics(found: &[(String, Vec<String>, u32)], out: &
     }
 }
 
+/// A `has` argument Tailwind cannot test inside `:has()`, or a state nested
+/// under an element argument.
+fn push_has_argument_diagnostics(
+    found: &[super::lower::HasArgumentFinding],
+    out: &mut Diagnostics,
+) {
+    use super::lower::HasScope;
+    for finding in found {
+        let argument = finding.argument.as_str();
+        let reported = match (&finding.state, finding.scope) {
+            (None, HasScope::Has) => issue::has_argument_variant_has(argument),
+            (None, HasScope::Group) => issue::has_argument_variant_group(argument),
+            (None, HasScope::Peer) => issue::has_argument_variant_peer(argument),
+            (Some(state), HasScope::Has) => issue::has_nested_state_has(argument, state),
+            (Some(state), HasScope::Group) => issue::has_nested_state_group(argument, state),
+            (Some(state), HasScope::Peer) => issue::has_nested_state_peer(argument, state),
+        };
+        out.push_issue(reported, finding.at);
+    }
+}
+
 /// A field a mask layer does not take.
 fn push_mask_member_diagnostics(
     found: &[(String, String, Vec<String>, u32)],
@@ -898,6 +919,7 @@ struct KeyValueFindings {
     mask_layers: Vec<(String, &'static str, u32)>,
     globals_before_groups: Vec<super::lower::GlobalBeforeGroup>,
     runtime_aliases: Vec<(String, u32)>,
+    has_arguments: Vec<super::lower::HasArgumentFinding>,
 }
 
 impl KeyValueFindings {
@@ -922,6 +944,7 @@ impl KeyValueFindings {
         self.mask_layers.clear();
         self.globals_before_groups.clear();
         self.runtime_aliases.clear();
+        self.has_arguments.clear();
     }
 
     /// Whether any family holds a finding a reader is told about. Facts for
@@ -943,7 +966,8 @@ impl KeyValueFindings {
             && self.mask_members.is_empty()
             && self.moved_values.is_empty()
             && self.mask_layers.is_empty()
-            && self.globals_before_groups.is_empty())
+            && self.globals_before_groups.is_empty()
+            && self.has_arguments.is_empty())
     }
 
     /// Refill every family from one group of objects, a bracketed value
@@ -1038,6 +1062,7 @@ impl KeyValueFindings {
         super::lower::collect_moved_values(object, &mut self.moved_values);
         super::lower::collect_mask_layer_values(object, &mut self.mask_layers);
         super::lower::collect_globals_before_groups(object, &mut self.globals_before_groups);
+        super::lower::collect_has_arguments(object, &mut self.has_arguments);
         super::lower::collect_unknown_mask_slot_members(object, &mut self.mask_members);
         super::lower::collect_unknown_color_object_members(object, &mut self.mask_members);
     }
@@ -1112,6 +1137,7 @@ fn push_group_key_value_diagnostics<'a>(
         retain_first_occurrence(&mut found.bracketed_values, 15, seen, |found| found.at);
         retain_first_occurrence(&mut found.underscore_values, 16, seen, |found| found.at);
         retain_first_occurrence(&mut found.spacing_fractions, 17, seen, |(.., at)| *at);
+        retain_first_occurrence(&mut found.has_arguments, 18, seen, |found| found.at);
     }
     // Only the removed-key drops belong in this pass. A key dropped for having
     // no var form is still a supported key, and reporting it as unknown would
@@ -1143,6 +1169,7 @@ fn push_group_key_value_diagnostics<'a>(
     push_removed_sugar_diagnostics(&found.removed_sugar, out);
     push_border_side_style_diagnostics(&found.border_side_styles, out);
     push_property_object_diagnostics(&found.property_objects, out);
+    push_has_argument_diagnostics(&found.has_arguments, out);
     push_owned_key_variant_diagnostics(&found.unknown_variants, out);
     push_dead_enum_diagnostics(&found.dead_enums, out);
     push_slash_opacity_diagnostics(&found.slash_opacities, out);
@@ -5797,7 +5824,7 @@ mod tests {
     #[allow(clippy::too_many_lines)]
     fn every_diagnostic_carries_its_code_at_its_offset() {
         use super::super::generated::diagnostic_codes::{DiagnosticCode, DIAGNOSTIC_CODES};
-        let cases: [(DiagnosticCode, String, TransformOptions); 37] = [
+        let cases: [(DiagnosticCode, String, TransformOptions); 39] = [
             (
                 DiagnosticCode::UnknownKey,
                 "<div sz={{ xyzzy: 4 }} />".into(),
@@ -5851,6 +5878,16 @@ mod tests {
             (
                 DiagnosticCode::PropertyObject,
                 "<div sz={{ p: { x: 4 } }} />".into(),
+                TransformOptions::default(),
+            ),
+            (
+                DiagnosticCode::HasArgumentVariant,
+                "<div sz={{ has: { sm: { p: 4 } } }} />".into(),
+                TransformOptions::default(),
+            ),
+            (
+                DiagnosticCode::HasNestedState,
+                "<div sz={{ has: { input: { disabled: { p: 4 } } } }} />".into(),
                 TransformOptions::default(),
             ),
             (

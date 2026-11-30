@@ -209,7 +209,8 @@ describe('handleGroupPeer', () => {
 describe('handleHas / handleNot / handleData / handleAria / handleSupports', () => {
     it('handleHas: colon-prefixed, known-variant, and bare selectors', () => {
         expect(cls({ has: { ':checked': { p: 4 } } })).toBe('has-[:checked]:p-4');
-        expect(cls({ has: { hover: { p: 4 } } })).toBe('has-[:hover]:p-4');
+        expect(cls({ has: { hover: { p: 4 } } })).toBe('has-hover:p-4');
+        expect(cls({ has: { sm: { p: 4 } } })).toBe('has-[:sm]:p-4');
         expect(cls({ has: { img: { p: 4 } } })).toBe('has-[img]:p-4');
         expect(cls({ has: { img: {} } })).toBe('');
         expect(cls({ has: { img: false } })).toBe('');

@@ -124,10 +124,12 @@ fn map_container_variant(variant: &str) -> Vec<String> {
 }
 
 /// `has-[img]`, `has-[:checked]`, `has-checked`: brackets and a leading
-/// pseudo-selector colon are dropped.
+/// pseudo-selector colon are dropped, and a compound's variant takes its sz
+/// spelling (`has-focus-visible` is `[has, focusVisible]`), as at the top
+/// level.
 fn map_has_variant(rest: &str) -> Vec<String> {
     let Some(selector) = wrapped(rest, '[', ']') else {
-        return vec!["has".to_string(), rest.to_string()];
+        return vec!["has".to_string(), normalize_variant_key(rest)];
     };
     vec![
         "has".to_string(),
@@ -182,10 +184,14 @@ fn map_group_peer_state(state: &str) -> Vec<String> {
             .strip_prefix(attribute)
             .and_then(|rest| rest.strip_prefix('-'))
         {
-            return vec![
-                attribute.to_string(),
-                wrapped_state(rest).unwrap_or(rest).to_string(),
-            ];
+            let argument = match wrapped_state(rest) {
+                Some(inner) => inner.to_string(),
+                // A `has` compound names a variant: its sz spelling, as at the
+                // top level (`group-has-focus-visible` is `focusVisible`).
+                None if attribute == "has" => normalize_variant_key(rest),
+                None => rest.to_string(),
+            };
+            return vec![attribute.to_string(), argument];
         }
     }
     vec![normalize_variant_key(state)]
@@ -871,6 +877,12 @@ mod tests {
         for (variant, keys) in [
             ("has-[img]", vec!["has", "img"]),
             ("has-[:checked]", vec!["has", "checked"]),
+            ("has-checked", vec!["has", "checked"]),
+            ("has-focus-visible", vec!["has", "focusVisible"]),
+            (
+                "group-has-focus-visible",
+                vec!["group", "has", "focusVisible"],
+            ),
             ("not-hover", vec!["not", "hover"]),
             ("not-first", vec!["not", "first"]),
             (

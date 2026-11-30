@@ -14,6 +14,8 @@ export type SzDiagnosticCode =
     | 'clamped-factor'
     | 'per-side-border-style'
     | 'property-object'
+    | 'has-argument-variant'
+    | 'has-nested-state'
     | 'non-variant-object'
     | 'unknown-field'
     | 'runtime-value'
@@ -58,6 +60,8 @@ export interface SzDiagnosticArgs {
     'clamped-factor': { readonly key: string; readonly value: string };
     'per-side-border-style': { readonly key: string; readonly value: string };
     'property-object': { readonly key: string; readonly nestedKeys: readonly string[] };
+    'has-argument-variant': { readonly form: 'has' | 'group' | 'peer'; readonly key: string };
+    'has-nested-state': { readonly form: 'has' | 'group' | 'peer'; readonly argument: string; readonly state: string };
     'non-variant-object': { readonly key: string };
     'unknown-field': { readonly owner: string; readonly member: string; readonly allowed: readonly string[] };
     'runtime-value': { readonly key: string };
@@ -231,6 +235,8 @@ export const SZ_DIAGNOSTIC_CODES: readonly SzDiagnosticCode[] = [
     'clamped-factor',
     'per-side-border-style',
     'property-object',
+    'has-argument-variant',
+    'has-nested-state',
     'non-variant-object',
     'unknown-field',
     'runtime-value',
@@ -300,6 +306,8 @@ export type SzSettableDiagnosticId =
     | 'clamped-factor'
     | 'per-side-border-style'
     | 'property-object'
+    | 'has-argument-variant'
+    | 'has-nested-state'
     | 'non-variant-object'
     | 'unknown-field'
     | 'runtime-value'
@@ -351,6 +359,8 @@ export const SZ_SETTABLE_DIAGNOSTIC_IDS: readonly SzSettableDiagnosticId[] = [
     'clamped-factor',
     'per-side-border-style',
     'property-object',
+    'has-argument-variant',
+    'has-nested-state',
     'non-variant-object',
     'unknown-field',
     'runtime-value',
@@ -396,6 +406,8 @@ export type SzDiagnosticId =
     | 'clamped-factor'
     | 'per-side-border-style'
     | 'property-object'
+    | 'has-argument-variant'
+    | 'has-nested-state'
     | 'non-variant-object'
     | 'unknown-field'
     | 'runtime-value'
@@ -615,6 +627,7 @@ export type SzErrorCode =
 export const SZ_DIAGNOSTIC_DEFAULT_LEVELS: Readonly<
     Record<string, readonly [recommended: 'off' | 'info' | 'warn' | 'error', atomic: 'off' | 'info' | 'warn' | 'error']>
 > = {
+    'has-nested-state': ['info', 'warn'],
     'class-precedence': ['info', 'warn'],
     'duplicate-sz': ['info', 'warn'],
     'fallback-nudge': ['info', 'warn'],

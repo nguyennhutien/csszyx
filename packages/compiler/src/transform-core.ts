@@ -124,6 +124,8 @@ import {
     DEV_WARNINGS_PARTIAL,
     DIAGNOSTICS_CAPPED,
     GLOBAL_BEFORE_GROUP,
+    HAS_ARGUMENT_VARIANT,
+    HAS_NESTED_STATE,
     MOVED_VALUE,
     NON_VARIANT_OBJECT,
     NUMERIC_KEY,
@@ -147,6 +149,7 @@ import { CSS_WIDE_KEYWORDS, isShadowValue } from './shadow-size-keywords.js';
 
 export { CSS_WIDE_KEYWORDS };
 
+import { HAS_ARGUMENT_VARIANTS } from './state-variants.generated.js';
 import { unservedStateVariantForm } from './state-variants.js';
 
 /** A value in the sz object that is not a nested object. */
@@ -1982,6 +1985,7 @@ function collectGroupPeerAttributes(
 ): void {
     for (const [attribute, value] of Object.entries(values)) {
         if (isInactiveVariantValue(value)) continue;
+        if (kind === 'has') reportHasArgument(type, attribute, value);
         const segment = groupPeerAttributeSegment(kind, attribute);
         const suffix = name ? `/${name}` : '';
         appendVariantClasses(value, `${prefix}${type}-${segment}${suffix}:`, classes);
@@ -1990,7 +1994,10 @@ function collectGroupPeerAttributes(
 
 /** Builds the Tailwind segment for a group/peer attribute variant. */
 function groupPeerAttributeSegment(kind: 'has' | 'data' | 'aria', attribute: string): string {
-    if (kind === 'has') return `has-[${attribute}]`;
+    if (kind === 'has') {
+        const compound = hasCompoundName(attribute);
+        return compound === null ? `has-[${attribute}]` : `has-${compound}`;
+    }
     if (kind === 'data') return `data-[${attribute}]`;
     return ARIA_STATES.has(attribute) ? `aria-${attribute}` : `aria-[${attribute}]`;
 }
@@ -2102,9 +2109,12 @@ function isKnownVariantKey(key: string): boolean {
 /* eslint-enable jsdoc/require-param, jsdoc/require-returns */
 
 /**
- * Handles has variant with special syntax
+ * Handles the has variant: a variant Tailwind can test inside `:has()` writes
+ * its compound, anything else a selector.
+ * { has: { checked: { bg: "blue" }}} → has-checked:bg-blue
  * { has: { img: { bg: "blue" }}} → has-[img]:bg-blue
- * { has: { checked: { bg: "blue" }}} → has-[:checked]:bg-blue
+ * { has: { ':checked': { bg: "blue" }}} → has-[:checked]:bg-blue
+ * Any other known variant keeps `has-[:<key>]` and is reported.
  * @param hasObj - the has variant object with selector-value pairs
  * @param prefix - the current class name prefix
  * @returns array of generated class names
@@ -2116,20 +2126,81 @@ function handleHas(hasObj: SzObject, prefix: string): string[] {
         if (value === null || value === undefined || value === false) {
             continue;
         }
-
-        // Determine the selector format
-        let selectorStr: string;
-        // Check if it's a state (needs colon prefix)
-        if (KNOWN_VARIANTS.has(selector) || selector.startsWith(':')) {
-            selectorStr = selector.startsWith(':') ? selector : `:${selector}`;
+        reportHasArgument('has', selector, value);
+        const compound = hasCompoundName(selector);
+        let segment: string;
+        if (compound !== null) {
+            segment = `has-${compound}`;
+        } else if (KNOWN_VARIANTS.has(selector) && !selector.startsWith(':')) {
+            segment = `has-[:${selector}]`;
         } else {
-            selectorStr = selector;
+            segment = `has-[${selector}]`;
         }
 
-        classes.push(...nestedClasses(value as SzObject, `${prefix}has-[${selectorStr}]:`));
+        classes.push(...nestedClasses(value as SzObject, `${prefix}${segment}:`));
     }
 
     return classes;
+}
+
+/**
+ * The name Tailwind's `has-*` compound takes for a `has` argument: the
+ * variant name the key writes at the top level (`focusVisible` →
+ * `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
+ * `:has()`. Null for a selector (`img`, `:checked`) and for a variant it
+ * cannot test there (`sm`, `dark`, `before`). Mirrors `has_compound_name` in
+ * the engine's `lower.rs`.
+ * @param key - The `has` argument as written.
+ * @returns The compound's name, or null.
+ */
+function hasCompoundName(key: string): string | null {
+    const name = getVariantPrefix(key);
+    return HAS_ARGUMENT_VARIANTS.has(name) ? name : null;
+}
+
+/** `has` arguments already reported, by scope, argument and nested state. */
+const _warnedHasArguments = new Set<string>();
+
+/**
+ * Report a `has` argument the way the engine does: a known variant Tailwind
+ * cannot test inside `:has()` (`has-argument-variant`), or a state written
+ * directly under an element argument (`has-nested-state`), which tests the
+ * element carrying `sz`. Development only, once per argument and state.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - The argument as written.
+ * @param body - What the argument holds.
+ */
+function reportHasArgument(scope: 'has' | 'group' | 'peer', argument: string, body: SzValue): void {
+    if (
+        process.env.NODE_ENV !== 'production' &&
+        szNodeWarningsUnmuted() &&
+        !argument.startsWith(':') &&
+        hasCompoundName(argument) === null
+    ) {
+        if (isKnownVariantKey(argument)) {
+            const seen = `${scope}\0${argument}`;
+            if (!_warnedHasArguments.has(seen)) {
+                _warnedHasArguments.add(seen);
+                szReport({
+                    diagnostic: HAS_ARGUMENT_VARIANT,
+                    args: { form: scope, key: argument },
+                    at: szWarnLocation,
+                });
+            }
+        } else if (isRecordValue(body)) {
+            for (const [state, inner] of Object.entries(body)) {
+                const seen = `${scope}\0${argument}\0${state}`;
+                if (!isRecordValue(inner) || hasCompoundName(state) === null) continue;
+                if (_warnedHasArguments.has(seen)) continue;
+                _warnedHasArguments.add(seen);
+                szReport({
+                    diagnostic: HAS_NESTED_STATE,
+                    args: { form: scope, argument, state },
+                    at: szWarnLocation,
+                });
+            }
+        }
+    }
 }
 
 /**
@@ -4623,6 +4694,7 @@ export function __resetSzWarnDedupForTests(): void {
     _warnedBracketedValues.clear();
     _warnedSlashOpacities.clear();
     _warnedPropertyObjects.clear();
+    _warnedHasArguments.clear();
     _warnedClosedEnumValues.clear();
     _warnedOwnedKeyVariants.clear();
     _warnedUnservedVariants.clear();

@@ -557,6 +557,52 @@ export const DIAGNOSTICS = [
         sources: [ENGINE, CORE_TS],
     },
     {
+        id: 'has-argument-variant',
+        summary: 'A variant Tailwind cannot test inside `:has()`, given as a `has` argument.',
+        surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },
+        position: 'site',
+        // `has`, `group` or `peer`: the scope the `has` is written under. The
+        // class is kept as written (ADR 0036): Tailwind has no `has-<name>`
+        // compound for a breakpoint, a media or theme variant or a
+        // pseudo-element (`HAS_ARGUMENT_VARIANTS`).
+        forms: ['has', 'group', 'peer'],
+        args: { form: formArg(['has', 'group', 'peer']), key: STRING },
+        text: {
+            has: '`has: { {key}: … }` asks for an element matching `{key}`, which Tailwind cannot test inside `:has()`, so the class matches nothing.',
+            group: '`group: { has: { {key}: … } }` asks for an element matching `{key}`, which Tailwind cannot test inside `:has()`, so the class matches nothing.',
+            peer: '`peer: { has: { {key}: … } }` asks for an element matching `{key}`, which Tailwind cannot test inside `:has()`, so the class matches nothing.',
+        },
+        help: {
+            has: 'put the condition around it, `{key}: { has: { … } }`, and give `has` the element to look for, such as `has: { img: … }`.',
+            group: 'put the condition around it, `{key}: { group: { has: { … } } }`, and give `has` the element to look for.',
+            peer: 'put the condition around it, `{key}: { peer: { has: { … } } }`, and give `has` the element to look for.',
+        },
+        sources: [ENGINE, CORE_TS],
+    },
+    {
+        id: 'has-nested-state',
+        summary:
+            'A state nested under a `has` argument, which applies to the element carrying `sz`.',
+        surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },
+        // The class is valid and does what ADR 0036 §1 says; the spelling
+        // reads as if the state were the inner element's.
+        defaults: { recommended: 'info', atomic: 'warn' },
+        position: 'site',
+        forms: ['has', 'group', 'peer'],
+        args: { form: formArg(['has', 'group', 'peer']), argument: STRING, state: STRING },
+        text: {
+            has: '`{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.',
+            group: '`{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.',
+            peer: '`{state}` under `peer: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the peer.',
+        },
+        help: {
+            has: "for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.",
+            group: "for the `{argument}`, write `group: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { group: { has: { {argument}: … } } }`.",
+            peer: "for the `{argument}`, write `peer: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { peer: { has: { {argument}: … } } }`.",
+        },
+        sources: [ENGINE, CORE_TS],
+    },
+    {
         id: 'non-variant-object',
         summary: 'An object on a csszyx-owned key that is not a variant.',
         surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },

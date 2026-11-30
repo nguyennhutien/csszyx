@@ -433,29 +433,36 @@ Standard interactive states.
 
 Styling based on descendants.
 
-| Concept            | Tailwind v4 Class           | `sz` Prop (Object Syntax)                            | Note                                  |
-| :----------------- | :-------------------------- | :--------------------------------------------------- | :------------------------------------ |
-| **Has Descendant** | `has-[img]:bg-blue`         | `{ has: { img: { bg: 'blue' } } }`                   | **Sugar**: Nested selector.           |
-| **Has State**      | `has-[:checked]:bg-blue`    | `{ has: { checked: { bg: 'blue' } } }`               | **Sugar**: Auto-detects pseudo-class. |
-| **Arbitrary Has**  | `has-[.custom-class]:block` | `{ has: { '.custom-class': { display: 'block' } } }` |                                       |
+| Concept                       | Tailwind v4 Class              | `sz` Prop (Object Syntax)                            | Note                                                                                             |
+| :---------------------------- | :----------------------------- | :--------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| **Has Descendant**            | `has-[img]:bg-blue`            | `{ has: { img: { bg: 'blue' } } }`                   | **Sugar**: Nested selector.                                                                      |
+| **Has State**                 | `has-checked:bg-blue`          | `{ has: { checked: { bg: 'blue' } } }`               | **Sugar**: a state key writes Tailwind's `has-*` form (`has-focus-visible` from `focusVisible`). |
+| **Has Inner State**           | `has-[input:disabled]:bg-blue` | `{ has: { 'input:disabled': { bg: 'blue' } } }`      | The state of the element inside.                                                                 |
+| **Has, This Element's State** | `disabled:has-[input]:bg-blue` | `{ disabled: { has: { input: { bg: 'blue' } } } }`   | `has: { input: { disabled: … } }` means the same and is reported as `has-nested-state` (`info`). |
+| **Arbitrary Has**             | `has-[.custom-class]:block`    | `{ has: { '.custom-class': { display: 'block' } } }` | A key with its colon stays a selector: `{ has: { ':checked': … } }` → `has-[:checked]`.          |
+
+A breakpoint, `dark`, `print` or a pseudo-element has no `has-*` form:
+`{ has: { sm: … } }` keeps `has-[:sm]` and is reported as
+`has-argument-variant`.
 
 ## Styling based on parent state (Groups)
 
 Styling children based on parent `group` class.
 
-| Concept                      | Tailwind v4 Class                     | `sz` Prop (Object Syntax)                                      | Note                                 |
-| :--------------------------- | :------------------------------------ | :------------------------------------------------------------- | :----------------------------------- |
-| **Group Hover**              | `group-hover:text-white`              | `{ group: { hover: { color: 'white' } } }`                     | **Sugar**: Nested scope.             |
-| **Group Focus**              | `group-focus:text-white`              | `{ group: { focus: { color: 'white' } } }`                     |                                      |
-| **Group Active**             | `group-active:text-white`             | `{ group: { active: { color: 'white' } } }`                    |                                      |
-| **Nested Groups**            | `group-hover/name:text-white`         | `{ group: { name: { hover: { color: 'white' } } } }`           | **Sugar**: Scope name as nested key. |
-| **Arbitrary Groups**         | `group-[.is-published]:block`         | `{ group: { '.is-published': { display: 'block' } } }`         |                                      |
-| **Group Has**                | `group-has-[a]:block`                 | `{ group: { has: { a: { display: 'block' } } } }`              |                                      |
-| **Group Data**               | `group-data-[active]:text-blue`       | `{ group: { data: { active: { color: 'blue' } } } }`           | **Sugar**: Nested `data` key.        |
-| **Group Data (named)**       | `group-data-[active]/card:text-blue`  | `{ group: { card: { data: { active: { color: 'blue' } } } } }` | Name before `data` key.              |
-| **Group Data (value match)** | `group-data-[state=open]:block`       | `{ group: { data: { 'state=open': { display: 'block' } } } }`  | `=` in key → bracket form always.    |
-| **Group ARIA**               | `group-aria-expanded:block`           | `{ group: { aria: { expanded: { display: 'block' } } } }`      | Standard states: bare form.          |
-| **Group ARIA (arbitrary)**   | `group-aria-[current=page]:font-bold` | `{ group: { aria: { 'current=page': { weight: 'bold' } } } }`  | Non-standard: bracket form.          |
+| Concept                      | Tailwind v4 Class                     | `sz` Prop (Object Syntax)                                      | Note                                     |
+| :--------------------------- | :------------------------------------ | :------------------------------------------------------------- | :--------------------------------------- |
+| **Group Hover**              | `group-hover:text-white`              | `{ group: { hover: { color: 'white' } } }`                     | **Sugar**: Nested scope.                 |
+| **Group Focus**              | `group-focus:text-white`              | `{ group: { focus: { color: 'white' } } }`                     |                                          |
+| **Group Active**             | `group-active:text-white`             | `{ group: { active: { color: 'white' } } }`                    |                                          |
+| **Nested Groups**            | `group-hover/name:text-white`         | `{ group: { name: { hover: { color: 'white' } } } }`           | **Sugar**: Scope name as nested key.     |
+| **Arbitrary Groups**         | `group-[.is-published]:block`         | `{ group: { '.is-published': { display: 'block' } } }`         |                                          |
+| **Group Has**                | `group-has-[a]:block`                 | `{ group: { has: { a: { display: 'block' } } } }`              |                                          |
+| **Group Has State**          | `group-has-checked:block`             | `{ group: { has: { checked: { display: 'block' } } } }`        | Tailwind's `has-*` form, as under `has`. |
+| **Group Data**               | `group-data-[active]:text-blue`       | `{ group: { data: { active: { color: 'blue' } } } }`           | **Sugar**: Nested `data` key.            |
+| **Group Data (named)**       | `group-data-[active]/card:text-blue`  | `{ group: { card: { data: { active: { color: 'blue' } } } } }` | Name before `data` key.                  |
+| **Group Data (value match)** | `group-data-[state=open]:block`       | `{ group: { data: { 'state=open': { display: 'block' } } } }`  | `=` in key → bracket form always.        |
+| **Group ARIA**               | `group-aria-expanded:block`           | `{ group: { aria: { expanded: { display: 'block' } } } }`      | Standard states: bare form.              |
+| **Group ARIA (arbitrary)**   | `group-aria-[current=page]:font-bold` | `{ group: { aria: { 'current=page': { weight: 'bold' } } } }`  | Non-standard: bracket form.              |
 
 ## Styling based on sibling state (Peers)
 

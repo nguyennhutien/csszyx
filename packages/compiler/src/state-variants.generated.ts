@@ -4,8 +4,8 @@
 // and the build ask the project's own Tailwind (PROJECT-RULES §4).
 // Do not edit by hand. Run `pnpm gen:state-variants` after a Tailwind bump.
 
-/** Format of {@link STATE_VARIANT_FORMS} and {@link SERVED_STATE_VARIANTS}. */
-export const STATE_VARIANT_FORMAT = 1;
+/** Format of {@link STATE_VARIANT_FORMS}, {@link SERVED_STATE_VARIANTS} and {@link HAS_ARGUMENT_VARIANTS}. */
+export const STATE_VARIANT_FORMAT = 2;
 
 /** How `unserved-variant` words a state name: the ARIA state, or the attribute and the state. */
 export type StateVariantForm = 'aria' | 'attribute-or-aria';
@@ -40,3 +40,47 @@ export const SERVED_STATE_VARIANTS: readonly string[] = [
     'invalid',
     'required',
 ];
+
+/**
+ * The variant names the pinned Tailwind can test inside `:has()`: it writes
+ * `has-<name>:`, `group-has-<name>:` and `peer-has-<name>:` for each. A
+ * `has` argument whose variant name is listed lowers to that compound; a
+ * known variant that is not listed keeps its class and is reported.
+ */
+export const HAS_ARGUMENT_VARIANTS: ReadonlySet<string> = new Set([
+    'active',
+    'autofill',
+    'checked',
+    'default',
+    'disabled',
+    'empty',
+    'enabled',
+    'even',
+    'first',
+    'first-of-type',
+    'focus',
+    'focus-visible',
+    'focus-within',
+    'hover',
+    'in-range',
+    'indeterminate',
+    'inert',
+    'invalid',
+    'last',
+    'last-of-type',
+    'ltr',
+    'odd',
+    'only',
+    'only-of-type',
+    'open',
+    'out-of-range',
+    'placeholder-shown',
+    'read-only',
+    'required',
+    'rtl',
+    'target',
+    'user-invalid',
+    'user-valid',
+    'valid',
+    'visited',
+]);

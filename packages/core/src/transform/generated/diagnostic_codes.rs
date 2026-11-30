@@ -33,6 +33,10 @@ pub enum DiagnosticCode {
     PerSideBorderStyle,
     /// An object on a key that names a property, not a variant.
     PropertyObject,
+    /// A variant Tailwind cannot test inside `:has()`, given as a `has` argument.
+    HasArgumentVariant,
+    /// A state nested under a `has` argument, which applies to the element carrying `sz`.
+    HasNestedState,
     /// An object on a csszyx-owned key that is not a variant.
     NonVariantObject,
     /// A field a structured value (a mask layer, a colour object) does not take.
@@ -103,6 +107,8 @@ impl DiagnosticCode {
             Self::ClampedFactor => "clamped-factor",
             Self::PerSideBorderStyle => "per-side-border-style",
             Self::PropertyObject => "property-object",
+            Self::HasArgumentVariant => "has-argument-variant",
+            Self::HasNestedState => "has-nested-state",
             Self::NonVariantObject => "non-variant-object",
             Self::UnknownField => "unknown-field",
             Self::RuntimeValue => "runtime-value",
@@ -134,7 +140,7 @@ impl DiagnosticCode {
 }
 
 /// Every code, in registry order.
-pub const DIAGNOSTIC_CODES: [DiagnosticCode; 37] = [
+pub const DIAGNOSTIC_CODES: [DiagnosticCode; 39] = [
     DiagnosticCode::UnknownKey,
     DiagnosticCode::CanonicalKey,
     DiagnosticCode::RemovedKey,
@@ -146,6 +152,8 @@ pub const DIAGNOSTIC_CODES: [DiagnosticCode; 37] = [
     DiagnosticCode::ClampedFactor,
     DiagnosticCode::PerSideBorderStyle,
     DiagnosticCode::PropertyObject,
+    DiagnosticCode::HasArgumentVariant,
+    DiagnosticCode::HasNestedState,
     DiagnosticCode::NonVariantObject,
     DiagnosticCode::UnknownField,
     DiagnosticCode::RuntimeValue,
@@ -617,6 +625,75 @@ pub mod issue {
             Args::default()
                 .text("key", key)
                 .list("nestedKeys", nested_keys),
+        )
+    }
+
+    /// `has-argument-variant` (`has`): A variant Tailwind cannot test inside `:has()`, given as a `has` argument.
+    #[must_use]
+    #[inline]
+    pub fn has_argument_variant_has(key: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasArgumentVariant,
+            Args::default().text("form", "has").text("key", key),
+        )
+    }
+
+    /// `has-argument-variant` (`group`): A variant Tailwind cannot test inside `:has()`, given as a `has` argument.
+    #[must_use]
+    #[inline]
+    pub fn has_argument_variant_group(key: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasArgumentVariant,
+            Args::default().text("form", "group").text("key", key),
+        )
+    }
+
+    /// `has-argument-variant` (`peer`): A variant Tailwind cannot test inside `:has()`, given as a `has` argument.
+    #[must_use]
+    #[inline]
+    pub fn has_argument_variant_peer(key: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasArgumentVariant,
+            Args::default().text("form", "peer").text("key", key),
+        )
+    }
+
+    /// `has-nested-state` (`has`): A state nested under a `has` argument, which applies to the element carrying `sz`.
+    #[must_use]
+    #[inline]
+    pub fn has_nested_state_has(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasNestedState,
+            Args::default()
+                .text("form", "has")
+                .text("argument", argument)
+                .text("state", state),
+        )
+    }
+
+    /// `has-nested-state` (`group`): A state nested under a `has` argument, which applies to the element carrying `sz`.
+    #[must_use]
+    #[inline]
+    pub fn has_nested_state_group(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasNestedState,
+            Args::default()
+                .text("form", "group")
+                .text("argument", argument)
+                .text("state", state),
+        )
+    }
+
+    /// `has-nested-state` (`peer`): A state nested under a `has` argument, which applies to the element carrying `sz`.
+    #[must_use]
+    #[inline]
+    pub fn has_nested_state_peer(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::HasNestedState,
+            Args::default()
+                .text("form", "peer")
+                .text("argument", argument)
+                .text("state", state),
         )
     }
 
@@ -1524,6 +1601,60 @@ mod tests {
         assert_eq!(
             args.to_json(),
             r#"{"key":"key","nestedKeys":["nestedKeys"]}"#
+        );
+        let (code, args) = issue::has_argument_variant_has("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"has","key":"key"}"#);
+        let (code, args) = issue::has_argument_variant_has("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"has","key":"key"}"#);
+        let (code, args) = issue::has_argument_variant_group("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"group","key":"key"}"#);
+        let (code, args) = issue::has_argument_variant_group("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"group","key":"key"}"#);
+        let (code, args) = issue::has_argument_variant_peer("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"peer","key":"key"}"#);
+        let (code, args) = issue::has_argument_variant_peer("key");
+        assert_eq!(code, DiagnosticCode::HasArgumentVariant);
+        assert_eq!(args.to_json(), r#"{"form":"peer","key":"key"}"#);
+        let (code, args) = issue::has_nested_state_has("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"has","argument":"argument","state":"state"}"#
+        );
+        let (code, args) = issue::has_nested_state_has("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"has","argument":"argument","state":"state"}"#
+        );
+        let (code, args) = issue::has_nested_state_group("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"group","argument":"argument","state":"state"}"#
+        );
+        let (code, args) = issue::has_nested_state_group("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"group","argument":"argument","state":"state"}"#
+        );
+        let (code, args) = issue::has_nested_state_peer("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"peer","argument":"argument","state":"state"}"#
+        );
+        let (code, args) = issue::has_nested_state_peer("argument", "state");
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"peer","argument":"argument","state":"state"}"#
         );
         let (code, args) = issue::non_variant_object("key");
         assert_eq!(code, DiagnosticCode::NonVariantObject);

@@ -4090,7 +4090,7 @@
         }
       ]
     },
-    "runtime": "has-[:checked]:bg-blue-500"
+    "runtime": "has-checked:bg-blue-500"
   },
   {
     "sz": "{\"has\":{\"img\":{\"rounded\":\"lg\"}}}",
@@ -4138,6 +4138,607 @@
       ]
     },
     "runtime": "has-[img]:rounded-lg"
+  },
+  {
+    "sz": "{\"has\":{\"focusVisible\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "focusVisible",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-focus-visible:p-4"
+  },
+  {
+    "sz": "{\"has\":{\"firstChild\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "firstChild",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-first:p-4"
+  },
+  {
+    "sz": "{\"has\":{\"hover\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "hover",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-hover:p-4"
+  },
+  {
+    "sz": "{\"has\":{\":checked\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": ":checked",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-[:checked]:p-4"
+  },
+  {
+    "sz": "{\"has\":{\"sm\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "sm",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-[:sm]:p-4"
+  },
+  {
+    "sz": "{\"has\":{\"input\":{\"disabled\":{\"p\":4}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "input",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "disabled",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "p",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "number",
+                                    "value": 4
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-[input]:disabled:p-4"
+  },
+  {
+    "sz": "{\"has\":{\"not\":{\"checked\":{\"p\":4}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "not",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "checked",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "p",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "number",
+                                    "value": 4
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-[not]:checked:p-4"
+  },
+  {
+    "sz": "{\"group\":{\"has\":{\"checked\":{\"p\":4}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "group",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "has",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "checked",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "p",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "number",
+                                    "value": 4
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "group-has-checked:p-4"
+  },
+  {
+    "sz": "{\"group\":{\"has\":{\"print\":{\"p\":4}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "group",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "has",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "print",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "p",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "number",
+                                    "value": 4
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "group-has-[print]:p-4"
+  },
+  {
+    "sz": "{\"peer\":{\"has\":{\"userInvalid\":{\"p\":4}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "peer",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "has",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "userInvalid",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "p",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "number",
+                                    "value": 4
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "peer-has-user-invalid:p-4"
+  },
+  {
+    "sz": "{\"peer\":{\"has\":{\"motionReduce\":{\"p\":4}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "peer",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "has",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "motionReduce",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "p",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "number",
+                                    "value": 4
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "peer-has-[motionReduce]:p-4"
   },
   {
     "sz": "{\"aria\":{\"checked\":{\"bg\":\"blue-500\"}}}",

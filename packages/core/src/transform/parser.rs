@@ -8892,8 +8892,8 @@ export const C = ({ styles }) => <div sz={styles} />;
 
     #[test]
     fn parser_shell_expands_conditional_under_parametric_variant() {
-        // The `has` parametric variant brackets its selector child
-        // (`has-[:checked]:`); a nested conditional must reuse that lowering.
+        // The `has` parametric variant writes Tailwind's compound for a state
+        // child (`has-checked:`); a nested conditional must reuse that lowering.
         let source = "const X = ({ c }) => <div sz={{ has: { checked: { bg: c ? \"red-500\" : \"blue-500\" } } }} />;";
         let parsed = parse_source_shell(&TransformFile {
             filename: "/repo/src/App.tsx".to_string(),
@@ -8905,8 +8905,8 @@ export const C = ({ styles }) => <div sz={styles} />;
             .ternaries
             .first()
             .expect("nested conditional should record a ternary");
-        assert_eq!(ternary.consequent_classes, ["has-[:checked]:bg-red-500"]);
-        assert_eq!(ternary.alternate_classes, ["has-[:checked]:bg-blue-500"]);
+        assert_eq!(ternary.consequent_classes, ["has-checked:bg-red-500"]);
+        assert_eq!(ternary.alternate_classes, ["has-checked:bg-blue-500"]);
     }
 
     #[test]

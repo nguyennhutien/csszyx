@@ -256,6 +256,20 @@ const corpus = [
     { group: { sidebar: { hover: { color: 'white' } } } },
     { has: { checked: { bg: 'blue-500' } } },
     { has: { img: { rounded: 'lg' } } },
+    // A variant as a has argument: Tailwind's compound where it has one, from
+    // the variant name the top level writes; a selector or any other variant
+    // kept as written.
+    { has: { focusVisible: { p: 4 } } },
+    { has: { firstChild: { p: 4 } } },
+    { has: { hover: { p: 4 } } },
+    { has: { ':checked': { p: 4 } } },
+    { has: { sm: { p: 4 } } },
+    { has: { input: { disabled: { p: 4 } } } },
+    { has: { not: { checked: { p: 4 } } } },
+    { group: { has: { checked: { p: 4 } } } },
+    { group: { has: { print: { p: 4 } } } },
+    { peer: { has: { userInvalid: { p: 4 } } } },
+    { peer: { has: { motionReduce: { p: 4 } } } },
     { aria: { checked: { bg: 'blue-500' } } },
     { aria: { 'busy=true': { p: 2 } } },
     { 'group-hover': { dark: { text: 'white' } } },
