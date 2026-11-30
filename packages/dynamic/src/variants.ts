@@ -85,10 +85,21 @@ const GROUP_NAME = /^[\w-]+$/;
  */
 function defaultTable(): VariantTable {
     const s: Record<string, SingleRow> = {};
+    const g: Record<string, FamilyRow> = {};
     let rank = 0;
     const add = (name: string, before: string, after: string, ...atRules: string[]): void => {
         s[name] = [rank++, before, after, ...atRules];
     };
+    // Tailwind's rule for each family: side, media, nameable, head, name tail, tail.
+    const family = (
+        name: string,
+        ...row: [number, number, number, string, string, string]
+    ): void => {
+        g[name] = [rank++, ...row];
+    };
+    family('not', 0, 0, 0, ':not(', '', ')');
+    family('group', 0, 1, 1, ':is(:where(.group', ')', ' *)');
+    family('peer', 0, 1, 1, ':is(:where(.peer', ')', ' ~ *)');
     for (const pair of 'placeholder:::placeholder before:::before after:::after first::first-child last::last-child odd::nth-child(odd) even::nth-child(even) visited::visited open::is([open],_:popover-open,_:open) checked::checked optional::optional required::required valid::valid invalid::invalid empty::empty focus-within::focus-within hover::hover focus::focus focus-visible::focus-visible active::active disabled::disabled'.split(
         ' ',
     )) {
@@ -98,6 +109,8 @@ function defaultTable(): VariantTable {
         const after = pair.slice(at + 1).replaceAll('_', ' ');
         add(name, '', after, ...(name === 'hover' ? ['@media (hover: hover)'] : []));
     }
+    family('in', 1, 1, 0, ':where(', '', ') ');
+    family('has', 0, 1, 0, ':has(', '', ')');
     const sizes = ['sm', 'md', 'lg', 'xl', '2xl'];
     const tiers = (prefix: string, rule: string, values: readonly string[]): void => {
         const down = [...sizes].reverse();
@@ -112,7 +125,7 @@ function defaultTable(): VariantTable {
     tiers('@', '@container', ['24rem', '28rem', '32rem', '36rem', '42rem']);
     add('dark', '', '', '@media (prefers-color-scheme: dark)');
     add('light', '.light ', '');
-    return { f: 1, i: 0, p: '', s, g: {} };
+    return { f: 1, i: 0, p: '', s, g };
 }
 
 let table: VariantTable = defaultTable();

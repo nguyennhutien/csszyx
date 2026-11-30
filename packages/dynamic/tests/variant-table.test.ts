@@ -164,6 +164,22 @@ describe('a variant wrapped by the table the build wrote', () => {
     });
 });
 
+describe('the default table, with no table from the build', () => {
+    it("composes Tailwind's default families", () => {
+        expect(generateCSSRule('group-hover:p-4')).toBe(
+            '@media (hover: hover) { .group-hover\\:p-4:is(:where(.group):hover *) { padding: calc(var(--spacing) * 4) } }',
+        );
+        expect(generateCSSRule('peer-checked/x:p-4')).toBe(
+            '.peer-checked\\/x\\:p-4:is(:where(.peer\\/x):checked ~ *) { padding: calc(var(--spacing) * 4) }',
+        );
+        expect(generateCSSRule('not-focus:p-4')).toMatch(/^\.not-focus\\:p-4:not\(:focus\) \{/);
+        expect(generateCSSRule('has-checked:p-4')).toMatch(
+            /^\.has-checked\\:p-4:has\(:checked\) \{/,
+        );
+        expect(generateCSSRule('in-focus:p-4')).toMatch(/^:where\(:focus\) \.in-focus\\:p-4 \{/);
+    });
+});
+
 describe('a marker class (ADR 0039 item 7)', () => {
     it('is no class without a rule: nothing is written and nothing reported', () => {
         vi.stubEnv('NODE_ENV', 'development');

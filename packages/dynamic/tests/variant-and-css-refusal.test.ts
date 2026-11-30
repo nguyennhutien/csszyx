@@ -42,8 +42,8 @@ describe('a class dynamic() does not fully understand emits no rule', () => {
         'bg-x:inset-0',
         'opacity-1:z-50',
         // Variants dynamic() has no selector for.
-        'group-hover:bg-red-500',
-        'peer-focus:fixed',
+        'group-aria-checked:bg-red-500',
+        'peer-data-open:fixed',
         'aria-checked:bg-red-500',
         'data-open:p-4',
         // `css:` lowers to a whole-utility arbitrary property.
@@ -217,14 +217,14 @@ describe('development says why nothing was emitted', () => {
     it('names an unknown variant and a css: property once each', () => {
         vi.stubEnv('NODE_ENV', 'development');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        generateCSSRule('group-hover:bg-red-500');
-        generateCSSRule('group-hover:bg-blue-500');
+        generateCSSRule('aria-checked:bg-red-500');
+        generateCSSRule('aria-checked:bg-blue-500');
         generateCSSRule('[color:red]');
         generateCSSRule('[color:blue]');
         const lines = warn.mock.calls.map(([line]) => String(line));
         expect(lines).toHaveLength(2);
         expect(lines[0]).toContain('dynamic-unsupported');
-        expect(lines[0]).toContain('group-hover');
+        expect(lines[0]).toContain('aria-checked');
         expect(lines[1]).toContain('dynamic-unsupported');
         expect(lines[1]).toContain('css:');
     });
@@ -245,7 +245,7 @@ describe('development says why nothing was emitted', () => {
     it('stays quiet in production', () => {
         vi.stubEnv('NODE_ENV', 'production');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        expect(generateCSSRule('peer-hover:p-4')).toBe('');
+        expect(generateCSSRule('peer-aria-checked:p-4')).toBe('');
         expect(warn).not.toHaveBeenCalled();
     });
 });

@@ -69,7 +69,8 @@ describe('dynamic() with the table read off Tailwind', { timeout: 60_000 }, () =
         const found = sweepVariantTable(table, oracle, { generateCSSRule, variantKey });
 
         // Not vacuous: a default table that wrote nothing would pass the rest.
-        expect(found.written).toBeGreaterThan(300);
+        // 625 measured 2026-11-30; 340 without the families (TASK-13.86).
+        expect(found.written).toBeGreaterThan(600);
         // `before` and `after` keep no `content`.
         expect(found.unlike.filter(cls => !/\b(?:before|after)\b/.test(cls))).toEqual([]);
         expect(found.order.filter(pair => !/\b(?:before|after)\b/.test(pair))).toEqual([]);

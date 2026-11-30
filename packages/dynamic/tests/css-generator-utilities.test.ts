@@ -117,9 +117,9 @@ describe('variants by the default table', () => {
     });
 
     it('writes no rule for a variant the table has no rule for', () => {
-        expect(generateCSSRule('group-hover:opacity-50')).toBe('');
-        expect(parseVariants('group-hover:opacity-50')).toEqual({
-            variants: ['group-hover'],
+        expect(generateCSSRule('aria-checked:opacity-50')).toBe('');
+        expect(parseVariants('aria-checked:opacity-50')).toEqual({
+            variants: ['aria-checked'],
             utility: 'opacity-50',
         });
     });

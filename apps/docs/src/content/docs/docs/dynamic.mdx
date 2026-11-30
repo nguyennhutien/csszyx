@@ -219,7 +219,8 @@ built class of the same variant, and over a class from outside the call:
 both in the one call keeps the breakpoint.
 
 Without the plugin (a plain script, a test without a build), `dynamic()` writes Tailwind's
-default breakpoints and state variants, and `dark:` in Tailwind's default
+default breakpoints, state variants and `group-*`, `peer-*`, `not-*`, `has-*` and `in-*` over
+them, and `dark:` in Tailwind's default
 `@media (prefers-color-scheme: dark)`. A project that switches dark mode with a class
 gets its own `dark` from the plugin.
 
