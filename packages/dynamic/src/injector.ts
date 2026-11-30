@@ -283,10 +283,13 @@ function readThemeVariables(): void {
             continue;
         }
         warnedInert.add('theme-variable');
-        szReport({
-            diagnostic: DYNAMIC_RULE_INERT,
-            args: { form: 'theme-variable', className, variable },
-        });
+        // Its own check: a microtask runs this, so no guarded caller is seen.
+        if (process.env.NODE_ENV !== 'production') {
+            szReport({
+                diagnostic: DYNAMIC_RULE_INERT,
+                args: { form: 'theme-variable', className, variable },
+            });
+        }
     }
     pendingVariables.clear();
 }
