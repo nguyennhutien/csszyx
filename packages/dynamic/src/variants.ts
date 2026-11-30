@@ -134,13 +134,16 @@ function spanOf(of: VariantTable): number {
  * other format is ignored, and the default stays.
  *
  * @param next - The table.
+ * @returns Whether the table is now in use.
  * @internal Called by the module the csszyx build plugin writes.
  */
-export function registerVariantTable(next: VariantTable): void {
-    if (next?.f === 1 && typeof next.p === 'string' && isRecord(next.s) && isRecord(next.g)) {
-        table = next;
-        span = spanOf(next);
+export function registerVariantTable(next: VariantTable): boolean {
+    if (next?.f !== 1 || typeof next.p !== 'string' || !isRecord(next.s) || !isRecord(next.g)) {
+        return false;
     }
+    table = next;
+    span = spanOf(next);
+    return true;
 }
 
 /**

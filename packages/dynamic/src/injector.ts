@@ -22,7 +22,7 @@
 
 import { DYNAMIC_INJECTION_GROWTH, DYNAMIC_RULE_INERT, szReport } from '@csszyx/compiler/report';
 
-import { declaredProperties } from './css-generator.js';
+import { declaredProperties, generateCSSRule, variantKey } from './css-generator.js';
 import { compareKeys } from './variants.js';
 
 /**
@@ -278,6 +278,16 @@ export function injectedClasses(): readonly string[] {
  * Call on route unmount / component cleanup.
  */
 export function cleanup(): void {
+    releaseSheet();
+    injected.clear();
+    copies.clear();
+    warnedInjectedGrowth = false;
+    propertiesRegistered = false;
+    warnedInert.clear();
+}
+
+/** Takes the sheet out of the document, with every rule and key in it. */
+function releaseSheet(): void {
     if (adopted) {
         const own = adopted;
         document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== own);
@@ -291,11 +301,21 @@ export function cleanup(): void {
 
     sheet = null;
     keys.length = 0;
-    injected.clear();
+}
+
+/**
+ * Writes every injected rule again from the variant table in use, each at
+ * that table's place in the order, after a new table arrives. The copies of
+ * built classes go: the next `dynamic()` call makes them under the new table.
+ */
+export function rewriteInjected(): void {
+    if (sheet === null && fallbackStyle === null) return;
+    releaseSheet();
     copies.clear();
-    warnedInjectedGrowth = false;
-    propertiesRegistered = false;
-    warnedInert.clear();
+    for (const className of injected) {
+        const cssRule = generateCSSRule(className);
+        if (cssRule !== '') insert(cssRule, variantKey(className));
+    }
 }
 
 /**
