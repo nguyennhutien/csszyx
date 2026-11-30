@@ -159,7 +159,25 @@ describe('a variant wrapped by the table the build wrote', () => {
 
         expect(dynamic({ p: 4, hover: { m: 2 } })).toBe('tw:p-4 tw:hover:m-2');
         expect(generateCSSRule('tw:hover:m-2')).toBe(
-            '@media (hover: hover) { .tw\\:hover\\:m-2:hover { margin: calc(var(--spacing) * 2) } }',
+            '@media (hover: hover) { .tw\\:hover\\:m-2:hover { margin: calc(var(--tw-spacing) * 2) } }',
+        );
+    });
+
+    it('reads the theme variables a prefix renames, and a variable the class spells as it is', () => {
+        registerVariantTable({ ...DEMS, p: 'tw', i: 0 });
+
+        // What Tailwind writes for each under `prefix(tw)`.
+        expect(generateCSSRule('tw:bg-red-500')).toBe(
+            '.tw\\:bg-red-500 { background-color: var(--tw-color-red-500) }',
+        );
+        expect(generateCSSRule('tw:font-sans')).toContain('var(--tw-font-sans,');
+        expect(generateCSSRule('tw:text-sm')).toContain('var(--tw-text-sm--line-height)');
+        expect(generateCSSRule('tw:bg-(--color-brand)')).toContain('var(--color-brand)');
+        expect(generateCSSRule('tw:p-(--spacing-x)')).toContain('padding: var(--spacing-x)');
+        expect(generateCSSRule('tw:p-[calc(var(--spacing)*3)]')).toContain('var(--spacing)');
+        // A variable Tailwind keeps its own name for.
+        expect(generateCSSRule('tw:translate-x-4')).toContain(
+            '--tw-translate-x: calc(var(--tw-spacing) * 4)',
         );
     });
 });

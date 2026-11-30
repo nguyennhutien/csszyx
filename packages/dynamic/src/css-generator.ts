@@ -1816,6 +1816,27 @@ export function declaredProperties(cssRule: string): string[] {
 }
 
 /**
+ * Name the theme variables a declaration reads as Tailwind does under the
+ * project's prefix (`var(--tw-spacing)` under `prefix(tw)`). Every variable
+ * the generator writes is a theme variable or one of Tailwind's own
+ * `--tw-*`, which keep their name. A variable the class spells itself
+ * (`bg-(--brand)`, `p-[calc(var(--spacing)*3)]`) is the project's own, and
+ * Tailwind leaves it as written.
+ *
+ * @param declarations - The declarations.
+ * @param className - The class they are for.
+ * @returns The declarations, renamed.
+ */
+function prefixThemeVariables(declarations: string, className: string): string {
+    const { p } = variantTable();
+    if (p === '') return declarations;
+    const spelled = className.split(/[^\w-]+/);
+    return declarations.replaceAll(/var\(--(?!tw-)([\w-]+)/g, (reference, name: string) =>
+        spelled.includes(`--${name}`) ? reference : `var(--${p}-${name}`,
+    );
+}
+
+/**
  * @param className - The class, as the lowering writes it.
  * @param classSelector - The selector for the class itself, escaped.
  * @param unsupported - Says why a class has no rule; a no-op for a copy.
@@ -1851,8 +1872,9 @@ function ruleFor(
     }
     // A stylesheet that imports Tailwind `important` makes every declaration
     // `!important`, as the trailing `!` does for one.
-    const declarations = generateDeclarations(
-        variantTable().i === 1 && base === utility ? `${utility}!` : utility,
+    const declarations = prefixThemeVariables(
+        generateDeclarations(variantTable().i === 1 && base === utility ? `${utility}!` : utility),
+        className,
     );
 
     if (!declarations) {
