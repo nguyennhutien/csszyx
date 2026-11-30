@@ -115,10 +115,16 @@ export function atomicWriteFileSync(
         `.tmp-${path.basename(file)}-${process.pid}-${Date.now()}-${randomUUID()}`,
     );
     fs.mkdirSync(dir, { recursive: true });
-    // `wx`: a link planted at that name is refused, not written through.
-    fs.writeFileSync(tmp, content, { encoding: 'utf8', flag: 'wx' });
+    // `wx`: a name already there, a planted link included, is refused, not
+    // written through; it is not ours, so it is left alone.
+    const fd = fs.openSync(tmp, 'wx');
 
     try {
+        try {
+            fs.writeFileSync(fd, content, 'utf8');
+        } finally {
+            fs.closeSync(fd);
+        }
         atomicRenameWithRetry(tmp, file, options);
     } catch (error) {
         try {

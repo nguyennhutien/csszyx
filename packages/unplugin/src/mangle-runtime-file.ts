@@ -28,8 +28,9 @@
  *
  * @module
  */
-import fs from 'node:fs';
 import path from 'node:path';
+
+import { atomicWriteFileSync } from './atomic-write.js';
 
 import { createMangleRuntimeModule, createUnservedRuntimeModule } from './virtual-modules.js';
 
@@ -57,11 +58,8 @@ const UNSERVED_RUNTIME_FILE = 'unserved-runtime.mjs';
  */
 export function ensureUnservedRuntimeFile(outputDir: string): string | null {
     const target = path.join(outputDir, UNSERVED_RUNTIME_FILE);
-    const staging = `${target}.${process.pid}.tmp`;
     try {
-        fs.mkdirSync(outputDir, { recursive: true });
-        fs.writeFileSync(staging, createUnservedRuntimeModule(), 'utf8');
-        fs.renameSync(staging, target);
+        atomicWriteFileSync(target, createUnservedRuntimeModule());
         return target;
     } catch {
         // An unwritable output directory must not fail the build. Without the
@@ -88,28 +86,14 @@ export function ensureMangleRuntimeFile(
     // A write, then a rename. Next compiles the server and the client in
     // parallel — in separate processes when the build worker is on — over one
     // project directory, so a plain write would truncate the file while the
-    // other compiler is reading it and hand that side an empty module. The
-    // rename is atomic within a directory, and the process id keeps the two
-    // temporaries apart.
-    const staging = `${target}.${process.pid}.tmp`;
+    // other compiler is reading it and hand that side an empty module.
     try {
-        fs.mkdirSync(outputDir, { recursive: true });
-        fs.writeFileSync(
-            staging,
+        atomicWriteFileSync(
+            target,
             createMangleRuntimeModule(globalVarAliasPrefix, exposeDebugGlobal),
-            'utf8',
         );
-        fs.renameSync(staging, target);
         return target;
     } catch {
-        // A failed rename leaves the staging file behind; a failed write may
-        // too. Neither is worth failing a build over, but neither belongs in
-        // the project either.
-        try {
-            fs.rmSync(staging, { force: true });
-        } catch {
-            // Nothing further to try.
-        }
         // A read-only or unwritable output directory must not fail the build.
         // Without the file the runtime helpers fall back to original class
         // names — the same behaviour as a build with mangling off — which is

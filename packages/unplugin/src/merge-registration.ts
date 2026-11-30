@@ -18,9 +18,10 @@
  *
  * @module
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EngineMergeTable } from '@csszyx/compiler';
+import { atomicWriteFileSync } from './atomic-write.js';
 import { type DeadClassFinding, type DeadClassSite, findDeadSzClasses } from './dead-class.js';
 import { insertAfterUseDirective } from './directive-prologue.js';
 import { walkJsLiterals } from './js-lexer.js';
@@ -210,13 +211,10 @@ export function writeMergeRegistrationModule(
  */
 function writeWhenChanged(target: string, content: string): boolean {
     if (readText(target) === content) return false;
-    mkdirSync(path.dirname(target), { recursive: true });
     // Written then renamed: Next compiles the server and the client in parallel
     // over one project directory, and a plain write would truncate the file
     // while the other compiler reads it.
-    const staging = `${target}.${process.pid}.tmp`;
-    writeFileSync(staging, content, 'utf8');
-    renameSync(staging, target);
+    atomicWriteFileSync(target, content);
     return true;
 }
 

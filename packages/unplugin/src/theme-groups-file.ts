@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { atomicWriteFileSync } from './atomic-write.js';
 import { discoverProjectTheme } from './theme-discovery.js';
 import { createThemeGroupsModule } from './virtual-modules.js';
 
@@ -133,8 +134,9 @@ export function ensureThemeGroupsFile(
     if (hasTokens) {
         const target = path.join(outputDir, THEME_GROUPS_FILE);
         try {
-            fs.mkdirSync(outputDir, { recursive: true });
-            fs.writeFileSync(target, createThemeGroupsModule(tokens), 'utf8');
+            // Renamed over the target: a link there is replaced, not written
+            // through, and a parallel reader never sees half a module.
+            atomicWriteFileSync(target, createThemeGroupsModule(tokens));
             file = target;
         } catch {
             // A read-only or unwritable output directory is not worth failing a
