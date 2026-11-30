@@ -422,6 +422,26 @@ describe('development says when an injected rule does not apply', () => {
         expect(computed).toHaveBeenCalledTimes(1);
     });
 
+    it('looks for no variable once it named one, and names none if production is set before the read', async () => {
+        const computed = vi.fn(() => ({ getPropertyValue: () => '' }));
+        vi.stubGlobal('getComputedStyle', computed);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        await Promise.resolve();
+        injectRule('bg-sky-500', '.bg-sky-500 { background-color: var(--color-sky-500) }');
+        await Promise.resolve();
+        expect(computed).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        cleanup();
+        warn.mockClear();
+        injectRule('bg-lime-500', '.bg-lime-500 { background-color: var(--color-lime-500) }');
+        vi.stubEnv('NODE_ENV', 'production');
+        await Promise.resolve();
+        expect(warn).not.toHaveBeenCalled();
+        warn.mockRestore();
+    });
+
     it('stays quiet in production', async () => {
         vi.stubEnv('NODE_ENV', 'production');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
