@@ -85,6 +85,11 @@ describe('a variant table registered after rules went in', () => {
         expect(rules()[1]).toContain(String.raw`.md\:p-8:where(.p-4)`);
     });
 
+    it('adds no sheet for a table that arrives before any rule', () => {
+        registerVariantTable(NEXT);
+        expect(document.getElementById('__csszyx_dynamic__')).toBeNull();
+    });
+
     it('writes nothing for a table it does not take', async () => {
         await built([]);
         dynamic({ md: { p: 4 } });
