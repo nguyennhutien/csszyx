@@ -137,8 +137,13 @@ fn map_has_variant(rest: &str) -> Vec<String> {
     ]
 }
 
-/// `not-hover`, `not-supports-[display:grid]`.
+/// `not-hover`, `not-supports-[display:grid]`, `not-has-checked`.
 fn map_not_variant(rest: &str) -> Vec<String> {
+    if let Some(argument) = rest.strip_prefix("has-") {
+        let mut keys = vec!["not".to_string()];
+        keys.extend(map_has_variant(argument));
+        return keys;
+    }
     if let Some(condition) = rest
         .strip_prefix("supports-[")
         .and_then(|condition| condition.strip_suffix(']'))
@@ -891,6 +896,13 @@ mod tests {
             ),
             ("not-hover", vec!["not", "hover"]),
             ("not-first", vec!["not", "first"]),
+            ("not-has-checked", vec!["not", "has", "checked"]),
+            ("not-has-focus-visible", vec!["not", "has", "focusVisible"]),
+            ("not-has-[img]", vec!["not", "has", "img"]),
+            (
+                "group-has-checked/card",
+                vec!["group", "card", "has", "checked"],
+            ),
             (
                 "not-supports-[display:grid]",
                 vec!["not", "supports", "display:grid"],
