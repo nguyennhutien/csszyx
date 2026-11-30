@@ -1830,9 +1830,9 @@ export function declaredProperties(cssRule: string): string[] {
 function prefixThemeVariables(declarations: string, className: string): string {
     const { p } = variantTable();
     if (p === '') return declarations;
-    const spelled = className.split(/[^\w-]+/);
+    const spelled = new Set(className.split(/[^\w-]+/));
     return declarations.replaceAll(/var\(--(?!tw-)([\w-]+)/g, (reference, name: string) =>
-        spelled.includes(`--${name}`) ? reference : `var(--${p}-${name}`,
+        spelled.has(`--${name}`) ? reference : `var(--${p}-${name}`,
     );
 }
 
