@@ -2116,8 +2116,9 @@ fn lower_has_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<St
 /// The `has-*` segment for one `has` argument, without its `:`: Tailwind's
 /// compound (`has-checked`), a known variant with no compound as a
 /// pseudo-class (`has-[:sm]`), or a selector as written (`has-[img]`).
-/// Mirrors `hasSegment` in `transform-core.ts`.
-fn has_segment(selector: &str) -> String {
+/// Mirrors `hasSegment` in `transform-core.ts`; `csszyx migrate` asks it
+/// whether a `not-has-*` argument reads back.
+pub(crate) fn has_segment(selector: &str) -> String {
     match has_compound_name(selector) {
         Some(name) => format!("has-{name}"),
         None if is_known_variant(selector) && !selector.starts_with(':') => {

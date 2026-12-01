@@ -16,6 +16,7 @@ use super::value::{is_class_space, SzObject, SzValue};
 use super::verdict::Judge;
 use crate::transform::generated::migrate_tables::reverse_variant;
 use crate::transform::generated::tables::{global_keyword_for_group, global_keyword_groups};
+use crate::transform::lower::has_segment;
 
 /// What a `className` converts to.
 ///
@@ -160,13 +161,17 @@ fn map_not_variant(rest: &str) -> Vec<String> {
     vec!["not".to_string(), normalize_variant_key(rest)]
 }
 
-/// Whether a `has-*` argument under `not-` has an sz key that lowers back to
-/// it: a compound (`checked`) or a selector (`[img]`). A pseudo-class
-/// (`[:hover]`) and an `aria-*` / `data-*` compound have none yet
-/// (TASK-13.110), so `not-has-[:hover]` stays one `not` key, which lowers
-/// back to the same class.
+/// Whether a `has-*` argument under `not-` reads back through `has`: the sz
+/// key `map_has_variant` gives it lowers to the same `has-<argument>`
+/// (`checked`, `focus-visible`, `[img]`). Anything else (a pseudo-class
+/// `[:hover]`, an `aria-*` / `data-*` / `nth-*` / `in-*` compound, a
+/// bracketed variant name `[checked]`, a capital) stays one `not` key, which
+/// lowers back to the class as written (TASK-13.110 reads them all).
 fn reads_as_has_argument(argument: &str) -> bool {
-    !argument.starts_with("[:") && !argument.starts_with("aria-") && !argument.starts_with("data-")
+    match map_has_variant(argument).get(1) {
+        Some(key) if !key.is_empty() => has_segment(key) == format!("has-{argument}"),
+        _ => false,
+    }
 }
 
 /// `group-hover`, `group-hover/sidebar`, `group-[.is-published]`,
@@ -914,6 +919,12 @@ mod tests {
             ("not-has-[:hover]", vec!["not", "has-[:hover]"]),
             ("not-has-aria-checked", vec!["not", "has-aria-checked"]),
             ("not-has-data-[x]", vec!["not", "has-data-[x]"]),
+            ("not-has-[checked]", vec!["not", "has-[checked]"]),
+            ("not-has-nth-3", vec!["not", "has-nth-3"]),
+            ("not-has-in-focus", vec!["not", "has-in-focus"]),
+            ("not-has-Checked", vec!["not", "has-Checked"]),
+            ("not-has-", vec!["not", "has-"]),
+            ("not-has-[>img]", vec!["not", "has", ">img"]),
             (
                 "group-has-checked/card",
                 vec!["group", "card", "has", "checked"],
