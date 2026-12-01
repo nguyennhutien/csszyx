@@ -2180,7 +2180,7 @@ pub(crate) enum HasScope {
     Has,
     /// `group: { has: { … } }`, or `group: { <name>: { has: { … } } }`.
     Group,
-    /// `peer: { has: { … } }`.
+    /// `peer: { has: { … } }`, or `peer: { <name>: { has: { … } } }`.
     Peer,
     /// `not: { has: { … } }`.
     Not,
@@ -2295,7 +2295,8 @@ fn has_argument_findings(
 
 /// Lowers the `group`/`peer` scope variants, mirroring `handleGroupPeer` in `transform-core.ts`:
 /// known variants combine with `-` (group-hover), has/data/aria nest as
-/// parameters, arbitrary selectors bracket, and a named scope appends `/name`.
+/// parameters, arbitrary selectors bracket, and a named scope appends `/name`
+/// (an empty name appends nothing after `has`/`data`/`aria`).
 fn lower_group_peer_variant(
     scope: &str,
     object: &StaticSzObject,

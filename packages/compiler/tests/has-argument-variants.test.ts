@@ -100,16 +100,16 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
             'peer-has-focus-visible/label:p-4',
         ],
         [{ group: { card: { has: { img: { p: 4 } } } } }, 'group-has-[img]/card:p-4'],
-        // An empty name is no name: no `/` after the compound.
+        // An empty name is no name: no `/` after the segment.
         [{ group: { '': { has: { checked: { p: 4 } } } } }, 'group-has-checked:p-4'],
         [{ peer: { '': { data: { open: { p: 4 } } } } }, 'peer-data-[open]:p-4'],
         [{ peer: { '': { aria: { checked: { p: 4 } } } } }, 'peer-aria-checked:p-4'],
         // Under `not`, the compound follows `not-`.
         [{ not: { has: { checked: { p: 4 } } } }, 'not-has-checked:p-4'],
         [{ not: { has: { img: { p: 4 } } } }, 'not-has-[img]:p-4'],
+        [{ not: { has: { ':checked': { p: 4 } } } }, 'not-has-[:checked]:p-4'],
         // An argument switched off writes nothing, as under `has`.
         [{ not: { has: { img: false, checked: { p: 4 } } } }, 'not-has-checked:p-4'],
-        [{ not: { has: { ':checked': { p: 4 } } } }, 'not-has-[:checked]:p-4'],
         // Selectors are written as given.
         [{ has: { img: { p: 4 } } }, 'has-[img]:p-4'],
         [{ has: { ':checked': { p: 4 } } }, 'has-[:checked]:p-4'],
