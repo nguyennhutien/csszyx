@@ -139,7 +139,10 @@ fn map_has_variant(rest: &str) -> Vec<String> {
 
 /// `not-hover`, `not-supports-[display:grid]`, `not-has-checked`.
 fn map_not_variant(rest: &str) -> Vec<String> {
-    if let Some(argument) = rest.strip_prefix("has-") {
+    if let Some(argument) = rest
+        .strip_prefix("has-")
+        .filter(|argument| reads_as_has_argument(argument))
+    {
         let mut keys = vec!["not".to_string()];
         keys.extend(map_has_variant(argument));
         return keys;
@@ -155,6 +158,15 @@ fn map_not_variant(rest: &str) -> Vec<String> {
         ];
     }
     vec!["not".to_string(), normalize_variant_key(rest)]
+}
+
+/// Whether a `has-*` argument under `not-` has an sz key that lowers back to
+/// it: a compound (`checked`) or a selector (`[img]`). A pseudo-class
+/// (`[:hover]`) and an `aria-*` / `data-*` compound have none yet
+/// (TASK-13.110), so `not-has-[:hover]` stays one `not` key, which lowers
+/// back to the same class.
+fn reads_as_has_argument(argument: &str) -> bool {
+    !argument.starts_with("[:") && !argument.starts_with("aria-") && !argument.starts_with("data-")
 }
 
 /// `group-hover`, `group-hover/sidebar`, `group-[.is-published]`,
@@ -899,6 +911,9 @@ mod tests {
             ("not-has-checked", vec!["not", "has", "checked"]),
             ("not-has-focus-visible", vec!["not", "has", "focusVisible"]),
             ("not-has-[img]", vec!["not", "has", "img"]),
+            ("not-has-[:hover]", vec!["not", "has-[:hover]"]),
+            ("not-has-aria-checked", vec!["not", "has-aria-checked"]),
+            ("not-has-data-[x]", vec!["not", "has-data-[x]"]),
             (
                 "group-has-checked/card",
                 vec!["group", "card", "has", "checked"],
