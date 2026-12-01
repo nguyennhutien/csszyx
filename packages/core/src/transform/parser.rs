@@ -5634,7 +5634,7 @@ fn dynamic_css_var_from_property(
     // it. With no class written, nothing would report the value.
     let class_variant = variant_prefix.map(|joined| {
         super::lower::variant_chain_prefix(|leaf| wrap_in_variant_keys(variant_keys, leaf))
-            .unwrap_or_else(|| joined.to_string())
+            .unwrap_or_else(|| super::lower::one_class(joined.to_string()))
     });
     DynamicCssVarIr {
         key: key.to_string(),
@@ -5644,7 +5644,7 @@ fn dynamic_css_var_from_property(
             .or_else(|| super::lower::gradient_stop_prefix(key))
             .unwrap_or(key)
             .to_string(),
-        var_name: css_variable_name(key, variant_prefix),
+        var_name: css_variable_name(key, variant_keys),
         category: dynamic_css_var_category(key),
         expression_span,
         variant_prefix: class_variant,
@@ -5663,32 +5663,40 @@ fn variant_prefix_string(current: Option<&str>, key: &str) -> String {
     )
 }
 
-fn css_variable_name(key: &str, variant_prefix: Option<&str>) -> String {
-    let prop = kebab_case(key);
-    variant_prefix.map_or_else(
-        || format!("--_sz-{prop}"),
-        |prefix| format!("--_sz-{}-{prop}", variable_name_segment(prefix)),
-    )
+/// The css variable a runtime value is written to: `--_sz-` and the variant
+/// keys, each spelled as its class spells it (`tabletLarge` is
+/// `tablet-large`) and joined with `-`, then the property in kebab case.
+fn css_variable_name(key: &str, variant_keys: &[VariantKey]) -> String {
+    let mut name = String::from("--_sz-");
+    for variant in variant_keys {
+        push_name_segment(
+            &mut name,
+            &super::lower::object_variant_segment(&variant.name),
+        );
+        name.push('-');
+    }
+    name.push_str(&kebab_case(key));
+    name
 }
 
-/// The variant keys as one run of a custom property name: each character a
-/// CSS identifier cannot hold unescaped (`:`, a space, `=`, `@`, brackets)
-/// becomes `-`, runs of `-` fold to one, and none is left at either end.
-/// `supports:display: grid` is `supports-display-grid`; `group:hover` keeps
-/// its `group-hover`. O(n) in the prefix.
-fn variable_name_segment(prefix: &str) -> String {
-    let mut out = String::with_capacity(prefix.len());
-    for ch in prefix.chars() {
-        if ch.is_alphanumeric() || ch == '_' {
-            out.push(ch);
-        } else if !out.is_empty() && !out.ends_with('-') {
-            out.push('-');
+/// One variant key as a run of a custom property name, one to one: a letter,
+/// a digit and `-` stay, `_` is written `__`, and every other character
+/// (`:`, a space, `=`, `@`, brackets) as `_<hex>_`. So the name is one CSS
+/// identifier and two keys never share it: `md` is `md`, `@md` is `_40_md`.
+/// A key holding `-` still meets a chain joined by `-` (TASK-13.123). O(n) in
+/// the key.
+fn push_name_segment(name: &mut String, segment: &str) {
+    use std::fmt::Write as _;
+    for ch in segment.chars() {
+        if ch.is_alphanumeric() || ch == '-' {
+            name.push(ch);
+        } else if ch == '_' {
+            name.push_str("__");
+        } else {
+            // Writing to a `String` cannot fail.
+            let _ = write!(name, "_{:x}_", u32::from(ch));
         }
     }
-    if out.ends_with('-') {
-        out.pop();
-    }
-    out
 }
 
 fn kebab_case(value: &str) -> String {
@@ -6247,7 +6255,7 @@ mod tests {
     use super::{
         parse_source_shell, parse_source_shell_with_budget,
         parse_source_shell_with_budget_and_statics, parse_source_shell_with_registries,
-        source_type_for_path, string_value_span, variable_name_segment, DroppedKeyReason,
+        push_name_segment, source_type_for_path, string_value_span, DroppedKeyReason,
         MAX_CATALOG_BRANCH_EXTRAS, MAX_CATALOG_DEPTH,
     };
     use crate::transform::{lower::lower_source_ir_classes, TransformFile, UnsupportedRecoveryIr};
@@ -8128,16 +8136,25 @@ export const C = ({ styles }) => <div sz={styles} />;
     }
 
     #[test]
-    fn a_variable_name_holds_only_what_a_css_identifier_reads() {
-        for (prefix, expected) in [
-            ("group:hover", "group-hover"),
-            ("supports:display: grid", "supports-display-grid"),
-            ("aria:busy=true", "aria-busy-true"),
-            ("@min-[40rem]", "min-40rem"),
-            ("[&>li]", "li"),
-            ("md:[&>li]", "md-li"),
-        ] {
-            assert_eq!(variable_name_segment(prefix), expected, "{prefix}");
+    fn a_variable_name_segment_is_one_identifier_run_and_one_to_one() {
+        let cases = [
+            ("group-hover", "group-hover"),
+            ("@md", "_40_md"),
+            ("md", "md"),
+            ("*", "_2a_"),
+            ("**", "_2a__2a_"),
+            ("a_b", "a__b"),
+            ("a_5f_b", "a__5f__b"),
+            ("display:grid", "display_3a_grid"),
+            ("[&>li]", "_5b__26__3e_li_5d_"),
+            ("état=1", "état_3d_1"),
+        ];
+        let mut seen = std::collections::HashSet::new();
+        for (segment, expected) in cases {
+            let mut name = String::new();
+            push_name_segment(&mut name, segment);
+            assert_eq!(name, expected, "{segment}");
+            assert!(seen.insert(name), "{segment} shares a name");
         }
     }
 

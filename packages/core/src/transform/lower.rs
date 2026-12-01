@@ -269,7 +269,7 @@ fn one_class_each(classes: Vec<String>) -> Vec<String> {
 /// A class with whitespace in it, as one class: its runs of whitespace become
 /// `_`. Every lowered class goes through it, and so does the class a
 /// diagnostic names. Mirrors `oneClass`.
-fn one_class(class_name: String) -> String {
+pub(super) fn one_class(class_name: String) -> String {
     if class_name.contains(char::is_whitespace) {
         class_name.split_whitespace().collect::<Vec<_>>().join("_")
     } else {

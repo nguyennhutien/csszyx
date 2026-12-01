@@ -30,7 +30,7 @@ const CHAINS: ReadonlyArray<readonly [chain: string, variable: string]> = [
     ['{ data: { open: LEAF } }', '--_sz-data-open-bg'],
     ['{ not: { hover: LEAF } }', '--_sz-not-hover-bg'],
     ['{ not: { has: { checked: LEAF } } }', '--_sz-not-has-checked-bg'],
-    ["{ supports: { 'display:grid': LEAF } }", '--_sz-supports-display-grid-bg'],
+    ["{ supports: { 'display:grid': LEAF } }", '--_sz-supports-display_3a_grid-bg'],
     ['{ md: { group: { hover: LEAF } } }', '--_sz-md-group-hover-bg'],
     ['{ dark: { peer: { focus: LEAF } } }', '--_sz-dark-peer-focus-bg'],
 ];
@@ -71,7 +71,7 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         ],
         [
             "{ supports: { 'display:grid': { bg: c } } }",
-            'supports-[display:grid]:bg-(--_sz-supports-display-grid-bg)',
+            'supports-[display:grid]:bg-(--_sz-supports-display_3a_grid-bg)',
         ],
     ])('%s writes %s', (chain, expected) => {
         const source = `export const A = ({ c }) => <div sz={${chain}} />;`;
@@ -83,16 +83,25 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
 
     // An argument with a space, `=` or an `@` wrote both halves raw: the space
     // split the class attribute into two names that style nothing, and the
-    // others made a variable name CSS does not read (TASK-13.118).
+    // others made a variable name CSS does not read (TASK-13.118). In the
+    // name each such character is written as `_<hex>_`, and `_` as `__`, so
+    // no two keys share a variable.
     it.each([
         [
             "{ supports: { 'display: grid': { bg: c } } }",
-            'supports-[display:_grid]:bg-(--_sz-supports-display-grid-bg)',
+            'supports-[display:_grid]:bg-(--_sz-supports-display_3a__20_grid-bg)',
         ],
-        ["{ has: { 'img .x': { bg: c } } }", 'has-[img_.x]:bg-(--_sz-has-img-x-bg)'],
-        ["{ aria: { 'busy=true': { bg: c } } }", 'aria-[busy=true]:bg-(--_sz-aria-busy-true-bg)'],
-        ["{ '@min-[40rem]': { bg: c } }", '@min-[40rem]:bg-(--_sz-min-40rem-bg)'],
-        ["{ '[&>li]': { bg: c } }", '[&>li]:bg-(--_sz-li-bg)'],
+        ["{ has: { 'img .x': { bg: c } } }", 'has-[img_.x]:bg-(--_sz-has-img_20__2e_x-bg)'],
+        [
+            "{ aria: { 'busy=true': { bg: c } } }",
+            'aria-[busy=true]:bg-(--_sz-aria-busy_3d_true-bg)',
+        ],
+        ["{ '@min-[40rem]': { bg: c } }", '@min-[40rem]:bg-(--_sz-_40_min-_5b_40rem_5d_-bg)'],
+        ["{ '[&>li]': { bg: c } }", '[&>li]:bg-(--_sz-_5b__26__3e_li_5d_-bg)'],
+        [
+            "{ data: { 'état=ouvert': { bg: c } } }",
+            'data-[état=ouvert]:bg-(--_sz-data-état_3d_ouvert-bg)',
+        ],
     ])('%s writes one class and a variable CSS reads', (chain, expected) => {
         const source = `export const A = ({ c }) => <div sz={${chain}} />;`;
         const code = captureWarnings(engine, source, '/p/App.tsx').result.code;
@@ -100,7 +109,30 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
 
         expect(code).toContain(`className="${expected}"`);
         expect(code).toContain(`"${variable}": __szColorVar(c)`);
-        expect(variable).toMatch(/^--[\w-]+$/);
+        expect(variable).toMatch(/^--[\p{L}\p{N}_-]+$/u);
+    });
+
+    // Two keys on one element whose names folded to one variable: the later
+    // value set both classes, `md:` took the `@md` value.
+    it.each([
+        ["md: { bg: a }, '@md': { bg: b }", '--_sz-md-bg', '--_sz-_40_md-bg'],
+        ["'*': { bg: a }, '**': { bg: b }", '--_sz-_2a_-bg', '--_sz-_2a__2a_-bg'],
+        [
+            "aria: { 'busy=true': { bg: a }, 'busy-true': { bg: b } }",
+            '--_sz-aria-busy_3d_true-bg',
+            '--_sz-aria-busy-true-bg',
+        ],
+        [
+            "supports: { 'display:grid': { bg: a }, 'display-grid': { bg: b } }",
+            '--_sz-supports-display_3a_grid-bg',
+            '--_sz-supports-display-grid-bg',
+        ],
+    ])('gives { %s } a variable each', (keys, first, second) => {
+        const source = `export const A = ({ a, b }) => <div sz={{ ${keys} }} />;`;
+        const code = captureWarnings(engine, source, '/p/App.tsx').result.code;
+
+        expect(code).toContain(`"${first}": __szColorVar(a)`);
+        expect(code).toContain(`"${second}": __szColorVar(b)`);
     });
 
     it('writes group-hover for a conditional with one absent branch', () => {
@@ -108,8 +140,9 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
             'export const A = ({ c, x }) => <div sz={{ group: { hover: { bg: c ? x : null } } }} />;';
         const run = captureWarnings(engine, source, '/p/App.tsx');
 
-        expect(run.result.code).toContain('group-hover:bg-(--_sz-group-hover-bg)');
-        expect(run.result.code).not.toContain('group:hover:');
+        expect(run.result.code).toContain(
+            'className={c ? "group-hover:bg-(--_sz-group-hover-bg)" : undefined}',
+        );
     });
 
     // A chain the static lowering writes no class for (`group: { p: 4 }`, a
@@ -131,6 +164,13 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
             'export const A = ({ c, x }) => <div sz={{ group: { has: { bg: c ? x : null } } }} />;',
             'c ? "group:has:bg-(--_sz-group-has-bg)" : undefined',
             'group:has:bg-(--_sz-group-has-bg)',
+        ],
+        // A space in the keys is `_`, as in any class: written raw it split
+        // into `group:x` and `md:bg-…`, which Tailwind serves at `md`.
+        [
+            "export const A = ({ c }) => <div sz={{ group: { 'x md': { bg: c } } }} />;",
+            'className="group:x_md:bg-(--_sz-group-x_20_md-bg)"',
+            'group:x_md:bg-(--_sz-group-x_20_md-bg)',
         ],
     ])('keeps a class for dead-class to name: %s', (source, written, className) => {
         const run = captureWarnings(engine, source, '/p/App.tsx');
