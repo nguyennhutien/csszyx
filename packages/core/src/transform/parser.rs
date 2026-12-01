@@ -5024,6 +5024,7 @@ fn push_runtime_value(
         &key,
         expression_span,
         variant_prefix,
+        variant_keys,
     ));
 }
 
@@ -5350,10 +5351,19 @@ fn nullable_conditional_class_from_property(
             if super::generated::tables::is_boolean_only_dynamic(key) || is_variant_key(key) {
                 return None;
             }
-            let mut prop =
-                dynamic_css_var_from_property(key, text_span(conditional.span), variant_prefix);
+            let mut prop = dynamic_css_var_from_property(
+                key,
+                text_span(conditional.span),
+                variant_prefix,
+                variant_keys,
+            );
+            let classes = if prop.skip_class {
+                Vec::new()
+            } else {
+                vec![dynamic_css_var_class(&prop)]
+            };
             prop.skip_class = true;
-            (vec![dynamic_css_var_class(&prop)], Some(prop))
+            (classes, Some(prop))
         };
     Some((
         StaticTernaryIr {
@@ -5613,11 +5623,25 @@ fn bool_class_ternary_from_property(
     })
 }
 
+/// The css variable for one runtime value. Its name reads the variant keys
+/// joined with `-` (`--_sz-group-hover-bg`); its class takes the prefix the
+/// static lowering writes for the same keys (`group-hover:`), never the keys
+/// joined with `:` (`group:hover:`, a variant Tailwind does not have).
 fn dynamic_css_var_from_property(
     key: &str,
     expression_span: TextSpan,
     variant_prefix: Option<&str>,
+    variant_keys: &[VariantKey],
 ) -> DynamicCssVarIr {
+    // A chain that writes no class around a leaf (`group: { p: 4 }`, a group
+    // with a property where it takes a state) writes none around this one.
+    let (class_variant, skip_class) = variant_prefix.map_or((None, false), |joined| {
+        super::lower::variant_chain_prefix(|leaf| wrap_in_variant_keys(variant_keys, leaf))
+            .map_or_else(
+                || (Some(joined.to_string()), true),
+                |chain| (Some(chain), false),
+            )
+    });
     DynamicCssVarIr {
         key: key.to_string(),
         // A gradient stop position has no table entry; its prefix is its
@@ -5629,9 +5653,9 @@ fn dynamic_css_var_from_property(
         var_name: css_variable_name(key, variant_prefix),
         category: dynamic_css_var_category(key),
         expression_span,
-        variant_prefix: variant_prefix.map(ToString::to_string),
+        variant_prefix: class_variant,
         hoisted: false,
-        skip_class: false,
+        skip_class,
     }
 }
 
@@ -8087,6 +8111,42 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert!(attribute.object.is_empty());
         assert!(attribute.rewrites_empty_class);
         assert!(!attribute.runtime_fallback);
+    }
+
+    #[test]
+    fn a_runtime_value_takes_the_prefix_its_variant_chain_writes() {
+        for (expression, expected) in [
+            (
+                "{ group: { hover: { bg: c } } }",
+                vec!["group-hover:bg-(--_sz-group-hover-bg)"],
+            ),
+            (
+                "{ has: { img: { bg: c } } }",
+                vec!["has-[img]:bg-(--_sz-has-img-bg)"],
+            ),
+            (
+                "{ md: { peer: { checked: { bg: c } } } }",
+                vec!["md:peer-checked:bg-(--_sz-md-peer-checked-bg)"],
+            ),
+            // `group: { p: 4 }` writes no class, so neither does a runtime value there.
+            ("{ group: { bg: c } }", vec![]),
+            ("{ group: { bg: d ? c : null } }", vec![]),
+        ] {
+            let source = format!("const App=({{c,d}})=> <div sz={{{expression}}}/>;");
+            let parsed = parse_source_shell(&TransformFile {
+                filename: "/repo/src/App.tsx".to_string(),
+                source,
+            });
+            let lowered = lower_source_ir_classes(&parsed.ir);
+
+            assert!(parsed.diagnostics.is_empty(), "{expression}");
+            assert_eq!(
+                parsed.ir.sz_attributes[0].dynamic_css_vars.len(),
+                1,
+                "{expression}"
+            );
+            assert_eq!(lowered.classes, expected, "{expression}");
+        }
     }
 
     #[test]

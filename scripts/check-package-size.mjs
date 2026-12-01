@@ -838,7 +838,12 @@ export const SIZE_BUDGETS = [
         // above, read the same way in the same container, from the `not` form
         // of both `has` diagnostics (two texts, two helps) and `has` under a
         // named group/peer and under `not`.
-        maxGzipBytes: 613_000,
+        // Raised to 613,600 on 2026-12-01: 613,304, +404 over `main` at
+        // `d8ae189e` (612,900), read the same way in the same container. A
+        // runtime value under a variant takes the prefix the static lowering
+        // writes for its chain (`variant_chain_prefix`, a probe leaf lowered
+        // through the chain) rather than the keys joined with `:`.
+        maxGzipBytes: 613_600,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor

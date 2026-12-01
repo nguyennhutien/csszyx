@@ -113,6 +113,38 @@ fn ternary_classes(ternary: &super::StaticTernaryIr) -> impl Iterator<Item = &St
         .chain(ternary.alternate_classes.iter())
 }
 
+/// The variant prefix, without its last `:`, that a chain of variant keys
+/// writes before a class, as the static lowering writes it: `group` then
+/// `hover` is `group-hover`, `has` then `img` is `has-[img]`. `wrap` nests a
+/// leaf in the chain. `None` when the chain writes no class around the leaf.
+///
+/// Lowers a probe leaf through the chain rather than joining the keys, so a
+/// runtime value takes the joins `group`, `peer`, `has`, `aria`, `data`, `not`
+/// and `supports` write with the key under them, from the one place that
+/// writes them.
+#[cfg(feature = "native-engine")]
+pub(super) fn variant_chain_prefix(
+    wrap: impl FnOnce(StaticSzObject) -> StaticSzObject,
+) -> Option<String> {
+    const PROBE_CLASS: &str = "p-0";
+    let leaf = StaticSzObject {
+        properties: vec![StaticSzProperty {
+            key: "p".to_string(),
+            span: super::TextSpan { start: 0, end: 0 },
+            value: StaticSzValue::Number(0.0),
+        }],
+    };
+    let mut classes = Vec::with_capacity(1);
+    lower_object_into(&wrap(leaf), "", &mut classes);
+    match classes.as_slice() {
+        [class_name] => class_name
+            .strip_suffix(PROBE_CLASS)?
+            .strip_suffix(':')
+            .map(str::to_owned),
+        _ => None,
+    }
+}
+
 /// Build the Tailwind CSS-variable utility for one dynamic property.
 pub(super) fn dynamic_css_var_class(prop: &super::DynamicCssVarIr) -> String {
     let variant = prop
