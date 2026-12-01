@@ -2355,6 +2355,13 @@ fn lower_group_peer_variant(
         }
 
         // Named scope: { group: { name: { hover: {...} } } } → group-hover/name:
+        // An empty name writes no `/` after `has`/`data`/`aria`, as
+        // `collectGroupPeerAttributes` does in `transform-core.ts`.
+        let name_suffix = if nested_key.is_empty() {
+            String::new()
+        } else {
+            format!("/{nested_key}")
+        };
         for state in &nested.properties {
             let StaticSzValue::Object(state_body) = &state.value else {
                 continue;
@@ -2363,13 +2370,13 @@ fn lower_group_peer_variant(
                 "has" => {
                     for (selector, body) in object_children(state_body) {
                         let segment = group_peer_has_segment(selector);
-                        let np = format!("{prefix}{scope}-{segment}/{nested_key}:");
+                        let np = format!("{prefix}{scope}-{segment}{name_suffix}:");
                         lower_object_into(body, &np, classes);
                     }
                 }
                 "data" => {
                     for (attribute, body) in object_children(state_body) {
-                        let np = format!("{prefix}{scope}-data-[{attribute}]/{nested_key}:");
+                        let np = format!("{prefix}{scope}-data-[{attribute}]{name_suffix}:");
                         lower_object_into(body, &np, classes);
                     }
                 }
@@ -2380,7 +2387,7 @@ fn lower_group_peer_variant(
                         } else {
                             format!("aria-[{attribute}]")
                         };
-                        let np = format!("{prefix}{scope}-{aria_segment}/{nested_key}:");
+                        let np = format!("{prefix}{scope}-{aria_segment}{name_suffix}:");
                         lower_object_into(body, &np, classes);
                     }
                 }
@@ -6684,10 +6691,17 @@ mod tests {
                 ),
                 property(
                     "peer",
-                    object(vec![property(
-                        "has",
-                        object(vec![property("img", padding(4.0))]),
-                    )]),
+                    object(vec![
+                        property("has", object(vec![property("img", padding(4.0))])),
+                        property(
+                            "",
+                            object(vec![
+                                property("has", object(vec![property("checked", padding(5.0))])),
+                                property("data", object(vec![property("open", padding(6.0))])),
+                                property("aria", object(vec![property("checked", padding(7.0))])),
+                            ]),
+                        ),
+                    ]),
                 ),
             ],
         };
@@ -6704,6 +6718,9 @@ mod tests {
                 "group-has-checked/card:m-4",
                 "group-has-[img]/card:m-5",
                 "peer-has-[img]:p-4",
+                "peer-has-checked:p-5",
+                "peer-data-[open]:p-6",
+                "peer-aria-checked:p-7",
             ]
         );
     }

@@ -100,6 +100,10 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
             'peer-has-focus-visible/label:p-4',
         ],
         [{ group: { card: { has: { img: { p: 4 } } } } }, 'group-has-[img]/card:p-4'],
+        // An empty name is no name: no `/` after the compound.
+        [{ group: { '': { has: { checked: { p: 4 } } } } }, 'group-has-checked:p-4'],
+        [{ peer: { '': { data: { open: { p: 4 } } } } }, 'peer-data-[open]:p-4'],
+        [{ peer: { '': { aria: { checked: { p: 4 } } } } }, 'peer-aria-checked:p-4'],
         // Under `not`, the compound follows `not-`.
         [{ not: { has: { checked: { p: 4 } } } }, 'not-has-checked:p-4'],
         [{ not: { has: { img: { p: 4 } } } }, 'not-has-[img]:p-4'],
@@ -184,10 +188,14 @@ describe('the runtime reports a has argument once per process', () => {
         const first = runtimeLane({ has: { sm: { p: 4 } } });
         const again = runtimeLane({ has: { sm: { p: 2 } } });
         expect([first.codes, again.codes]).toEqual([['has-argument-variant'], []]);
-        // Another scope is another finding.
+        // Another scope is another finding, `not` included.
         expect(runtimeLane({ group: { has: { sm: { p: 4 } } } }).codes).toEqual([
             'has-argument-variant',
         ]);
+        expect(runtimeLane({ not: { has: { sm: { p: 4 } } } }).codes).toEqual([
+            'has-argument-variant',
+        ]);
+        expect(runtimeLane({ not: { has: { sm: { p: 2 } } } }).codes).toEqual([]);
     });
 
     it('says each state under one element once', () => {
