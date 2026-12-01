@@ -93,6 +93,23 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         [{ group: { hover: { has: { checked: { p: 4 } } } } }, 'group-hover:has-checked:p-4'],
         [{ group: { has: { checked: { p: 4 } } } }, 'group-has-checked:p-4'],
         [{ peer: { has: { focusVisible: { p: 4 } } } }, 'peer-has-focus-visible:p-4'],
+        // A named scope puts its name after the compound, as Tailwind does.
+        [{ group: { card: { has: { checked: { p: 4 } } } } }, 'group-has-checked/card:p-4'],
+        [
+            { peer: { label: { has: { focusVisible: { p: 4 } } } } },
+            'peer-has-focus-visible/label:p-4',
+        ],
+        [{ group: { card: { has: { img: { p: 4 } } } } }, 'group-has-[img]/card:p-4'],
+        // An empty name is no name: no `/` after the segment.
+        [{ group: { '': { has: { checked: { p: 4 } } } } }, 'group-has-checked:p-4'],
+        [{ peer: { '': { data: { open: { p: 4 } } } } }, 'peer-data-[open]:p-4'],
+        [{ peer: { '': { aria: { checked: { p: 4 } } } } }, 'peer-aria-checked:p-4'],
+        // Under `not`, the compound follows `not-`.
+        [{ not: { has: { checked: { p: 4 } } } }, 'not-has-checked:p-4'],
+        [{ not: { has: { img: { p: 4 } } } }, 'not-has-[img]:p-4'],
+        [{ not: { has: { ':checked': { p: 4 } } } }, 'not-has-[:checked]:p-4'],
+        // An argument switched off writes nothing, as under `has`.
+        [{ not: { has: { img: false, checked: { p: 4 } } } }, 'not-has-checked:p-4'],
         // Selectors are written as given.
         [{ has: { img: { p: 4 } } }, 'has-[img]:p-4'],
         [{ has: { ':checked': { p: 4 } } }, 'has-[:checked]:p-4'],
@@ -130,6 +147,8 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         [{ has: { before: { p: 4 } } }, 'has-[:before]:p-4'],
         [{ group: { has: { print: { p: 4 } } } }, 'group-has-[print]:p-4'],
         [{ peer: { has: { motionReduce: { p: 4 } } } }, 'peer-has-[motionReduce]:p-4'],
+        [{ group: { card: { has: { print: { p: 4 } } } } }, 'group-has-[print]/card:p-4'],
+        [{ not: { has: { sm: { p: 4 } } } }, 'not-has-[:sm]:p-4'],
     ])('%j keeps %s and reports it', (sz, className) => {
         const { className: written, codes } = lower(sz);
         expect(written).toBe(className);
@@ -141,6 +160,11 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         [{ has: { input: { focusVisible: { p: 4 } } } }, 'has-[input]:focus-visible:p-4'],
         [{ group: { has: { input: { checked: { p: 4 } } } } }, 'group-has-[input]:checked:p-4'],
         [{ peer: { has: { a: { hover: { p: 4 } } } } }, 'peer-has-[a]:hover:p-4'],
+        [
+            { group: { card: { has: { input: { checked: { p: 4 } } } } } },
+            'group-has-[input]/card:checked:p-4',
+        ],
+        [{ not: { has: { input: { disabled: { p: 4 } } } } }, 'not-has-[input]:disabled:p-4'],
     ])('%j keeps %s and reports the nested state', (sz, className) => {
         const { className: written, codes } = lower(sz);
         expect(written).toBe(className);
@@ -164,10 +188,14 @@ describe('the runtime reports a has argument once per process', () => {
         const first = runtimeLane({ has: { sm: { p: 4 } } });
         const again = runtimeLane({ has: { sm: { p: 2 } } });
         expect([first.codes, again.codes]).toEqual([['has-argument-variant'], []]);
-        // Another scope is another finding.
+        // Another scope is another finding, `not` included.
         expect(runtimeLane({ group: { has: { sm: { p: 4 } } } }).codes).toEqual([
             'has-argument-variant',
         ]);
+        expect(runtimeLane({ not: { has: { sm: { p: 4 } } } }).codes).toEqual([
+            'has-argument-variant',
+        ]);
+        expect(runtimeLane({ not: { has: { sm: { p: 2 } } } }).codes).toEqual([]);
     });
 
     it('says each state under one element once', () => {

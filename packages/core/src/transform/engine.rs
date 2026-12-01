@@ -875,9 +875,11 @@ fn push_has_argument_diagnostics(
             (None, HasScope::Has) => issue::has_argument_variant_has(argument),
             (None, HasScope::Group) => issue::has_argument_variant_group(argument),
             (None, HasScope::Peer) => issue::has_argument_variant_peer(argument),
+            (None, HasScope::Not) => issue::has_argument_variant_not(argument),
             (Some(state), HasScope::Has) => issue::has_nested_state_has(argument, state),
             (Some(state), HasScope::Group) => issue::has_nested_state_group(argument, state),
             (Some(state), HasScope::Peer) => issue::has_nested_state_peer(argument, state),
+            (Some(state), HasScope::Not) => issue::has_nested_state_not(argument, state),
         };
         out.push_issue(reported, finding.at);
     }
@@ -2610,7 +2612,8 @@ mod tests {
             filename: "/repo/src/App.tsx".to_string(),
             source: "export const App = () => <div sz={{ group: { has: { print: { p: 4 }, \
                      input: { checked: { p: 4 } } } }, peer: { has: { motionReduce: { p: 4 }, \
-                     a: { hover: { p: 4 } } } } }} />;"
+                     a: { hover: { p: 4 } } }, label: { has: { sm: { p: 4 } } } }, \
+                     not: { has: { sm: { p: 4 }, input: { disabled: { p: 4 } } } } }} />;"
                 .to_string(),
         };
 
@@ -2623,6 +2626,9 @@ mod tests {
                 r#"has-nested-state {"form":"group","argument":"input","state":"checked"}"#,
                 r#"has-argument-variant {"form":"peer","key":"motionReduce"}"#,
                 r#"has-nested-state {"form":"peer","argument":"a","state":"hover"}"#,
+                r#"has-argument-variant {"form":"peer","key":"sm"}"#,
+                r#"has-argument-variant {"form":"not","key":"sm"}"#,
+                r#"has-nested-state {"form":"not","argument":"input","state":"disabled"}"#,
             ]
         );
     }

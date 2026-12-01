@@ -149,3 +149,42 @@ describe('migrate → lower writes a bracketed class back with no report', () =>
         expect(migrateRustClassName(className).unrecognized).toEqual([className]);
     });
 });
+
+describe('migrate → lower keeps a has under not or a named scope', () => {
+    it.each([
+        'not-has-checked:p-4',
+        'not-has-focus-visible:p-4',
+        'not-has-[img]:p-4',
+        'group-has-checked/card:p-4',
+        'group-has-[img]/card:p-4',
+        'peer-has-focus-visible/card:p-4',
+        // A pseudo-class argument and an attribute compound keep their
+        // spelling: no sz key reads them back yet (TASK-13.110).
+        'not-has-[:nth-child(2)]:p-4',
+        'not-has-[:not(:checked)]:p-4',
+        'not-has-[:hover]:p-4',
+        'not-has-aria-checked:p-4',
+        'not-has-data-[x]:p-4',
+        // A bracket around a compound or variant name is an element, which
+        // `has: { checked }` would write as the compound.
+        'not-has-[checked]:p-4',
+        'not-has-[sm]:p-4',
+        // A compound of another family and an empty argument are no `has`
+        // argument an sz key writes back.
+        'not-has-:p-4',
+        'not-has-in-focus:p-4',
+        'not-has-group-has-checked:p-4',
+        'not-has-nth-3:p-4',
+        'not-has-nth-[2n]:p-4',
+        'not-has-not-checked:p-4',
+        'not-has-in-[.x]:p-4',
+        'not-has-in-checked:p-4',
+        'not-has-group-hover:p-4',
+        'not-has-peer-checked:p-4',
+        'not-has-not-hover:p-4',
+        'not-has-has-checked:p-4',
+        'not-has-supports-[display:grid]:p-4',
+    ])('%s', className => {
+        expectRoundTrip(className);
+    });
+});

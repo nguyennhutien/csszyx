@@ -834,7 +834,11 @@ export const SIZE_BUDGETS = [
         // gate reads them, from Tailwind's `has-*` compound: the measured
         // `is_has_argument_variant` table, the `has` argument collector and
         // its two diagnostics.
-        maxGzipBytes: 612_400,
+        // Raised to 613,000 on 2026-11-30: 612,862, +590 over the 612,272
+        // above, read the same way in the same container, from the `not` form
+        // of both `has` diagnostics (two texts, two helps) and `has` under a
+        // named group/peer and under `not`.
+        maxGzipBytes: 613_000,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor

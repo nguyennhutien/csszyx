@@ -664,7 +664,7 @@ pub(crate) fn for_each_sz_object_in(
         "group" | "peer" => for_each_group_peer_body(nested, visit),
         "not" => {
             for (condition, body) in object_children(nested) {
-                if condition == "supports" {
+                if matches!(condition, "supports" | "has") {
                     object_children(body).for_each(|(_, inner)| visit(inner));
                 } else {
                     visit(body);
@@ -678,24 +678,32 @@ pub(crate) fn for_each_sz_object_in(
     }
 }
 
+/// Whether a key directly under `group` / `peer` names a scope
+/// (`group: { card: { hover: … } }`), as `lower_group_peer_variant` reads it:
+/// not `has`/`data`/`aria`, not a selector, not a known variant.
+#[cfg(any(feature = "native-engine", test))]
+fn is_group_peer_name(key: &str) -> bool {
+    !matches!(key, "has" | "data" | "aria")
+        && !key.starts_with(['.', '#', '[', ':'])
+        && !is_known_variant(key)
+        && !is_known_variant(get_variant_prefix(key).as_ref())
+}
+
 /// The sz objects of a `group` / `peer` object, as
 /// `lower_group_peer_variant` lowers them: `has`/`data`/`aria` hold
 /// attributes, a selector or a known variant holds the body, and any other
-/// key is a scope name whose states hold the bodies, `data`/`aria` a level
-/// further down.
+/// key is a scope name whose states hold the bodies, `has`/`data`/`aria` a
+/// level further down.
 #[cfg(any(feature = "native-engine", test))]
 fn for_each_group_peer_body(object: &StaticSzObject, visit: &mut dyn FnMut(&StaticSzObject)) {
     for (key, nested) in object_children(object) {
         if matches!(key, "has" | "data" | "aria") {
             object_children(nested).for_each(|(_, body)| visit(body));
-        } else if key.starts_with(['.', '#', '[', ':'])
-            || is_known_variant(key)
-            || is_known_variant(get_variant_prefix(key).as_ref())
-        {
+        } else if !is_group_peer_name(key) {
             visit(nested);
         } else {
             for (state, body) in object_children(nested) {
-                if matches!(state, "data" | "aria") {
+                if matches!(state, "has" | "data" | "aria") {
                     object_children(body).for_each(|(_, inner)| visit(inner));
                 } else {
                     visit(body);
@@ -1928,7 +1936,9 @@ fn lower_single_property(property: &StaticSzProperty, prefix: &str, classes: &mu
 
 /// Lowers the `not` variant: `{ not: { first: {...} } }` → `not-first:…`, with a
 /// nested supports condition bracketed
-/// (`{ not: { supports: { 'x': {...} } } }` → `not-supports-[x]:…`).
+/// (`{ not: { supports: { 'x': {...} } } }` → `not-supports-[x]:…`) and a `has`
+/// argument as its `has-*` segment (`{ not: { has: { checked: {...} } } }` →
+/// `not-has-checked:…`).
 fn lower_not_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<String>) {
     for property in &object.properties {
         let StaticSzValue::Object(body) = &property.value else {
@@ -1940,6 +1950,12 @@ fn lower_not_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<St
                     let next_prefix = format!("{prefix}not-supports-[{}]:", condition.key);
                     lower_object_into(inner, &next_prefix, classes);
                 }
+            }
+        } else if property.key == "has" {
+            // `not-has-checked`, as Tailwind composes `not-*` with `has-*`.
+            for (selector, inner) in object_children(body) {
+                let next_prefix = format!("{prefix}not-{}:", has_segment(selector));
+                lower_object_into(inner, &next_prefix, classes);
             }
         } else {
             let variant = get_variant_prefix(&property.key);
@@ -2092,18 +2108,31 @@ fn lower_aria_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<S
 /// variant keeps `has-[:<key>]:` and is reported (`has-argument-variant`).
 fn lower_has_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<String>) {
     for (selector, body) in object_children(object) {
-        let next_prefix = has_compound_name(selector).map_or_else(
-            || {
-                if is_known_variant(selector) && !selector.starts_with(':') {
-                    format!("{prefix}has-[:{selector}]:")
-                } else {
-                    format!("{prefix}has-[{selector}]:")
-                }
-            },
-            |name| format!("{prefix}has-{name}:"),
-        );
+        let next_prefix = format!("{prefix}{}:", has_segment(selector));
         lower_object_into(body, &next_prefix, classes);
     }
+}
+
+/// The `has-*` segment for one `has` argument, without its `:`: Tailwind's
+/// compound (`has-checked`), a known variant with no compound as a
+/// pseudo-class (`has-[:sm]`), or a selector as written (`has-[img]`).
+/// Mirrors `hasSegment` in `transform-core.ts`; `csszyx migrate` asks it
+/// whether a `not-has-*` argument reads back.
+pub(crate) fn has_segment(selector: &str) -> String {
+    match has_compound_name(selector) {
+        Some(name) => format!("has-{name}"),
+        None if is_known_variant(selector) && !selector.starts_with(':') => {
+            format!("has-[:{selector}]")
+        }
+        None => format!("has-[{selector}]"),
+    }
+}
+
+/// The `has-*` segment a `group` or `peer` writes for one `has` argument:
+/// Tailwind's compound, or the argument bracketed as written.
+fn group_peer_has_segment(selector: &str) -> String {
+    has_compound_name(selector)
+        .map_or_else(|| format!("has-[{selector}]"), |name| format!("has-{name}"))
 }
 
 /// The name Tailwind's `has-*` compound takes for a `has` argument: the
@@ -2149,10 +2178,12 @@ fn camel_case_of_kebab(key: &str) -> Option<String> {
 pub(crate) enum HasScope {
     /// `has: { … }`.
     Has,
-    /// `group: { has: { … } }`.
+    /// `group: { has: { … } }`, or `group: { <name>: { has: { … } } }`.
     Group,
-    /// `peer: { has: { … } }`.
+    /// `peer: { has: { … } }`, or `peer: { <name>: { has: { … } } }`.
     Peer,
+    /// `not: { has: { … } }`.
+    Not,
 }
 
 /// A `has` argument a reader is told about: a known variant Tailwind cannot
@@ -2187,6 +2218,13 @@ pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasAr
         }
         match property.key.as_str() {
             "has" => has_argument_findings(HasScope::Has, nested, out),
+            "not" => {
+                for (key, arguments) in object_children(nested) {
+                    if key == "has" {
+                        has_argument_findings(HasScope::Not, arguments, out);
+                    }
+                }
+            }
             scope @ ("group" | "peer") => {
                 let scope = if scope == "group" {
                     HasScope::Group
@@ -2196,6 +2234,12 @@ pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasAr
                 for (key, arguments) in object_children(nested) {
                     if key == "has" {
                         has_argument_findings(scope, arguments, out);
+                    } else if is_group_peer_name(key) {
+                        for (state, named) in object_children(arguments) {
+                            if state == "has" {
+                                has_argument_findings(scope, named, out);
+                            }
+                        }
                     }
                 }
             }
@@ -2251,7 +2295,8 @@ fn has_argument_findings(
 
 /// Lowers the `group`/`peer` scope variants, mirroring `handleGroupPeer` in `transform-core.ts`:
 /// known variants combine with `-` (group-hover), has/data/aria nest as
-/// parameters, arbitrary selectors bracket, and a named scope appends `/name`.
+/// parameters, arbitrary selectors bracket, and a named scope appends `/name`
+/// (an empty name appends nothing after `has`/`data`/`aria`).
 fn lower_group_peer_variant(
     scope: &str,
     object: &StaticSzObject,
@@ -2267,10 +2312,7 @@ fn lower_group_peer_variant(
         match nested_key {
             "has" => {
                 for (selector, body) in object_children(nested) {
-                    let np = has_compound_name(selector).map_or_else(
-                        || format!("{prefix}{scope}-has-[{selector}]:"),
-                        |name| format!("{prefix}{scope}-has-{name}:"),
-                    );
+                    let np = format!("{prefix}{scope}-{}:", group_peer_has_segment(selector));
                     lower_object_into(body, &np, classes);
                 }
                 continue;
@@ -2315,14 +2357,28 @@ fn lower_group_peer_variant(
         }
 
         // Named scope: { group: { name: { hover: {...} } } } → group-hover/name:
+        // An empty name writes no `/` after `has`/`data`/`aria`, as
+        // `collectGroupPeerAttributes` does in `transform-core.ts`.
+        let name_suffix = if nested_key.is_empty() {
+            String::new()
+        } else {
+            format!("/{nested_key}")
+        };
         for state in &nested.properties {
             let StaticSzValue::Object(state_body) = &state.value else {
                 continue;
             };
             match state.key.as_str() {
+                "has" => {
+                    for (selector, body) in object_children(state_body) {
+                        let segment = group_peer_has_segment(selector);
+                        let np = format!("{prefix}{scope}-{segment}{name_suffix}:");
+                        lower_object_into(body, &np, classes);
+                    }
+                }
                 "data" => {
                     for (attribute, body) in object_children(state_body) {
-                        let np = format!("{prefix}{scope}-data-[{attribute}]/{nested_key}:");
+                        let np = format!("{prefix}{scope}-data-[{attribute}]{name_suffix}:");
                         lower_object_into(body, &np, classes);
                     }
                 }
@@ -2333,7 +2389,7 @@ fn lower_group_peer_variant(
                         } else {
                             format!("aria-[{attribute}]")
                         };
-                        let np = format!("{prefix}{scope}-{aria_segment}/{nested_key}:");
+                        let np = format!("{prefix}{scope}-{aria_segment}{name_suffix}:");
                         lower_object_into(body, &np, classes);
                     }
                 }
@@ -6088,9 +6144,10 @@ mod tests {
                 object(vec![
                     property("hover", body()),
                     property("supports", object(vec![property("display:grid", body())])),
+                    property("has", object(vec![property("checked", body())])),
                 ]),
             ),
-            ["p", "p"],
+            ["p", "p", "p"],
         );
 
         // `group` and `peer`: a selector, a known variant, a key known only by
@@ -6106,9 +6163,16 @@ mod tests {
                         property("screenPortrait", body()),
                         property("has", object(vec![property(":checked", body())])),
                         property("card", object(vec![property("focus", body())])),
+                        property(
+                            "card",
+                            object(vec![property(
+                                "has",
+                                object(vec![property("checked", body())]),
+                            )]),
+                        ),
                     ]),
                 ),
-                ["p", "p", "p", "p", "p"],
+                ["p", "p", "p", "p", "p", "p"],
                 "{key}"
             );
         }
@@ -6615,6 +6679,13 @@ mod tests {
                                         property("x=1", margin(3.0)),
                                     ]),
                                 ),
+                                property(
+                                    "has",
+                                    object(vec![
+                                        property("checked", margin(4.0)),
+                                        property("img", margin(5.0)),
+                                    ]),
+                                ),
                                 property("ignored", StaticSzValue::Boolean(false)),
                             ]),
                         ),
@@ -6622,10 +6693,17 @@ mod tests {
                 ),
                 property(
                     "peer",
-                    object(vec![property(
-                        "has",
-                        object(vec![property("img", padding(4.0))]),
-                    )]),
+                    object(vec![
+                        property("has", object(vec![property("img", padding(4.0))])),
+                        property(
+                            "",
+                            object(vec![
+                                property("has", object(vec![property("checked", padding(5.0))])),
+                                property("data", object(vec![property("open", padding(6.0))])),
+                                property("aria", object(vec![property("checked", padding(7.0))])),
+                            ]),
+                        ),
+                    ]),
                 ),
             ],
         };
@@ -6639,7 +6717,12 @@ mod tests {
                 "group-data-[active]/card:m-1",
                 "group-aria-checked/card:m-2",
                 "group-aria-[x=1]/card:m-3",
+                "group-has-checked/card:m-4",
+                "group-has-[img]/card:m-5",
                 "peer-has-[img]:p-4",
+                "peer-has-checked:p-5",
+                "peer-data-[open]:p-6",
+                "peer-aria-checked:p-7",
             ]
         );
     }
@@ -7613,6 +7696,24 @@ mod tests {
                 ),
                 scoped("group", 11),
                 scoped("peer", 12),
+                // A named scope's has is its scope's, and so is one under `not`.
+                property(
+                    "group",
+                    object(vec![property(
+                        "card",
+                        object(vec![property("has", object(vec![at("print", body(), 13)]))]),
+                    )]),
+                ),
+                property(
+                    "not",
+                    object(vec![property(
+                        "has",
+                        object(vec![
+                            at("sm", body(), 14),
+                            at("input", object(vec![at("checked", body(), 15)]), 16),
+                        ]),
+                    )]),
+                ),
                 // A colour object is a value, never a variant.
                 property(
                     "bg",
@@ -7641,6 +7742,9 @@ mod tests {
                 finding(HasScope::Has, "print", None, 10),
                 finding(HasScope::Group, "dark", None, 11),
                 finding(HasScope::Peer, "dark", None, 12),
+                finding(HasScope::Group, "print", None, 13),
+                finding(HasScope::Not, "sm", None, 14),
+                finding(HasScope::Not, "input", Some("checked"), 15),
             ]
         );
     }
