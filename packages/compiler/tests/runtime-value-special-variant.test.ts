@@ -58,6 +58,29 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         expect(run.result.code).toContain(`"${variable}": __szColorVar(c)`);
     });
 
+    // The table above takes its oracle from the static lowering; these pin
+    // the spelling itself, so a change to both lanes at once is still seen.
+    it.each([
+        [
+            '{ group: { card: { hover: { bg: c } } } }',
+            'group-hover/card:bg-(--_sz-group-card-hover-bg)',
+        ],
+        [
+            '{ not: { has: { checked: { bg: c } } } }',
+            'not-has-checked:bg-(--_sz-not-has-checked-bg)',
+        ],
+        [
+            "{ supports: { 'display:grid': { bg: c } } }",
+            'supports-[display:grid]:bg-(--_sz-supports-display-grid-bg)',
+        ],
+    ])('%s writes %s', (chain, expected) => {
+        const source = `export const A = ({ c }) => <div sz={${chain}} />;`;
+
+        expect(captureWarnings(engine, source, '/p/App.tsx').result.code).toContain(
+            `className="${expected}"`,
+        );
+    });
+
     it('writes group-hover for a conditional with one absent branch', () => {
         const source =
             'export const A = ({ c, x }) => <div sz={{ group: { hover: { bg: c ? x : null } } }} />;';
@@ -68,6 +91,8 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
     });
 
     // `group: { p: 4 }` writes no class: a group takes a state, not a property.
+    // Neither lane reports it yet (TASK-13.119); this pins only that no dead
+    // class is written, and the variable is still set.
     it.each([
         ['{ group: { bg: c } }', 'export const A = ({ c }) => <div sz={{ group: { bg: c } }} />;'],
         [
@@ -78,6 +103,7 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         const run = captureWarnings(engine, source, '/p/App.tsx');
 
         expect(run.result.code).not.toMatch(/bg-\(--_sz-/);
+        expect(run.result.code).toMatch(/style=\{\{"--_sz-group-(has-)?bg": __szColorVar\(/);
         expect([...(run.result.classes ?? [])]).toEqual([]);
     });
 });
