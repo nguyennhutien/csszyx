@@ -5357,13 +5357,8 @@ fn nullable_conditional_class_from_property(
                 variant_prefix,
                 variant_keys,
             );
-            let classes = if prop.skip_class {
-                Vec::new()
-            } else {
-                vec![dynamic_css_var_class(&prop)]
-            };
             prop.skip_class = true;
-            (classes, Some(prop))
+            (vec![dynamic_css_var_class(&prop)], Some(prop))
         };
     Some((
         StaticTernaryIr {
@@ -5633,14 +5628,13 @@ fn dynamic_css_var_from_property(
     variant_prefix: Option<&str>,
     variant_keys: &[VariantKey],
 ) -> DynamicCssVarIr {
-    // A chain that writes no class around a leaf (`group: { p: 4 }`, a group
-    // with a property where it takes a state) writes none around this one.
-    let (class_variant, skip_class) = variant_prefix.map_or((None, false), |joined| {
+    // A chain the static lowering writes no class for (`group: { p: 4 }`, a
+    // group with a property where it takes a state) keeps the class its keys
+    // spell: Tailwind serves no such variant, so the dead-class check names
+    // it. With no class written, nothing would report the value.
+    let class_variant = variant_prefix.map(|joined| {
         super::lower::variant_chain_prefix(|leaf| wrap_in_variant_keys(variant_keys, leaf))
-            .map_or_else(
-                || (Some(joined.to_string()), true),
-                |chain| (Some(chain), false),
-            )
+            .unwrap_or_else(|| joined.to_string())
     });
     DynamicCssVarIr {
         key: key.to_string(),
@@ -5655,7 +5649,7 @@ fn dynamic_css_var_from_property(
         expression_span,
         variant_prefix: class_variant,
         hoisted: false,
-        skip_class,
+        skip_class: false,
     }
 }
 
@@ -5673,8 +5667,28 @@ fn css_variable_name(key: &str, variant_prefix: Option<&str>) -> String {
     let prop = kebab_case(key);
     variant_prefix.map_or_else(
         || format!("--_sz-{prop}"),
-        |prefix| format!("--_sz-{}-{prop}", prefix.replace(':', "-")),
+        |prefix| format!("--_sz-{}-{prop}", variable_name_segment(prefix)),
     )
+}
+
+/// The variant keys as one run of a custom property name: each character a
+/// CSS identifier cannot hold unescaped (`:`, a space, `=`, `@`, brackets)
+/// becomes `-`, runs of `-` fold to one, and none is left at either end.
+/// `supports:display: grid` is `supports-display-grid`; `group:hover` keeps
+/// its `group-hover`. O(n) in the prefix.
+fn variable_name_segment(prefix: &str) -> String {
+    let mut out = String::with_capacity(prefix.len());
+    for ch in prefix.chars() {
+        if ch.is_alphanumeric() || ch == '_' {
+            out.push(ch);
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    if out.ends_with('-') {
+        out.pop();
+    }
+    out
 }
 
 fn kebab_case(value: &str) -> String {
@@ -6233,8 +6247,8 @@ mod tests {
     use super::{
         parse_source_shell, parse_source_shell_with_budget,
         parse_source_shell_with_budget_and_statics, parse_source_shell_with_registries,
-        source_type_for_path, string_value_span, DroppedKeyReason, MAX_CATALOG_BRANCH_EXTRAS,
-        MAX_CATALOG_DEPTH,
+        source_type_for_path, string_value_span, variable_name_segment, DroppedKeyReason,
+        MAX_CATALOG_BRANCH_EXTRAS, MAX_CATALOG_DEPTH,
     };
     use crate::transform::{lower::lower_source_ir_classes, TransformFile, UnsupportedRecoveryIr};
     use oxc_span::Span;
@@ -8114,6 +8128,20 @@ export const C = ({ styles }) => <div sz={styles} />;
     }
 
     #[test]
+    fn a_variable_name_holds_only_what_a_css_identifier_reads() {
+        for (prefix, expected) in [
+            ("group:hover", "group-hover"),
+            ("supports:display: grid", "supports-display-grid"),
+            ("aria:busy=true", "aria-busy-true"),
+            ("@min-[40rem]", "min-40rem"),
+            ("[&>li]", "li"),
+            ("md:[&>li]", "md-li"),
+        ] {
+            assert_eq!(variable_name_segment(prefix), expected, "{prefix}");
+        }
+    }
+
+    #[test]
     fn a_runtime_value_takes_the_prefix_its_variant_chain_writes() {
         for (expression, expected) in [
             (
@@ -8128,9 +8156,13 @@ export const C = ({ styles }) => <div sz={styles} />;
                 "{ md: { peer: { checked: { bg: c } } } }",
                 vec!["md:peer-checked:bg-(--_sz-md-peer-checked-bg)"],
             ),
-            // `group: { p: 4 }` writes no class, so neither does a runtime value there.
-            ("{ group: { bg: c } }", vec![]),
-            ("{ group: { bg: d ? c : null } }", vec![]),
+            // No class for `group: { p: 4 }`: the keys' own spelling stays,
+            // dead, for the dead-class check to name.
+            ("{ group: { bg: c } }", vec!["group:bg-(--_sz-group-bg)"]),
+            (
+                "{ group: { bg: d ? c : null } }",
+                vec!["group:bg-(--_sz-group-bg)"],
+            ),
         ] {
             let source = format!("const App=({{c,d}})=> <div sz={{{expression}}}/>;");
             let parsed = parse_source_shell(&TransformFile {

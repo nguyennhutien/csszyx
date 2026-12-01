@@ -81,6 +81,28 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         );
     });
 
+    // An argument with a space, `=` or an `@` wrote both halves raw: the space
+    // split the class attribute into two names that style nothing, and the
+    // others made a variable name CSS does not read (TASK-13.118).
+    it.each([
+        [
+            "{ supports: { 'display: grid': { bg: c } } }",
+            'supports-[display:_grid]:bg-(--_sz-supports-display-grid-bg)',
+        ],
+        ["{ has: { 'img .x': { bg: c } } }", 'has-[img_.x]:bg-(--_sz-has-img-x-bg)'],
+        ["{ aria: { 'busy=true': { bg: c } } }", 'aria-[busy=true]:bg-(--_sz-aria-busy-true-bg)'],
+        ["{ '@min-[40rem]': { bg: c } }", '@min-[40rem]:bg-(--_sz-min-40rem-bg)'],
+        ["{ '[&>li]': { bg: c } }", '[&>li]:bg-(--_sz-li-bg)'],
+    ])('%s writes one class and a variable CSS reads', (chain, expected) => {
+        const source = `export const A = ({ c }) => <div sz={${chain}} />;`;
+        const code = captureWarnings(engine, source, '/p/App.tsx').result.code;
+        const variable = expected.slice(expected.indexOf('(') + 1, -1);
+
+        expect(code).toContain(`className="${expected}"`);
+        expect(code).toContain(`"${variable}": __szColorVar(c)`);
+        expect(variable).toMatch(/^--[\w-]+$/);
+    });
+
     it('writes group-hover for a conditional with one absent branch', () => {
         const source =
             'export const A = ({ c, x }) => <div sz={{ group: { hover: { bg: c ? x : null } } }} />;';
@@ -90,20 +112,30 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         expect(run.result.code).not.toContain('group:hover:');
     });
 
-    // `group: { p: 4 }` writes no class: a group takes a state, not a property.
-    // Neither lane reports it yet (TASK-13.119); this pins only that no dead
-    // class is written, and the variable is still set.
+    // A chain the static lowering writes no class for (`group: { p: 4 }`, a
+    // group with a property where it takes a state) keeps the class its keys
+    // spell. Tailwind serves no such variant, so the build's dead-class check
+    // names it; with no class written, nothing could (TASK-13.124).
     it.each([
-        ['{ group: { bg: c } }', 'export const A = ({ c }) => <div sz={{ group: { bg: c } }} />;'],
         [
-            '{ group: { has: { bg: c ? x : null } } }',
-            'export const A = ({ c, x }) => <div sz={{ group: { has: { bg: c ? x : null } } }} />;',
+            'export const A = ({ c }) => <div sz={{ group: { bg: c } }} />;',
+            'className="group:bg-(--_sz-group-bg)"',
+            'group:bg-(--_sz-group-bg)',
         ],
-    ])('writes no class where the static lowering writes none: %s', (_chain, source) => {
+        [
+            'export const A = ({ c }) => <div sz={{ maskConic: { from: c } }} />;',
+            'className="mask-conic:from-(--_sz-mask-conic-from)"',
+            'mask-conic:from-(--_sz-mask-conic-from)',
+        ],
+        [
+            'export const A = ({ c, x }) => <div sz={{ group: { has: { bg: c ? x : null } } }} />;',
+            'c ? "group:has:bg-(--_sz-group-has-bg)" : undefined',
+            'group:has:bg-(--_sz-group-has-bg)',
+        ],
+    ])('keeps a class for dead-class to name: %s', (source, written, className) => {
         const run = captureWarnings(engine, source, '/p/App.tsx');
 
-        expect(run.result.code).not.toMatch(/bg-\(--_sz-/);
-        expect(run.result.code).toMatch(/style=\{\{"--_sz-group-(has-)?bg": __szColorVar\(/);
-        expect([...(run.result.classes ?? [])]).toEqual([]);
+        expect(run.result.code).toContain(written);
+        expect([...(run.result.classes ?? [])]).toEqual([className]);
     });
 });
