@@ -168,10 +168,9 @@ fn map_not_variant(rest: &str) -> Vec<String> {
 /// bracketed variant name `[checked]`, a capital) stays one `not` key, which
 /// lowers back to the class as written (TASK-13.110 reads them all).
 fn reads_as_has_argument(argument: &str) -> bool {
-    match map_has_variant(argument).get(1) {
-        Some(key) if !key.is_empty() => has_segment(key) == format!("has-{argument}"),
-        _ => false,
-    }
+    map_has_variant(argument)
+        .get(1)
+        .is_some_and(|key| has_segment(key) == format!("has-{argument}"))
 }
 
 /// `group-hover`, `group-hover/sidebar`, `group-[.is-published]`,
@@ -924,6 +923,8 @@ mod tests {
             ("not-has-in-focus", vec!["not", "has-in-focus"]),
             ("not-has-Checked", vec!["not", "has-Checked"]),
             ("not-has-", vec!["not", "has-"]),
+            // An empty bracket reads back either way: `has-[]`.
+            ("not-has-[]", vec!["not", "has", ""]),
             ("not-has-[>img]", vec!["not", "has", ">img"]),
             (
                 "group-has-checked/card",
