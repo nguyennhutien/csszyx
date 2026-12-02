@@ -389,7 +389,10 @@ export const SIZE_BUDGETS = [
             // the shadow size object, and every CSS Values 4 unit bracketed
             // (`ARBITRARY_LENGTH_UNITS`, which the engine's list is generated
             // from) where `w: '2lh'` wrote the dead `w-2lh`.
-            './browser': 18_150,
+            // Raised to 18,175 on 2026-12-02, measured 18,155: a gradient
+            // position brackets a fraction or a negative number, as the engine
+            // does, so the runtime and both engines write one class per value.
+            './browser': 18_175,
             // `./sz-limits` measured 501 on 2026-10-20 (346 before):
             // `SzDepthError` extends the error class of `./errors`, measured
             // 357 alone, which ships to the browser because the runtime
@@ -848,7 +851,13 @@ export const SIZE_BUDGETS = [
         // runtime value's variable name keeps only what a CSS identifier reads
         // (`variable_name_segment`), and its prefix takes `_` for a space as a
         // static value does.
-        maxGzipBytes: 614_000,
+        // Raised to 614,400 on 2026-12-02: 614,331, +682 over `main` at
+        // `1a68b209` (613,649), read the same way in the same container. The
+        // engine writes what the runtime writes for a key outside its tables:
+        // `bgPos` with `_` bracketed, `container: 'name'` as
+        // `@container/name`, a fractional or negative gradient position
+        // bracketed, and a leading-dot decimal with a unit bracketed.
+        maxGzipBytes: 614_400,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
@@ -944,7 +953,10 @@ export const SIZE_BUDGETS = [
         // Raised to 17,600 on 2026-11-25, measured 17,305 (17,197 on `main`): a
         // shadow's `{ size, op }` lowers through the colour object's builder,
         // the size through the key's own string lane.
-        maxGzipBytes: 17_600,
+        // Raised to 17,650 on 2026-12-02, measured 17,618: a gradient
+        // position brackets a fraction or a negative number, as the engine
+        // does (see the compiler's `./browser` budget).
+        maxGzipBytes: 17_650,
         // A `<script>` tag loads it as built, so the leak gate reads its bytes.
         templateFree: {},
         build: cdnBuildOptions('production'),
@@ -1435,7 +1447,10 @@ export const SIZE_BUDGETS = [
         // Raised to 64,200 on 2026-11-26, measured 63,903: the slash reports
         // name the member and the colour key, and a shadow bracket is read by
         // its parts outside a colour function.
-        maxGzipBytes: 65_250,
+        // Raised to 65,275 on 2026-12-02, measured 65,253: a gradient
+        // position brackets a fraction or a negative number, as the engine
+        // does (see `./browser`).
+        maxGzipBytes: 65_275,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',

@@ -13,6 +13,8 @@
  *
  * @module
  */
+
+import { BOOLEAN_SHORTHANDS, KNOWN_SPECIAL_PROPERTIES } from '../../compiler/src/sz-key-tables.js';
 import {
     __resetSzWarnDedupForTests,
     PROPERTY_MAP,
@@ -71,6 +73,59 @@ function underParametricContainer(key: string): SzObject {
     return { data: { 'state=open': { [key]: 4 } } };
 }
 
+/**
+ * Values an author or a runtime source can hand any key, chosen to reach the
+ * lowering's edges: text that opens like a number or a parenthesis and is
+ * neither, an underscore at either end, a bare `!`, a sign on a fraction of a
+ * step. The lane-agreement suite gives them to every key; no verdict on what
+ * Tailwind serves is asked of them, only that the lanes write the same bytes.
+ */
+export const ADVERSARIAL_SHAPES: ReadonlyArray<
+    readonly [shape: string, sz: (key: string) => SzObject]
+> = (
+    [
+        ['dot-word', '.rem'],
+        ['dot-number', '.5'],
+        ['negative-off-step', -12.5],
+        ['negative-off-step-string', '-12.5'],
+        ['underscore', 'a_b'],
+        ['underscore-end', 'x_'],
+        ['underscore-start', '_x'],
+        ['bare-important', '!'],
+        ['word', 'center'],
+        ['colour-token', 'red-500'],
+        ['open-paren', '(x'],
+        ['bracket-open-paren', '[(x]'],
+        ['paren-space', '( x'],
+        ['var-call', 'var(--x)'],
+        ['negative-var', '-(--x)'],
+        ['exponent', '1e3'],
+        ['hex', '#fff'],
+        ['bracket-hex', '[#fff]'],
+        ['bracket-underscore', '[a_b]'],
+        ['zero', 0],
+        ['empty', ''],
+    ] as const
+).map(([shape, value]) => [shape, (key: string): SzObject => ({ [key]: value })] as const);
+
+/**
+ * Every sz key the compiler understands: the property keys, the boolean
+ * shorthands and the keys lowered by a path of their own (`toPos`,
+ * `container`), without the `css` escape hatch. The same set the dynamic
+ * allowlist is generated from.
+ *
+ * @returns The keys, `PROPERTY_MAP` order first.
+ */
+export function everySzKey(): string[] {
+    return [
+        ...new Set([
+            ...Object.keys(PROPERTY_MAP),
+            ...BOOLEAN_SHORTHANDS,
+            ...KNOWN_SPECIAL_PROPERTIES,
+        ]),
+    ].filter(key => key !== 'css');
+}
+
 /** The value shapes, each with the sz object it gives a key. */
 export const SHAPES: ReadonlyArray<readonly [shape: string, sz: (key: string) => SzObject]> = [
     ...VALUE_SHAPES.map(
@@ -105,6 +160,17 @@ interface EngineResult {
 /** One engine artifact: source in, transformed module out. */
 export type CapabilityEngine = (source: string, options?: { filename?: string }) => EngineResult;
 
+/** A value shape: its name, and the sz object it gives a key. */
+type Shape = readonly [shape: string, sz: (key: string) => SzObject];
+
+/** Which keys and shapes {@link lowerEveryCase} lowers. */
+export interface LowerEveryCaseOptions {
+    /** The keys; `PROPERTY_MAP`'s by default. */
+    keys?: readonly string[];
+    /** The shapes; {@link SHAPES} by default. */
+    shapes?: readonly Shape[];
+}
+
 /**
  * The runtime lowering of one case, its console warnings counted.
  *
@@ -133,10 +199,15 @@ export function runtimeCase(sz: SzObject): LaneOutput {
  *
  * @param engine - The artifact.
  * @param key - The sz key.
- * @returns One output per shape, in {@link SHAPES} order.
+ * @param shapes - The shapes; {@link SHAPES} by default.
+ * @returns One output per shape, in the order given.
  */
-export function engineCases(engine: CapabilityEngine, key: string): LaneOutput[] {
-    const lines = SHAPES.map(
+export function engineCases(
+    engine: CapabilityEngine,
+    key: string,
+    shapes: readonly Shape[] = SHAPES,
+): LaneOutput[] {
+    const lines = shapes.map(
         ([, sz], index) =>
             `<p data-i="${index}" sz={${escapeUnsafeChars(JSON.stringify(sz(key)))}} />`,
     );
@@ -147,7 +218,7 @@ export function engineCases(engine: CapabilityEngine, key: string): LaneOutput[]
     const elements = new Map(
         [...code.matchAll(/<p data-i="(\d+)"([^>]*)\/>/g)].map(match => [match[1], match[2]]),
     );
-    return SHAPES.map((_, index) => ({
+    return shapes.map((_, index) => ({
         className: /className="([^"]*)"/.exec(elements.get(String(index)) ?? '')?.[1] ?? '',
         reported: reportedLines.has(index + 2),
     }));
@@ -160,18 +231,20 @@ export function engineCases(engine: CapabilityEngine, key: string): LaneOutput[]
  * whole set costs a few hundred engine calls.
  *
  * @param engines - The engine artifacts, by name.
- * @returns One case per key and shape, keys in `PROPERTY_MAP` order.
+ * @param options - The keys and shapes; every `PROPERTY_MAP` key × {@link SHAPES} by default.
+ * @returns One case per key and shape, keys in the order given.
  */
 export function lowerEveryCase(
     engines: ReadonlyArray<readonly [name: string, engine: CapabilityEngine]>,
+    options: LowerEveryCaseOptions = {},
 ): CapabilityCase[] {
-    const keys = Object.keys(PROPERTY_MAP);
+    const { keys = Object.keys(PROPERTY_MAP), shapes = SHAPES } = options;
     const byEngine = engines.map(
         ([name, engine]) =>
-            [name, new Map(keys.map(key => [key, engineCases(engine, key)]))] as const,
+            [name, new Map(keys.map(key => [key, engineCases(engine, key, shapes)]))] as const,
     );
     return keys.flatMap(key =>
-        SHAPES.map(([shape, sz], index) => ({
+        shapes.map(([shape, sz], index) => ({
             id: `${key}|${shape}`,
             shape,
             runtime: runtimeCase(sz(key)),

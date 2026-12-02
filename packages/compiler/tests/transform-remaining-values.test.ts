@@ -71,8 +71,10 @@ describe('runtime values at lowering boundaries', () => {
     it('emits a string mask angle', () => {
         expect(transform({ maskLinear: { angle: '45' } }).className).toBe('mask-linear-45');
     });
-    it('ignores numeric container values', () => {
-        expect(transform({ container: 2 }).className).toBe('');
+    it('writes a numeric container value as the engine does, for the dead-class check to name', () => {
+        // Neither `container-2` nor anything else is served; the runtime used
+        // to write nothing, the engine `container-2` (patterns/lanes-agree.md).
+        expect(transform({ container: 2 }).className).toBe('container-2');
     });
     it('still warns about invalid keys when the host provides no stack', () => {
         const original = Error.prepareStackTrace;
