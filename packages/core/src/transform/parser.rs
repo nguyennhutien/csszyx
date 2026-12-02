@@ -5357,13 +5357,8 @@ fn nullable_conditional_class_from_property(
                 variant_prefix,
                 variant_keys,
             );
-            let classes = if prop.skip_class {
-                Vec::new()
-            } else {
-                vec![dynamic_css_var_class(&prop)]
-            };
             prop.skip_class = true;
-            (classes, Some(prop))
+            (vec![dynamic_css_var_class(&prop)], Some(prop))
         };
     Some((
         StaticTernaryIr {
@@ -5633,14 +5628,13 @@ fn dynamic_css_var_from_property(
     variant_prefix: Option<&str>,
     variant_keys: &[VariantKey],
 ) -> DynamicCssVarIr {
-    // A chain that writes no class around a leaf (`group: { p: 4 }`, a group
-    // with a property where it takes a state) writes none around this one.
-    let (class_variant, skip_class) = variant_prefix.map_or((None, false), |joined| {
+    // A chain the static lowering writes no class for (`group: { p: 4 }`, a
+    // group with a property where it takes a state) keeps the class its keys
+    // spell: Tailwind serves no such variant, so the dead-class check names
+    // it. With no class written, nothing would report the value.
+    let class_variant = variant_prefix.map(|joined| {
         super::lower::variant_chain_prefix(|leaf| wrap_in_variant_keys(variant_keys, leaf))
-            .map_or_else(
-                || (Some(joined.to_string()), true),
-                |chain| (Some(chain), false),
-            )
+            .unwrap_or_else(|| super::lower::one_class(joined.to_string()))
     });
     DynamicCssVarIr {
         key: key.to_string(),
@@ -5650,12 +5644,12 @@ fn dynamic_css_var_from_property(
             .or_else(|| super::lower::gradient_stop_prefix(key))
             .unwrap_or(key)
             .to_string(),
-        var_name: css_variable_name(key, variant_prefix),
+        var_name: css_variable_name(key, class_variant.as_deref()),
         category: dynamic_css_var_category(key),
         expression_span,
         variant_prefix: class_variant,
         hoisted: false,
-        skip_class,
+        skip_class: false,
     }
 }
 
@@ -5669,12 +5663,38 @@ fn variant_prefix_string(current: Option<&str>, key: &str) -> String {
     )
 }
 
-fn css_variable_name(key: &str, variant_prefix: Option<&str>) -> String {
-    let prop = kebab_case(key);
-    variant_prefix.map_or_else(
-        || format!("--_sz-{prop}"),
-        |prefix| format!("--_sz-{}-{prop}", prefix.replace(':', "-")),
-    )
+/// The css variable a runtime value is written to: `--_sz-`, the variant
+/// prefix its class carries (`group-hover`, `md:hover`) written as one name
+/// run, then the property in kebab case. Built from the class, never from the
+/// keys: one class reads one variable, as the mangled names already are
+/// (`canonical_usage_key`), and two classes never share one.
+fn css_variable_name(key: &str, class_variant: Option<&str>) -> String {
+    let mut name = String::from("--_sz-");
+    if let Some(variant) = class_variant {
+        push_name_segment(&mut name, variant);
+        name.push('-');
+    }
+    name.push_str(&kebab_case(key));
+    name
+}
+
+/// A class's variant prefix as a run of a custom property name, one to one:
+/// a letter, a digit and `-` stay, `_` is written `__`, and every other
+/// character (`:`, `=`, `@`, `/`, brackets) as `_<hex>_`. So the name is one
+/// CSS identifier: `md` is `md`, `@md` is `_40_md`, `md:hover` is
+/// `md_3a_hover`. O(n) in the prefix.
+fn push_name_segment(name: &mut String, segment: &str) {
+    use std::fmt::Write as _;
+    for ch in segment.chars() {
+        if ch.is_alphanumeric() || ch == '-' {
+            name.push(ch);
+        } else if ch == '_' {
+            name.push_str("__");
+        } else {
+            // Writing to a `String` cannot fail.
+            let _ = write!(name, "_{:x}_", u32::from(ch));
+        }
+    }
 }
 
 fn kebab_case(value: &str) -> String {
@@ -6233,8 +6253,8 @@ mod tests {
     use super::{
         parse_source_shell, parse_source_shell_with_budget,
         parse_source_shell_with_budget_and_statics, parse_source_shell_with_registries,
-        source_type_for_path, string_value_span, DroppedKeyReason, MAX_CATALOG_BRANCH_EXTRAS,
-        MAX_CATALOG_DEPTH,
+        push_name_segment, source_type_for_path, string_value_span, DroppedKeyReason,
+        MAX_CATALOG_BRANCH_EXTRAS, MAX_CATALOG_DEPTH,
     };
     use crate::transform::{lower::lower_source_ir_classes, TransformFile, UnsupportedRecoveryIr};
     use oxc_span::Span;
@@ -8114,6 +8134,29 @@ export const C = ({ styles }) => <div sz={styles} />;
     }
 
     #[test]
+    fn a_variable_name_segment_is_one_identifier_run_and_one_to_one() {
+        let cases = [
+            ("group-hover", "group-hover"),
+            ("@md", "_40_md"),
+            ("md", "md"),
+            ("*", "_2a_"),
+            ("**", "_2a__2a_"),
+            ("a_b", "a__b"),
+            ("a_5f_b", "a__5f__b"),
+            ("display:grid", "display_3a_grid"),
+            ("[&>li]", "_5b__26__3e_li_5d_"),
+            ("état=1", "état_3d_1"),
+        ];
+        let mut seen = std::collections::HashSet::new();
+        for (segment, expected) in cases {
+            let mut name = String::new();
+            push_name_segment(&mut name, segment);
+            assert_eq!(name, expected, "{segment}");
+            assert!(seen.insert(name), "{segment} shares a name");
+        }
+    }
+
+    #[test]
     fn a_runtime_value_takes_the_prefix_its_variant_chain_writes() {
         for (expression, expected) in [
             (
@@ -8122,15 +8165,19 @@ export const C = ({ styles }) => <div sz={styles} />;
             ),
             (
                 "{ has: { img: { bg: c } } }",
-                vec!["has-[img]:bg-(--_sz-has-img-bg)"],
+                vec!["has-[img]:bg-(--_sz-has-_5b_img_5d_-bg)"],
             ),
             (
                 "{ md: { peer: { checked: { bg: c } } } }",
-                vec!["md:peer-checked:bg-(--_sz-md-peer-checked-bg)"],
+                vec!["md:peer-checked:bg-(--_sz-md_3a_peer-checked-bg)"],
             ),
-            // `group: { p: 4 }` writes no class, so neither does a runtime value there.
-            ("{ group: { bg: c } }", vec![]),
-            ("{ group: { bg: d ? c : null } }", vec![]),
+            // No class for `group: { p: 4 }`: the keys' own spelling stays,
+            // dead, for the dead-class check to name.
+            ("{ group: { bg: c } }", vec!["group:bg-(--_sz-group-bg)"]),
+            (
+                "{ group: { bg: d ? c : null } }",
+                vec!["group:bg-(--_sz-group-bg)"],
+            ),
         ] {
             let source = format!("const App=({{c,d}})=> <div sz={{{expression}}}/>;");
             let parsed = parse_source_shell(&TransformFile {

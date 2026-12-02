@@ -320,8 +320,8 @@ describe.each(ENGINES)('a project variant around a runtime value — %s', (_name
             '/p/src/Spelling.jsx',
         );
 
-        expect(run.className).toBe('md:tablet-large:p-(--_sz-md-tablet-large-p)');
-        expect(run.result.code).toContain('"--_sz-md-tablet-large-p": __szSpacingVar(x, "p")');
+        expect(run.className).toBe('md:tablet-large:p-(--_sz-md_3a_tablet-large-p)');
+        expect(run.result.code).toContain('"--_sz-md_3a_tablet-large-p": __szSpacingVar(x, "p")');
     });
 });
 

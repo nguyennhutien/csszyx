@@ -843,7 +843,12 @@ export const SIZE_BUDGETS = [
         // runtime value under a variant takes the prefix the static lowering
         // writes for its chain (`variant_chain_prefix`, a probe leaf lowered
         // through the chain) rather than the keys joined with `:`.
-        maxGzipBytes: 613_600,
+        // Raised to 614,000 on 2026-12-01: 613,693, +389 over `main` at
+        // `d44fd2d1` (613,304), read the same way in the same container. A
+        // runtime value's variable name keeps only what a CSS identifier reads
+        // (`variable_name_segment`), and its prefix takes `_` for a space as a
+        // static value does.
+        maxGzipBytes: 614_000,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor

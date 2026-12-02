@@ -116,7 +116,8 @@ fn ternary_classes(ternary: &super::StaticTernaryIr) -> impl Iterator<Item = &St
 /// The variant prefix, without its last `:`, that a chain of variant keys
 /// writes before a class, as the static lowering writes it: `group` then
 /// `hover` is `group-hover`, `has` then `img` is `has-[img]`. `wrap` nests a
-/// leaf in the chain. `None` when the chain writes no class around the leaf.
+/// leaf in the chain. `None` when the chain writes no class around the leaf;
+/// the caller then keeps the keys as written, a class the dead-class check names.
 ///
 /// Lowers a probe leaf through the chain rather than joining the keys, so a
 /// runtime value takes the joins `group`, `peer`, `has`, `aria`, `data`, `not`
@@ -136,8 +137,10 @@ pub(super) fn variant_chain_prefix(
     };
     let mut classes = Vec::with_capacity(1);
     lower_object_into(&wrap(leaf), "", &mut classes);
+    // A space in an argument is `_`, as `finish_lowered_classes` writes it:
+    // `supports-[display:_grid]:`, never two names in the class attribute.
     match classes.as_slice() {
-        [class_name] => class_name
+        [class_name] => one_class(class_name.clone())
             .strip_suffix(PROBE_CLASS)?
             .strip_suffix(':')
             .map(str::to_owned),
@@ -266,7 +269,7 @@ fn one_class_each(classes: Vec<String>) -> Vec<String> {
 /// A class with whitespace in it, as one class: its runs of whitespace become
 /// `_`. Every lowered class goes through it, and so does the class a
 /// diagnostic names. Mirrors `oneClass`.
-fn one_class(class_name: String) -> String {
+pub(super) fn one_class(class_name: String) -> String {
     if class_name.contains(char::is_whitespace) {
         class_name.split_whitespace().collect::<Vec<_>>().join("_")
     } else {
