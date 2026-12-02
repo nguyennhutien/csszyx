@@ -5644,7 +5644,7 @@ fn dynamic_css_var_from_property(
             .or_else(|| super::lower::gradient_stop_prefix(key))
             .unwrap_or(key)
             .to_string(),
-        var_name: css_variable_name(key, variant_keys),
+        var_name: css_variable_name(key, class_variant.as_deref()),
         category: dynamic_css_var_category(key),
         expression_span,
         variant_prefix: class_variant,
@@ -5663,28 +5663,26 @@ fn variant_prefix_string(current: Option<&str>, key: &str) -> String {
     )
 }
 
-/// The css variable a runtime value is written to: `--_sz-` and the variant
-/// keys, each spelled as its class spells it (`tabletLarge` is
-/// `tablet-large`) and joined with `-`, then the property in kebab case.
-fn css_variable_name(key: &str, variant_keys: &[VariantKey]) -> String {
+/// The css variable a runtime value is written to: `--_sz-`, the variant
+/// prefix its class carries (`group-hover`, `md:hover`) written as one name
+/// run, then the property in kebab case. Built from the class, never from the
+/// keys: one class reads one variable, as the mangled names already are
+/// (`canonical_usage_key`), and two classes never share one.
+fn css_variable_name(key: &str, class_variant: Option<&str>) -> String {
     let mut name = String::from("--_sz-");
-    for variant in variant_keys {
-        push_name_segment(
-            &mut name,
-            &super::lower::object_variant_segment(&variant.name),
-        );
+    if let Some(variant) = class_variant {
+        push_name_segment(&mut name, variant);
         name.push('-');
     }
     name.push_str(&kebab_case(key));
     name
 }
 
-/// One variant key as a run of a custom property name, one to one: a letter,
-/// a digit and `-` stay, `_` is written `__`, and every other character
-/// (`:`, a space, `=`, `@`, brackets) as `_<hex>_`. So the name is one CSS
-/// identifier and two keys never share it: `md` is `md`, `@md` is `_40_md`.
-/// A key holding `-` still meets a chain joined by `-` (TASK-13.123). O(n) in
-/// the key.
+/// A class's variant prefix as a run of a custom property name, one to one:
+/// a letter, a digit and `-` stay, `_` is written `__`, and every other
+/// character (`:`, `=`, `@`, `/`, brackets) as `_<hex>_`. So the name is one
+/// CSS identifier: `md` is `md`, `@md` is `_40_md`, `md:hover` is
+/// `md_3a_hover`. O(n) in the prefix.
 fn push_name_segment(name: &mut String, segment: &str) {
     use std::fmt::Write as _;
     for ch in segment.chars() {
@@ -8167,11 +8165,11 @@ export const C = ({ styles }) => <div sz={styles} />;
             ),
             (
                 "{ has: { img: { bg: c } } }",
-                vec!["has-[img]:bg-(--_sz-has-img-bg)"],
+                vec!["has-[img]:bg-(--_sz-has-_5b_img_5d_-bg)"],
             ),
             (
                 "{ md: { peer: { checked: { bg: c } } } }",
-                vec!["md:peer-checked:bg-(--_sz-md-peer-checked-bg)"],
+                vec!["md:peer-checked:bg-(--_sz-md_3a_peer-checked-bg)"],
             ),
             // No class for `group: { p: 4 }`: the keys' own spelling stays,
             // dead, for the dead-class check to name.

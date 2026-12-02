@@ -22,17 +22,17 @@ import { captureWarnings, ENGINES } from './engine-parity-harness.js';
 const CHAINS: ReadonlyArray<readonly [chain: string, variable: string]> = [
     ['{ group: { hover: LEAF } }', '--_sz-group-hover-bg'],
     ['{ peer: { checked: LEAF } }', '--_sz-peer-checked-bg'],
-    ['{ group: { card: { hover: LEAF } } }', '--_sz-group-card-hover-bg'],
+    ['{ group: { card: { hover: LEAF } } }', '--_sz-group-hover_2f_card-bg'],
     ['{ group: { has: { checked: LEAF } } }', '--_sz-group-has-checked-bg'],
     ['{ has: { focusVisible: LEAF } }', '--_sz-has-focus-visible-bg'],
-    ['{ has: { img: LEAF } }', '--_sz-has-img-bg'],
+    ['{ has: { img: LEAF } }', '--_sz-has-_5b_img_5d_-bg'],
     ['{ aria: { checked: LEAF } }', '--_sz-aria-checked-bg'],
-    ['{ data: { open: LEAF } }', '--_sz-data-open-bg'],
+    ['{ data: { open: LEAF } }', '--_sz-data-_5b_open_5d_-bg'],
     ['{ not: { hover: LEAF } }', '--_sz-not-hover-bg'],
     ['{ not: { has: { checked: LEAF } } }', '--_sz-not-has-checked-bg'],
-    ["{ supports: { 'display:grid': LEAF } }", '--_sz-supports-display_3a_grid-bg'],
-    ['{ md: { group: { hover: LEAF } } }', '--_sz-md-group-hover-bg'],
-    ['{ dark: { peer: { focus: LEAF } } }', '--_sz-dark-peer-focus-bg'],
+    ["{ supports: { 'display:grid': LEAF } }", '--_sz-supports-_5b_display_3a_grid_5d_-bg'],
+    ['{ md: { group: { hover: LEAF } } }', '--_sz-md_3a_group-hover-bg'],
+    ['{ dark: { peer: { focus: LEAF } } }', '--_sz-dark_3a_peer-focus-bg'],
 ];
 
 /**
@@ -63,7 +63,7 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
     it.each([
         [
             '{ group: { card: { hover: { bg: c } } } }',
-            'group-hover/card:bg-(--_sz-group-card-hover-bg)',
+            'group-hover/card:bg-(--_sz-group-hover_2f_card-bg)',
         ],
         [
             '{ not: { has: { checked: { bg: c } } } }',
@@ -71,7 +71,7 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         ],
         [
             "{ supports: { 'display:grid': { bg: c } } }",
-            'supports-[display:grid]:bg-(--_sz-supports-display_3a_grid-bg)',
+            'supports-[display:grid]:bg-(--_sz-supports-_5b_display_3a_grid_5d_-bg)',
         ],
     ])('%s writes %s', (chain, expected) => {
         const source = `export const A = ({ c }) => <div sz={${chain}} />;`;
@@ -89,18 +89,18 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
     it.each([
         [
             "{ supports: { 'display: grid': { bg: c } } }",
-            'supports-[display:_grid]:bg-(--_sz-supports-display_3a__20_grid-bg)',
+            'supports-[display:_grid]:bg-(--_sz-supports-_5b_display_3a___grid_5d_-bg)',
         ],
-        ["{ has: { 'img .x': { bg: c } } }", 'has-[img_.x]:bg-(--_sz-has-img_20__2e_x-bg)'],
+        ["{ has: { 'img .x': { bg: c } } }", 'has-[img_.x]:bg-(--_sz-has-_5b_img___2e_x_5d_-bg)'],
         [
             "{ aria: { 'busy=true': { bg: c } } }",
-            'aria-[busy=true]:bg-(--_sz-aria-busy_3d_true-bg)',
+            'aria-[busy=true]:bg-(--_sz-aria-_5b_busy_3d_true_5d_-bg)',
         ],
         ["{ '@min-[40rem]': { bg: c } }", '@min-[40rem]:bg-(--_sz-_40_min-_5b_40rem_5d_-bg)'],
         ["{ '[&>li]': { bg: c } }", '[&>li]:bg-(--_sz-_5b__26__3e_li_5d_-bg)'],
         [
             "{ data: { 'état=ouvert': { bg: c } } }",
-            'data-[état=ouvert]:bg-(--_sz-data-état_3d_ouvert-bg)',
+            'data-[état=ouvert]:bg-(--_sz-data-_5b_état_3d_ouvert_5d_-bg)',
         ],
     ])('%s writes one class and a variable CSS reads', (chain, expected) => {
         const source = `export const A = ({ c }) => <div sz={${chain}} />;`;
@@ -113,19 +113,36 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
     });
 
     // Two keys on one element whose names folded to one variable: the later
-    // value set both classes, `md:` took the `@md` value.
+    // value set both classes, `md:` took the `@md` value. The name is the
+    // class's own variant prefix, written one to one, so two classes never
+    // share a variable (TASK-13.123, TASK-13.125).
     it.each([
         ["md: { bg: a }, '@md': { bg: b }", '--_sz-md-bg', '--_sz-_40_md-bg'],
         ["'*': { bg: a }, '**': { bg: b }", '--_sz-_2a_-bg', '--_sz-_2a__2a_-bg'],
         [
             "aria: { 'busy=true': { bg: a }, 'busy-true': { bg: b } }",
-            '--_sz-aria-busy_3d_true-bg',
-            '--_sz-aria-busy-true-bg',
+            '--_sz-aria-_5b_busy_3d_true_5d_-bg',
+            '--_sz-aria-_5b_busy-true_5d_-bg',
         ],
         [
             "supports: { 'display:grid': { bg: a }, 'display-grid': { bg: b } }",
-            '--_sz-supports-display_3a_grid-bg',
-            '--_sz-supports-display-grid-bg',
+            '--_sz-supports-_5b_display_3a_grid_5d_-bg',
+            '--_sz-supports-_5b_display-grid_5d_-bg',
+        ],
+        [
+            "aria: { busyState: { bg: a }, 'busy-state': { bg: b } }",
+            '--_sz-aria-_5b_busyState_5d_-bg',
+            '--_sz-aria-_5b_busy-state_5d_-bg',
+        ],
+        [
+            "data: { 'state=Open': { bg: a }, 'state=open': { bg: b } }",
+            '--_sz-data-_5b_state_3d_Open_5d_-bg',
+            '--_sz-data-_5b_state_3d_open_5d_-bg',
+        ],
+        [
+            "md: { dark: { bg: a } }, 'md-dark': { bg: b }",
+            '--_sz-md_3a_dark-bg',
+            '--_sz-md-dark-bg',
         ],
     ])('gives { %s } a variable each', (keys, first, second) => {
         const source = `export const A = ({ a, b }) => <div sz={{ ${keys} }} />;`;
@@ -133,6 +150,18 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
 
         expect(code).toContain(`"${first}": __szColorVar(a)`);
         expect(code).toContain(`"${second}": __szColorVar(b)`);
+    });
+
+    // Two spellings of one class read one variable: the class is the same.
+    it('gives groupHover and group: { hover } the class and the variable of group-hover', () => {
+        const source = 'export const A = ({ a }) => <div sz={{ group: { hover: { bg: a } } }} />;';
+        const camel = 'export const A = ({ a }) => <div sz={{ groupHover: { bg: a } }} />;';
+
+        for (const code of [source, camel].map(
+            text => captureWarnings(engine, text, '/p/App.tsx').result.code,
+        )) {
+            expect(code).toContain('className="group-hover:bg-(--_sz-group-hover-bg)"');
+        }
     });
 
     it('writes group-hover for a conditional with one absent branch', () => {
@@ -162,15 +191,15 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         ],
         [
             'export const A = ({ c, x }) => <div sz={{ group: { has: { bg: c ? x : null } } }} />;',
-            'c ? "group:has:bg-(--_sz-group-has-bg)" : undefined',
-            'group:has:bg-(--_sz-group-has-bg)',
+            'c ? "group:has:bg-(--_sz-group_3a_has-bg)" : undefined',
+            'group:has:bg-(--_sz-group_3a_has-bg)',
         ],
         // A space in the keys is `_`, as in any class: written raw it split
         // into `group:x` and `md:bg-…`, which Tailwind serves at `md`.
         [
             "export const A = ({ c }) => <div sz={{ group: { 'x md': { bg: c } } }} />;",
-            'className="group:x_md:bg-(--_sz-group-x_20_md-bg)"',
-            'group:x_md:bg-(--_sz-group-x_20_md-bg)',
+            'className="group:x_md:bg-(--_sz-group_3a_x__md-bg)"',
+            'group:x_md:bg-(--_sz-group_3a_x__md-bg)',
         ],
     ])('keeps a class for dead-class to name: %s', (source, written, className) => {
         const run = captureWarnings(engine, source, '/p/App.tsx');
