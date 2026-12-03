@@ -83,6 +83,26 @@ describe('runtime values at lowering boundaries', () => {
         expect(transform({ toPos: -Infinity }).className).toBe('to-Infinity%');
         expect(transform({ viaPos: Number.NaN }).className).toBe('via-NaN%');
     });
+    it.each([
+        [{ weight: Infinity }, 'font-Infinity'],
+        [{ aspect: Infinity }, 'aspect-Infinity'],
+        [{ grow: -Infinity }, '-grow-Infinity'],
+        [{ grow: '9'.repeat(400) }, 'grow-Infinity'],
+    ])('brackets a number only when it is finite: %j writes %s', (sz, className) => {
+        // `font-[Infinity]` is served as `font-family: Infinity`; the bare
+        // spelling has no rule, so the build names it. Rust: the number arm.
+        expect(transform(sz).className).toBe(className);
+    });
+    it.each([
+        [{ fromPos: 'red' }, 'from-[length:red]'],
+        [{ toPos: 'abc' }, 'to-[length:abc]'],
+        [{ fromPos: '50px' }, 'from-[50px]'],
+        [{ viaPos: 'calc(10% + 5px)' }, 'via-[calc(10%_+_5px)]'],
+    ])('keeps a text stop a position: %j writes %s', (sz, className) => {
+        // Tailwind reads bracketed text that is neither a length nor a
+        // function as the stop colour (`from-[red]`). Rust: the string arm.
+        expect(transform(sz).className).toBe(className);
+    });
     it('still warns about invalid keys when the host provides no stack', () => {
         const original = Error.prepareStackTrace;
         Error.prepareStackTrace = () => undefined;

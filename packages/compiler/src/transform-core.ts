@@ -3682,7 +3682,12 @@ function formatGradientPosition(key: string, value: string): string {
     const property = key.replace('Pos', '');
     const typed = typedVariableValue(key, value);
     if (typed) return `${property}-${typed}`;
-    return /^\d+%$/.test(value) ? `${property}-${value}` : `${property}-[${value}]`;
+    if (/^\d+%$/.test(value)) return `${property}-${value}`;
+    // Tailwind reads bracketed text that would not need a bracket anywhere
+    // else as the stop colour (`from-[red]`); the hint keeps it the position.
+    // Rust: the string arm of `lower.rs`.
+    const hint = needsArbitraryBrackets(value) ? '' : 'length:';
+    return `${property}-[${hint}${value}]`;
 }
 
 /** Formats background image keywords, gradients, variables, and URLs. */
@@ -4606,10 +4611,13 @@ function collectNumericProperty(
     // The bare class is dead and the bracket sets the number written: every
     // number on `aspect`/`weight` (Tailwind spells weights by name through
     // `--font-weight-*`), a decimal where bare and bracket otherwise agree
-    // (`grow-[2.5]`). ADR 0037; mirrors `format_static_class_value`.
+    // (`grow-[2.5]`). A number past finite stays bare: Tailwind serves
+    // `font-[Infinity]` as a font name. ADR 0037; mirrors
+    // `format_static_class_value`.
     if (
-        NUMBER_BRACKET_KEYS.has(rawKey) ||
-        (DECIMAL_BRACKET_KEYS.has(rawKey) && !Number.isInteger(value))
+        Number.isFinite(value) &&
+        (NUMBER_BRACKET_KEYS.has(rawKey) ||
+            (DECIMAL_BRACKET_KEYS.has(rawKey) && !Number.isInteger(value)))
     ) {
         classes.push(`${prefix}${key}-[${value}]`);
         return;

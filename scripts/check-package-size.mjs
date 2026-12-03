@@ -392,7 +392,10 @@ export const SIZE_BUDGETS = [
             // Raised to 18,175 on 2026-12-02, measured 18,155: a gradient
             // position brackets a fraction or a negative number, as the engine
             // does, so the runtime and both engines write one class per value.
-            './browser': 18_175,
+            // Raised to 18,200 on 2026-12-03, measured 18,183: a non-finite
+            // number stays out of brackets, and a text gradient stop takes
+            // the `length:` hint.
+            './browser': 18_200,
             // `./sz-limits` measured 501 on 2026-10-20 (346 before):
             // `SzDepthError` extends the error class of `./errors`, measured
             // 357 alone, which ships to the browser because the runtime
@@ -453,7 +456,8 @@ export const SIZE_BUDGETS = [
                 // writes the class its key writes for the value without brackets,
                 // which takes a trial lowering in production too (ADR 0037 §2).
                 // Raised to 18,000 on 2026-11-25, measured 17,717 (see esbuild).
-                './browser': 18_000,
+                // Raised to 18,025 on 2026-12-03, measured 18,003 (see esbuild).
+                './browser': 18_025,
                 // Measured 2026-10-20: 527 and 393.
                 './sz-limits': 700,
                 './errors': 700,
@@ -545,7 +549,10 @@ export const SIZE_BUDGETS = [
         // Raised to 47,325 on 2026-12-03, measured 47,307: a gradient
         // position brackets only a finite fraction or negative number, as the
         // engine does (see the compiler's `./browser` budget).
-        maxGzipBytes: 47_325,
+        // Raised to 47,350 on 2026-12-03, measured 47,328: a non-finite
+        // number stays out of brackets, and a text gradient stop takes the
+        // `length:` hint (see the compiler's `./browser` budget).
+        maxGzipBytes: 47_350,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,
