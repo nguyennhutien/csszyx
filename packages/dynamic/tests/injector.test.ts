@@ -52,6 +52,8 @@ const mockDocument = {
 };
 
 beforeEach(() => {
+    // Forget the session's reports, which live on the page, not in a module.
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
     _adoptedSheets = [];
     mockAdoptedSheets.length = 0;
 
@@ -345,15 +347,16 @@ describe('development says when an injected rule does not apply', () => {
         vi.unstubAllEnvs();
     });
 
-    it('names a declaration the browser dropped, once', () => {
+    it('names each class whose declaration the browser dropped, once', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         injectRule('a', '.a { margin: calc(auto * -1) }');
         injectRule('b', '.b { margin: calc(auto * -1) }');
         injectRule('c', '.c { margin: 1px }');
         const lines = warn.mock.calls.map(([line]) => String(line));
-        expect(lines).toHaveLength(1);
+        expect(lines).toHaveLength(2);
         expect(lines[0]).toContain('dynamic-rule-inert');
         expect(lines[0]).toContain('`margin`');
+        expect(lines[1]).toContain('`b`');
         warn.mockRestore();
     });
 
@@ -381,7 +384,7 @@ describe('development says when an injected rule does not apply', () => {
         warn.mockRestore();
     });
 
-    it('names a theme variable the page does not define, once, and not a defined one or a --tw- one', async () => {
+    it('names each theme variable the page does not define, and not a defined one or a --tw- one', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         injectRule('bg-red-500', '.bg-red-500 { background-color: var(--color-red-500) }');
         injectRule(
@@ -392,9 +395,10 @@ describe('development says when an injected rule does not apply', () => {
         injectRule('bg-sky-500', '.bg-sky-500 { background-color: var(--color-sky-500) }');
         await Promise.resolve();
         const lines = warn.mock.calls.map(([line]) => String(line));
-        expect(lines).toHaveLength(1);
+        expect(lines).toHaveLength(2);
         expect(lines[0]).toContain('`--color-blue-500`');
         expect(lines[0]).toContain('theme(static)');
+        expect(lines[1]).toContain('`--color-sky-500`');
         warn.mockRestore();
     });
 
@@ -421,16 +425,17 @@ describe('development says when an injected rule does not apply', () => {
         expect(computed).toHaveBeenCalledTimes(1);
     });
 
-    it('looks for no variable once it named one, and names none if production is set before the read', async () => {
+    it('names a missing variable once, reading the root once a task, and none if production is set before the read', async () => {
         const computed = vi.fn(() => ({ getPropertyValue: () => '' }));
         vi.stubGlobal('getComputedStyle', computed);
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
         await Promise.resolve();
+        injectRule('text-blue-500', '.text-blue-500 { color: var(--color-blue-500) }');
         injectRule('bg-sky-500', '.bg-sky-500 { background-color: var(--color-sky-500) }');
         await Promise.resolve();
-        expect(computed).toHaveBeenCalledTimes(1);
-        expect(warn).toHaveBeenCalledTimes(1);
+        expect(computed).toHaveBeenCalledTimes(2);
+        expect(warn).toHaveBeenCalledTimes(2);
 
         cleanup();
         warn.mockClear();

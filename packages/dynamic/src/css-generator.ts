@@ -40,25 +40,21 @@ function own<T>(table: Readonly<Record<string, T>>, name: string): T | undefined
     return Object.hasOwn(table, name) ? table[name] : undefined;
 }
 
-/** Warn once (in dev) when an arbitrary value is dropped for being unsafe. */
-let warnedUnsafeArbitrary = false;
-
-/** The forms of `dynamic-unsupported` already reported this session. */
-const warnedUnsupported = new Set<string>();
-
 /**
- * Forget which `dynamic-unsupported` forms were reported. Tests only.
+ * Forget the reports of this session, which live on the page
+ * (`szReport`'s store) rather than in this module. Tests only.
  *
  * @internal
  */
 export function __resetUnsupportedWarningsForTests(): void {
-    warnedUnsupported.clear();
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
 }
 
 /**
- * Say once per form, in development, that a class writes no rule: a variant
- * the variant table has no rule for, a `css:` declaration, or a class the
- * generator has no rule for.
+ * Say in development that a class writes no rule: a variant the variant
+ * table has no rule for, a `css:` declaration, or a class the generator has
+ * no rule for. The console names each variant or class once; every report is
+ * kept for `__csszyx.reports()`.
  *
  * @param form - Why no rule is written.
  * @param className - The class as given.
@@ -69,16 +65,17 @@ function warnUnsupported(
     className: string,
     variant?: string,
 ): void {
-    if (process.env.NODE_ENV !== 'production' && !warnedUnsupported.has(form)) {
-        warnedUnsupported.add(form);
+    if (process.env.NODE_ENV !== 'production') {
         szReport({
             diagnostic: DYNAMIC_UNSUPPORTED,
             args: variant === undefined ? { form, className } : { form, className, variant },
+            once: variant ?? className,
         });
     }
 }
 /**
- * Warn once (in dev) that an arbitrary value was dropped for being unsafe.
+ * Warn in development that an arbitrary value was dropped for being unsafe,
+ * once per utility in the console.
  *
  * @param utility - the utility whose arbitrary value was dropped.
  */
@@ -86,9 +83,8 @@ function warnUnsafeArbitrary(utility: string): void {
     // Written out so the app's bundler folds it. Probing `typeof process` and
     // `process.env?.` first kept it from folding: the warning shipped in every
     // production bundle and printed there, in a browser that has no `process`.
-    if (process.env.NODE_ENV !== 'production' && !warnedUnsafeArbitrary) {
-        warnedUnsafeArbitrary = true;
-        szReport({ diagnostic: DYNAMIC_UNSAFE_ARBITRARY, args: { utility } });
+    if (process.env.NODE_ENV !== 'production') {
+        szReport({ diagnostic: DYNAMIC_UNSAFE_ARBITRARY, args: { utility }, once: utility });
     }
 }
 

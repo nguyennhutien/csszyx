@@ -1053,7 +1053,10 @@ export const SIZE_BUDGETS = [
         // Raised to 26,450 on 2026-11-26, measured 26,165: a shadow bracket is
         // a colour by Tailwind's own test (a `color:` hint, a leading `#` or
         // colour function, one colour word).
-        maxGzipBytes: 26_900,
+        // Raised to 27,300 on 2026-12-03, measured 27,259 (26,897 before): the
+        // development report store, its 20-per-diagnostic and 60-in-all
+        // console caps, and `__csszyx.reports()` (TASK-13.127).
+        maxGzipBytes: 27_300,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1490,7 +1493,10 @@ export const SIZE_BUDGETS = [
         // 32,072 (31,883 before): the `dynamic-unsupported` registry entry.
         // 32,650 on 2026-11-26, measured 32,364: the `slash-opacity-string`
         // forms and the `member` argument in the registry.
-        maxGzipBytes: 33_100,
+        // 33,600 on 2026-12-03, measured 33,568 (33,033 before): the report
+        // store and `__csszyx.reports()`, and the three `dynamic-*` notes that
+        // name it (TASK-13.127).
+        maxGzipBytes: 33_600,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.
