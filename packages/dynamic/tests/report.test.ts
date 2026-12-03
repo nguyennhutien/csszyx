@@ -76,6 +76,7 @@ describe('dynamicReport', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         dynamic({ p: 4, aria: { checked: { bg: 'red-500' } } });
         const before = warn.mock.calls.length;
+        expect(before).toBeGreaterThan(0);
         dynamicReport();
         dynamicReport();
         expect(warn).toHaveBeenCalledTimes(before);

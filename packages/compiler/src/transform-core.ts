@@ -4210,10 +4210,14 @@ function admitUnknownSzPropertyWarning(token: string): boolean {
     if (_warnedUnknownSzProperties.size >= UNKNOWN_SZ_PROPERTY_WARNINGS_MAX) {
         if (!_announcedUnknownSzPropertyCap) {
             _announcedUnknownSzPropertyCap = true;
-            szReport({
-                diagnostic: DIAGNOSTICS_CAPPED,
-                args: { form: 'unknown-keys', count: UNKNOWN_SZ_PROPERTY_WARNINGS_MAX },
-            });
+            // Printed, not kept: the line is about the console, not the app,
+            // so `__csszyx_dev.reports()` holds only the app's reports.
+            console.warn(
+                szRender({
+                    diagnostic: DIAGNOSTICS_CAPPED,
+                    args: { form: 'unknown-keys', count: UNKNOWN_SZ_PROPERTY_WARNINGS_MAX },
+                }),
+            );
         }
         return false;
     }

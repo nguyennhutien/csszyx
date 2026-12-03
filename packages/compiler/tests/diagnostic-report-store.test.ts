@@ -154,6 +154,12 @@ describe('the reports a session kept', () => {
         expect((globalThis as ReportsGlobal).__csszyx_dev?.reports).toBe(theirs);
     });
 
+    it('adds `reports` to a store another copy made without one', () => {
+        (globalThis as Record<symbol, unknown>)[STORE] = {};
+        szReport({ diagnostic: UNKNOWN_KEY, args: { key: 'a' } });
+        expect(listed().total).toBe(1);
+    });
+
     it('keeps its own store when the shared one is frozen, and does not throw', () => {
         (globalThis as Record<symbol, unknown>)[STORE] = Object.freeze({});
         expect(() =>
