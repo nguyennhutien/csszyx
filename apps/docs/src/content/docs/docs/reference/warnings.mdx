@@ -829,12 +829,12 @@ not cover `text-wrap`.
 | --- | --- |
 | ``[csszyx] dynamic-unresolvable: The runtime value of `{key}` has type `{type}`, which cannot be resolved to CSS, so the property is omitted.`` — help: ``pass a number, a token or a CSS length; for a responsive object, use `dynamic()`.`` | **Yes** — this one is deliberately kept in production, because the property is dropped. |
 | ``[csszyx] dynamic-non-boolean: The runtime value of `{key}` has type `{type}`, and only a boolean toggles this class, so it is omitted.`` — help: ``pass `true` or `false`; write other values as literals, or use `dynamic()` for a responsive object.`` | **Yes** — same reason. Fires for the boolean-only keys such as `border*`, `ring`, `outline`, `shadow` and `truncate`, where a dynamic value can only ever mean on or off. `false` is a meaningful "off" and stays silent. |
-| ``[csszyx] dynamic-unsafe-arbitrary: The arbitrary value in `{utility}` could inject CSS, so `dynamic()` omits the class.`` — help: ``keep untrusted data out of arbitrary values, or validate it before it reaches `dynamic()`.`` — note: ``only the first dropped value of a session is reported.`` | No — dev only. See [Security](/docs/security/). |
-| ``[csszyx] dynamic-unsupported: `dynamic()` has no selector for the `{variant}` variant, so `{className}` writes no rule.`` — help: ``write the value as a literal so the build lowers it, or use a variant `dynamic()` knows: the breakpoints, `dark`, and the state variants such as `hover` and `focus`.`` — note: ``only the first class of each form in a session is reported.`` | No — dev only. A variant such as `group-hover` or `aria-*` has no selector in `dynamic()`; before 0.18.1 the class applied without it, in every state. See [Security](/docs/security/). |
-| ``[csszyx] dynamic-unsupported: `{className}` is a `css:` declaration, which `dynamic()` does not write at runtime, so it writes no rule.`` — help: ``for a runtime value, use the property's own key or the `style` prop; `css:` is lowered at build time only.`` — note: ``only the first class of each form in a session is reported.`` | No — dev only. `css:` is build-time only. |
-| ``[csszyx] dynamic-unsupported: `dynamic()` writes no rule for `{className}`.`` — help: ``write the value as a literal so the build lowers it, or keep the property fixed in `css:` and set the runtime value as a CSS variable in `style`, such as `css: { 'background-blend-mode': 'var(--blend)' }` with `style={{ '--blend': mode }}`.`` — note: ``only the first class of each form in a session is reported.`` | No — dev only. `dynamic()` writes the rule for what the documented `sz` values lower to; another class, or one with no CSS at all, gets none. |
-| ``[csszyx] dynamic-rule-inert: The browser dropped `{property}` from the rule `dynamic()` injected for `{className}`, so it does not apply.`` — help: ``write a value the property accepts.`` — note: ``only the first rule of each form in a session is reported.`` | No — dev only. A value holding `var()` passes this check, since the browser reads it only when it computes the style. |
-| ``[csszyx] dynamic-rule-inert: `{className}` reads `{variable}`, which the page does not define, so it does not apply.`` — help: ``import Tailwind with `@import "tailwindcss" theme(static);` so every theme variable is written, or use the class statically once so the build writes its variable.`` — note: ``only the first rule of each form in a session is reported.`` | No — dev only. Tailwind writes a theme variable only when a class in the build uses it, so a colour or size only `dynamic()` uses has no value. |
+| ``[csszyx] dynamic-unsafe-arbitrary: The arbitrary value in `{utility}` could inject CSS, so `dynamic()` omits the class.`` — help: ``keep untrusted data out of arbitrary values, or validate it before it reaches `dynamic()`.`` — note: ``each utility is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.`` | No — dev only. See [Security](/docs/security/). |
+| ``[csszyx] dynamic-unsupported: `dynamic()` has no selector for the `{variant}` variant, so `{className}` writes no rule.`` — help: ``write the value as a literal so the build lowers it, or use a variant `dynamic()` knows: the breakpoints, `dark`, and the state variants such as `hover` and `focus`.`` — note: ``each variant or class is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.`` | No — dev only. A variant such as `group-hover` or `aria-*` has no selector in `dynamic()`; before 0.18.1 the class applied without it, in every state. See [Security](/docs/security/). |
+| ``[csszyx] dynamic-unsupported: `{className}` is a `css:` declaration, which `dynamic()` does not write at runtime, so it writes no rule.`` — help: ``for a runtime value, use the property's own key or the `style` prop; `css:` is lowered at build time only.`` — note: ``each variant or class is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.`` | No — dev only. `css:` is build-time only. |
+| ``[csszyx] dynamic-unsupported: `dynamic()` writes no rule for `{className}`.`` — help: ``write the value as a literal so the build lowers it, or keep the property fixed in `css:` and set the runtime value as a CSS variable in `style`, such as `css: { 'background-blend-mode': 'var(--blend)' }` with `style={{ '--blend': mode }}`.`` — note: ``each variant or class is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.`` | No — dev only. `dynamic()` writes the rule for what the documented `sz` values lower to; another class, or one with no CSS at all, gets none. |
+| ``[csszyx] dynamic-rule-inert: The browser dropped `{property}` from the rule `dynamic()` injected for `{className}`, so it does not apply.`` — help: ``write a value the property accepts.`` — note: ``each class or variable is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.`` | No — dev only. A value holding `var()` passes this check, since the browser reads it only when it computes the style. |
+| ``[csszyx] dynamic-rule-inert: `{className}` reads `{variable}`, which the page does not define, so it does not apply.`` — help: ``import Tailwind with `@import "tailwindcss" theme(static);` so every theme variable is written, or use the class statically once so the build writes its variable.`` — note: ``each class or variable is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.`` | No — dev only. Tailwind writes a theme variable only when a class in the build uses it, so a colour or size only `dynamic()` uses has no value. |
 | ``[csszyx] dynamic-injection-growth: `dynamic()` has injected {count} or more unique classes this session, and injected CSS rules are never removed, so the CSSOM keeps growing and style recalculation slows.`` — help: ``drive continuously changing values, such as a width that changes every animation frame, through a CSS variable instead.`` | No — dev only, once. |
 | **Thrown** and caught. ``[csszyx] dynamic-manifest-unreachable: The `dynamic()` manifest could not be fetched (HTTP status {status}), so every class is treated as new and injected at runtime.`` — help: ``serve the manifest at the URL `setManifestUrl` names, or turn `build.emitManifest` on.`` | Never printed: `dynamic()` catches it and injects every class. |
 
@@ -2285,18 +2285,33 @@ for literal custom-class placement, and
 ### The cap on development warnings
 
 ```text
-[csszyx] diagnostics-capped: This session has printed {count} distinct development warnings, so further ones are suppressed.
-  help: look above for one warning repeating with different values; a `className` built from data is the usual cause.
+[csszyx] diagnostics-capped: This session has printed as many distinct development warnings as the console takes, so further ones are not printed.
+  help: look above for one warning repeating with different values; a `className` built from data is the usual cause. `__csszyx_dev.reports()` lists the session's reports.
 ```
 
 Every warning prints once per distinct message, and the cache behind that
-holds at most 512 of them. Several messages interpolate a class name from your
+holds a limited number of them. Several messages interpolate a class name from your
 own className, so a class built from data — `user-data-42`, one per row —
 would otherwise make every render a new message and the cache grow for as long
 as the dev server runs. Rather than go quiet when it fills, the cache says so,
-once: the line above replaces the first message it would have dropped. A
-warning that repeats above it with different values names the component to
-look at. Production is unaffected; no warning is emitted there at all.
+once: the line above replaces the first message it would have dropped, and
+`__csszyx_dev.reports()` still lists every one. A warning that repeats above it
+with different values names the component to look at. Production is unaffected; no warning is emitted there at all.
+
+### The cap on one kind of report
+
+```text
+[csszyx] diagnostics-capped: Further `{id}` reports are not all printed this session.
+  help: `__csszyx_dev.reports()` lists the session's reports.
+```
+
+A `dynamic()` report prints each class, variant or variable it is about once.
+Past a limit for one kind of report, and a limit for all of them together, the
+console prints this line once for that kind and then keeps further reports
+without printing them, so a page full of one mistake does not flood the
+console the app shares with every other library. Every report is still kept:
+run `__csszyx_dev.reports()` in the browser console to read them. The limits
+are not part of the API and may change.
 
 ## Editor diagnostics
 

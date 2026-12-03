@@ -207,9 +207,6 @@ export function injectCopy(
     write();
 }
 
-/** The forms of `dynamic-rule-inert` already reported this session. */
-const warnedInert = new Set<string>();
-
 /**
  * The theme namespaces whose variables Tailwind writes only when a class the
  * build kept reads them. A variable a class names itself (`bg-(--brand)`)
@@ -220,19 +217,20 @@ const THEME_VARIABLE =
 
 /**
  * The theme variables to look for on the root, each with the first class
- * that read it. Read together once the current task ends: reading the root
+ * that read it. Read together before the next frame: reading the root
  * flushes style, which cost 972 ms in WebKit for 242 rules over 6,000
- * elements when it ran per rule (TASK-13.85).
+ * elements when it ran per rule (TASK-13.85), and about 8 ms a task when it
+ * ran once a task over 120 tasks with no frame between them.
  */
 const pendingVariables = new Map<string, string>();
 
-/** The theme variables found on the root this session, not looked for again. */
-const definedVariables = new Set<string>();
+/** The theme variables looked for on the root this session, not looked for again. */
+const readVariables = new Set<string>();
 
 /**
- * Say once per form, in development, that a rule was injected but does not
- * apply: the browser dropped one of its declarations, or it reads a theme
- * variable the page does not define (Tailwind writes those only when a kept
+ * Say in development, once per class or variable in the console, that a rule
+ * was injected but does not apply: the browser dropped one of its
+ * declarations, or it reads a theme variable the page does not define (Tailwind writes those only when a kept
  * class uses them, unless the stylesheet imports `theme(static)`). The
  * declarations are read here; the variables are queued for
  * {@link readThemeVariables}.
@@ -253,45 +251,51 @@ function reportInert(className: string, cssRule: string, inserted: CSSRule | und
     const body = cssRule.slice(cssRule.lastIndexOf('{') + 1, cssRule.indexOf('}'));
     const declared = declaredProperties(cssRule);
     const dropped = style && declared.find(property => style.getPropertyValue(property) === '');
-    if (dropped !== undefined && !warnedInert.has('declaration')) {
-        warnedInert.add('declaration');
+    if (dropped !== undefined) {
         szReport({
             diagnostic: DYNAMIC_RULE_INERT,
             args: { form: 'declaration', className, property: dropped },
+            once: className,
         });
     }
-    if (warnedInert.has('theme-variable')) return;
     const queued = pendingVariables.size > 0;
     for (const [, variable = ''] of body.matchAll(/var\((--[\w-]+)/g)) {
         if (
             THEME_VARIABLE.test(variable) &&
-            !definedVariables.has(variable) &&
+            !readVariables.has(variable) &&
             !pendingVariables.has(variable)
         ) {
             pendingVariables.set(variable, className);
         }
     }
-    if (!queued && pendingVariables.size > 0) queueMicrotask(readThemeVariables);
+    if (!queued && pendingVariables.size > 0) {
+        // Before the next frame, so the tasks of one frame share one style
+        // flush, the one the frame does anyway; a page with no frames reads
+        // once the current task ends.
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(readThemeVariables);
+        else queueMicrotask(readThemeVariables);
+    }
 }
 
-/** Look for the pending theme variables on the root, and name the first missing. */
+/** Look for the pending theme variables on the root, and name each missing one. */
 function readThemeVariables(): void {
     // A cleanup in the same task emptied it: nothing to read, no style flush.
     if (pendingVariables.size === 0) return;
     const element = typeof getComputedStyle === 'function' && document.documentElement;
     const root = element ? getComputedStyle(element) : null;
     for (const [variable, className] of pendingVariables) {
-        if (root === null || warnedInert.has('theme-variable')) break;
-        if (root.getPropertyValue(variable) !== '') {
-            definedVariables.add(variable);
-            continue;
-        }
-        warnedInert.add('theme-variable');
-        // Its own check: a microtask runs this, so no guarded caller is seen.
+        if (root === null) break;
+        // Read once a session: a defined variable stays defined, and a
+        // missing one is named once.
+        readVariables.add(variable);
+        if (root.getPropertyValue(variable) !== '') continue;
+        // Its own check: a frame or a microtask runs this, so no guarded
+        // caller is seen.
         if (process.env.NODE_ENV !== 'production') {
             szReport({
                 diagnostic: DYNAMIC_RULE_INERT,
                 args: { form: 'theme-variable', className, variable },
+                once: variable,
             });
         }
     }
@@ -332,9 +336,8 @@ export function cleanup(): void {
     copies.clear();
     warnedInjectedGrowth = false;
     propertiesRegistered = false;
-    warnedInert.clear();
     pendingVariables.clear();
-    definedVariables.clear();
+    readVariables.clear();
 }
 
 /** Takes the sheet out of the document, with every rule and key in it. */
@@ -363,7 +366,8 @@ export function rewriteInjected(): void {
     if (sheet === null && fallbackStyle === null) return;
     releaseSheet();
     for (const className of injected) {
-        const cssRule = generateCSSRule(className);
+        // Each class was reported when it was first injected.
+        const cssRule = generateCSSRule(className, false);
         if (cssRule !== '') insert(cssRule, variantKey(className));
     }
     for (const write of copies.values()) write();

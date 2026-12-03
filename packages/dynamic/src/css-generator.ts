@@ -40,55 +40,59 @@ function own<T>(table: Readonly<Record<string, T>>, name: string): T | undefined
     return Object.hasOwn(table, name) ? table[name] : undefined;
 }
 
-/** Warn once (in dev) when an arbitrary value is dropped for being unsafe. */
-let warnedUnsafeArbitrary = false;
-
-/** The forms of `dynamic-unsupported` already reported this session. */
-const warnedUnsupported = new Set<string>();
-
 /**
- * Forget which `dynamic-unsupported` forms were reported. Tests only.
+ * Forget the reports of this session, which live on the page
+ * (`szReport`'s store) rather than in this module. Tests only.
  *
  * @internal
  */
 export function __resetUnsupportedWarningsForTests(): void {
-    warnedUnsupported.clear();
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
 }
 
 /**
- * Say once per form, in development, that a class writes no rule: a variant
- * the variant table has no rule for, a `css:` declaration, or a class the
- * generator has no rule for.
+ * Say in development that a class writes no rule: a variant the variant
+ * table has no rule for, a `css:` declaration, or a class the generator has
+ * no rule for. The console names each variant or class once; every report is
+ * kept for `__csszyx_dev.reports()`.
  *
+ * @param report - False for a copy of a built class and for a rule written
+ *   again, which say nothing; production folds it away with the check.
  * @param form - Why no rule is written.
  * @param className - The class as given.
  * @param variant - The variant the table has no rule for, for that form.
  */
 function warnUnsupported(
+    report: boolean,
     form: 'variant' | 'css-property' | 'class',
     className: string,
     variant?: string,
 ): void {
-    if (process.env.NODE_ENV !== 'production' && !warnedUnsupported.has(form)) {
-        warnedUnsupported.add(form);
-        szReport({
-            diagnostic: DYNAMIC_UNSUPPORTED,
-            args: variant === undefined ? { form, className } : { form, className, variant },
-        });
+    if (process.env.NODE_ENV !== 'production') {
+        if (report) {
+            szReport({
+                diagnostic: DYNAMIC_UNSUPPORTED,
+                args: variant === undefined ? { form, className } : { form, className, variant },
+                once: variant ?? className,
+            });
+        }
     }
 }
 /**
- * Warn once (in dev) that an arbitrary value was dropped for being unsafe.
+ * Warn in development that an arbitrary value was dropped for being unsafe,
+ * once per utility in the console.
  *
  * @param utility - the utility whose arbitrary value was dropped.
+ * @param report - False for a rule written again, which says nothing.
  */
-function warnUnsafeArbitrary(utility: string): void {
+function warnUnsafeArbitrary(utility: string, report = true): void {
     // Written out so the app's bundler folds it. Probing `typeof process` and
     // `process.env?.` first kept it from folding: the warning shipped in every
     // production bundle and printed there, in a browser that has no `process`.
-    if (process.env.NODE_ENV !== 'production' && !warnedUnsafeArbitrary) {
-        warnedUnsafeArbitrary = true;
-        szReport({ diagnostic: DYNAMIC_UNSAFE_ARBITRARY, args: { utility } });
+    if (process.env.NODE_ENV !== 'production') {
+        if (report) {
+            szReport({ diagnostic: DYNAMIC_UNSAFE_ARBITRARY, args: { utility }, once: utility });
+        }
     }
 }
 
@@ -1775,11 +1779,14 @@ const STATIC_NAMES: ReadonlySet<string> = new Set(['first', 'last', 'none']);
  * Generates a complete CSS rule string for a Tailwind class name.
  *
  * @param className - full Tailwind class (e.g. "hover:bg-blue-500", "sm:p-4", "p-4")
+ * @param report - Whether a class with no rule is reported; false when a rule
+ *   is written again for a class already reported (a new variant table, a
+ *   `dynamicReport()` tally), so each occurrence counts once.
  * @returns CSS rule string (e.g. "@media (hover: hover) { .hover\\:bg-blue-500:hover { background-color: var(--color-blue-500) } }")
  *          or empty string for unknown classes
  */
-export function generateCSSRule(className: string): string {
-    return ruleFor(className, `.${escapeCSSSelector(className)}`, warnUnsupported);
+export function generateCSSRule(className: string, report = true): string {
+    return ruleFor(className, `.${escapeCSSSelector(className)}`, report);
 }
 
 /**
@@ -1798,7 +1805,7 @@ export function scopedCopyRule(className: string, name: string, within: string):
     return ruleFor(
         className,
         `.${escapeCSSSelector(name)}:where(.${escapeCSSSelector(within)})`,
-        () => {},
+        false,
     );
 }
 
@@ -1839,14 +1846,11 @@ function prefixThemeVariables(declarations: string, className: string): string {
 /**
  * @param className - The class, as the lowering writes it.
  * @param classSelector - The selector for the class itself, escaped.
- * @param unsupported - Says why a class has no rule; a no-op for a copy.
+ * @param report - Whether to say why a class has no rule; false for a copy
+ *   and for a rule written again.
  * @returns The rule, or `''`.
  */
-function ruleFor(
-    className: string,
-    classSelector: string,
-    unsupported: typeof warnUnsupported,
-): string {
+function ruleFor(className: string, classSelector: string, report: boolean): string {
     const { utility, variants } = parseVariants(className);
     // A marker class (`group`, `peer/name`) has no declaration: the variants
     // of its children select on it, so it is not a class with no rule.
@@ -1856,18 +1860,18 @@ function ruleFor(
     // whole-utility arbitrary property, build-time only): no rule rather than
     // a wrong one.
     if ('unknown' in resolved) {
-        unsupported('variant', className, resolved.unknown);
+        warnUnsupported(report, 'variant', className, resolved.unknown);
         return '';
     }
     const base = unimportant(utility);
     if (base.startsWith('[') && base.endsWith(']') && base.includes(':')) {
-        unsupported('css-property', className);
+        warnUnsupported(report, 'css-property', className);
         return '';
     }
     // Text a runtime value put into the utility reaches the declaration only
     // through a structure that states one value.
     if (!isUtilityStructureSafe(utility)) {
-        warnUnsafeArbitrary(utility);
+        warnUnsafeArbitrary(utility, report);
         return '';
     }
     // A stylesheet that imports Tailwind `important` makes every declaration
@@ -1878,7 +1882,7 @@ function ruleFor(
     );
 
     if (!declarations) {
-        unsupported('class', className);
+        warnUnsupported(report, 'class', className);
         return '';
     }
 

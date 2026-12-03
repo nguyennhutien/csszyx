@@ -2554,17 +2554,31 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
         )),
         StaticSzValue::Boolean(false) | StaticSzValue::Object(_) => None,
         StaticSzValue::Number(value) => {
-            // Gradient color-stop positions render as a bare percent: from-50%.
+            // Gradient color-stop positions: Tailwind serves a bare percent for a
+            // whole, unsigned number only (`from-50%`); a sign or a fraction goes
+            // in brackets, where it keeps its value (`to-[-12.5%]`). A number
+            // past finite stays bare: Tailwind reads `[Infinity%]` as a colour.
+            // Mirrors `collectBasicSpecialProperty` in `transform-core.ts`.
             if let Some(grad) = gradient_stop_prefix(key) {
-                return Some(format!("{prefix}{grad}-{}%", format_abs_number(*value)));
+                return Some(
+                    if !value.is_finite() || (value.fract() == 0.0 && *value >= 0.0) {
+                        format!("{prefix}{grad}-{}%", format_abs_number(*value))
+                    } else {
+                        format!("{prefix}{grad}-[{}%]", format_number_literal(*value))
+                    },
+                );
             }
             // The bare class is dead and the bracket sets the number written:
             // every number on `aspect`/`weight` (Tailwind spells weights by
             // name through `--font-weight-*`), a decimal where bare and
             // bracket otherwise agree (`grow-[2.5]`). ADR 0037; mirrors
             // `collectNumericProperty` in `transform-core.ts`.
-            if super::generated::tables::brackets_every_number(key)
-                || (super::generated::tables::brackets_bare_decimal(key) && value.fract() != 0.0)
+            // A number past finite stays bare: Tailwind serves
+            // `font-[Infinity]` as a font name.
+            if value.is_finite()
+                && (super::generated::tables::brackets_every_number(key)
+                    || (super::generated::tables::brackets_bare_decimal(key)
+                        && value.fract() != 0.0))
             {
                 return Some(format!(
                     "{prefix}{}-[{}]",
@@ -2668,6 +2682,14 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
                     format!("{prefix}list-[{value}]")
                 });
             }
+            // A position written with `_` for its spaces (`left_top`) is one
+            // arbitrary value: Tailwind reads `_` as a space only inside
+            // brackets, so bare `bg-left_top` styles nothing while
+            // `bg-[left_top]` writes `background-position: left top`. Mirrors
+            // `formatBackgroundPosition`; a variable keeps its typed form.
+            if key == "bgPos" && value.contains('_') && typed_variable_value(key, value).is_none() {
+                return Some(format!("{prefix}bg-[{}]", normalize_arbitrary_value(value)));
+            }
             // alignContent maps onto Tailwind's content-* utilities (content-center,
             // content-between). Kept distinct from the `content` CSS property above.
             if key == "alignContent" {
@@ -2739,12 +2761,17 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
             if key == "snapAlign" && value == "none" {
                 return Some(format!("{prefix}snap-align-none"));
             }
-            if key == "snapStrictness" {
-                return match value.as_str() {
-                    "mandatory" => Some(format!("{prefix}snap-mandatory")),
-                    "proximity" => Some(format!("{prefix}snap-proximity")),
-                    _ => None,
-                };
+            // Any other value takes the generic spelling (`snap-strictness-x`),
+            // as the TypeScript core writes it, for the build's dead-class
+            // check to name; writing nothing left it unreported.
+            if key == "snapStrictness" && matches!(value.as_str(), "mandatory" | "proximity") {
+                return Some(format!("{prefix}snap-{value}"));
+            }
+            // `container: 'sidebar'` names a query container
+            // (`@container/sidebar`), as `container: true` makes an unnamed
+            // one. Mirrors `collectUnresolvedDirectProperty`.
+            if key == "container" {
+                return Some(format!("{prefix}@container/{value}"));
             }
             if key == "snapStop" && matches!(value.as_str(), "normal" | "always") {
                 return Some(format!("{prefix}snap-{value}"));
@@ -2763,13 +2790,17 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
             }
             // Gradient color-stop positions reuse the from/via/to prefix. CSS vars
             // use the paren form, bare integer percents stay bare, the rest bracket.
+            // Tailwind reads bracketed text that would not need a bracket
+            // anywhere else as the stop colour (`from-[red]`); the `length:`
+            // hint keeps it the position. Mirrors `formatGradientPosition`.
             if let Some(grad) = gradient_stop_prefix(key) {
                 return Some(typed_variable_value(key, value).map_or_else(
                     || {
                         if is_integer_percent(value) {
                             format!("{prefix}{grad}-{value}")
                         } else {
-                            format!("{prefix}{grad}-[{value}]")
+                            let hint = if needs_brackets(value) { "" } else { "length:" };
+                            format!("{prefix}{grad}-[{hint}{value}]")
                         }
                     },
                     |typed| format!("{prefix}{grad}-{typed}"),
@@ -4034,20 +4065,21 @@ fn needs_brackets(value: &str) -> bool {
     if value.starts_with('#') || contains_css_function_call(value) || value.contains(' ') {
         return true;
     }
+    is_arbitrary_length(value)
+}
 
-    if value.starts_with('.') && value.len() > 1 && value.as_bytes()[1].is_ascii_digit() {
-        return true;
-    }
-
+/// A number with a supported unit, or one written with a leading point
+/// (`.5`): the numeric forms a class cannot carry bare. The number is
+/// `spells_decimal`'s, so text that only looks numeric (`.rem`, `1.2.3px`)
+/// stays bare for the build's dead-class check to name, where a bracket
+/// would make Tailwind write a declaration nothing reports. Mirrors
+/// `isArbitraryLength` in `transform-core.ts`; a function of its own is 42 B
+/// smaller in the wasm than the same test written inline.
+fn is_arbitrary_length(value: &str) -> bool {
     super::generated::tables::ARBITRARY_LENGTH_UNITS
         .iter()
-        .any(|unit| {
-            value.strip_suffix(unit).is_some_and(|prefix| {
-                // Tolerate a leading sign so a negative length (-1px) brackets too.
-                let prefix = prefix.strip_prefix('-').unwrap_or(prefix);
-                !prefix.is_empty() && prefix.chars().all(|c| c.is_ascii_digit() || c == '.')
-            })
-        })
+        .any(|unit| value.strip_suffix(unit).is_some_and(spells_decimal))
+        || (spells_decimal(value) && value.trim_start_matches('-').starts_with('.'))
 }
 
 #[inline]
@@ -7159,6 +7191,7 @@ mod tests {
                 // TypeScript core; the build reports it as a class with no CSS.
                 "decoration-invalid",
                 "snap-invalid",
+                "snap-strictness-invalid",
                 "snap-invalid",
                 "snap-invalid",
                 "diagonal-fractions",
@@ -8066,6 +8099,84 @@ mod tests {
         assert_eq!(
             lower_static_sz_object(&object),
             ["bg-center", "bg-(position:--x)", "bg-(position:--y)!"]
+        );
+    }
+
+    /// The spellings the runtime lowering writes, which the engine used to
+    /// spell apart (`sz-lane-agreement.test.ts`): `_` is a space inside
+    /// brackets only, and a string on `container` names a query container.
+    #[test]
+    fn brackets_an_underscore_position_and_names_a_container() {
+        let object = StaticSzObject {
+            properties: vec![
+                property("bgPos", StaticSzValue::String("left_top".into())),
+                property("bgPos", StaticSzValue::String("var(--a_b)".into())),
+                property("container", StaticSzValue::String("sidebar".into())),
+            ],
+        };
+        assert_eq!(
+            lower_static_sz_object(&object),
+            [
+                "bg-[left_top]",
+                "bg-[position:var(--a_b)]",
+                "@container/sidebar"
+            ]
+        );
+    }
+
+    #[test]
+    fn brackets_a_finite_signed_or_fractional_stop_and_a_decimal_length() {
+        let object = StaticSzObject {
+            properties: vec![
+                property("toPos", StaticSzValue::Number(12.5)),
+                property("fromPos", StaticSzValue::Number(-4.0)),
+                property("viaPos", StaticSzValue::Number(50.0)),
+                property("fromPos", StaticSzValue::Number(f64::INFINITY)),
+                property("toPos", StaticSzValue::Number(f64::NEG_INFINITY)),
+                property("p", StaticSzValue::String(".5rem".into())),
+                property("m", StaticSzValue::String(".rem".into())),
+            ],
+        };
+        assert_eq!(
+            lower_static_sz_object(&object),
+            [
+                "to-[12.5%]",
+                "from-[-4%]",
+                "via-50%",
+                "from-Infinity%",
+                "to-Infinity%",
+                "p-[.5rem]",
+                "m-.rem"
+            ]
+        );
+    }
+
+    #[test]
+    fn brackets_a_number_only_when_finite_and_keeps_a_text_stop_a_position() {
+        let object = StaticSzObject {
+            properties: vec![
+                property("weight", StaticSzValue::Number(f64::INFINITY)),
+                property("aspect", StaticSzValue::Number(f64::INFINITY)),
+                property("grow", StaticSzValue::Number(f64::NEG_INFINITY)),
+                property("shrink", StaticSzValue::String("9".repeat(400))),
+                property("fromPos", StaticSzValue::String("red".into())),
+                property("toPos", StaticSzValue::String("abc".into())),
+                property("viaPos", StaticSzValue::String("50px".into())),
+                property("fromPos", StaticSzValue::String("calc(10%_+_5px)".into())),
+            ],
+        };
+        assert_eq!(
+            lower_static_sz_object(&object),
+            [
+                "font-Infinity",
+                "aspect-Infinity",
+                "-grow-Infinity",
+                "shrink-Infinity",
+                "from-[length:red]",
+                "to-[length:abc]",
+                "via-[50px]",
+                "from-[calc(10%_+_5px)]"
+            ]
         );
     }
 

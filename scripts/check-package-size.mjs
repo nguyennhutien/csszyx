@@ -389,7 +389,13 @@ export const SIZE_BUDGETS = [
             // the shadow size object, and every CSS Values 4 unit bracketed
             // (`ARBITRARY_LENGTH_UNITS`, which the engine's list is generated
             // from) where `w: '2lh'` wrote the dead `w-2lh`.
-            './browser': 18_150,
+            // Raised to 18,175 on 2026-12-02, measured 18,155: a gradient
+            // position brackets a fraction or a negative number, as the engine
+            // does, so the runtime and both engines write one class per value.
+            // Raised to 18,200 on 2026-12-03, measured 18,183: a non-finite
+            // number stays out of brackets, and a text gradient stop takes
+            // the `length:` hint.
+            './browser': 18_200,
             // `./sz-limits` measured 501 on 2026-10-20 (346 before):
             // `SzDepthError` extends the error class of `./errors`, measured
             // 357 alone, which ships to the browser because the runtime
@@ -450,7 +456,8 @@ export const SIZE_BUDGETS = [
                 // writes the class its key writes for the value without brackets,
                 // which takes a trial lowering in production too (ADR 0037 §2).
                 // Raised to 18,000 on 2026-11-25, measured 17,717 (see esbuild).
-                './browser': 18_000,
+                // Raised to 18,025 on 2026-12-03, measured 18,003 (see esbuild).
+                './browser': 18_025,
                 // Measured 2026-10-20: 527 and 393.
                 './sz-limits': 700,
                 './errors': 700,
@@ -539,7 +546,13 @@ export const SIZE_BUDGETS = [
         // Raised to 47,300 on 2026-11-30, measured 47,001 (+273): the four
         // `dynamic()` fixes after it (TASK-13.80, 13.86, 13.75, 13.94; see
         // `@csszyx/dynamic`).
-        maxGzipBytes: 47_300,
+        // Raised to 47,325 on 2026-12-03, measured 47,307: a gradient
+        // position brackets only a finite fraction or negative number, as the
+        // engine does (see the compiler's `./browser` budget).
+        // Raised to 47,350 on 2026-12-03, measured 47,328: a non-finite
+        // number stays out of brackets, and a text gradient stop takes the
+        // `length:` hint (see the compiler's `./browser` budget).
+        maxGzipBytes: 47_350,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,
@@ -848,7 +861,13 @@ export const SIZE_BUDGETS = [
         // runtime value's variable name keeps only what a CSS identifier reads
         // (`variable_name_segment`), and its prefix takes `_` for a space as a
         // static value does.
-        maxGzipBytes: 614_000,
+        // Raised to 614,400 on 2026-12-02: 614,331, +682 over `main` at
+        // `1a68b209` (613,649), read the same way in the same container. The
+        // engine writes what the runtime writes for a key outside its tables:
+        // `bgPos` with `_` bracketed, `container: 'name'` as
+        // `@container/name`, a fractional or negative gradient position
+        // bracketed, and a leading-dot decimal with a unit bracketed.
+        maxGzipBytes: 614_400,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
@@ -944,7 +963,10 @@ export const SIZE_BUDGETS = [
         // Raised to 17,600 on 2026-11-25, measured 17,305 (17,197 on `main`): a
         // shadow's `{ size, op }` lowers through the colour object's builder,
         // the size through the key's own string lane.
-        maxGzipBytes: 17_600,
+        // Raised to 17,650 on 2026-12-02, measured 17,618: a gradient
+        // position brackets a fraction or a negative number, as the engine
+        // does (see the compiler's `./browser` budget).
+        maxGzipBytes: 17_650,
         // A `<script>` tag loads it as built, so the leak gate reads its bytes.
         templateFree: {},
         build: cdnBuildOptions('production'),
@@ -1031,7 +1053,16 @@ export const SIZE_BUDGETS = [
         // Raised to 26,450 on 2026-11-26, measured 26,165: a shadow bracket is
         // a colour by Tailwind's own test (a `color:` hint, a leading `#` or
         // colour function, one colour word).
-        maxGzipBytes: 26_900,
+        // Raised to 27,300 on 2026-12-03, measured 27,259 (26,897 before): the
+        // development report store, its 20-per-diagnostic and 60-in-all
+        // console caps, and `__csszyx_dev.reports()` (TASK-13.127).
+        // Raised to 27,450 on 2026-12-03, measured 27,413: the council fixes
+        // to the report store (`__csszyx_dev`, the `console` cap line, caps
+        // per form, a guarded install, repeats of a runtime warning kept).
+        // Raised to 27,530 on 2026-12-03, measured 27,489: the second review's
+        // fixes (a private store when the shared one is frozen, `reports`
+        // reinstalled, cap lines printed without being kept).
+        maxGzipBytes: 27_530,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1435,7 +1466,13 @@ export const SIZE_BUDGETS = [
         // Raised to 64,200 on 2026-11-26, measured 63,903: the slash reports
         // name the member and the colour key, and a shadow bracket is read by
         // its parts outside a colour function.
-        maxGzipBytes: 65_250,
+        // Raised to 65,275 on 2026-12-02, measured 65,253: a gradient
+        // position brackets a fraction or a negative number, as the engine
+        // does (see `./browser`).
+        // Raised to 65,350 on 2026-12-03, measured 65,318: the report store
+        // the Node lane carries with `szReport` (see `./report`).
+        // Raised to 65,400 on 2026-12-03, measured 65,337 (see `./report`).
+        maxGzipBytes: 65_400,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1465,7 +1502,14 @@ export const SIZE_BUDGETS = [
         // 32,072 (31,883 before): the `dynamic-unsupported` registry entry.
         // 32,650 on 2026-11-26, measured 32,364: the `slash-opacity-string`
         // forms and the `member` argument in the registry.
-        maxGzipBytes: 33_100,
+        // 33,600 on 2026-12-03, measured 33,568 (33,033 before): the report
+        // store and `__csszyx_dev.reports()`, and the three `dynamic-*` notes that
+        // name it (TASK-13.127).
+        // 33,820 on 2026-12-03, measured 33,784: the `console` cap line and
+        // the store's caps per form and guarded install (TASK-13.127 review).
+        // 33,940 on 2026-12-03, measured 33,877: the second review's store
+        // fixes and the `dev-warnings` line without a number.
+        maxGzipBytes: 33_940,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

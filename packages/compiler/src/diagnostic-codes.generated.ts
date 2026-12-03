@@ -134,7 +134,7 @@ export interface SzDiagnosticArgs {
     'dynamic-non-boolean': { readonly key: string; readonly valueType: string };
     'dynamic-unresolvable': { readonly key: string; readonly valueType: string };
     'dev-warnings-partial': Readonly<Record<string, never>>;
-    'diagnostics-capped': { readonly form: 'per-id' | 'dev-warnings' | 'unknown-keys'; readonly id?: string; readonly count?: number };
+    'diagnostics-capped': { readonly form: 'per-id' | 'dev-warnings' | 'unknown-keys' | 'console'; readonly id?: string; readonly count?: number };
     'sz-attribute-syntax': { readonly form: 'char' | 'end'; readonly input: string; readonly char?: string; readonly index: number };
     'options-object-required': { readonly form: 'transform' | 'csszyx-turbopack' | 'csszyx-turbopack-option' | 'class-name-to-sz-object' | 'class-name-to-sz-object-option' | 'serialize-manifest' | 'migrate-source' | 'engine-call'; readonly options?: readonly string[]; readonly call?: string };
     'lowering-not-loaded': Readonly<Record<string, never>>;

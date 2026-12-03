@@ -12,7 +12,12 @@
  * @module
  */
 
-import { DIAGNOSTICS_CAPPED, type SzReportOptions, szReport } from '@csszyx/compiler/report';
+import {
+    DIAGNOSTICS_CAPPED,
+    type SzReportOptions,
+    szRender,
+    szReport,
+} from '@csszyx/compiler/report';
 
 /**
  * Most distinct reports one session will print. Every other cache in the
@@ -35,23 +40,31 @@ let announcedCap = false;
 /**
  * Print a diagnostic in development, once per id and args. After 512 distinct
  * reports, prints one `diagnostics-capped` line saying further ones are
- * suppressed, then stays silent until {@link resetDevWarnCache}. Prints
- * nothing in production.
+ * suppressed, then stays silent until {@link resetDevWarnCache}. Every report,
+ * printed or not, is kept for `__csszyx_dev.reports()`. Prints nothing in
+ * production.
  *
  * @param options - The id and its args, as `szReport` takes them.
  */
 export function devWarn<Args extends object>(options: SzReportOptions<Args>): void {
     if (process.env.NODE_ENV !== 'production') {
         const token = `${options.diagnostic.id}\u0000${JSON.stringify(options.args)}`;
-        if (warned.has(token)) return;
+        // A repeat, or a report past the cap, is still kept for
+        // `__csszyx_dev.reports()`, so its `count` is every occurrence.
+        if (warned.has(token)) {
+            szReport({ ...options, quiet: true });
+            return;
+        }
         if (warned.size >= WARNED_MAX) {
             if (!announcedCap) {
                 announcedCap = true;
-                szReport({
-                    diagnostic: DIAGNOSTICS_CAPPED,
-                    args: { form: 'dev-warnings', count: WARNED_MAX },
-                });
+                // Printed, not kept: the line is about the console, not the
+                // app, so `__csszyx_dev.reports()` holds only the app's reports.
+                console.warn(
+                    szRender({ diagnostic: DIAGNOSTICS_CAPPED, args: { form: 'dev-warnings' } }),
+                );
             }
+            szReport({ ...options, quiet: true });
             return;
         }
         warned.add(token);

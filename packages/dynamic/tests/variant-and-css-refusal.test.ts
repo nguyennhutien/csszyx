@@ -214,32 +214,57 @@ describe('a colon inside brackets or parentheses is part of the value', () => {
 });
 
 describe('development says why nothing was emitted', () => {
-    it('names an unknown variant and a css: property once each', () => {
+    it('names an unknown variant once and each css: declaration, and lists every report', () => {
         vi.stubEnv('NODE_ENV', 'development');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         generateCSSRule('aria-checked:bg-red-500');
         generateCSSRule('aria-checked:bg-blue-500');
         generateCSSRule('[color:red]');
         generateCSSRule('[color:blue]');
+        generateCSSRule('[color:blue]');
         const lines = warn.mock.calls.map(([line]) => String(line));
-        expect(lines).toHaveLength(2);
+        expect(lines).toHaveLength(3);
         expect(lines[0]).toContain('dynamic-unsupported');
         expect(lines[0]).toContain('aria-checked');
-        expect(lines[1]).toContain('dynamic-unsupported');
-        expect(lines[1]).toContain('css:');
+        expect(lines[1]).toContain('[color:red]');
+        expect(lines[2]).toContain('[color:blue]');
+        const { reports } = (
+            globalThis as unknown as {
+                __csszyx_dev: { reports(): { reports: { message: string; count: number }[] } };
+            }
+        ).__csszyx_dev.reports();
+        expect(reports.map(({ count }) => count)).toEqual([1, 1, 1, 2]);
+        expect(reports[1].message).toContain('aria-checked:bg-blue-500');
     });
 
-    it('names a class it writes no rule for once, and points at `css:` with a variable', () => {
+    it('names each class it writes no rule for, and points at `css:` with a variable', () => {
         vi.stubEnv('NODE_ENV', 'development');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         expect(generateCSSRule('bg-2')).toBe('');
         expect(generateCSSRule('-p-4')).toBe('');
         expect(generateCSSRule('p-4')).not.toBe('');
         const lines = warn.mock.calls.map(([line]) => String(line));
-        expect(lines).toHaveLength(1);
+        expect(lines).toHaveLength(2);
         expect(lines[0]).toContain('dynamic-unsupported');
         expect(lines[0]).toContain('`bg-2`');
         expect(lines[0]).toContain("'var(--blend)'");
+        expect(lines[1]).toContain('`-p-4`');
+    });
+
+    it('reports nothing for a rule written again, so a count is each occurrence', () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        expect(generateCSSRule('bg-2')).toBe('');
+        expect(generateCSSRule('bg-2', false)).toBe('');
+        expect(generateCSSRule('aria-checked:p-4', false)).toBe('');
+        expect(generateCSSRule('w-[1px]x', false)).toBe('');
+        expect(warn).toHaveBeenCalledTimes(1);
+        const { reports } = (
+            globalThis as unknown as {
+                __csszyx_dev: { reports(): { reports: { count: number }[] } };
+            }
+        ).__csszyx_dev.reports();
+        expect(reports.map(({ count }) => count)).toEqual([1]);
     });
 
     it('stays quiet in production', () => {

@@ -71,8 +71,37 @@ describe('runtime values at lowering boundaries', () => {
     it('emits a string mask angle', () => {
         expect(transform({ maskLinear: { angle: '45' } }).className).toBe('mask-linear-45');
     });
-    it('ignores numeric container values', () => {
-        expect(transform({ container: 2 }).className).toBe('');
+    it('writes a numeric container value as the engine does, for the dead-class check to name', () => {
+        // Neither `container-2` nor anything else is served; the runtime used
+        // to write nothing, the engine `container-2` (patterns/lanes-agree.md).
+        expect(transform({ container: 2 }).className).toBe('container-2');
+    });
+    it('leaves a gradient position past a finite number bare, where no rule serves it', () => {
+        // `from-[Infinity%]` is served as a colour, so the bracket would hide
+        // the value from the dead-class check. Rust: the number arm of `lower.rs`.
+        expect(transform({ fromPos: Infinity }).className).toBe('from-Infinity%');
+        expect(transform({ toPos: -Infinity }).className).toBe('to-Infinity%');
+        expect(transform({ viaPos: Number.NaN }).className).toBe('via-NaN%');
+    });
+    it.each([
+        [{ weight: Infinity }, 'font-Infinity'],
+        [{ aspect: Infinity }, 'aspect-Infinity'],
+        [{ grow: -Infinity }, '-grow-Infinity'],
+        [{ grow: '9'.repeat(400) }, 'grow-Infinity'],
+    ])('brackets a number only when it is finite: %j writes %s', (sz, className) => {
+        // `font-[Infinity]` is served as `font-family: Infinity`; the bare
+        // spelling has no rule, so the build names it. Rust: the number arm.
+        expect(transform(sz).className).toBe(className);
+    });
+    it.each([
+        [{ fromPos: 'red' }, 'from-[length:red]'],
+        [{ toPos: 'abc' }, 'to-[length:abc]'],
+        [{ fromPos: '50px' }, 'from-[50px]'],
+        [{ viaPos: 'calc(10% + 5px)' }, 'via-[calc(10%_+_5px)]'],
+    ])('keeps a text stop a position: %j writes %s', (sz, className) => {
+        // Tailwind reads bracketed text that is neither a length nor a
+        // function as the stop colour (`from-[red]`). Rust: the string arm.
+        expect(transform(sz).className).toBe(className);
     });
     it('still warns about invalid keys when the host provides no stack', () => {
         const original = Error.prepareStackTrace;

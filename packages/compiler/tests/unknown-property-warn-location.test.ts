@@ -679,6 +679,7 @@ describe('unknown-property warning — a flood of distinct keys', () => {
     });
 
     it('stops at 512 and says once that it stopped', () => {
+        delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
         const warnings = captureWarnings(() => {
             for (let index = 0; index < 600; index++) {
                 transform({ [`dataKey${index}`]: 4 } as never);
@@ -693,6 +694,12 @@ describe('unknown-property warning — a flood of distinct keys', () => {
                 '  docs: https://csszyx.com/e/diagnostics-capped',
             ].join('\n'),
         ]);
+        // The cap line is about the console, so it is not one of the 512
+        // reports the session kept.
+        const listing = (
+            globalThis as unknown as { __csszyx_dev?: { reports?(): { total: number } } }
+        ).__csszyx_dev?.reports?.();
+        expect(listing?.total).toBe(512);
     });
 });
 

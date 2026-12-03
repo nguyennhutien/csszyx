@@ -1867,7 +1867,7 @@ export const DIAGNOSTICS = [
         args: { utility: STRING },
         text: 'The arbitrary value in `{utility}` could inject CSS, so `dynamic()` omits the class.',
         help: 'keep untrusted data out of arbitrary values, or validate it before it reaches `dynamic()`.',
-        note: 'only the first dropped value of a session is reported.',
+        note: "each utility is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.",
         sources: ['packages/dynamic/src/css-generator.ts'],
     },
     {
@@ -1906,7 +1906,7 @@ export const DIAGNOSTICS = [
                 "for a runtime value, use the property's own key or the `style` prop; `css:` is lowered at build time only.",
             class: "write the value as a literal so the build lowers it, or keep the property fixed in `css:` and set the runtime value as a CSS variable in `style`, such as `css: { 'background-blend-mode': 'var(--blend)' }` with `style={{ '--blend': mode }}`.",
         },
-        note: 'only the first class of each form in a session is reported.',
+        note: "each variant or class is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.",
         sources: ['packages/dynamic/src/css-generator.ts'],
     },
     {
@@ -1940,7 +1940,7 @@ export const DIAGNOSTICS = [
             'theme-variable':
                 'import Tailwind with `@import "tailwindcss" theme(static);` so every theme variable is written, or use the class statically once so the build writes its variable.',
         },
-        note: 'only the first rule of each form in a session is reported.',
+        note: "each class or variable is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.",
         sources: ['packages/dynamic/src/injector.ts'],
     },
     {
@@ -1979,9 +1979,12 @@ export const DIAGNOSTICS = [
         summary: 'More findings of one kind than a run lists; the rest are counted, not printed.',
         surfaces: { runtime: { production: false, host: 'both' } },
         position: 'none',
-        forms: ['per-id', 'dev-warnings', 'unknown-keys'],
+        // `console`: a development diagnostic printed each of its causes once
+        // up to the console's limit; the line names no number, so tuning the
+        // limit changes no text.
+        forms: ['per-id', 'dev-warnings', 'unknown-keys', 'console'],
         args: {
-            form: formArg(['per-id', 'dev-warnings', 'unknown-keys']),
+            form: formArg(['per-id', 'dev-warnings', 'unknown-keys', 'console']),
             id: OPTIONAL_STRING,
             count: OPTIONAL_NUMBER,
         },
@@ -1990,19 +1993,22 @@ export const DIAGNOSTICS = [
         // It has no sentence of its own.
         text: {
             'dev-warnings':
-                'This session has printed {count} distinct development warnings, so further ones are suppressed.',
+                'This session has printed as many distinct development warnings as the console takes, so further ones are not printed.',
             'unknown-keys':
                 'This process has reported {count} distinct unknown sz keys, so further ones are suppressed.',
             'per-id': 'This build left {count} more `{id}` finding(s) unlisted.',
+            console: 'Further `{id}` reports are not all printed this session.',
         },
         help: {
             'per-id': '`csszyx check --rule {id}` lists every one.',
             'dev-warnings':
-                'look above for one warning repeating with different values; a `className` built from data is the usual cause.',
+                "look above for one warning repeating with different values; a `className` built from data is the usual cause. `__csszyx_dev.reports()` lists the session's reports.",
             'unknown-keys':
                 'look above for one key repeating with different names; sz keys built from data are the usual cause.',
+            console: "`__csszyx_dev.reports()` lists the session's reports.",
         },
         sources: [
+            'packages/compiler/src/diagnostic-report.ts',
             'packages/unplugin/src/diagnostic-limiter.ts',
             'packages/runtime/src/dev-warn.ts',
             CORE_TS,

@@ -64,7 +64,8 @@ export interface DynamicReport {
  */
 function ruleBytes(classes: readonly string[]): number {
     let total = 0;
-    for (const className of classes) total += generateCSSRule(className).length;
+    // Weighed, not injected: each class was reported when it was injected.
+    for (const className of classes) total += generateCSSRule(className, false).length;
     return total;
 }
 

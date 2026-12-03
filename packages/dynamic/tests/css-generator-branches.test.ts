@@ -11,7 +11,7 @@
  * is also a COLOR_PROPS prefix, so it resolves as a color) — that's real
  * behavior, not a test artifact, and is asserted as such below.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runtimeMessage } from '../../compiler/tests/engine-message.js';
 
@@ -257,6 +257,11 @@ describe('generateDeclarations — grid-rows keyword forms (mirrors grid-cols)',
 });
 
 describe('warnUnsafeArbitrary — dev-mode warning still fires once', () => {
+    beforeEach(() => {
+        // The session's reports live on the page, not in a module.
+        delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
+    });
+
     afterEach(() => {
         vi.unstubAllEnvs();
     });
@@ -265,11 +270,6 @@ describe('warnUnsafeArbitrary — dev-mode warning still fires once', () => {
         vi.stubEnv('NODE_ENV', 'test');
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-        // Note: whether this actually calls console.warn depends on whether an
-        // earlier test in THIS file already tripped the module-level "warned
-        // once" flag via a non-production unsafe value. The production test
-        // above intentionally does not trip it (it returns before warning),
-        // so this is the first non-production unsafe-value call in the file.
         generateDeclarations('[color:red;position:fixed]');
         expect(warn.mock.calls).toEqual([
             [
@@ -277,7 +277,7 @@ describe('warnUnsafeArbitrary — dev-mode warning still fires once', () => {
                     'dynamic-unsafe-arbitrary',
                     'The arbitrary value in `[color:red;position:fixed]` could inject CSS, so `dynamic()` omits the class.',
                     'help: keep untrusted data out of arbitrary values, or validate it before it reaches `dynamic()`.',
-                    'note: only the first dropped value of a session is reported.',
+                    "note: each utility is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.",
                 ),
             ],
         ]);

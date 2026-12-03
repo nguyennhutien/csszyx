@@ -3216,8 +3216,17 @@ function collectBasicSpecialProperty(
         classes.push(`${prefix}${bare}`);
         return true;
     }
+    // Tailwind serves a bare stop position for a whole, unsigned percent only
+    // (`from-50%`); a sign or a fraction goes in brackets, where it keeps its
+    // value (`to-[-12.5%]`). A number past finite stays bare: Tailwind reads
+    // `[Infinity%]` as a colour. Rust: the number arm of `lower.rs`.
     if (isGradientPositionKey(rawKey) && typeof value === 'number') {
-        classes.push(`${prefix}${rawKey.replace('Pos', '')}-${value}%`);
+        const property = rawKey.replace('Pos', '');
+        classes.push(
+            !Number.isFinite(value) || (Number.isInteger(value) && value >= 0)
+                ? `${prefix}${property}-${Math.abs(value)}%`
+                : `${prefix}${property}-[${value}%]`,
+        );
         return true;
     }
     return false;
@@ -3662,7 +3671,6 @@ function formatArbitraryEffect(key: string, value: string): string {
 /** Formats a text-shadow utility. */
 function formatTextShadow(value: string): string {
     if (value === 'none') return 'text-shadow-none';
-    if (value === '') return 'text-shadow';
     if (bracketsCssWideKeyword('textShadow', 'text-shadow', value)) return `text-shadow-[${value}]`;
     return needsArbitraryBrackets(value)
         ? `text-shadow-[${normalizeArbitraryValue(value)}]`
@@ -3674,7 +3682,12 @@ function formatGradientPosition(key: string, value: string): string {
     const property = key.replace('Pos', '');
     const typed = typedVariableValue(key, value);
     if (typed) return `${property}-${typed}`;
-    return /^\d+%$/.test(value) ? `${property}-${value}` : `${property}-[${value}]`;
+    if (/^\d+%$/.test(value)) return `${property}-${value}`;
+    // Tailwind reads bracketed text that would not need a bracket anywhere
+    // else as the stop colour (`from-[red]`); the hint keeps it the position.
+    // Rust: the string arm of `lower.rs`.
+    const hint = needsArbitraryBrackets(value) ? '' : 'length:';
+    return `${property}-[${hint}${value}]`;
 }
 
 /** Formats background image keywords, gradients, variables, and URLs. */
@@ -4197,10 +4210,14 @@ function admitUnknownSzPropertyWarning(token: string): boolean {
     if (_warnedUnknownSzProperties.size >= UNKNOWN_SZ_PROPERTY_WARNINGS_MAX) {
         if (!_announcedUnknownSzPropertyCap) {
             _announcedUnknownSzPropertyCap = true;
-            szReport({
-                diagnostic: DIAGNOSTICS_CAPPED,
-                args: { form: 'unknown-keys', count: UNKNOWN_SZ_PROPERTY_WARNINGS_MAX },
-            });
+            // Printed, not kept: the line is about the console, not the app,
+            // so `__csszyx_dev.reports()` holds only the app's reports.
+            console.warn(
+                szRender({
+                    diagnostic: DIAGNOSTICS_CAPPED,
+                    args: { form: 'unknown-keys', count: UNKNOWN_SZ_PROPERTY_WARNINGS_MAX },
+                }),
+            );
         }
         return false;
     }
@@ -4598,10 +4615,13 @@ function collectNumericProperty(
     // The bare class is dead and the bracket sets the number written: every
     // number on `aspect`/`weight` (Tailwind spells weights by name through
     // `--font-weight-*`), a decimal where bare and bracket otherwise agree
-    // (`grow-[2.5]`). ADR 0037; mirrors `format_static_class_value`.
+    // (`grow-[2.5]`). A number past finite stays bare: Tailwind serves
+    // `font-[Infinity]` as a font name. ADR 0037; mirrors
+    // `format_static_class_value`.
     if (
-        NUMBER_BRACKET_KEYS.has(rawKey) ||
-        (DECIMAL_BRACKET_KEYS.has(rawKey) && !Number.isInteger(value))
+        Number.isFinite(value) &&
+        (NUMBER_BRACKET_KEYS.has(rawKey) ||
+            (DECIMAL_BRACKET_KEYS.has(rawKey) && !Number.isInteger(value)))
     ) {
         classes.push(`${prefix}${key}-[${value}]`);
         return;
@@ -5022,6 +5042,10 @@ function collectUnresolvedDirectProperty(
     if (rawKey !== 'container') return false;
     if (value === true) classes.push(`${prefix}container`);
     else if (typeof value === 'string') classes.push(`${prefix}@container/${value}`);
+    // Any other value takes the generic path, as on the engine, so a number
+    // writes `container-4` for the build's dead-class check to name instead of
+    // nothing at all.
+    else return false;
     return true;
 }
 

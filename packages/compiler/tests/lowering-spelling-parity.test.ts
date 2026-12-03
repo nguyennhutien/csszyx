@@ -120,6 +120,37 @@ describe.each(LANES)('custom properties in a value — %s', (_name, lower) => {
     });
 });
 
+describe.each(LANES)('values the lanes once spelled apart — %s', (_name, lower) => {
+    // Found by `sz-lane-agreement.test.ts` over every key and adversarial
+    // values. Served spellings won where one was served with a real
+    // declaration; otherwise the class the build's dead-class check names.
+    it.each([
+        // Tailwind serves a bare stop position for a whole, unsigned percent.
+        [{ toPos: 50 }, 'to-50%'],
+        [{ toPos: 12.5 }, 'to-[12.5%]'],
+        [{ fromPos: -12.5 }, 'from-[-12.5%]'],
+        [{ viaPos: '-4' }, 'via-[-4%]'],
+        // `_` is a space inside brackets only.
+        [{ bgPos: 'left_top' }, 'bg-[left_top]'],
+        // A named query container on the engine too.
+        [{ container: 'sidebar' }, '@container/sidebar'],
+        [{ container: true }, 'container'],
+        // Text that only looks like a number stays bare, so the build names it.
+        [{ p: '.rem' }, 'p-.rem'],
+        [{ p: '.5rem' }, 'p-[.5rem]'],
+    ])('%j writes %s', (sz, className) => {
+        expect(lower(sz).className).toBe(className);
+    });
+
+    it.each([
+        [{ container: 2 }, 'container-2'],
+        [{ snapStrictness: 'x' }, 'snap-strictness-x'],
+        [{ textShadow: '' }, 'text-shadow-'],
+    ])('%j writes the dead class %s rather than nothing', (sz, className) => {
+        expect(lower(sz).className).toBe(className);
+    });
+});
+
 describe.each(LANES)('background size — %s', (_name, lower) => {
     // `bg-size-*` exists from Tailwind 4.1 only; the `length:` hint inside
     // `bg-[…]` / `bg-(…)` is served on every v4 with the same declaration.

@@ -83,3 +83,17 @@ internal one ships in the same release as every package that reads it.
 A name an entry exports with a leading `_` or `__`, or one marked `@internal`
 in its types, is written by the compiler or used by csszyx's own packages, and
 follows the entry's kind above only for code the compiler wrote.
+
+## Development globals
+
+A development build adds one object for you to read, `globalThis.__csszyx_dev`,
+the first time csszyx reports something; until then it is absent, so read it as
+`__csszyx_dev?.reports()`, where `undefined` means nothing was reported. It is
+not an import, and a production build leaves it out. Its members are only ever
+added; none is renamed or removed. Beside it, `window.__csszyx` is the mangle
+registry `production.mangleDebugGlobal` exposes ([Config](/docs/reference/config/));
+every other `__csszyx_*` name on the page is internal.
+
+| Member | What it returns |
+| --- | --- |
+| `__csszyx_dev.reports()` | The session's csszyx reports, the ones the console did not print included: `{ format, total, dropped, reports: [{ code, message, count }] }`. `format` is `1`; it changes only when a field changes meaning or goes away, never when one is added, so a reader checks it first. `code` is the diagnostic id, which is never retired; `message` is the development message as the console prints it. `count` is the number of reports of that message: at least 1, and never more than the times it happened, since some checks report a value once however often it recurs. `total` adds up every report, and `dropped` the reports of messages past the limited number kept, which are listed in the order they first came. The lines saying the console stopped printing a kind of report are not reports and are not counted. The console prints each cause once and only a limited number a session; these limits are not part of this contract and may change. |

@@ -246,9 +246,11 @@ A variant whose name starts with a utility's prefix and `-` (`w-hover`, `text-bi
 rule, and the build says so once: a value written after that prefix
 (`w: 'hover:fixed'`, which lowers to `w-hover:fixed`) would otherwise pick the variant.
 
-**A class it has no rule for** writes nothing, and development names it once
-(`dynamic-unsupported`). For a runtime value on such a property, keep the property fixed
-in `css:` and pass the value as a CSS variable, so the build writes the rule and the value
+**A class it has no rule for** writes nothing, and development names each such class
+once, up to a limit (`dynamic-unsupported`). Run `__csszyx_dev.reports()` in the browser
+console to list the session's reports, the ones the console did not print included
+([Public API](/docs/reference/public-api/#development-globals)). For a runtime value on
+such a property, keep the property fixed in `css:` and pass the value as a CSS variable, so the build writes the rule and the value
 changes without a new one:
 
 ```tsx

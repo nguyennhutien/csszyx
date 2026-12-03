@@ -71,6 +71,21 @@ async function serveManifest(classes: readonly string[]): Promise<void> {
 }
 
 describe('dynamicReport', () => {
+    it('weighs the injected rules without reporting them again', () => {
+        delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        dynamic({ p: 4, aria: { checked: { bg: 'red-500' } } });
+        const before = warn.mock.calls.length;
+        expect(before).toBeGreaterThan(0);
+        dynamicReport();
+        dynamicReport();
+        expect(warn).toHaveBeenCalledTimes(before);
+        const { total } = (
+            globalThis as unknown as { __csszyx_dev: { reports(): { total: number } } }
+        ).__csszyx_dev.reports();
+        expect(total).toBe(before);
+    });
+
     it('says nothing was measured before dynamic() has run', () => {
         const report = dynamicReport();
         expect(report.verdict).toBe('not-measured');

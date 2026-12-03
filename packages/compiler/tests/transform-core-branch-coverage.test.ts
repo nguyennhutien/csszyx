@@ -472,7 +472,9 @@ describe('string property handler chain', () => {
     });
     it('textShadow / textShadowColor', () => {
         expect(cls({ textShadow: 'none' })).toBe('text-shadow-none');
-        expect(cls({ textShadow: '' })).toBe('text-shadow');
+        // The engine's spelling: Tailwind serves neither `text-shadow` nor
+        // `text-shadow-`, and the lanes write one (patterns/lanes-agree.md).
+        expect(cls({ textShadow: '' })).toBe('text-shadow-');
         expect(cls({ textShadow: 'sm' })).toBe('text-shadow-sm');
         expect(cls({ textShadow: '2px 2px black' })).toBe('text-shadow-[2px_2px_black]');
         expect(cls({ textShadowColor: 'blue-500' })).toBe('text-shadow-blue-500');

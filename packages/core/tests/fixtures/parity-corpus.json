@@ -16383,6 +16383,25 @@
     "runtime": "from-(length:--from-pos)"
   },
   {
+    "sz": "{\"fromPos\":-4}",
+    "ir": {
+      "properties": [
+        {
+          "key": "fromPos",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": -4
+          }
+        }
+      ]
+    },
+    "runtime": "from-[-4%]"
+  },
+  {
     "sz": "{\"fromPos\":\"300px\"}",
     "ir": {
       "properties": [
