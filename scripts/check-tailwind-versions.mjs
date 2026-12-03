@@ -31,6 +31,13 @@
  *   reads as a space and the pin keeps, or the other way round — the docs say
  *   where Tailwind keeps an `_`, and the build's `underscore-space` asks the
  *   project's own Tailwind either way;
+ * - `bracket`: a number the lowering put in a bracket by itself (`aspect:
+ *   2.5`, a mask stop `from: -2`), on a class this version and the pin both
+ *   serve, whose declaration naming the number this version writes otherwise
+ *   (`calc(var(--spacing) * -1e - 7)` on 4.1.0) — ADR 0037 §5 brackets a
+ *   number only where the bracket means the same on every listed version.
+ *   Only that declaration is compared: the rest of a rule (how `filter` is
+ *   composed) changes between versions on its own;
  * - `css`: a class `dynamic()` writes a rule for that this version and the
  *   pin both serve with other CSS — `dynamic()` writes the pin's rule, the
  *   highest version of the list (ADR 0038), so it must be every version's;
@@ -138,6 +145,7 @@ const KINDS = [
     'variant',
     'underscore',
     'css',
+    'bracket',
     'cells',
     'wrapper',
     'has',
@@ -211,6 +219,44 @@ export function cssDifferences(here, pinned, form = css => css.replaceAll(/\s+/g
         .filter(([cls, css]) => pinned.has(cls) && form(css) !== form(pinned.get(cls)))
         .map(([cls]) => cls)
         .sort();
+}
+
+/**
+ * The declarations naming a number, in CSS put in one form.
+ *
+ * @param {string} css - A rule, flat.
+ * @param {number} value - The number, as the class spells it.
+ * @returns {string[]} Each declaration holding the number's text.
+ */
+function declarationsOf(css, value) {
+    const text = String(value);
+    return css
+        .split(/[{};]/)
+        .map(part => part.trim())
+        .filter(part => part.includes(':') && part.includes(text));
+}
+
+/**
+ * The classes holding a number the lowering bracketed by itself whose
+ * declaration naming the number one version writes otherwise than the pin.
+ * A class only one of them serves is `dead` or `regressed`, not this.
+ *
+ * @param {ReadonlyArray<readonly [token: string, value: number]>} bracketed - Each
+ *        class with the number it holds.
+ * @param {ReadonlyMap<string, string>} here - CSS this version writes, by class, flat.
+ * @param {ReadonlyMap<string, string>} pinned - CSS the pin writes, by class, flat.
+ * @returns {string[]} One line per declaration, sorted.
+ */
+export function bracketDifferences(bracketed, here, pinned) {
+    const lines = new Set();
+    for (const [token, value] of bracketed) {
+        if (!here.has(token) || !pinned.has(token)) continue;
+        const written = new Set(declarationsOf(here.get(token), value));
+        for (const declaration of declarationsOf(pinned.get(token), value)) {
+            if (!written.has(declaration)) lines.add(`${token}: the pin writes \`${declaration}\``);
+        }
+    }
+    return [...lines].sort();
 }
 
 /**
@@ -537,7 +583,7 @@ async function main() {
     const stateNames = [...Object.keys(STATE_VARIANT_FORMS), ...htmlOnly];
     const pinnedStates = [...SERVED_STATE_VARIANTS, ...htmlOnly];
     const hasNames = hasArgumentNames(keyTables.KNOWN_VARIANTS, getVariantPrefix);
-    const { lowerEveryCase } = await import(
+    const { lowerEveryCase, MEMBER_SHAPES, NUMBER_MEMBERS, numberOfShape } = await import(
         '../packages/tailwind-oracle/tests/sz-capability-cases.js'
     );
     const { underscoreSpaceFindings } = await import(
@@ -595,14 +641,31 @@ async function main() {
         if (!writes.has(token)) writes.set(token, generateCSSRule(token) !== '');
         return writes.get(token);
     };
-    const lowered = lowerEveryCase(engines).map(c => ({
+    const lowered = [
+        ...lowerEveryCase(engines),
+        ...lowerEveryCase(engines, { keys: Object.keys(NUMBER_MEMBERS), shapes: MEMBER_SHAPES }),
+    ].map(c => ({
         id: c.id,
+        value: numberOfShape(c.shape),
         outputs: [
             ...new Set([c.runtime.className, ...c.engines.map(([, out]) => out.className)]),
         ].map(output => (output === '<throw>' ? '' : output)),
     }));
     const tokens = [
         ...new Set(lowered.flatMap(c => c.outputs.flatMap(o => o.split(' ')).filter(Boolean))),
+    ];
+    // Each class holding a number the lowering bracketed by itself.
+    const bracketed = [
+        ...new Map(
+            lowered.flatMap(({ value, outputs }) =>
+                value === undefined
+                    ? []
+                    : outputs
+                          .flatMap(output => output.split(' '))
+                          .filter(token => token.includes('[') && token.includes(String(value)))
+                          .map(token => [token, value]),
+            ),
+        ),
     ];
     const prefixes = [...new Set(Object.values(PROPERTY_MAP))];
     const utilityOf = new Map(
@@ -651,6 +714,8 @@ async function main() {
         // pin's output, must hold on every version that serves the class.
         const servedTokens = tokens.filter(token => alive(token) && dynamicWrites(token));
         const tokenCss = oracle.cssFor(servedTokens);
+        const servedBracketed = bracketed.map(([token]) => token).filter(alive);
+        const bracketCss = oracle.cssFor(servedBracketed);
         served.set(version, servedCases(lowered, alive));
         const existing = new Set(prefixes.filter(prefix => utilityOf.get(prefix).some(alive)));
         perVersion.set(version, {
@@ -673,6 +738,9 @@ async function main() {
                 oracle.cssFor(classes),
             ),
             css: new Map(servedTokens.map((token, index) => [token, tokenCss[index] ?? ''])),
+            bracket: new Map(
+                servedBracketed.map((token, index) => [token, flatCss(bracketCss[index] ?? '')]),
+            ),
             wrapper: await wrapperFindings(dir),
             has: stateVariantDifferences(
                 servedHasArguments(hasNames, oracle.findDead),
@@ -699,6 +767,11 @@ async function main() {
                     perVersion.get(pin).underscore,
                 ),
                 css: cssDifferences(perVersion.get(version).css, perVersion.get(pin).css, flatCss),
+                bracket: bracketDifferences(
+                    bracketed,
+                    perVersion.get(version).bracket,
+                    perVersion.get(pin).bracket,
+                ),
                 cells: perVersion.get(version).cells,
                 wrapper: perVersion.get(version).wrapper,
                 has: perVersion.get(version).has,

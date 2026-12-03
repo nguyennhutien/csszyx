@@ -135,6 +135,56 @@ export const SHAPES: ReadonlyArray<readonly [shape: string, sz: (key: string) =>
     ['data-container', underParametricContainer],
 ];
 
+/**
+ * Each place a number reaches a class that is not a `PROPERTY_MAP` key's
+ * value: a gradient stop, a mask layer's stop, angle, side stop and stop
+ * position, a `bgImg` direction. Named `key.member`, each gives the sz object
+ * holding the number.
+ */
+export const NUMBER_MEMBERS: Readonly<Record<string, (value: number) => SzObject>> = {
+    fromPos: value => ({ fromPos: value }),
+    viaPos: value => ({ viaPos: value }),
+    toPos: value => ({ toPos: value }),
+    'maskLinear.from': value => ({ maskLinear: { from: value } }),
+    'maskLinear.to': value => ({ maskLinear: { to: value } }),
+    'maskLinear.angle': value => ({ maskLinear: { angle: value } }),
+    'maskLinear.b.from': value => ({ maskLinear: { b: { from: value } } }),
+    'maskLinear.from.at': value => ({ maskLinear: { from: { at: value } } }),
+    'maskRadial.from': value => ({ maskRadial: { from: value } }),
+    'maskRadial.to': value => ({ maskRadial: { to: value } }),
+    'maskConic.from': value => ({ maskConic: { from: value } }),
+    'maskConic.angle': value => ({ maskConic: { angle: value } }),
+    'bgImg.linear': value => ({ bgImg: { gradient: 'linear', dir: value } }),
+    'bgImg.conic': value => ({ bgImg: { gradient: 'conic', dir: value } }),
+};
+
+/**
+ * The numbers whose spelling differs: a sign, a fraction, zero, and the
+ * edges where JavaScript prints an exponent (below 1e-6, from 1e21). Each
+ * stays finite so `JSON.stringify` writes it as the source would.
+ */
+const MEMBER_NUMBERS: readonly number[] = [
+    4, -4, 2.5, -2.5, 0, 1e-7, -1e-7, -0.000001, 1e21, -1e21,
+];
+
+/** The number shapes, each named `n=<number>`, for {@link NUMBER_MEMBERS}. */
+export const MEMBER_SHAPES: readonly Shape[] = MEMBER_NUMBERS.map(
+    value => [`n=${value}`, (member: string): SzObject => NUMBER_MEMBERS[member](value)] as const,
+);
+
+/**
+ * The number a shape gives its key, for the top-level number shapes and
+ * {@link MEMBER_SHAPES}; none for a shape whose value is not a number.
+ *
+ * @param shape - A shape name.
+ * @returns The number, or `undefined`.
+ */
+export function numberOfShape(shape: string): number | undefined {
+    if (shape.startsWith('n=')) return Number(shape.slice(2));
+    const value = VALUE_SHAPES.find(([name]) => name === shape)?.[1];
+    return typeof value === 'number' ? value : undefined;
+}
+
 /** What one lane wrote for a case, and whether it reported anything. */
 export interface LaneOutput {
     className: string;

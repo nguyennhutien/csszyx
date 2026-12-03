@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 
 import {
+    bracketDifferences,
     compareVersions,
     compareWithBaseline,
     cssDifferences,
@@ -132,6 +133,7 @@ test('writes the baseline so a regenerated file is already the formatted one', (
             variant: [],
             underscore: [],
             css: [],
+            bracket: [],
             cells: [],
             wrapper: [],
             has: [],
@@ -205,4 +207,43 @@ test('names a class two versions both serve with other CSS, and nothing else', (
             .trim()
             .replace(/0\.5|50%/, 'half');
     assert.deepEqual(cssDifferences(here, pinned, form), []);
+});
+
+test('names a declaration of a number csszyx bracketed that a version writes otherwise', () => {
+    const token = 'mask-l-from-[calc(var(--spacing)*-1e-7)]';
+    const filter = 'brightness-[1.3]';
+    const pinned = new Map([
+        [
+            token,
+            '.x{--tw-mask-left:linear-gradient();--tw-mask-left-from-position:calc(var(--spacing) * -1e-7)}',
+        ],
+        [
+            filter,
+            '.y{--tw-brightness:brightness(1.3);filter:var(--tw-blur,) var(--tw-brightness,)}',
+        ],
+        ['aspect-[2.5]', '.z{aspect-ratio:2.5}'],
+    ]);
+    const here = new Map([
+        // Tailwind 4.1.0 splits the exponent inside `calc`.
+        [
+            token,
+            '.x{--tw-mask-left:linear-gradient();--tw-mask-left-from-position:calc(var(--spacing) * -1e - 7)}',
+        ],
+        // Another way of composing `filter`, the number's own declaration kept.
+        [filter, '.y{--tw-brightness:brightness(1.3);filter:var(--tw-brightness,)}'],
+        // Another declaration for the same number.
+        ['aspect-[2.5]', '.z{aspect-ratio:5/2}'],
+        // Not served by the pin: `dead` or `regressed` speaks for it.
+        ['aspect-[4]', '.w{aspect-ratio:4}'],
+    ]);
+    const bracketed = [
+        [token, -1e-7],
+        [filter, 1.3],
+        ['aspect-[2.5]', 2.5],
+        ['aspect-[4]', 4],
+    ];
+    assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
+        'aspect-[2.5]: the pin writes `aspect-ratio:2.5`',
+        `${token}: the pin writes \`--tw-mask-left-from-position:calc(var(--spacing) * -1e-7)\``,
+    ]);
 });
