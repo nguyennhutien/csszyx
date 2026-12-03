@@ -3911,22 +3911,36 @@ interface MaskStopValue {
  */
 function buildMaskStopClasses(base: string, stop: unknown): string[] {
     if (stop === null || stop === undefined || stop === false) return [];
-    if (typeof stop === 'number') return [`${base}-${stop}`];
-    if (typeof stop === 'string') return [buildMaskPositionClass(base, stop)];
+    if (typeof stop === 'number' || typeof stop === 'string') {
+        return [buildMaskPositionClass(base, stop)];
+    }
     if (!isRecordValue(stop)) return [];
     const value = stop as MaskStopValue;
     const out: string[] = [];
     if (value.at !== undefined && value.at !== null) {
-        out.push(buildMaskPositionClass(base, String(value.at)));
+        out.push(buildMaskPositionClass(base, value.at));
     }
     const colour = buildMaskColourClass(base, value);
     if (colour) out.push(colour);
     return out;
 }
 
-/** Render a mask position scalar, including CSS custom properties. */
-function buildMaskPositionClass(base: string, value: string): string {
-    return value.startsWith('--') ? `${base}-(${value})` : `${base}-${value}`;
+/**
+ * Render a mask position scalar, including CSS custom properties. A number is a
+ * multiple of `--spacing` (`mask-b-from-10`); Tailwind has no negative form for
+ * it, so a negative one carries the value Tailwind would compute in a bracket
+ * (`mask-b-from-[calc(var(--spacing)*-10)]`). Mirrors `format_mask_stop_number`
+ * in `lower.rs`.
+ */
+function buildMaskPositionClass(base: string, value: unknown): string {
+    const text = String(value);
+    // Tailwind 4.1.0 reads an exponent inside `calc` as a subtraction
+    // (`-1e-7` → `-1e - 7`), so only a number `String` prints without one
+    // (1e-6 ≤ |n| < 1e21) is bracketed; the rest stays bare and dead.
+    if (typeof value === 'number' && value > -1e21 && value <= -1e-6) {
+        return `${base}-[calc(var(--spacing)*${text})]`;
+    }
+    return text.startsWith('--') ? `${base}-(${text})` : `${base}-${text}`;
 }
 
 /**

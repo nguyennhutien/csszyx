@@ -3084,16 +3084,14 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
         return Vec::new();
     };
     match value {
-        StaticSzValue::Number(number) => vec![format!("{base}-{}", format_abs_number(*number))],
+        StaticSzValue::Number(number) => vec![format_mask_stop_number(base, *number)],
         StaticSzValue::String(text) if text.starts_with("--") => vec![format!("{base}-({text})")],
         StaticSzValue::String(text) => vec![format!("{base}-{text}")],
         StaticSzValue::Object(object) => {
             let mut out = Vec::new();
             if let Some(at) = object.properties.iter().find(|prop| prop.key == "at") {
                 let rendered = match &at.value {
-                    StaticSzValue::Number(number) => {
-                        format!("{base}-{}", format_abs_number(*number))
-                    }
+                    StaticSzValue::Number(number) => format_mask_stop_number(base, *number),
                     StaticSzValue::String(text) if text.starts_with("--") => {
                         format!("{base}-({text})")
                     }
@@ -3123,6 +3121,23 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
             out
         }
         StaticSzValue::Boolean(_) => Vec::new(),
+    }
+}
+
+/// A number stop is a multiple of `--spacing` (`mask-b-from-10`). Tailwind
+/// has no negative form for it, so a negative stop carries the value Tailwind
+/// would compute in a bracket (`mask-b-from-[calc(var(--spacing)*-10)]`).
+/// Mirrors `buildMaskPositionClass` in `transform-core.ts`.
+fn format_mask_stop_number(base: &str, number: f64) -> String {
+    let text = format_number_literal(number);
+    // Tailwind 4.1.0 reads an exponent inside `calc` as a subtraction
+    // (`-1e-7` → `-1e - 7`), so only a number printed without one (as
+    // JavaScript prints it: 1e-6 ≤ |n| < 1e21) is bracketed; the rest
+    // stays bare and dead, and so does a number past finite.
+    if number > -1e21 && number <= -1e-6 {
+        format!("{base}-[calc(var(--spacing)*{text})]")
+    } else {
+        format!("{base}-{text}")
     }
 }
 
@@ -4722,7 +4737,29 @@ pub(crate) fn collect_bracketed_values(object: &StaticSzObject, out: &mut Vec<Br
 
 #[cfg(test)]
 mod tests {
-    use super::format_number_literal;
+    use super::{format_mask_stop_number, format_number_literal};
+
+    /// A negative finite stop keeps its sign inside a spacing `calc`; every
+    /// other number stays bare, spelled as the runtime's `String(n)`.
+    #[test]
+    fn a_negative_mask_stop_keeps_its_sign() {
+        for (value, class) in [
+            (10.0, "mask-b-from-10"),
+            (-0.0, "mask-b-from-0"),
+            (-2.5, "mask-b-from-[calc(var(--spacing)*-2.5)]"),
+            (f64::NEG_INFINITY, "mask-b-from--Infinity"),
+            (-1e-7, "mask-b-from--1e-7"),
+            (-0.000_001, "mask-b-from-[calc(var(--spacing)*-0.000001)]"),
+            (-1e21, "mask-b-from--1e+21"),
+            (f64::NAN, "mask-b-from-NaN"),
+        ] {
+            assert_eq!(
+                format_mask_stop_number("mask-b-from", value),
+                class,
+                "{value:?}"
+            );
+        }
+    }
 
     /// Each row is what JavaScript's `String(n)` prints for the same number,
     /// the form the runtime lowering interpolates into a class.

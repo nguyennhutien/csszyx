@@ -12,8 +12,9 @@
  * Every case is asserted lane for lane. A divergence in a corner is the kind
  * the parity corpus carries no fixture for.
  */
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
+import { transform } from '../src/transform-core.js';
 import { expectParity } from './engine-parity-harness.js';
 
 describe('mask layers — a variant prefixes EVERY emitted class', () => {
@@ -46,6 +47,74 @@ describe('mask layers — falsy values that are real values', () => {
         expectParity('{ maskLinear: { angle: 0 } }', 'mask-linear-0');
         expectParity('{ maskLinear: { b: { from: 0 } } }', 'mask-b-from-0');
         expectParity('{ maskConic: { angle: 0 } }', 'mask-conic-0');
+    });
+});
+
+describe('mask layers — a negative stop keeps its sign', () => {
+    // A number stop is a multiple of `--spacing` (`mask-b-from-10`), and
+    // Tailwind has no negative form for it: `mask-b-from--10` and
+    // `-mask-b-from-10` are dead on 4.1.0 → 4.3.3. The bracket carries the
+    // value Tailwind would compute, so the stop sits where the author put it.
+    // The source is written by hand: `JSON.stringify` would turn `-0` into
+    // `0` and `-Infinity` into `null`, so the engines would never see them.
+    const cases: ReadonlyArray<
+        readonly [source: string, sz: Record<string, unknown>, expected: string]
+    > = [
+        [
+            '{ maskLinear: { from: -10 } }',
+            { maskLinear: { from: -10 } },
+            'mask-linear-from-[calc(var(--spacing)*-10)]',
+        ],
+        [
+            '{ maskLinear: { b: { to: -2.5 } } }',
+            { maskLinear: { b: { to: -2.5 } } },
+            'mask-b-to-[calc(var(--spacing)*-2.5)]',
+        ],
+        [
+            "{ maskRadial: { from: { at: -4, color: 'red-500' } } }",
+            { maskRadial: { from: { at: -4, color: 'red-500' } } },
+            'mask-radial-from-[calc(var(--spacing)*-4)] mask-radial-from-red-500',
+        ],
+        [
+            '{ maskConic: { to: -1 } }',
+            { maskConic: { to: -1 } },
+            'mask-conic-to-[calc(var(--spacing)*-1)]',
+        ],
+        [
+            '{ hover: { maskLinear: { from: -10 } } }',
+            { hover: { maskLinear: { from: -10 } } },
+            'hover:mask-linear-from-[calc(var(--spacing)*-10)]',
+        ],
+        ['{ maskLinear: { from: -0 } }', { maskLinear: { from: -0 } }, 'mask-linear-from-0'],
+        // Tailwind 4.1.0 reads an exponent inside `calc` as a subtraction
+        // (`-1e-7` → `-1e - 7`), which the browser drops with no report. The
+        // bare class is dead on every version, so the build reports it.
+        [
+            '{ maskLinear: { from: -1e-7 } }',
+            { maskLinear: { from: -1e-7 } },
+            'mask-linear-from--1e-7',
+        ],
+        // The smallest magnitude JavaScript prints without an exponent.
+        [
+            '{ maskLinear: { from: -0.000001 } }',
+            { maskLinear: { from: -0.000001 } },
+            'mask-linear-from-[calc(var(--spacing)*-0.000001)]',
+        ],
+        [
+            '{ maskLinear: { from: -1e21 } }',
+            { maskLinear: { from: -1e21 } },
+            'mask-linear-from--1e+21',
+        ],
+        [
+            '{ maskLinear: { from: -1e999 } }',
+            { maskLinear: { from: Number.NEGATIVE_INFINITY } },
+            'mask-linear-from--Infinity',
+        ],
+    ];
+
+    it.each(cases)('%s', (source, sz, expected) => {
+        expectParity(source, expected);
+        expect(transform(sz as never).className).toBe(expected);
     });
 });
 
