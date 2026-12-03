@@ -359,7 +359,9 @@ export const SIZE_BUDGETS = [
         // Raised to 20,350 on 2026-11-27, measured 20,077: `./color-modifier`
         // +979 for the type reading `dynamic()` takes a bracket with (see
         // `@csszyx/dynamic`, which grew 270 for it); `./browser` did not grow.
-        maxGzipBytes: 20_500,
+        // Raised to 20,550 on 2026-12-03, measured 20,519 (20,471 on `main`):
+        // a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
+        maxGzipBytes: 20_550,
         // Measured 2026-10-08: 15,104 / 346 / 675 / 366 / 257 / 691.
         // `./browser` raised from 15,250 the same day: the special-key box
         // roles took it to 15,104, 146 under, so it went back to the usual
@@ -395,7 +397,10 @@ export const SIZE_BUDGETS = [
             // Raised to 18,200 on 2026-12-03, measured 18,183: a non-finite
             // number stays out of brackets, and a text gradient stop takes
             // the `length:` hint.
-            './browser': 18_200,
+            // Raised to 18,250 on 2026-12-03, measured 18,236 (18,190 on
+            // `main`): a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
+            // Raised to 18,300 on 2026-12-03, measured 18,251: a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
+            './browser': 18_300,
             // `./sz-limits` measured 501 on 2026-10-20 (346 before):
             // `SzDepthError` extends the error class of `./errors`, measured
             // 357 alone, which ships to the browser because the runtime
@@ -442,7 +447,9 @@ export const SIZE_BUDGETS = [
             // Raised to 19,100 on 2026-11-25, measured 18,828: the shadow size
             // object and the shadow-value test (see the esbuild budget).
             // Raised to 20,200 on 2026-11-27, measured 19,942 (see esbuild).
-            maxGzipBytes: 20_350,
+            // Raised to 20,400 on 2026-12-03, measured 20,384 (see esbuild).
+            // Raised to 20,450 on 2026-12-03, measured 20,414 (see esbuild).
+            maxGzipBytes: 20_450,
             entryBudgets: {
                 // 16,589 on 2026-11-07 with grid line names lowering (see the
                 // esbuild union), so raised from 16,650. 17,021 on 2026-11-21
@@ -457,7 +464,8 @@ export const SIZE_BUDGETS = [
                 // which takes a trial lowering in production too (ADR 0037 §2).
                 // Raised to 18,000 on 2026-11-25, measured 17,717 (see esbuild).
                 // Raised to 18,025 on 2026-12-03, measured 18,003 (see esbuild).
-                './browser': 18_025,
+                // Raised to 18,075 on 2026-12-03, measured 18,047 (see esbuild).
+                './browser': 18_075,
                 // Measured 2026-10-20: 527 and 393.
                 './sz-limits': 700,
                 './errors': 700,
@@ -552,7 +560,9 @@ export const SIZE_BUDGETS = [
         // Raised to 47,350 on 2026-12-03, measured 47,328: a non-finite
         // number stays out of brackets, and a text gradient stop takes the
         // `length:` hint (see the compiler's `./browser` budget).
-        maxGzipBytes: 47_350,
+        // Raised to 47,425 on 2026-12-03, measured 47,389: a numeric string in an
+        // object member lowers like its number (see the compiler's `./browser`).
+        maxGzipBytes: 47_425,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,
@@ -867,7 +877,14 @@ export const SIZE_BUDGETS = [
         // `bgPos` with `_` bracketed, `container: 'name'` as
         // `@container/name`, a fractional or negative gradient position
         // bracketed, and a leading-dot decimal with a unit bracketed.
-        maxGzipBytes: 614_400,
+        // Raised to 614,550 on 2026-12-03: 614,493, +146 over `main` at
+        // `185a8fe9` (614,347), same container: a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
+        // Lowered to 613,750 on 2026-12-03, measured 613,683 (614,347 on
+        // `main`): every number a key writes is spelled by one
+        // `numeric_utility`, which replaced the sign and bracket arms of the
+        // angle, gradient-stop and mask-stop paths (-810 B against the arms).
+        // Raised to 613,950 on 2026-12-03, measured 613,882 (+199): a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
+        maxGzipBytes: 613_950,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
@@ -921,7 +938,13 @@ export const SIZE_BUDGETS = [
         // `color-slash-opacity`), whose words only a development build prints.
         // Raised to 53,500 on 2026-11-26, measured 53,216: the two slash
         // reports name the member they replace and the shadow's colour key.
-        maxGzipBytes: 53_800,
+        // Raised to 53,900 on 2026-12-03, measured 53,855 (53,792 on `main`):
+        // the shared `numericUtility` (every number one formatter) costs this
+        // bundle +18 over the per-family arms, while the wasm parser lost 810.
+        // Earlier the same day 53,837:
+        // a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
+        // Raised to 53,950 on 2026-12-03, measured 53,915: a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
+        maxGzipBytes: 53_950,
         // Built as production, so the leak gate reads it, except for the ids
         // whose words the extension shows as its own editor diagnostics
         // (`diagnostic-provider.ts`, from `SZ_EDITOR_DIAGNOSTIC_TEMPLATES`).
@@ -966,7 +989,10 @@ export const SIZE_BUDGETS = [
         // Raised to 17,650 on 2026-12-02, measured 17,618: a gradient
         // position brackets a fraction or a negative number, as the engine
         // does (see the compiler's `./browser` budget).
-        maxGzipBytes: 17_650,
+        // Raised to 17,700 on 2026-12-03, measured 17,691 (17,646 on `main`):
+        // a negative mask stop (see the compiler's `./browser` budget).
+        // Raised to 17,750 on 2026-12-03, measured 17,715 (see the compiler's `./browser`).
+        maxGzipBytes: 17_750,
         // A `<script>` tag loads it as built, so the leak gate reads its bytes.
         templateFree: {},
         build: cdnBuildOptions('production'),
@@ -1062,7 +1088,10 @@ export const SIZE_BUDGETS = [
         // Raised to 27,530 on 2026-12-03, measured 27,489: the second review's
         // fixes (a private store when the shared one is frozen, `reports`
         // reinstalled, cap lines printed without being kept).
-        maxGzipBytes: 27_530,
+        // Raised to 27,560 on 2026-12-03, measured 27,544 (27,495 on `main`):
+        // a negative mask stop (see the compiler's `./browser` budget).
+        // Raised to 27,600 on 2026-12-03, measured 27,571 (see the compiler's `./browser`).
+        maxGzipBytes: 27_600,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1472,7 +1501,8 @@ export const SIZE_BUDGETS = [
         // Raised to 65,350 on 2026-12-03, measured 65,318: the report store
         // the Node lane carries with `szReport` (see `./report`).
         // Raised to 65,400 on 2026-12-03, measured 65,337 (see `./report`).
-        maxGzipBytes: 65_400,
+        // Raised to 65,475 on 2026-12-03, measured 65,449 (see the compiler's `./browser`).
+        maxGzipBytes: 65_475,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',

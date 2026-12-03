@@ -308,9 +308,10 @@ Controls how multiple masks are combined.
 
 Control the color stops used in mask gradient functions.
 
-| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                   |
-| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :------------------------------------- |
-| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.       |
-| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                  |
-| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars. |
-| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.        |
+| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                                               |
+| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :----------------------------------------------------------------- |
+| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.                                   |
+| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                                              |
+| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars.                             |
+| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.                                    |
+| **Negative**   | `--tw-mask-linear-from-position` | `mask-linear-from-[calc(var(--spacing)*-10)]`   | `{ maskLinear: { from: -10 } }`                                 | A number is a `--spacing` multiple; Tailwind has no negative form. |

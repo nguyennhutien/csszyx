@@ -169,8 +169,13 @@ different custom properties, so a stop with both emits one utility for each. A
 scalar is a position when numeric and a colour otherwise; a bare CSS variable
 reads as a position, so a variable meant as a colour goes in `color`.
 
+A number is a multiple of the spacing scale (`from: 10` is `mask-b-from-10`).
+Tailwind has no negative form for it, so a negative number is written as the
+value Tailwind would compute, in a bracket.
+
 <PropTable rows={[
   { sz: "{ maskLinear: { b: { from: '20%' } } }", tw: "mask-b-from-20%" },
+  { sz: "{ maskLinear: { b: { from: -10 } } }", tw: "mask-b-from-[calc(var(--spacing)*-10)]" },
   { sz: "{ maskLinear: { b: { from: 'red-500' } } }", tw: "mask-b-from-red-500" },
   { sz: "{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }", tw: "mask-b-from-red-500/30" },
   { sz: "{ maskLinear: { b: { from: { at: '20%', color: 'red-500' } } } }", tw: "mask-b-from-20% mask-b-from-red-500" },
