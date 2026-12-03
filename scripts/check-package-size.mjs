@@ -542,7 +542,10 @@ export const SIZE_BUDGETS = [
         // Raised to 47,300 on 2026-11-30, measured 47,001 (+273): the four
         // `dynamic()` fixes after it (TASK-13.80, 13.86, 13.75, 13.94; see
         // `@csszyx/dynamic`).
-        maxGzipBytes: 47_300,
+        // Raised to 47,325 on 2026-12-03, measured 47,307: a gradient
+        // position brackets only a finite fraction or negative number, as the
+        // engine does (see the compiler's `./browser` budget).
+        maxGzipBytes: 47_325,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,

@@ -3218,11 +3218,12 @@ function collectBasicSpecialProperty(
     }
     // Tailwind serves a bare stop position for a whole, unsigned percent only
     // (`from-50%`); a sign or a fraction goes in brackets, where it keeps its
-    // value (`to-[-12.5%]`). Rust: the number arm of `lower.rs`.
+    // value (`to-[-12.5%]`). A number past finite stays bare: Tailwind reads
+    // `[Infinity%]` as a colour. Rust: the number arm of `lower.rs`.
     if (isGradientPositionKey(rawKey) && typeof value === 'number') {
         const property = rawKey.replace('Pos', '');
         classes.push(
-            Number.isInteger(value) && value >= 0
+            !Number.isFinite(value) || (Number.isInteger(value) && value >= 0)
                 ? `${prefix}${property}-${Math.abs(value)}%`
                 : `${prefix}${property}-[${value}%]`,
         );

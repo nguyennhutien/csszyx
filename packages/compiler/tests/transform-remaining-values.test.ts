@@ -76,6 +76,13 @@ describe('runtime values at lowering boundaries', () => {
         // to write nothing, the engine `container-2` (patterns/lanes-agree.md).
         expect(transform({ container: 2 }).className).toBe('container-2');
     });
+    it('leaves a gradient position past a finite number bare, where no rule serves it', () => {
+        // `from-[Infinity%]` is served as a colour, so the bracket would hide
+        // the value from the dead-class check. Rust: the number arm of `lower.rs`.
+        expect(transform({ fromPos: Infinity }).className).toBe('from-Infinity%');
+        expect(transform({ toPos: -Infinity }).className).toBe('to-Infinity%');
+        expect(transform({ viaPos: Number.NaN }).className).toBe('via-NaN%');
+    });
     it('still warns about invalid keys when the host provides no stack', () => {
         const original = Error.prepareStackTrace;
         Error.prepareStackTrace = () => undefined;

@@ -2556,14 +2556,17 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
         StaticSzValue::Number(value) => {
             // Gradient color-stop positions: Tailwind serves a bare percent for a
             // whole, unsigned number only (`from-50%`); a sign or a fraction goes
-            // in brackets, where it keeps its value (`to-[-12.5%]`). Mirrors
-            // `collectBasicSpecialProperty` in `transform-core.ts`.
+            // in brackets, where it keeps its value (`to-[-12.5%]`). A number
+            // past finite stays bare: Tailwind reads `[Infinity%]` as a colour.
+            // Mirrors `collectBasicSpecialProperty` in `transform-core.ts`.
             if let Some(grad) = gradient_stop_prefix(key) {
-                return Some(if value.fract() == 0.0 && *value >= 0.0 {
-                    format!("{prefix}{grad}-{}%", format_abs_number(*value))
-                } else {
-                    format!("{prefix}{grad}-[{}%]", format_number_literal(*value))
-                });
+                return Some(
+                    if !value.is_finite() || (value.fract() == 0.0 && *value >= 0.0) {
+                        format!("{prefix}{grad}-{}%", format_abs_number(*value))
+                    } else {
+                        format!("{prefix}{grad}-[{}%]", format_number_literal(*value))
+                    },
+                );
             }
             // The bare class is dead and the bracket sets the number written:
             // every number on `aspect`/`weight` (Tailwind spells weights by
@@ -8105,6 +8108,33 @@ mod tests {
                 "bg-[left_top]",
                 "bg-[position:var(--a_b)]",
                 "@container/sidebar"
+            ]
+        );
+    }
+
+    #[test]
+    fn brackets_a_finite_signed_or_fractional_stop_and_a_decimal_length() {
+        let object = StaticSzObject {
+            properties: vec![
+                property("toPos", StaticSzValue::Number(12.5)),
+                property("fromPos", StaticSzValue::Number(-4.0)),
+                property("viaPos", StaticSzValue::Number(50.0)),
+                property("fromPos", StaticSzValue::Number(f64::INFINITY)),
+                property("toPos", StaticSzValue::Number(f64::NEG_INFINITY)),
+                property("p", StaticSzValue::String(".5rem".into())),
+                property("m", StaticSzValue::String(".rem".into())),
+            ],
+        };
+        assert_eq!(
+            lower_static_sz_object(&object),
+            [
+                "to-[12.5%]",
+                "from-[-4%]",
+                "via-50%",
+                "from-Infinity%",
+                "to-Infinity%",
+                "p-[.5rem]",
+                "m-.rem"
             ]
         );
     }
