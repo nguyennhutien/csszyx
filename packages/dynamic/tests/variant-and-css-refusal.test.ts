@@ -230,9 +230,9 @@ describe('development says why nothing was emitted', () => {
         expect(lines[2]).toContain('[color:blue]');
         const { reports } = (
             globalThis as unknown as {
-                __csszyx: { reports(): { reports: { message: string; count: number }[] } };
+                __csszyx_dev: { reports(): { reports: { message: string; count: number }[] } };
             }
-        ).__csszyx.reports();
+        ).__csszyx_dev.reports();
         expect(reports.map(({ count }) => count)).toEqual([1, 1, 1, 2]);
         expect(reports[1].message).toContain('aria-checked:bg-blue-500');
     });
@@ -249,6 +249,22 @@ describe('development says why nothing was emitted', () => {
         expect(lines[0]).toContain('`bg-2`');
         expect(lines[0]).toContain("'var(--blend)'");
         expect(lines[1]).toContain('`-p-4`');
+    });
+
+    it('reports nothing for a rule written again, so a count is each occurrence', () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        expect(generateCSSRule('bg-2')).toBe('');
+        expect(generateCSSRule('bg-2', false)).toBe('');
+        expect(generateCSSRule('aria-checked:p-4', false)).toBe('');
+        expect(generateCSSRule('w-[1px]x', false)).toBe('');
+        expect(warn).toHaveBeenCalledTimes(1);
+        const { reports } = (
+            globalThis as unknown as {
+                __csszyx_dev: { reports(): { reports: { count: number }[] } };
+            }
+        ).__csszyx_dev.reports();
+        expect(reports.map(({ count }) => count)).toEqual([1]);
     });
 
     it('stays quiet in production', () => {

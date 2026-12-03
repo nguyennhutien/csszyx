@@ -446,6 +446,27 @@ describe('development says when an injected rule does not apply', () => {
         warn.mockRestore();
     });
 
+    it('reads the root once a frame for the rules of several tasks', async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+            frames.push(callback);
+            return frames.length;
+        });
+        const computed = vi.fn(() => ({ getPropertyValue: () => '' }));
+        vi.stubGlobal('getComputedStyle', computed);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule('bg-blue-500', '.bg-blue-500 { background-color: var(--color-blue-500) }');
+        await Promise.resolve();
+        injectRule('bg-sky-500', '.bg-sky-500 { background-color: var(--color-sky-500) }');
+        await Promise.resolve();
+        expect(computed).not.toHaveBeenCalled();
+        expect(frames).toHaveLength(1);
+        frames[0](0);
+        expect(computed).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledTimes(2);
+        warn.mockRestore();
+    });
+
     it('reads nothing when a cleanup emptied the queue before the read', async () => {
         const computed = vi.fn(() => ({ getPropertyValue: () => '' }));
         vi.stubGlobal('getComputedStyle', computed);

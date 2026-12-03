@@ -1055,8 +1055,11 @@ export const SIZE_BUDGETS = [
         // colour function, one colour word).
         // Raised to 27,300 on 2026-12-03, measured 27,259 (26,897 before): the
         // development report store, its 20-per-diagnostic and 60-in-all
-        // console caps, and `__csszyx.reports()` (TASK-13.127).
-        maxGzipBytes: 27_300,
+        // console caps, and `__csszyx_dev.reports()` (TASK-13.127).
+        // Raised to 27,450 on 2026-12-03, measured 27,413: the council fixes
+        // to the report store (`__csszyx_dev`, the `console` cap line, caps
+        // per form, a guarded install, repeats of a runtime warning kept).
+        maxGzipBytes: 27_450,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1463,7 +1466,9 @@ export const SIZE_BUDGETS = [
         // Raised to 65,275 on 2026-12-02, measured 65,253: a gradient
         // position brackets a fraction or a negative number, as the engine
         // does (see `./browser`).
-        maxGzipBytes: 65_275,
+        // Raised to 65,350 on 2026-12-03, measured 65,318: the report store
+        // the Node lane carries with `szReport` (see `./report`).
+        maxGzipBytes: 65_350,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1494,9 +1499,11 @@ export const SIZE_BUDGETS = [
         // 32,650 on 2026-11-26, measured 32,364: the `slash-opacity-string`
         // forms and the `member` argument in the registry.
         // 33,600 on 2026-12-03, measured 33,568 (33,033 before): the report
-        // store and `__csszyx.reports()`, and the three `dynamic-*` notes that
+        // store and `__csszyx_dev.reports()`, and the three `dynamic-*` notes that
         // name it (TASK-13.127).
-        maxGzipBytes: 33_600,
+        // 33,820 on 2026-12-03, measured 33,784: the `console` cap line and
+        // the store's caps per form and guarded install (TASK-13.127 review).
+        maxGzipBytes: 33_820,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

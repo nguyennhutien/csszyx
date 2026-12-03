@@ -66,6 +66,21 @@ describe('devWarn', () => {
         expect(warn).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps a printed repeat in the report store, so its count is every occurrence', () => {
+        process.env.NODE_ENV = 'development';
+        delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
+        report('counted');
+        report('counted');
+        report('counted');
+        expect(warn).toHaveBeenCalledTimes(1);
+        const { reports } = (
+            globalThis as unknown as {
+                __csszyx_dev: { reports(): { reports: { code: string; count: number }[] } };
+            }
+        ).__csszyx_dev.reports();
+        expect(reports.find(({ code }) => code === 'szv-unknown-variant')?.count).toBe(3);
+    });
+
     it('warns again after resetDevWarnCache clears the dedup set', () => {
         process.env.NODE_ENV = 'development';
         report('reset');

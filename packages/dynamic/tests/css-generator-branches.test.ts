@@ -277,7 +277,7 @@ describe('warnUnsafeArbitrary — dev-mode warning still fires once', () => {
                     'dynamic-unsafe-arbitrary',
                     'The arbitrary value in `[color:red;position:fixed]` could inject CSS, so `dynamic()` omits the class.',
                     'help: keep untrusted data out of arbitrary values, or validate it before it reaches `dynamic()`.',
-                    'note: each utility is printed once; `__csszyx.reports()` lists them all.',
+                    "note: each utility is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.",
                 ),
             ],
         ]);

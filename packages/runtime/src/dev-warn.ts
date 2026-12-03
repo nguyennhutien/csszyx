@@ -35,15 +35,21 @@ let announcedCap = false;
 /**
  * Print a diagnostic in development, once per id and args. After 512 distinct
  * reports, prints one `diagnostics-capped` line saying further ones are
- * suppressed, then stays silent until {@link resetDevWarnCache}. Prints
- * nothing in production.
+ * suppressed, then stays silent until {@link resetDevWarnCache}. Every report,
+ * printed or not, is kept for `__csszyx_dev.reports()`. Prints nothing in
+ * production.
  *
  * @param options - The id and its args, as `szReport` takes them.
  */
 export function devWarn<Args extends object>(options: SzReportOptions<Args>): void {
     if (process.env.NODE_ENV !== 'production') {
         const token = `${options.diagnostic.id}\u0000${JSON.stringify(options.args)}`;
-        if (warned.has(token)) return;
+        // A repeat, or a report past the cap, is still kept for
+        // `__csszyx_dev.reports()`, so its `count` is every occurrence.
+        if (warned.has(token)) {
+            szReport({ ...options, quiet: true });
+            return;
+        }
         if (warned.size >= WARNED_MAX) {
             if (!announcedCap) {
                 announcedCap = true;
@@ -52,6 +58,7 @@ export function devWarn<Args extends object>(options: SzReportOptions<Args>): vo
                     args: { form: 'dev-warnings', count: WARNED_MAX },
                 });
             }
+            szReport({ ...options, quiet: true });
             return;
         }
         warned.add(token);

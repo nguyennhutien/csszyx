@@ -2586,7 +2586,8 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         "forms": [
             "per-id",
             "dev-warnings",
-            "unknown-keys"
+            "unknown-keys",
+            "console"
         ],
         "args": {
             "form": {
@@ -2594,7 +2595,8 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
                     "enum",
                     "per-id",
                     "dev-warnings",
-                    "unknown-keys"
+                    "unknown-keys",
+                    "console"
                 ]
             },
             "id": {

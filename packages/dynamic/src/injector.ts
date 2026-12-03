@@ -217,9 +217,10 @@ const THEME_VARIABLE =
 
 /**
  * The theme variables to look for on the root, each with the first class
- * that read it. Read together once the current task ends: reading the root
+ * that read it. Read together before the next frame: reading the root
  * flushes style, which cost 972 ms in WebKit for 242 rules over 6,000
- * elements when it ran per rule (TASK-13.85).
+ * elements when it ran per rule (TASK-13.85), and about 8 ms a task when it
+ * ran once a task over 120 tasks with no frame between them.
  */
 const pendingVariables = new Map<string, string>();
 
@@ -229,8 +230,7 @@ const readVariables = new Set<string>();
 /**
  * Say in development, once per class or variable in the console, that a rule
  * was injected but does not apply: the browser dropped one of its
- * declarations, or it reads a theme
- * variable the page does not define (Tailwind writes those only when a kept
+ * declarations, or it reads a theme variable the page does not define (Tailwind writes those only when a kept
  * class uses them, unless the stylesheet imports `theme(static)`). The
  * declarations are read here; the variables are queued for
  * {@link readThemeVariables}.
@@ -268,10 +268,16 @@ function reportInert(className: string, cssRule: string, inserted: CSSRule | und
             pendingVariables.set(variable, className);
         }
     }
-    if (!queued && pendingVariables.size > 0) queueMicrotask(readThemeVariables);
+    if (!queued && pendingVariables.size > 0) {
+        // Before the next frame, so the tasks of one frame share one style
+        // flush, the one the frame does anyway; a page with no frames reads
+        // once the current task ends.
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(readThemeVariables);
+        else queueMicrotask(readThemeVariables);
+    }
 }
 
-/** Look for the pending theme variables on the root, and name the first missing. */
+/** Look for the pending theme variables on the root, and name each missing one. */
 function readThemeVariables(): void {
     // A cleanup in the same task emptied it: nothing to read, no style flush.
     if (pendingVariables.size === 0) return;
@@ -283,7 +289,8 @@ function readThemeVariables(): void {
         // missing one is named once.
         readVariables.add(variable);
         if (root.getPropertyValue(variable) !== '') continue;
-        // Its own check: a microtask runs this, so no guarded caller is seen.
+        // Its own check: a frame or a microtask runs this, so no guarded
+        // caller is seen.
         if (process.env.NODE_ENV !== 'production') {
             szReport({
                 diagnostic: DYNAMIC_RULE_INERT,
@@ -359,7 +366,8 @@ export function rewriteInjected(): void {
     if (sheet === null && fallbackStyle === null) return;
     releaseSheet();
     for (const className of injected) {
-        const cssRule = generateCSSRule(className);
+        // Each class was reported when it was first injected.
+        const cssRule = generateCSSRule(className, false);
         if (cssRule !== '') insert(cssRule, variantKey(className));
     }
     for (const write of copies.values()) write();
