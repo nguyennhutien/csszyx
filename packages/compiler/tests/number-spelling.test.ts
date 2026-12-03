@@ -196,3 +196,25 @@ describe('every number a key writes is spelled by one rule', () => {
         expect(transform({ md: sz } as never).className).toBe(`md:${expected}`);
     });
 });
+
+describe('a numeric string in an object member lowers like its number (ADR 0037 §1)', () => {
+    /** Members that take a number, each wrapped as its sz object. */
+    const MEMBERS: Record<string, (value: unknown) => Record<string, unknown>> = {
+        'maskLinear.from': value => ({ maskLinear: { from: value } }),
+        'maskRadial.to': value => ({ maskRadial: { to: value } }),
+        'maskLinear.b.from': value => ({ maskLinear: { b: { from: value } } }),
+        'maskLinear.from.at': value => ({ maskLinear: { from: { at: value, color: 'red-500' } } }),
+        'maskLinear.angle': value => ({ maskLinear: { angle: value } }),
+        'maskConic.angle': value => ({ maskConic: { angle: value } }),
+        'bgImg.linear': value => ({ bgImg: { gradient: 'linear', dir: value } }),
+        'bgImg.conic': value => ({ bgImg: { gradient: 'conic', dir: value } }),
+    };
+    const TEXTS = ['4', '-4', '2.5', '-2.5', '0', '-0', '.5', '-.5'];
+    const rows = Object.keys(MEMBERS).flatMap(member => TEXTS.map(text => [member, text] as const));
+
+    it.each(rows)("%s: '%s'", (member, text) => {
+        const expected = transform(MEMBERS[member](Number(text)) as never).className;
+        expectParity(escapeUnsafeChars(JSON.stringify(MEMBERS[member](text))), expected);
+        expect(transform(MEMBERS[member](text) as never).className).toBe(expected);
+    });
+});

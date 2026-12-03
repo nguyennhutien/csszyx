@@ -2703,7 +2703,8 @@ function buildBackgroundGradientClass(gradient: BackgroundGradientValue): string
 }
 
 /** Builds a linear background-gradient utility. */
-function buildLinearGradientClass(direction: string | number): string {
+function buildLinearGradientClass(written: string | number): string {
+    const direction = memberValue(written);
     if (typeof direction === 'number') {
         return numericUtility('bg-linear', direction, true);
     }
@@ -2725,8 +2726,9 @@ function buildRadialGradientClass(direction: GradientDirection): string {
 }
 
 /** Builds a conic background-gradient utility. */
-function buildConicGradientClass(direction: GradientDirection): string {
-    if (direction === undefined || direction === null) return 'bg-conic';
+function buildConicGradientClass(written: GradientDirection): string {
+    if (written === undefined || written === null) return 'bg-conic';
+    const direction = memberValue(written);
     if (typeof direction === 'number') {
         return numericUtility('bg-conic', direction, true);
     }
@@ -3927,7 +3929,8 @@ function buildMaskStopClasses(base: string, stop: unknown): string[] {
  * exponent (outside 1e-6 ≤ |n| < 1e21): Tailwind 4.1.0 reads `-1e-7` inside
  * `calc` as `-1e - 7`. Mirrors `mask_stop_number` in `lower.rs`.
  */
-function buildMaskPositionClass(base: string, value: unknown): string {
+function buildMaskPositionClass(base: string, written: unknown): string {
+    const value = memberValue(written);
     if (typeof value === 'number') {
         return numericUtility(base, value, !(value > -1e21 && value <= -1e-6), '', true);
     }
@@ -3983,7 +3986,8 @@ function warnUnknownMaskMembers(
 }
 
 /** Render a linear/conic angle scalar. */
-function buildMaskAngleClasses(family: string, angle: unknown): string[] {
+function buildMaskAngleClasses(family: string, written: unknown): string[] {
+    const angle = memberValue(written);
     if (typeof angle === 'number') {
         return [numericUtility(`mask-${family}`, angle, true)];
     }
@@ -4551,6 +4555,19 @@ function oneClassEach(classes: string[]): string[] {
 /** One object's classes, each one class, merged and with the empty ones dropped. */
 function finalizeClasses(classes: string[]): string[] {
     return mergeTextSizeAndLeading(oneClassEach(classes)).filter(Boolean);
+}
+
+/**
+ * An object member's value as the lowering reads it: a string that spells a
+ * decimal (`'-45'`, `'.5'`) is its number, as a numeric string is on a key
+ * (ADR 0037 §1), so it reaches {@link numericUtility} like the number does.
+ * Mirrors `member_number` in `lower.rs`.
+ *
+ * @param value - The member's value as written.
+ * @returns The number, or the value unchanged.
+ */
+function memberValue<T>(value: T): T | number {
+    return typeof value === 'string' && NUMERIC_STRING.test(value) ? Number(value) : value;
 }
 
 /**

@@ -3076,20 +3076,22 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
     let Some(value) = value else {
         return Vec::new();
     };
+    if let Some(number) = member_number(value) {
+        return vec![mask_stop_number(base, number)];
+    }
     match value {
-        StaticSzValue::Number(number) => vec![mask_stop_number(base, *number)],
         StaticSzValue::String(text) if text.starts_with("--") => vec![format!("{base}-({text})")],
         StaticSzValue::String(text) => vec![format!("{base}-{text}")],
         StaticSzValue::Object(object) => {
             let mut out = Vec::new();
             if let Some(at) = object.properties.iter().find(|prop| prop.key == "at") {
-                let rendered = match &at.value {
-                    StaticSzValue::Number(number) => mask_stop_number(base, *number),
-                    StaticSzValue::String(text) if text.starts_with("--") => {
+                let rendered = match (member_number(&at.value), &at.value) {
+                    (Some(number), _) => mask_stop_number(base, number),
+                    (None, StaticSzValue::String(text)) if text.starts_with("--") => {
                         format!("{base}-({text})")
                     }
-                    StaticSzValue::String(text) => format!("{base}-{text}"),
-                    StaticSzValue::Boolean(_) | StaticSzValue::Object(_) => String::new(),
+                    (None, StaticSzValue::String(text)) => format!("{base}-{text}"),
+                    _ => String::new(),
                 };
                 if !rendered.is_empty() {
                     out.push(rendered);
@@ -3113,7 +3115,7 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
             }
             out
         }
-        StaticSzValue::Boolean(_) => Vec::new(),
+        StaticSzValue::Number(_) | StaticSzValue::Boolean(_) => Vec::new(),
     }
 }
 
@@ -3156,20 +3158,20 @@ fn build_mask_slot_classes(slot_key: &str, object: &StaticSzObject) -> Vec<Strin
     };
     let mut out = Vec::new();
     if let Some(angle) = object.properties.iter().find(|prop| prop.key == "angle") {
-        match &angle.value {
-            StaticSzValue::Number(number) => {
+        match (member_number(&angle.value), &angle.value) {
+            (Some(number), _) => {
                 out.push(numeric_utility(
                     "",
                     &format!("mask-{family}"),
-                    *number,
+                    number,
                     true,
                     NumberBracket::Plain,
                 ));
             }
-            StaticSzValue::String(text) if text.starts_with("--") => {
+            (None, StaticSzValue::String(text)) if text.starts_with("--") => {
                 out.push(format!("mask-{family}-({text})"));
             }
-            StaticSzValue::String(text) => out.push(format!("mask-{family}-{text}")),
+            (None, StaticSzValue::String(text)) => out.push(format!("mask-{family}-{text}")),
             _ => {}
         }
     }
@@ -3310,17 +3312,17 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
     let gradient = object_string_property(object, "gradient")?;
     let mut class_name = match gradient {
         "linear" => match object.properties.iter().find(|prop| prop.key == "dir") {
-            Some(prop) => match &prop.value {
-                StaticSzValue::Number(value) => {
-                    numeric_utility("", "bg-linear", *value, true, NumberBracket::Plain)
+            Some(prop) => match (member_number(&prop.value), &prop.value) {
+                (Some(value), _) => {
+                    numeric_utility("", "bg-linear", value, true, NumberBracket::Plain)
                 }
-                StaticSzValue::String(value) if value.starts_with("--") => {
+                (None, StaticSzValue::String(value)) if value.starts_with("--") => {
                     format!("bg-linear-({value})")
                 }
-                StaticSzValue::String(value) if value.starts_with("to-") => {
+                (None, StaticSzValue::String(value)) if value.starts_with("to-") => {
                     format!("bg-linear-{value}")
                 }
-                StaticSzValue::String(value) => {
+                (None, StaticSzValue::String(value)) => {
                     format!("bg-linear-[{}]", normalize_arbitrary_value(value))
                 }
                 _ => return None,
@@ -3340,14 +3342,14 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
             None => "bg-radial".to_string(),
         },
         "conic" => match object.properties.iter().find(|prop| prop.key == "dir") {
-            Some(prop) => match &prop.value {
-                StaticSzValue::Number(value) => {
-                    numeric_utility("", "bg-conic", *value, true, NumberBracket::Plain)
+            Some(prop) => match (member_number(&prop.value), &prop.value) {
+                (Some(value), _) => {
+                    numeric_utility("", "bg-conic", value, true, NumberBracket::Plain)
                 }
-                StaticSzValue::String(value) if value.starts_with("--") => {
+                (None, StaticSzValue::String(value)) if value.starts_with("--") => {
                     format!("bg-conic-({value})")
                 }
-                StaticSzValue::String(value) => {
+                (None, StaticSzValue::String(value)) => {
                     format!("bg-conic-[{}]", normalize_arbitrary_value(value))
                 }
                 _ => return None,
@@ -3690,6 +3692,17 @@ fn format_content(value: &str, prefix: &str) -> String {
         value.to_string()
     };
     format!("{prefix}content-[{inner}]")
+}
+
+/// An object member's number: a number, or a string that spells a decimal
+/// (`'-45'`, `'.5'`), which lowers like its number as a numeric string does
+/// on a key (ADR 0037 §1). Mirrors `memberValue` in `transform-core.ts`.
+fn member_number(value: &StaticSzValue) -> Option<f64> {
+    match value {
+        StaticSzValue::Number(number) => Some(*number),
+        StaticSzValue::String(text) if spells_decimal(text) => text.parse().ok(),
+        _ => None,
+    }
 }
 
 /// What a bracket around a number holds, by the utility's value type.
