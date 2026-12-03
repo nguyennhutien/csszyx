@@ -1059,7 +1059,10 @@ export const SIZE_BUDGETS = [
         // Raised to 27,450 on 2026-12-03, measured 27,413: the council fixes
         // to the report store (`__csszyx_dev`, the `console` cap line, caps
         // per form, a guarded install, repeats of a runtime warning kept).
-        maxGzipBytes: 27_450,
+        // Raised to 27,530 on 2026-12-03, measured 27,489: the second review's
+        // fixes (a private store when the shared one is frozen, `reports`
+        // reinstalled, cap lines printed without being kept).
+        maxGzipBytes: 27_530,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1468,7 +1471,8 @@ export const SIZE_BUDGETS = [
         // does (see `./browser`).
         // Raised to 65,350 on 2026-12-03, measured 65,318: the report store
         // the Node lane carries with `szReport` (see `./report`).
-        maxGzipBytes: 65_350,
+        // Raised to 65,400 on 2026-12-03, measured 65,337 (see `./report`).
+        maxGzipBytes: 65_400,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1503,7 +1507,9 @@ export const SIZE_BUDGETS = [
         // name it (TASK-13.127).
         // 33,820 on 2026-12-03, measured 33,784: the `console` cap line and
         // the store's caps per form and guarded install (TASK-13.127 review).
-        maxGzipBytes: 33_820,
+        // 33,940 on 2026-12-03, measured 33,877: the second review's store
+        // fixes and the `dev-warnings` line without a number.
+        maxGzipBytes: 33_940,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

@@ -85,7 +85,7 @@ interface ReportStore {
     kept: Map<string, KeptReport>;
     /** The causes printed, by diagnostic id and form (`id:form`). */
     printed: Map<string, Set<string>>;
-    /** The `id:form` keys whose cap line has printed. */
+    /** The diagnostic ids whose cap line has printed. */
     capped: Set<string>;
     /** The causes printed across every diagnostic. */
     printedTotal: number;
@@ -118,28 +118,48 @@ const MAX_PRINTED_TOTAL = 60;
 /** Where the store lives on `globalThis`. */
 const STORE_KEY = Symbol.for('csszyx.reports');
 
+/** A store of this copy's own, when the shared one cannot take a field. */
+let ownStore: ReportStore | undefined;
+
 /**
  * The store, made on the first report. It lives on `globalThis` under a
  * registered symbol, so two copies of this module in one bundle keep one list,
- * and the first one installs `__csszyx_dev.reports()`.
+ * and each copy adds `__csszyx_dev.reports()` where none is. A store another
+ * csszyx version made gets the fields it lacks; one that cannot take them
+ * (frozen) is left alone, and this copy keeps its own, so reporting never
+ * throws into the app.
  *
  * @returns The session's store.
  */
 function reportStore(): ReportStore {
     const host = globalThis as Record<PropertyKey, unknown>;
+    if ((host.__csszyx_dev as { reports?: unknown } | undefined)?.reports === undefined) {
+        installReports(host);
+    }
     let store = host[STORE_KEY] as Partial<ReportStore> | undefined;
     if (typeof store !== 'object' || store === null) {
         store = {};
         host[STORE_KEY] = store;
-        installReports(host);
     }
-    store.kept ??= new Map();
-    store.printed ??= new Map();
-    store.capped ??= new Set();
-    store.printedTotal ??= 0;
-    store.total ??= 0;
-    store.dropped ??= 0;
-    return store as ReportStore;
+    try {
+        store.kept ??= new Map();
+        store.printed ??= new Map();
+        store.capped ??= new Set();
+        store.printedTotal ??= 0;
+        store.total ??= 0;
+        store.dropped ??= 0;
+        return store as ReportStore;
+    } catch {
+        ownStore ??= {
+            kept: new Map(),
+            printed: new Map(),
+            capped: new Set(),
+            printedTotal: 0,
+            total: 0,
+            dropped: 0,
+        };
+        return ownStore;
+    }
 }
 
 /**
@@ -192,13 +212,14 @@ function listReports(): ReportsListing {
  * What the console does with a cause: print it the first time its form names
  * it, while that form has printed fewer than {@link MAX_PRINTED_CAUSES} and
  * csszyx fewer than {@link MAX_PRINTED_TOTAL}; past a cap, print the cap line
- * once for the form; otherwise keep it quietly.
+ * once for the diagnostic; otherwise keep it quietly.
  *
+ * @param code - The diagnostic id.
  * @param key - The diagnostic id and form, `id:form`.
  * @param cause - What the report is about.
  * @returns `print`, `capped` (print the cap line), or `quiet`.
  */
-function causeVerdict(key: string, cause: string): 'print' | 'capped' | 'quiet' {
+function causeVerdict(code: string, key: string, cause: string): 'print' | 'capped' | 'quiet' {
     const store = reportStore();
     let causes = store.printed.get(key);
     if (causes === undefined) {
@@ -207,8 +228,9 @@ function causeVerdict(key: string, cause: string): 'print' | 'capped' | 'quiet' 
     }
     if (causes.has(cause)) return 'quiet';
     if (causes.size >= MAX_PRINTED_CAUSES || store.printedTotal >= MAX_PRINTED_TOTAL) {
-        if (store.capped.has(key)) return 'quiet';
-        store.capped.add(key);
+        // One cap line a diagnostic, whichever of its forms reached a limit.
+        if (store.capped.has(code)) return 'quiet';
+        store.capped.add(code);
         return 'capped';
     }
     causes.add(cause);
@@ -280,15 +302,16 @@ export function szReport<Args extends object>(options: SzReportOptions<Args>): v
     if (quiet) return;
     if (once !== undefined) {
         const { form } = args as { form?: string };
-        const verdict = causeVerdict(`${diagnostic.id}:${form ?? ''}`, once);
-        // Its own check: the guard reads the branch a report sits on.
+        const verdict = causeVerdict(diagnostic.id, `${diagnostic.id}:${form ?? ''}`, once);
+        // Printed, not kept: the line is about the console, not the app, so
+        // `total` and the listing hold only the app's reports.
         if (verdict === 'capped') {
-            if (process.env.NODE_ENV !== 'production') {
-                szReport({
+            console.warn(
+                szRender({
                     diagnostic: DIAGNOSTICS_CAPPED,
                     args: { form: 'console', id: diagnostic.id },
-                });
-            }
+                }),
+            );
         }
         if (verdict !== 'print') return;
     }

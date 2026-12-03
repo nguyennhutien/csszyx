@@ -12,7 +12,12 @@
  * @module
  */
 
-import { DIAGNOSTICS_CAPPED, type SzReportOptions, szReport } from '@csszyx/compiler/report';
+import {
+    DIAGNOSTICS_CAPPED,
+    type SzReportOptions,
+    szRender,
+    szReport,
+} from '@csszyx/compiler/report';
 
 /**
  * Most distinct reports one session will print. Every other cache in the
@@ -53,10 +58,11 @@ export function devWarn<Args extends object>(options: SzReportOptions<Args>): vo
         if (warned.size >= WARNED_MAX) {
             if (!announcedCap) {
                 announcedCap = true;
-                szReport({
-                    diagnostic: DIAGNOSTICS_CAPPED,
-                    args: { form: 'dev-warnings', count: WARNED_MAX },
-                });
+                // Printed, not kept: the line is about the console, not the
+                // app, so `__csszyx_dev.reports()` holds only the app's reports.
+                console.warn(
+                    szRender({ diagnostic: DIAGNOSTICS_CAPPED, args: { form: 'dev-warnings' } }),
+                );
             }
             szReport({ ...options, quiet: true });
             return;

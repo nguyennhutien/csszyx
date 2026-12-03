@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runtimeMessage } from '../../compiler/tests/engine-message.js';
 
 import { generateCSSRule, variantKey } from '../src/css-generator.js';
-import { cleanup, injectRule, isInjected } from '../src/injector.js';
+import { cleanup, injectRule, isInjected, rewriteInjected } from '../src/injector.js';
 import { compareKeys } from '../src/variants.js';
 
 // ── Mock constructable stylesheets ────────────────────────────────────────────
@@ -464,6 +464,20 @@ describe('development says when an injected rule does not apply', () => {
         frames[0](0);
         expect(computed).toHaveBeenCalledTimes(1);
         expect(warn).toHaveBeenCalledTimes(2);
+        warn.mockRestore();
+    });
+
+    it('writes the rules again for a new variant table without reporting them again', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        injectRule('p-4', '.p-4 { padding: 1rem }');
+        // A class with no rule is still recorded as injected.
+        injectRule('bg-2', '');
+        rewriteInjected();
+        expect(warn).not.toHaveBeenCalled();
+        const listing = (
+            globalThis as unknown as { __csszyx_dev?: { reports?(): { total: number } } }
+        ).__csszyx_dev?.reports?.();
+        expect(listing?.total ?? 0).toBe(0);
         warn.mockRestore();
     });
 

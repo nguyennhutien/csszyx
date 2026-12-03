@@ -39,6 +39,8 @@ describe('devWarn', () => {
 
     beforeEach(() => {
         resetDevWarnCache();
+        // The session's reports live on the page, not in a module.
+        delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
         warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     });
 
@@ -68,7 +70,6 @@ describe('devWarn', () => {
 
     it('keeps a printed repeat in the report store, so its count is every occurrence', () => {
         process.env.NODE_ENV = 'development';
-        delete (globalThis as Record<symbol, unknown>)[Symbol.for('csszyx.reports')];
         report('counted');
         report('counted');
         report('counted');
@@ -101,14 +102,19 @@ describe('devWarn', () => {
         expect(warn).toHaveBeenLastCalledWith(
             runtimeMessage(
                 'diagnostics-capped',
-                'This session has printed 512 distinct development warnings, so further ones are suppressed.',
-                'help: look above for one warning repeating with different values; a `className` built from data is the usual cause.',
+                'This session has printed as many distinct development warnings as the console takes, so further ones are not printed.',
+                "help: look above for one warning repeating with different values; a `className` built from data is the usual cause. `__csszyx_dev.reports()` lists the session's reports.",
             ),
         );
 
         report('user-data-0');
         report('user-data-512');
         expect(warn).toHaveBeenCalledTimes(513);
+        // Every report is still kept; the cap line, about the console, is not.
+        const { total } = (
+            globalThis as unknown as { __csszyx_dev: { reports(): { total: number } } }
+        ).__csszyx_dev.reports();
+        expect(total).toBe(1026);
     });
 
     it('admits a previously suppressed report after resetting a full cache', () => {

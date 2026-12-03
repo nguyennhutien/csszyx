@@ -1993,7 +1993,7 @@ export const DIAGNOSTICS = [
         // It has no sentence of its own.
         text: {
             'dev-warnings':
-                'This session has printed {count} distinct development warnings, so further ones are suppressed.',
+                'This session has printed as many distinct development warnings as the console takes, so further ones are not printed.',
             'unknown-keys':
                 'This process has reported {count} distinct unknown sz keys, so further ones are suppressed.',
             'per-id': 'This build left {count} more `{id}` finding(s) unlisted.',
@@ -2002,7 +2002,7 @@ export const DIAGNOSTICS = [
         help: {
             'per-id': '`csszyx check --rule {id}` lists every one.',
             'dev-warnings':
-                'look above for one warning repeating with different values; a `className` built from data is the usual cause.',
+                "look above for one warning repeating with different values; a `className` built from data is the usual cause. `__csszyx_dev.reports()` lists the session's reports.",
             'unknown-keys':
                 'look above for one key repeating with different names; sz keys built from data are the usual cause.',
             console: "`__csszyx_dev.reports()` lists the session's reports.",

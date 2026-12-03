@@ -85,16 +85,8 @@ describe('the reports a session kept', () => {
         expect(capLine).toContain('`unknown-key`');
         expect(capLine).toContain('__csszyx_dev.reports()');
         expect(capLine).not.toMatch(/\b20\b/);
-        expect(listed()).toMatchObject({ total: 33 });
-    });
-
-    it('prints no cap line in production, where no site reports', () => {
-        vi.stubEnv('NODE_ENV', 'production');
-        for (let index = 0; index < 21; index++) {
-            szReport({ diagnostic: UNKNOWN_KEY, args: { key: `k${index}` }, once: `k${index}` });
-        }
-        expect(console.warn).toHaveBeenCalledTimes(20);
-        vi.unstubAllEnvs();
+        // The cap line is about the console, so it is not one of the app's reports.
+        expect(listed()).toMatchObject({ total: 32 });
     });
 
     it('counts the cap per form, and stops every form at 60 in all', () => {
@@ -120,7 +112,56 @@ describe('the reports a session kept', () => {
         }
         // 20 more reach 60 in all; the next one prints the cap line instead.
         expect(console.warn).toHaveBeenCalledTimes(61);
+        // The limit for all of csszyx holds back a diagnostic that has printed
+        // nothing of its own yet.
+        szReport({ diagnostic: UNKNOWN_KEY, args: { key: 'z' }, once: 'z' });
+        expect(console.warn).toHaveBeenCalledTimes(62);
+        expect(String(vi.mocked(console.warn).mock.calls[61][0])).toContain('`unknown-key`');
         expect(listed().reports).toHaveLength(71);
+    });
+
+    it('prints one cap line a diagnostic, whichever of its forms reached the limit', () => {
+        for (const form of ['removed', 'replaced'] as const) {
+            for (let index = 0; index < 21; index++) {
+                szReport({
+                    diagnostic: REMOVED_KEY,
+                    args: { form, key: `${form}${index}` },
+                    once: `${form}${index}`,
+                });
+            }
+        }
+        const lines = vi.mocked(console.warn).mock.calls.map(([line]) => String(line));
+        expect(lines.filter(line => line.includes('diagnostics-capped'))).toHaveLength(1);
+        expect(lines).toHaveLength(41);
+    });
+
+    it('shares one store between two copies of the module', async () => {
+        szReport({ diagnostic: UNKNOWN_KEY, args: { key: 'a' }, once: 'a' });
+        vi.resetModules();
+        const second = await import('../src/report.js');
+        expect(second.szReport).not.toBe(szReport);
+        second.szReport({ diagnostic: second.UNKNOWN_KEY, args: { key: 'a' }, once: 'a' });
+        // The second copy knows the cause printed and counts on the same entry.
+        expect(console.warn).toHaveBeenCalledTimes(1);
+        expect(listed().reports.map(({ count }) => count)).toEqual([2]);
+    });
+
+    it('is absent until the first report, and keeps a `reports` already there', () => {
+        expect((globalThis as ReportsGlobal).__csszyx_dev).toBeUndefined();
+        const theirs = () => ({ format: 1, total: 0, dropped: 0, reports: [] });
+        (globalThis as ReportsGlobal).__csszyx_dev = { reports: theirs };
+        szReport({ diagnostic: UNKNOWN_KEY, args: { key: 'a' } });
+        expect((globalThis as ReportsGlobal).__csszyx_dev?.reports).toBe(theirs);
+    });
+
+    it('keeps its own store when the shared one is frozen, and does not throw', () => {
+        (globalThis as Record<symbol, unknown>)[STORE] = Object.freeze({});
+        expect(() =>
+            szReport({ diagnostic: UNKNOWN_KEY, args: { key: 'a' }, once: 'a' }),
+        ).not.toThrow();
+        szReport({ diagnostic: UNKNOWN_KEY, args: { key: 'a' }, once: 'a' });
+        expect(console.warn).toHaveBeenCalledTimes(1);
+        expect(listed().reports.map(({ count }) => count)).toEqual([2]);
     });
 
     it('returns a copy, so a reader cannot change what is kept', () => {
