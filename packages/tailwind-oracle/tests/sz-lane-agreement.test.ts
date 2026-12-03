@@ -22,6 +22,8 @@ import {
     type CapabilityEngine,
     everySzKey,
     lowerEveryCase,
+    lowerEveryMemberCase,
+    memberShapes,
     SHAPES,
 } from './sz-capability-cases.js';
 
@@ -50,10 +52,11 @@ describe('every sz key: the lanes write the same bytes', () => {
     });
 });
 
-describe('a value nested in a mask member: the lanes write the same bytes', () => {
+describe('a value nested in an object member: the lanes write the same bytes', () => {
     // The top-level shapes never reach a value inside an object, where the
-    // mask layers render their stops and angles through formatters of their
-    // own (a negative stop lost its sign on the engines only).
+    // mask layers, gradient stops and `bgImg` directions render their numbers
+    // through paths of their own (a negative stop lost its sign on the
+    // engines only).
     const values: ReadonlyArray<number | string> = [
         4,
         -2,
@@ -71,26 +74,10 @@ describe('a value nested in a mask member: the lanes write the same bytes', () =
         1e-7,
         -1e21,
     ];
-    const members: ReadonlyArray<readonly [path: string, at: (value: unknown) => object]> = [
-        ['from', value => ({ from: value })],
-        ['to', value => ({ to: value })],
-        ['from.at', value => ({ from: { at: value, color: 'red-500' } })],
-        ['b.from', value => ({ b: { from: value } })],
-        ['angle', value => ({ angle: value })],
-    ];
-    const shapes = members.flatMap(([path, at]) =>
-        values.map(
-            value =>
-                [
-                    `${path}=${JSON.stringify(value)}`,
-                    (key: string) => ({ [key]: at(value) }),
-                ] as const,
-        ),
+    const cases = lowerEveryMemberCase(
+        ENGINES as ReadonlyArray<readonly [string, CapabilityEngine]>,
+        memberShapes(values),
     );
-    const cases = lowerEveryCase(ENGINES as ReadonlyArray<readonly [string, CapabilityEngine]>, {
-        keys: ['maskLinear', 'maskRadial', 'maskConic'],
-        shapes,
-    });
 
     it('has no case where an engine writes other bytes than the runtime', () => {
         const differ = cases.flatMap(c =>

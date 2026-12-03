@@ -14,6 +14,7 @@ import {
     readBaseline,
     regressions,
     renderBaseline,
+    selfBracketed,
     servedCases,
     spellingFindings,
     TAILWIND_VERSIONS,
@@ -245,5 +246,70 @@ test('names a declaration of a number csszyx bracketed that a version writes oth
     assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
         'aspect-[2.5]: the pin writes `aspect-ratio:2.5`',
         `${token}: the pin writes \`--tw-mask-left-from-position:calc(var(--spacing) * -1e-7)\``,
+    ]);
+});
+
+test('reads the number as the class spells it, in CSS as Tailwind writes it', () => {
+    // Tailwind's own `optimize` would print `.5` and `10e-8%`: the gate reads
+    // the rule as the oracle answers, whitespace aside.
+    const pinned = new Map([
+        ['aspect-[0.5]', '.aspect-\\[0\\.5\\] {\n  aspect-ratio: 0.5;\n}\n'],
+        ['from-[1e-7%]', '.from-\\[1e-7\\%\\] {\n  --tw-gradient-from-position: 1e-7%;\n}\n'],
+        // The selector's escaped `:` is not a declaration.
+        ['[animation-delay:4ms]', '.\\[animation-delay\\:4ms\\] {\n  animation-delay: 4ms;\n}\n'],
+    ]);
+    const here = new Map([
+        ['aspect-[0.5]', '.aspect-\\[0\\.5\\] { aspect-ratio:0.5 }'],
+        ['from-[1e-7%]', '.from-\\[1e-7\\%\\] { --tw-gradient-from-position: 1e - 7%; }'],
+        ['[animation-delay:4ms]', '.\\[animation-delay\\:4ms\\]:hover { animation-delay: 4ms; }'],
+    ]);
+    const bracketed = [
+        ['aspect-[0.5]', 0.5],
+        ['from-[1e-7%]', 1e-7],
+        ['[animation-delay:4ms]', 4],
+    ];
+    assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
+        'from-[1e-7%]: the pin writes `--tw-gradient-from-position:1e-7%`',
+    ]);
+});
+
+test('names a class the pin serves with no declaration naming its number', () => {
+    // Nothing would be compared, so the class is named rather than passed.
+    const pinned = new Map([['aspect-[0.5]', '.a { aspect-ratio: .5; }']]);
+    assert.deepEqual(bracketDifferences([['aspect-[0.5]', 0.5]], pinned, pinned), [
+        'aspect-[0.5]: no declaration of the pin names 0.5',
+    ]);
+});
+
+test('compares a class once per number it holds', () => {
+    const pinned = new Map([['x-[2_4]', '.x { a: 2; b: 4; }']]);
+    const here = new Map([['x-[2_4]', '.x { a: 2; b: 5; }']]);
+    assert.deepEqual(
+        bracketDifferences(
+            [
+                ['x-[2_4]', 2],
+                ['x-[2_4]', 4],
+            ],
+            here,
+            pinned,
+        ),
+        ['x-[2_4]: the pin writes `b:4`'],
+    );
+});
+
+test('takes each class a numeric case bracketed, once per number', () => {
+    const cases = [
+        { value: -2, outputs: ['mask-linear-from-[calc(var(--spacing)*-2)]', 'p-2'] },
+        // Every lane wrote the same class: one pair.
+        { value: 2.5, outputs: ['aspect-[2.5] md:aspect-[2.5]', 'aspect-[2.5] md:aspect-[2.5]'] },
+        // Bare, or a bracket that holds another number: nothing csszyx bracketed.
+        { value: 1e-7, outputs: ['-mask-linear-from-1e-7', 'w-[1px]'] },
+        // A value that is not a number.
+        { outputs: ['p-[10px]'] },
+    ];
+    assert.deepEqual(selfBracketed(cases), [
+        ['mask-linear-from-[calc(var(--spacing)*-2)]', -2],
+        ['aspect-[2.5]', 2.5],
+        ['md:aspect-[2.5]', 2.5],
     ]);
 });

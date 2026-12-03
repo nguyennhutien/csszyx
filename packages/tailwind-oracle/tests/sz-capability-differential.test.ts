@@ -38,7 +38,15 @@ import { ENGINES } from '../../compiler/tests/engine-parity-harness.js';
 import { inertKeywordOf } from '../../unplugin/src/inert-keyword.js';
 import { candidateDeclarationsFromCss } from '../../unplugin/src/merge-signature.js';
 import { createEmittedClassOracle } from '../src/index.js';
-import { type CapabilityEngine, lowerEveryCase, SHAPES, tokensOf } from './sz-capability-cases.js';
+import {
+    type CapabilityEngine,
+    lowerEveryCase,
+    lowerEveryMemberCase,
+    MEMBER_SHAPES,
+    NUMBER_MEMBERS,
+    SHAPES,
+    tokensOf,
+} from './sz-capability-cases.js';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 const BASELINE = path.join(import.meta.dirname, 'fixtures/sz-capability-baseline.json');
@@ -94,7 +102,10 @@ describe('every sz key against every value shape', async () => {
     });
     if (!oracle.ok) throw new Error(`expected a ready oracle, got: ${oracle.reason}`);
     const keys = Object.keys(PROPERTY_MAP);
-    const cases = lowerEveryCase(ENGINES as ReadonlyArray<readonly [string, CapabilityEngine]>);
+    const engines = ENGINES as ReadonlyArray<readonly [string, CapabilityEngine]>;
+    // A number inside an object member reaches a class too (a mask stop, a
+    // gradient stop): it is held to the same verdict.
+    const cases = [...lowerEveryCase(engines), ...lowerEveryMemberCase(engines)];
     const classes = [...new Set(cases.flatMap(c => tokensOf(c.runtime.className)))];
     const answers = oracle.cssFor(classes);
     const css = new Map(classes.map((cls, index) => [cls, answers[index] ?? null] as const));
@@ -137,7 +148,9 @@ describe('every sz key against every value shape', async () => {
 
     it('covers every key and shape', () => {
         expect(keys.length).toBeGreaterThan(300);
-        expect(cases).toHaveLength(keys.length * SHAPES.length);
+        expect(cases).toHaveLength(
+            keys.length * SHAPES.length + Object.keys(NUMBER_MEMBERS).length * MEMBER_SHAPES.length,
+        );
     });
 
     it('fails no case outside the baseline, and every baseline case still fails as listed', () => {

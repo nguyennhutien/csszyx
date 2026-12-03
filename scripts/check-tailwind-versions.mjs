@@ -221,10 +221,19 @@ export function cssDifferences(here, pinned, form = css => css.replaceAll(/\s+/g
         .sort();
 }
 
+/** A declaration's start: a property or custom property name, then `:`. */
+const DECLARATION = /^-{0,2}[a-z][a-z0-9-]*:/;
+
 /**
- * The declarations naming a number, in CSS put in one form.
+ * The declarations naming a number, whitespace around `:` and inside values
+ * put in one form. The CSS is read as the oracle answers it, never through
+ * Tailwind's `optimize`, which reprints numbers (`.5`, `10e-8%`, `-1e21%`)
+ * so the number's text would be found nowhere.
  *
- * @param {string} css - A rule, flat.
+ * O(length of the rule). Splits on `{`, `}` and `;`: a number in a bracket
+ * holds none of them.
+ *
+ * @param {string} css - A rule.
  * @param {number} value - The number, as the class spells it.
  * @returns {string[]} Each declaration holding the number's text.
  */
@@ -232,31 +241,61 @@ function declarationsOf(css, value) {
     const text = String(value);
     return css
         .split(/[{};]/)
-        .map(part => part.trim())
-        .filter(part => part.includes(':') && part.includes(text));
+        .map(part =>
+            part
+                .replaceAll(/\s+/g, ' ')
+                .trim()
+                .replace(/\s*:\s*/, ':'),
+        )
+        .filter(part => DECLARATION.test(part) && part.includes(text));
 }
 
 /**
  * The classes holding a number the lowering bracketed by itself whose
  * declaration naming the number one version writes otherwise than the pin.
- * A class only one of them serves is `dead` or `regressed`, not this.
+ * A class only one of them serves is `dead` or `regressed`, not this. A
+ * class the pin serves with no declaration naming the number is named too:
+ * nothing would be compared for it, and a gate that compares nothing passes.
  *
  * @param {ReadonlyArray<readonly [token: string, value: number]>} bracketed - Each
- *        class with the number it holds.
- * @param {ReadonlyMap<string, string>} here - CSS this version writes, by class, flat.
- * @param {ReadonlyMap<string, string>} pinned - CSS the pin writes, by class, flat.
+ *        class with a number it holds; a class holding two numbers comes twice.
+ * @param {ReadonlyMap<string, string>} here - CSS this version writes, by class.
+ * @param {ReadonlyMap<string, string>} pinned - CSS the pin writes, by class.
  * @returns {string[]} One line per declaration, sorted.
  */
 export function bracketDifferences(bracketed, here, pinned) {
     const lines = new Set();
     for (const [token, value] of bracketed) {
         if (!here.has(token) || !pinned.has(token)) continue;
+        const expected = declarationsOf(pinned.get(token), value);
+        if (expected.length === 0) lines.add(`${token}: no declaration of the pin names ${value}`);
         const written = new Set(declarationsOf(here.get(token), value));
-        for (const declaration of declarationsOf(pinned.get(token), value)) {
+        for (const declaration of expected) {
             if (!written.has(declaration)) lines.add(`${token}: the pin writes \`${declaration}\``);
         }
     }
     return [...lines].sort();
+}
+
+/**
+ * The classes holding a number the lowering bracketed by itself: in each
+ * case whose value is a number, every class with a `[` that spells it.
+ * A class two numbers reach comes once per number.
+ *
+ * @param {ReadonlyArray<{ value?: number, outputs: readonly string[] }>} cases - Each
+ *        case with its number, if any, and what each lane wrote.
+ * @returns {Array<readonly [token: string, value: number]>} Each class with its number.
+ */
+export function selfBracketed(cases) {
+    const pairs = new Map();
+    for (const { value, outputs } of cases) {
+        if (value === undefined) continue;
+        for (const token of outputs.flatMap(output => output.split(' '))) {
+            if (token.includes('[') && token.includes(String(value)))
+                pairs.set(`${token}\u0000${value}`, [token, value]);
+        }
+    }
+    return [...pairs.values()];
 }
 
 /**
@@ -583,7 +622,7 @@ async function main() {
     const stateNames = [...Object.keys(STATE_VARIANT_FORMS), ...htmlOnly];
     const pinnedStates = [...SERVED_STATE_VARIANTS, ...htmlOnly];
     const hasNames = hasArgumentNames(keyTables.KNOWN_VARIANTS, getVariantPrefix);
-    const { lowerEveryCase, MEMBER_SHAPES, NUMBER_MEMBERS, numberOfShape } = await import(
+    const { lowerEveryCase, lowerEveryMemberCase, numberOfShape } = await import(
         '../packages/tailwind-oracle/tests/sz-capability-cases.js'
     );
     const { underscoreSpaceFindings } = await import(
@@ -641,10 +680,7 @@ async function main() {
         if (!writes.has(token)) writes.set(token, generateCSSRule(token) !== '');
         return writes.get(token);
     };
-    const lowered = [
-        ...lowerEveryCase(engines),
-        ...lowerEveryCase(engines, { keys: Object.keys(NUMBER_MEMBERS), shapes: MEMBER_SHAPES }),
-    ].map(c => ({
+    const lowered = [...lowerEveryCase(engines), ...lowerEveryMemberCase(engines)].map(c => ({
         id: c.id,
         value: numberOfShape(c.shape),
         outputs: [
@@ -654,19 +690,7 @@ async function main() {
     const tokens = [
         ...new Set(lowered.flatMap(c => c.outputs.flatMap(o => o.split(' ')).filter(Boolean))),
     ];
-    // Each class holding a number the lowering bracketed by itself.
-    const bracketed = [
-        ...new Map(
-            lowered.flatMap(({ value, outputs }) =>
-                value === undefined
-                    ? []
-                    : outputs
-                          .flatMap(output => output.split(' '))
-                          .filter(token => token.includes('[') && token.includes(String(value)))
-                          .map(token => [token, value]),
-            ),
-        ),
-    ];
+    const bracketed = selfBracketed(lowered);
     const prefixes = [...new Set(Object.values(PROPERTY_MAP))];
     const utilityOf = new Map(
         prefixes.map(prefix => [
@@ -739,7 +763,7 @@ async function main() {
             ),
             css: new Map(servedTokens.map((token, index) => [token, tokenCss[index] ?? ''])),
             bracket: new Map(
-                servedBracketed.map((token, index) => [token, flatCss(bracketCss[index] ?? '')]),
+                servedBracketed.map((token, index) => [token, bracketCss[index] ?? '']),
             ),
             wrapper: await wrapperFindings(dir),
             has: stateVariantDifferences(
