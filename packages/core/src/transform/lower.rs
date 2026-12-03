@@ -4834,7 +4834,7 @@ mod tests {
         collect_unknown_sz_keys, format_mask_position, format_mask_size, format_value_object,
         is_known_sz_key, is_mask_layer_value, is_percent, is_removed_sz_key,
         is_tailwind_build_function, is_unsigned_decimal, lower_source_ir_classes,
-        lower_static_sz_object, needs_brackets, variant_string_prefix,
+        lower_static_sz_object, member_number, needs_brackets, variant_string_prefix,
     };
     use crate::transform::merge::{GroupsPaused, MergeGroup, MergeGroupScope};
     use crate::transform::test_rng::Rng;
@@ -4853,6 +4853,43 @@ mod tests {
 
     fn object(properties: Vec<StaticSzProperty>) -> StaticSzValue {
         StaticSzValue::Object(StaticSzObject { properties })
+    }
+
+    /// A member string is its number only when it spells a decimal: Rust
+    /// would parse `1e3`, `inf` and `NaN`, which the runtime's
+    /// `NUMERIC_STRING` does not take, so those stay strings.
+    #[test]
+    fn a_member_string_is_a_number_only_when_it_spells_a_decimal() {
+        let text = |value: &str| StaticSzValue::String(value.into());
+        assert_eq!(member_number(&text("-45")), Some(-45.0));
+        assert_eq!(member_number(&text(".5")), Some(0.5));
+        assert_eq!(member_number(&StaticSzValue::Number(2.5)), Some(2.5));
+        for written in ["1e3", "inf", "NaN", "+5", "45deg", ""] {
+            assert_eq!(member_number(&text(written)), None, "{written}");
+        }
+        assert_eq!(member_number(&StaticSzValue::Boolean(true)), None);
+    }
+
+    /// A stop's `at` reads a custom property as a position in `(…)`, a numeric
+    /// string as its number, and any other text as written.
+    #[test]
+    fn a_mask_stop_at_reads_a_variable_a_number_and_text() {
+        let at = |value: StaticSzValue| object(vec![property("at", value)]);
+        let classes =
+            |value: StaticSzValue| build_mask_stop_classes("mask-b-from", Some(&at(value)));
+        assert_eq!(
+            classes(StaticSzValue::String("--c".into())),
+            ["mask-b-from-(--c)"]
+        );
+        assert_eq!(
+            classes(StaticSzValue::String("20%".into())),
+            ["mask-b-from-20%"]
+        );
+        assert_eq!(
+            classes(StaticSzValue::String("-2".into())),
+            ["mask-b-from-[calc(var(--spacing)*-2)]"]
+        );
+        assert!(classes(StaticSzValue::Boolean(true)).is_empty());
     }
 
     /// Every arbitrary class a value with a bare `_` lowers into is named, at
