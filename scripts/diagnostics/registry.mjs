@@ -1867,7 +1867,7 @@ export const DIAGNOSTICS = [
         args: { utility: STRING },
         text: 'The arbitrary value in `{utility}` could inject CSS, so `dynamic()` omits the class.',
         help: 'keep untrusted data out of arbitrary values, or validate it before it reaches `dynamic()`.',
-        note: 'each utility is printed once, the first 20 a session; `__csszyx.reports()` lists every report.',
+        note: 'each utility is printed once; `__csszyx.reports()` lists them all.',
         sources: ['packages/dynamic/src/css-generator.ts'],
     },
     {
@@ -1906,7 +1906,7 @@ export const DIAGNOSTICS = [
                 "for a runtime value, use the property's own key or the `style` prop; `css:` is lowered at build time only.",
             class: "write the value as a literal so the build lowers it, or keep the property fixed in `css:` and set the runtime value as a CSS variable in `style`, such as `css: { 'background-blend-mode': 'var(--blend)' }` with `style={{ '--blend': mode }}`.",
         },
-        note: 'each variant or class is printed once, the first 20 a session; `__csszyx.reports()` lists every report.',
+        note: 'each variant or class is printed once; `__csszyx.reports()` lists them all.',
         sources: ['packages/dynamic/src/css-generator.ts'],
     },
     {
@@ -1940,7 +1940,7 @@ export const DIAGNOSTICS = [
             'theme-variable':
                 'import Tailwind with `@import "tailwindcss" theme(static);` so every theme variable is written, or use the class statically once so the build writes its variable.',
         },
-        note: 'each class or variable is printed once, the first 20 a session; `__csszyx.reports()` lists every report.',
+        note: 'each class or variable is printed once; `__csszyx.reports()` lists them all.',
         sources: ['packages/dynamic/src/injector.ts'],
     },
     {

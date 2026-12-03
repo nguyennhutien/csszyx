@@ -92,4 +92,4 @@ added; none is renamed or removed.
 
 | Member | What it returns |
 | --- | --- |
-| `__csszyx.reports()` | Every csszyx report of the session, the ones the console printed once and did not repeat included: `{ format, total, dropped, reports: [{ code, message, count }] }`. `format` is `1`; it changes only when a field changes meaning or goes away, never when one is added, so a reader checks it first. `code` is the diagnostic id, which is never retired. Up to 500 distinct messages are kept; `dropped` counts the rest. |
+| `__csszyx.reports()` | Every csszyx report of the session, the ones the console printed once and did not repeat included: `{ format, total, dropped, reports: [{ code, message, count }] }`. `format` is `1`; it changes only when a field changes meaning or goes away, never when one is added, so a reader checks it first. `code` is the diagnostic id, which is never retired. Up to 500 distinct messages are kept; `dropped` counts the rest. The console prints each cause once, and only a limited number of them a session; that limit is not part of this contract and may change, so read the full list here. |
