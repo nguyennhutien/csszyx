@@ -2556,37 +2556,30 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
         StaticSzValue::Number(value) => {
             // Gradient color-stop positions: Tailwind serves a bare percent for a
             // whole, unsigned number only (`from-50%`); a sign or a fraction goes
-            // in brackets, where it keeps its value (`to-[-12.5%]`). A number
-            // past finite stays bare: Tailwind reads `[Infinity%]` as a colour.
-            // Mirrors `collectBasicSpecialProperty` in `transform-core.ts`.
+            // in brackets, where it keeps its value (`to-[-12.5%]`).
             if let Some(grad) = gradient_stop_prefix(key) {
-                return Some(
-                    if !value.is_finite() || (value.fract() == 0.0 && *value >= 0.0) {
-                        format!("{prefix}{grad}-{}%", format_abs_number(*value))
-                    } else {
-                        format!("{prefix}{grad}-[{}%]", format_number_literal(*value))
-                    },
-                );
+                let bare = value.fract() == 0.0 && *value >= 0.0;
+                return Some(numeric_utility(
+                    prefix,
+                    grad,
+                    *value,
+                    bare,
+                    NumberBracket::Percent,
+                ));
             }
             // The bare class is dead and the bracket sets the number written:
             // every number on `aspect`/`weight` (Tailwind spells weights by
             // name through `--font-weight-*`), a decimal where bare and
-            // bracket otherwise agree (`grow-[2.5]`). ADR 0037; mirrors
-            // `collectNumericProperty` in `transform-core.ts`.
-            // A number past finite stays bare: Tailwind serves
-            // `font-[Infinity]` as a font name.
-            if value.is_finite()
-                && (super::generated::tables::brackets_every_number(key)
-                    || (super::generated::tables::brackets_bare_decimal(key)
-                        && value.fract() != 0.0))
-            {
-                return Some(format!(
-                    "{prefix}{}-[{}]",
-                    class_key.as_ref(),
-                    format_number_literal(*value)
-                ));
-            }
-            Some(format_number_class(class_key.as_ref(), *value, prefix))
+            // bracket otherwise agree (`grow-[2.5]`). ADR 0037.
+            let bare = !(super::generated::tables::brackets_every_number(key)
+                || (super::generated::tables::brackets_bare_decimal(key) && value.fract() != 0.0));
+            Some(numeric_utility(
+                prefix,
+                class_key.as_ref(),
+                *value,
+                bare,
+                NumberBracket::Plain,
+            ))
         }
         StaticSzValue::String(value) => {
             // A string under a variant key is a ready-made utility to prefix.
@@ -3084,14 +3077,14 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
         return Vec::new();
     };
     match value {
-        StaticSzValue::Number(number) => vec![format_mask_stop_number(base, *number)],
+        StaticSzValue::Number(number) => vec![mask_stop_number(base, *number)],
         StaticSzValue::String(text) if text.starts_with("--") => vec![format!("{base}-({text})")],
         StaticSzValue::String(text) => vec![format!("{base}-{text}")],
         StaticSzValue::Object(object) => {
             let mut out = Vec::new();
             if let Some(at) = object.properties.iter().find(|prop| prop.key == "at") {
                 let rendered = match &at.value {
-                    StaticSzValue::Number(number) => format_mask_stop_number(base, *number),
+                    StaticSzValue::Number(number) => mask_stop_number(base, *number),
                     StaticSzValue::String(text) if text.starts_with("--") => {
                         format!("{base}-({text})")
                     }
@@ -3121,23 +3114,6 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
             out
         }
         StaticSzValue::Boolean(_) => Vec::new(),
-    }
-}
-
-/// A number stop is a multiple of `--spacing` (`mask-b-from-10`). Tailwind
-/// has no negative form for it, so a negative stop carries the value Tailwind
-/// would compute in a bracket (`mask-b-from-[calc(var(--spacing)*-10)]`).
-/// Mirrors `buildMaskPositionClass` in `transform-core.ts`.
-fn format_mask_stop_number(base: &str, number: f64) -> String {
-    let text = format_number_literal(number);
-    // Tailwind 4.1.0 reads an exponent inside `calc` as a subtraction
-    // (`-1e-7` → `-1e - 7`), so only a number printed without one (as
-    // JavaScript prints it: 1e-6 ≤ |n| < 1e21) is bracketed; the rest
-    // stays bare and dead, and so does a number past finite.
-    if number > -1e21 && number <= -1e-6 {
-        format!("{base}-[calc(var(--spacing)*{text})]")
-    } else {
-        format!("{base}-{text}")
     }
 }
 
@@ -3181,11 +3157,14 @@ fn build_mask_slot_classes(slot_key: &str, object: &StaticSzObject) -> Vec<Strin
     let mut out = Vec::new();
     if let Some(angle) = object.properties.iter().find(|prop| prop.key == "angle") {
         match &angle.value {
-            StaticSzValue::Number(number) if *number < 0.0 => {
-                out.push(format!("-mask-{family}-{}", format_abs_number(*number)));
-            }
             StaticSzValue::Number(number) => {
-                out.push(format!("mask-{family}-{}", format_abs_number(*number)));
+                out.push(numeric_utility(
+                    "",
+                    &format!("mask-{family}"),
+                    *number,
+                    true,
+                    NumberBracket::Plain,
+                ));
             }
             StaticSzValue::String(text) if text.starts_with("--") => {
                 out.push(format!("mask-{family}-({text})"));
@@ -3332,10 +3311,9 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
     let mut class_name = match gradient {
         "linear" => match object.properties.iter().find(|prop| prop.key == "dir") {
             Some(prop) => match &prop.value {
-                StaticSzValue::Number(value) if *value < 0.0 => {
-                    format!("-bg-linear-{}", format_abs_number(*value))
+                StaticSzValue::Number(value) => {
+                    numeric_utility("", "bg-linear", *value, true, NumberBracket::Plain)
                 }
-                StaticSzValue::Number(value) => format!("bg-linear-{}", format_abs_number(*value)),
                 StaticSzValue::String(value) if value.starts_with("--") => {
                     format!("bg-linear-({value})")
                 }
@@ -3363,10 +3341,9 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
         },
         "conic" => match object.properties.iter().find(|prop| prop.key == "dir") {
             Some(prop) => match &prop.value {
-                StaticSzValue::Number(value) if *value < 0.0 => {
-                    format!("-bg-conic-{}", format_abs_number(*value))
+                StaticSzValue::Number(value) => {
+                    numeric_utility("", "bg-conic", *value, true, NumberBracket::Plain)
                 }
-                StaticSzValue::Number(value) => format!("bg-conic-{}", format_abs_number(*value)),
                 StaticSzValue::String(value) if value.starts_with("--") => {
                     format!("bg-conic-({value})")
                 }
@@ -3715,15 +3692,55 @@ fn format_content(value: &str, prefix: &str) -> String {
     format!("{prefix}content-[{inner}]")
 }
 
-fn format_number_class(key: &str, value: f64, prefix: &str) -> String {
-    let is_negative = value < 0.0;
-    let final_value = format_abs_number(value);
+/// What a bracket around a number holds, by the utility's value type.
+#[derive(Clone, Copy)]
+enum NumberBracket {
+    /// The number as written: `grow-[2.5]`.
+    Plain,
+    /// A percent: `to-[-12.5%]`; the bare form carries the `%` too.
+    Percent,
+    /// A multiple of `--spacing`: `mask-b-from-[calc(var(--spacing)*-10)]`.
+    Spacing,
+}
 
-    if is_negative {
-        format!("{prefix}-{key}-{final_value}")
-    } else {
-        format!("{prefix}{key}-{final_value}")
+/// Every number a key writes is spelled here, so the sign, the bracket and
+/// a number past finite follow one rule on every key. The caller says
+/// whether the bare utility serves this number (`bare`); a finite number
+/// it does not serve goes in a bracket of the utility's value type; every
+/// other number is written bare, its sign on the utility (`-p-2`), which a
+/// number past finite takes too: Tailwind reads `[Infinity]` as a name or a
+/// colour. Mirrors `numericUtility` in `transform-core.ts`.
+fn numeric_utility(
+    prefix: &str,
+    root: &str,
+    value: f64,
+    bare: bool,
+    bracket: NumberBracket,
+) -> String {
+    if !bare && value.is_finite() {
+        let text = format_number_literal(value);
+        return match bracket {
+            NumberBracket::Plain => format!("{prefix}{root}-[{text}]"),
+            NumberBracket::Percent => format!("{prefix}{root}-[{text}%]"),
+            NumberBracket::Spacing => format!("{prefix}{root}-[calc(var(--spacing)*{text})]"),
+        };
     }
+    let sign = if value < 0.0 { "-" } else { "" };
+    let unit = if matches!(bracket, NumberBracket::Percent) {
+        "%"
+    } else {
+        ""
+    };
+    format!("{prefix}{sign}{root}-{}{unit}", format_abs_number(value))
+}
+
+/// A mask stop number is a multiple of `--spacing` (`mask-b-from-10`), with
+/// no negative form in Tailwind, so a negative one is bracketed. Not one
+/// JavaScript prints with an exponent (outside 1e-6 ≤ |n| < 1e21): Tailwind
+/// 4.1.0 reads `-1e-7` inside `calc` as `-1e - 7`. Mirrors `buildMaskPositionClass`.
+fn mask_stop_number(base: &str, number: f64) -> String {
+    let served_bare = !(number > -1e21 && number <= -1e-6);
+    numeric_utility("", base, number, served_bare, NumberBracket::Spacing)
 }
 
 /// Render a number the way JavaScript prints it, sign kept.
@@ -4737,7 +4754,7 @@ pub(crate) fn collect_bracketed_values(object: &StaticSzObject, out: &mut Vec<Br
 
 #[cfg(test)]
 mod tests {
-    use super::{format_mask_stop_number, format_number_literal};
+    use super::{format_number_literal, mask_stop_number};
 
     /// A negative finite stop keeps its sign inside a spacing `calc`; every
     /// other number stays bare, spelled as the runtime's `String(n)`.
@@ -4747,17 +4764,13 @@ mod tests {
             (10.0, "mask-b-from-10"),
             (-0.0, "mask-b-from-0"),
             (-2.5, "mask-b-from-[calc(var(--spacing)*-2.5)]"),
-            (f64::NEG_INFINITY, "mask-b-from--Infinity"),
-            (-1e-7, "mask-b-from--1e-7"),
+            (f64::NEG_INFINITY, "-mask-b-from-Infinity"),
+            (-1e-7, "-mask-b-from-1e-7"),
             (-0.000_001, "mask-b-from-[calc(var(--spacing)*-0.000001)]"),
-            (-1e21, "mask-b-from--1e+21"),
+            (-1e21, "-mask-b-from-1e+21"),
             (f64::NAN, "mask-b-from-NaN"),
         ] {
-            assert_eq!(
-                format_mask_stop_number("mask-b-from", value),
-                class,
-                "{value:?}"
-            );
+            assert_eq!(mask_stop_number("mask-b-from", value), class, "{value:?}");
         }
     }
 
@@ -8181,7 +8194,7 @@ mod tests {
                 "from-[-4%]",
                 "via-50%",
                 "from-Infinity%",
-                "to-Infinity%",
+                "-to-Infinity%",
                 "p-[.5rem]",
                 "m-.rem"
             ]

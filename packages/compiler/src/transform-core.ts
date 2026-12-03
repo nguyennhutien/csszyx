@@ -2705,7 +2705,7 @@ function buildBackgroundGradientClass(gradient: BackgroundGradientValue): string
 /** Builds a linear background-gradient utility. */
 function buildLinearGradientClass(direction: string | number): string {
     if (typeof direction === 'number') {
-        return direction < 0 ? `-bg-linear-${Math.abs(direction)}` : `bg-linear-${direction}`;
+        return numericUtility('bg-linear', direction, true);
     }
     if (direction.startsWith('--')) return `bg-linear-(${direction})`;
     if (direction.startsWith('to-')) return `bg-linear-${direction}`;
@@ -2728,7 +2728,7 @@ function buildRadialGradientClass(direction: GradientDirection): string {
 function buildConicGradientClass(direction: GradientDirection): string {
     if (direction === undefined || direction === null) return 'bg-conic';
     if (typeof direction === 'number') {
-        return direction < 0 ? `-bg-conic-${Math.abs(direction)}` : `bg-conic-${direction}`;
+        return numericUtility('bg-conic', direction, true);
     }
     return direction.startsWith('--')
         ? `bg-conic-(${direction})`
@@ -3218,15 +3218,10 @@ function collectBasicSpecialProperty(
     }
     // Tailwind serves a bare stop position for a whole, unsigned percent only
     // (`from-50%`); a sign or a fraction goes in brackets, where it keeps its
-    // value (`to-[-12.5%]`). A number past finite stays bare: Tailwind reads
-    // `[Infinity%]` as a colour. Rust: the number arm of `lower.rs`.
+    // value (`to-[-12.5%]`). Rust: the number arm of `lower.rs`.
     if (isGradientPositionKey(rawKey) && typeof value === 'number') {
-        const property = rawKey.replace('Pos', '');
-        classes.push(
-            !Number.isFinite(value) || (Number.isInteger(value) && value >= 0)
-                ? `${prefix}${property}-${Math.abs(value)}%`
-                : `${prefix}${property}-[${value}%]`,
-        );
+        const bare = Number.isInteger(value) && value >= 0;
+        classes.push(`${prefix}${numericUtility(rawKey.replace('Pos', ''), value, bare, '%')}`);
         return true;
     }
     return false;
@@ -3926,20 +3921,17 @@ function buildMaskStopClasses(base: string, stop: unknown): string[] {
 }
 
 /**
- * Render a mask position scalar, including CSS custom properties. A number is a
- * multiple of `--spacing` (`mask-b-from-10`); Tailwind has no negative form for
- * it, so a negative one carries the value Tailwind would compute in a bracket
- * (`mask-b-from-[calc(var(--spacing)*-10)]`). Mirrors `format_mask_stop_number`
- * in `lower.rs`.
+ * Render a mask position scalar, including CSS custom properties. A number is
+ * a multiple of `--spacing` (`mask-b-from-10`), with no negative form in
+ * Tailwind, so a negative one is bracketed. Not one `String` prints with an
+ * exponent (outside 1e-6 ≤ |n| < 1e21): Tailwind 4.1.0 reads `-1e-7` inside
+ * `calc` as `-1e - 7`. Mirrors `mask_stop_number` in `lower.rs`.
  */
 function buildMaskPositionClass(base: string, value: unknown): string {
-    const text = String(value);
-    // Tailwind 4.1.0 reads an exponent inside `calc` as a subtraction
-    // (`-1e-7` → `-1e - 7`), so only a number `String` prints without one
-    // (1e-6 ≤ |n| < 1e21) is bracketed; the rest stays bare and dead.
-    if (typeof value === 'number' && value > -1e21 && value <= -1e-6) {
-        return `${base}-[calc(var(--spacing)*${text})]`;
+    if (typeof value === 'number') {
+        return numericUtility(base, value, !(value > -1e21 && value <= -1e-6), '', true);
     }
+    const text = String(value);
     return text.startsWith('--') ? `${base}-(${text})` : `${base}-${text}`;
 }
 
@@ -3993,7 +3985,7 @@ function warnUnknownMaskMembers(
 /** Render a linear/conic angle scalar. */
 function buildMaskAngleClasses(family: string, angle: unknown): string[] {
     if (typeof angle === 'number') {
-        return [angle < 0 ? `-mask-${family}-${Math.abs(angle)}` : `mask-${family}-${angle}`];
+        return [numericUtility(`mask-${family}`, angle, true)];
     }
     if (typeof angle !== 'string' || !angle) return [];
     return [angle.startsWith('--') ? `mask-${family}-(${angle})` : `mask-${family}-${angle}`];
@@ -4562,12 +4554,33 @@ function finalizeClasses(classes: string[]): string[] {
 }
 
 /**
- * Formats a numeric utility with the sign on the utility, on every key, as the
- * engine does: `-p-2` is Tailwind's spelling on every v4, and whether the
- * project's Tailwind serves it is the build-time oracle's verdict.
+ * Every number a key writes is spelled here, so the sign, the bracket and a
+ * number past finite follow one rule on every key. The caller says whether
+ * the bare utility serves this number (`bare`); a finite number it does not
+ * serve goes in a bracket of the utility's value type; every other number is
+ * written bare, its sign on the utility (`-p-2`, Tailwind's spelling on every
+ * v4), which a number past finite takes too: Tailwind reads `[Infinity]` as a
+ * name or a colour. Mirrors `numeric_utility` in `lower.rs`.
+ *
+ * @param root - The utility without its value, e.g. `p`, `to`, `mask-b-from`.
+ * @param value - The number.
+ * @param bare - Whether the bare utility serves this number.
+ * @param unit - `%` for a percent utility (`to-50%`, `to-[-12.5%]`).
+ * @param spacing - The value is a multiple of `--spacing`, bracketed as a `calc`.
+ * @returns The utility, without a variant prefix.
  */
-function formatNumericUtility(key: string, value: number): string {
-    return value < 0 ? `-${key}-${Math.abs(value)}` : `${key}-${value}`;
+function numericUtility(
+    root: string,
+    value: number,
+    bare: boolean,
+    unit = '',
+    spacing = false,
+): string {
+    if (!bare && Number.isFinite(value)) {
+        const body = spacing ? `calc(var(--spacing)*${value})` : value;
+        return `${root}-[${body}${unit}]`;
+    }
+    return value < 0 ? `-${root}-${-value}${unit}` : `${root}-${value}${unit}`;
 }
 
 /** Collects the scalar property forms that remain after specialized dispatch. */
@@ -4629,19 +4642,13 @@ function collectNumericProperty(
     // The bare class is dead and the bracket sets the number written: every
     // number on `aspect`/`weight` (Tailwind spells weights by name through
     // `--font-weight-*`), a decimal where bare and bracket otherwise agree
-    // (`grow-[2.5]`). A number past finite stays bare: Tailwind serves
-    // `font-[Infinity]` as a font name. ADR 0037; mirrors
-    // `format_static_class_value`.
-    if (
-        Number.isFinite(value) &&
-        (NUMBER_BRACKET_KEYS.has(rawKey) ||
-            (DECIMAL_BRACKET_KEYS.has(rawKey) && !Number.isInteger(value)))
-    ) {
-        classes.push(`${prefix}${key}-[${value}]`);
-        return;
-    }
+    // (`grow-[2.5]`). ADR 0037; mirrors `format_static_class_value`.
+    const bare = !(
+        NUMBER_BRACKET_KEYS.has(rawKey) ||
+        (DECIMAL_BRACKET_KEYS.has(rawKey) && !Number.isInteger(value))
+    );
     if (isDeadSpacingStep(rawKey, value)) warnDeadSpacingStep(rawKey, value);
-    classes.push(`${prefix}${formatNumericUtility(key, value)}`);
+    classes.push(`${prefix}${numericUtility(key, value, bare)}`);
 }
 
 /**

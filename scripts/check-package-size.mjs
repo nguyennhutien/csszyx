@@ -875,7 +875,11 @@ export const SIZE_BUDGETS = [
         // bracketed, and a leading-dot decimal with a unit bracketed.
         // Raised to 614,550 on 2026-12-03: 614,493, +146 over `main` at
         // `185a8fe9` (614,347), same container: a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
-        maxGzipBytes: 614_550,
+        // Lowered to 613,750 on 2026-12-03, measured 613,683 (614,347 on
+        // `main`): every number a key writes is spelled by one
+        // `numeric_utility`, which replaced the sign and bracket arms of the
+        // angle, gradient-stop and mask-stop paths (-810 B against the arms).
+        maxGzipBytes: 613_750,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
@@ -929,9 +933,12 @@ export const SIZE_BUDGETS = [
         // `color-slash-opacity`), whose words only a development build prints.
         // Raised to 53,500 on 2026-11-26, measured 53,216: the two slash
         // reports name the member they replace and the shadow's colour key.
-        // Raised to 53,850 on 2026-12-03, measured 53,837 (53,792 on `main`):
+        // Raised to 53,900 on 2026-12-03, measured 53,855 (53,792 on `main`):
+        // the shared `numericUtility` (every number one formatter) costs this
+        // bundle +18 over the per-family arms, while the wasm parser lost 810.
+        // Earlier the same day 53,837:
         // a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
-        maxGzipBytes: 53_850,
+        maxGzipBytes: 53_900,
         // Built as production, so the leak gate reads it, except for the ids
         // whose words the extension shows as its own editor diagnostics
         // (`diagnostic-provider.ts`, from `SZ_EDITOR_DIAGNOSTIC_TEMPLATES`).

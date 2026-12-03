@@ -80,7 +80,8 @@ describe('runtime values at lowering boundaries', () => {
         // `from-[Infinity%]` is served as a colour, so the bracket would hide
         // the value from the dead-class check. Rust: the number arm of `lower.rs`.
         expect(transform({ fromPos: Infinity }).className).toBe('from-Infinity%');
-        expect(transform({ toPos: -Infinity }).className).toBe('to-Infinity%');
+        // The sign goes on the utility, as every key writes a negative number.
+        expect(transform({ toPos: -Infinity }).className).toBe('-to-Infinity%');
         expect(transform({ viaPos: Number.NaN }).className).toBe('via-NaN%');
     });
     it.each([

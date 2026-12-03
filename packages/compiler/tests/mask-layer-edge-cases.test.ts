@@ -88,11 +88,12 @@ describe('mask layers — a negative stop keeps its sign', () => {
         ['{ maskLinear: { from: -0 } }', { maskLinear: { from: -0 } }, 'mask-linear-from-0'],
         // Tailwind 4.1.0 reads an exponent inside `calc` as a subtraction
         // (`-1e-7` → `-1e - 7`), which the browser drops with no report. The
-        // bare class is dead on every version, so the build reports it.
+        // bare class, its sign on the utility as on every key, is dead on
+        // every version, so the build reports it.
         [
             '{ maskLinear: { from: -1e-7 } }',
             { maskLinear: { from: -1e-7 } },
-            'mask-linear-from--1e-7',
+            '-mask-linear-from-1e-7',
         ],
         // The smallest magnitude JavaScript prints without an exponent.
         [
@@ -103,12 +104,12 @@ describe('mask layers — a negative stop keeps its sign', () => {
         [
             '{ maskLinear: { from: -1e21 } }',
             { maskLinear: { from: -1e21 } },
-            'mask-linear-from--1e+21',
+            '-mask-linear-from-1e+21',
         ],
         [
             '{ maskLinear: { from: -1e999 } }',
             { maskLinear: { from: Number.NEGATIVE_INFINITY } },
-            'mask-linear-from--Infinity',
+            '-mask-linear-from-Infinity',
         ],
     ];
 
