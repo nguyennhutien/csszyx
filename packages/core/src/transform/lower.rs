@@ -5334,6 +5334,12 @@ mod tests {
                     "borderColor",
                     colour(StaticSzValue::String("120".to_string())),
                 ),
+                // A percent string past 100 is no opacity: only `'0%'`…`'100%'`
+                // pass the percent guard.
+                property(
+                    "divideColor",
+                    colour(StaticSzValue::String("150%".to_string())),
+                ),
                 property("outlineColor", colour(StaticSzValue::Boolean(true))),
                 property("ringColor", colour(object(vec![]))),
                 property("fill", colour(StaticSzValue::String("78%".to_string()))),
@@ -5362,6 +5368,7 @@ mod tests {
             [
                 ("bg".to_string(), "150".to_string(), None),
                 ("borderColor".to_string(), "'120'".to_string(), None),
+                ("divideColor".to_string(), "'150%'".to_string(), None),
                 ("outlineColor".to_string(), "true".to_string(), None),
                 ("ringColor".to_string(), "{…}".to_string(), None),
                 (
