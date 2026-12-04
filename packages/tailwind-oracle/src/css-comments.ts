@@ -9,7 +9,8 @@
  * text.
  *
  * Cost: `n` is the text's length. Each helper searches forward once from
- * where it starts, and the strip visits every index once, so it is `O(n)`.
+ * where it starts, and the strip visits every index once, so it is `O(n)`;
+ * `cssDeclarations` adds a copy of its context per declaration.
  * The regex form (`/\/\*[\s\S]*?\*\//`) is polynomial on an unterminated `/*`
  * followed by many `a/*` (CodeQL js/polynomial-redos), which is why none is
  * used. Domain: any text; nothing throws.
@@ -105,4 +106,69 @@ export function stripCssBlockComments(code: string, options: StripCssCommentsOpt
         }
     }
     return out + code.slice(copied);
+}
+
+/** A declaration, and the prelude of each block around it, outermost first. */
+export interface CssDeclaration {
+    context: string[];
+    text: string;
+}
+
+/**
+ * Every declaration of a stylesheet with the selectors and at-rules around
+ * it, each trimmed and otherwise as written. A statement at the top level
+ * (`@import "x";`) comes with an empty context.
+ *
+ * One forward pass after the comments are stripped: a string or an escape is
+ * skipped whole ({@link cssOpaqueEnd}), and inside a `(…)` or `[…]` a `;`,
+ * `{` or `}` ends nothing, as CSS Syntax Level 3 reads a block's contents. A
+ * stray `}` closes nothing; an unclosed block ends at the end of the text.
+ *
+ * Cost: `n` is the text's length, `d` the deepest nesting. `O(n + k·d)` for
+ * `k` declarations, each copying its context. Domain: any text; nothing
+ * throws.
+ *
+ * @param css - The stylesheet.
+ * @returns Each declaration, in source order.
+ */
+export function cssDeclarations(css: string): CssDeclaration[] {
+    const code = stripCssBlockComments(css);
+    const out: CssDeclaration[] = [];
+    const context: string[] = [];
+    let depth = 0;
+    let start = 0;
+    let index = 0;
+    while (index < code.length) {
+        const skipped = cssOpaqueEnd(code, index);
+        if (skipped !== -1) {
+            index = skipped;
+            continue;
+        }
+        const char = code[index];
+        if (char === '(' || char === '[') depth++;
+        else if ((char === ')' || char === ']') && depth > 0) depth--;
+        else if (depth === 0 && (char === '{' || char === '}' || char === ';')) {
+            endSegment(char, code.slice(start, index).trim(), context, out);
+            start = index + 1;
+        }
+        index++;
+    }
+    endSegment(';', code.slice(start).trim(), context, out);
+    return out;
+}
+
+/**
+ * What a `{`, `}` or `;` at the top of a block does with the text before it:
+ * `{` opens a block whose prelude it is, `}` and `;` end a declaration if the
+ * text holds one, and `}` closes the innermost block.
+ *
+ * @param char - The `{`, `}` or `;`.
+ * @param text - The trimmed text since the last of them.
+ * @param context - The preludes of the open blocks, changed in place.
+ * @param out - The declarations so far, added to in place.
+ */
+function endSegment(char: string, text: string, context: string[], out: CssDeclaration[]): void {
+    if (char === '{') context.push(text);
+    else if (text) out.push({ context: [...context], text });
+    if (char === '}') context.pop();
 }

@@ -3,13 +3,14 @@
  * lowering, the wasm engine and the native engine write the same bytes.
  *
  * The capability suite (`sz-capability-differential.test.ts`) asks this of the
- * `PROPERTY_MAP` keys and the ordinary shapes, beside its verdict on what
- * Tailwind serves. This suite asks only the lane question, of more inputs: the
- * keys lowered by a path of their own (`toPos`, `container`,
- * `snapStrictness`), which the capability suite never reaches, and values that
- * open like a number or a parenthesis and are neither. It has no baseline: a
- * case where the lanes differ fails. When the spellings differ, the pattern is
- * `lanes-agree`: keep the one Tailwind serves, and the engine's when neither is.
+ * `PROPERTY_MAP` keys with the ordinary shapes and of the numbers in each
+ * object member, beside its verdict on what Tailwind serves. This suite asks
+ * only the lane question, of more inputs: the keys lowered by a path of their
+ * own (`toPos`, `container`, `snapStrictness`) with every shape, values that
+ * open like a number or a parenthesis and are neither, and member values that
+ * are not numbers. It has no baseline: a case where the lanes differ fails.
+ * When the spellings differ, the pattern is `lanes-agree`: keep the one
+ * Tailwind serves, and the engine's when neither is.
  *
  * Cost: one engine call per key and artifact (each renders every shape as a
  * line of one module), and one runtime lowering per case.
@@ -22,6 +23,8 @@ import {
     type CapabilityEngine,
     everySzKey,
     lowerEveryCase,
+    lowerEveryMemberCase,
+    memberShapes,
     SHAPES,
 } from './sz-capability-cases.js';
 
@@ -50,10 +53,11 @@ describe('every sz key: the lanes write the same bytes', () => {
     });
 });
 
-describe('a value nested in a mask member: the lanes write the same bytes', () => {
+describe('a value nested in an object member: the lanes write the same bytes', () => {
     // The top-level shapes never reach a value inside an object, where the
-    // mask layers render their stops and angles through formatters of their
-    // own (a negative stop lost its sign on the engines only).
+    // mask layers, gradient stops and `bgImg` directions render their numbers
+    // through paths of their own (a negative stop lost its sign on the
+    // engines only).
     const values: ReadonlyArray<number | string> = [
         4,
         -2,
@@ -71,26 +75,10 @@ describe('a value nested in a mask member: the lanes write the same bytes', () =
         1e-7,
         -1e21,
     ];
-    const members: ReadonlyArray<readonly [path: string, at: (value: unknown) => object]> = [
-        ['from', value => ({ from: value })],
-        ['to', value => ({ to: value })],
-        ['from.at', value => ({ from: { at: value, color: 'red-500' } })],
-        ['b.from', value => ({ b: { from: value } })],
-        ['angle', value => ({ angle: value })],
-    ];
-    const shapes = members.flatMap(([path, at]) =>
-        values.map(
-            value =>
-                [
-                    `${path}=${JSON.stringify(value)}`,
-                    (key: string) => ({ [key]: at(value) }),
-                ] as const,
-        ),
+    const cases = lowerEveryMemberCase(
+        ENGINES as ReadonlyArray<readonly [string, CapabilityEngine]>,
+        memberShapes(values),
     );
-    const cases = lowerEveryCase(ENGINES as ReadonlyArray<readonly [string, CapabilityEngine]>, {
-        keys: ['maskLinear', 'maskRadial', 'maskConic'],
-        shapes,
-    });
 
     it('has no case where an engine writes other bytes than the runtime', () => {
         const differ = cases.flatMap(c =>

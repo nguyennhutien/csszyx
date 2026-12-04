@@ -8,7 +8,8 @@
  * (PROJECT-RULES §4). This repository pins one Tailwind, and every other gate
  * compiles against it (ADR 0012: the repo's gate pins). This one installs each
  * version in {@link TAILWIND_VERSIONS} into a scratch directory — never the
- * workspace, never the lockfile — lowers every sz key × value shape once
+ * workspace, never the lockfile — lowers every sz key × value shape and
+ * every number into each object member that takes one, once
  * (`packages/tailwind-oracle/tests/sz-capability-cases.ts`, the differential
  * test's case set), and asks each version's design system about the classes,
  * through the same oracle the build uses (ADR 0017: the gate runs the tool,
@@ -31,6 +32,14 @@
  *   reads as a space and the pin keeps, or the other way round — the docs say
  *   where Tailwind keeps an `_`, and the build's `underscore-space` asks the
  *   project's own Tailwind either way;
+ * - `bracket`: a number the lowering put in a bracket by itself (`aspect:
+ *   2.5`, a mask stop `from: -2`), on a class this version and the pin both
+ *   serve, whose declarations naming the number differ from the pin's either
+ *   way, read with the selector and at-rules around them
+ *   (`calc(var(--spacing) * -1e - 7)` on 4.1.0) — ADR 0037 §5 brackets a
+ *   number only where the bracket means the same on every listed version.
+ *   Only those declarations are compared: the rest of a rule (how `filter`
+ *   is composed) changes between versions on its own;
  * - `css`: a class `dynamic()` writes a rule for that this version and the
  *   pin both serve with other CSS — `dynamic()` writes the pin's rule, the
  *   highest version of the list (ADR 0038), so it must be every version's;
@@ -73,6 +82,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { cssDeclarations, cssOpaqueEnd } from '@csszyx/tailwind-oracle/css-comments';
 import {
     HTML_STATE_ATTRIBUTES,
     hasArgumentNames,
@@ -138,6 +148,7 @@ const KINDS = [
     'variant',
     'underscore',
     'css',
+    'bracket',
     'cells',
     'wrapper',
     'has',
@@ -211,6 +222,151 @@ export function cssDifferences(here, pinned, form = css => css.replaceAll(/\s+/g
         .filter(([cls, css]) => pinned.has(cls) && form(css) !== form(pinned.get(cls)))
         .map(([cls]) => cls)
         .sort();
+}
+
+/** A declaration's start: a property or custom property name, then `:`. */
+const DECLARATION = /^-{0,2}[a-z][a-z0-9-]*:/;
+
+/**
+ * A nested rule's selector as the flat rule it stands for: each `&` outside a
+ * string or an escape is the parent, and a child without one is a
+ * descendant. A selector list is taken as one selector: a Tailwind class
+ * writes none.
+ *
+ * O(length of the child).
+ *
+ * @param {string} parent - The flat selector around it.
+ * @param {string} child - The nested selector.
+ * @returns {string} The flat selector.
+ */
+function flatSelector(parent, child) {
+    let out = '';
+    let nests = false;
+    let index = 0;
+    while (index < child.length) {
+        const skipped = cssOpaqueEnd(child, index);
+        if (skipped !== -1) {
+            out += child.slice(index, skipped);
+            index = skipped;
+            continue;
+        }
+        nests ||= child[index] === '&';
+        out += child[index] === '&' ? parent : child[index];
+        index++;
+    }
+    return nests ? out : `${parent} ${child}`;
+}
+
+/**
+ * The declarations naming a number, each with the rules around it, written
+ * `@media (…) { .a:hover { name:value } }` with whitespace in one form. The
+ * CSS is read as the oracle answers it, never through Tailwind's `optimize`,
+ * which reprints numbers (`.5`, `10e-8%`, `-1e21%`) so the number's text
+ * would be found nowhere. The rules count: a declaration moved under another
+ * selector or into an `@supports` is not the same declaration. A nested rule
+ * is read flat, at-rules outermost in their order, because versions print
+ * the same variant nested or flat (`.a { &:hover { @media … } }`, `@media …
+ * { .a:hover }`).
+ *
+ * O(length of the rule): read by the shared CSS reader (`cssDeclarations`),
+ * so a `;` or a brace in a string, an escape or a `(…)` ends nothing.
+ *
+ * @param {string} css - A rule.
+ * @param {number} value - The number, as the class spells it.
+ * @returns {string[]} Each declaration holding the number's text.
+ */
+function declarationsOf(css, value) {
+    const text = String(value);
+    const oneSpace = part => part.replaceAll(/\s+/g, ' ');
+    const lines = [];
+    for (const { context, text: raw } of cssDeclarations(css)) {
+        const declaration = oneSpace(raw).replace(/ ?: ?/, ':');
+        if (!DECLARATION.test(declaration) || !declaration.includes(text)) continue;
+        const rules = [];
+        let selector = '';
+        for (const rule of context.map(oneSpace)) {
+            if (rule.startsWith('@')) rules.push(rule);
+            else selector = selector === '' ? rule : flatSelector(selector, rule);
+        }
+        if (selector !== '') rules.push(selector);
+        lines.push(
+            `${rules.map(rule => `${rule} { `).join('')}${declaration}${' }'.repeat(rules.length)}`,
+        );
+    }
+    return lines;
+}
+
+/**
+ * The classes holding a number the lowering bracketed by itself whose
+ * declarations naming the number differ between one version and the pin,
+ * each way: one the pin writes that the version does not, and one the
+ * version writes that the pin does not (an override after it, the same
+ * declaration under another rule). A class only one of them serves is
+ * `dead` or `regressed`, not this. A class the pin serves with no
+ * declaration naming the number is named too: nothing would be compared
+ * for it, and a gate that compares nothing passes.
+ *
+ * @param {ReadonlyArray<readonly [token: string, value: number]>} bracketed - Each
+ *        class with a number it holds; a class holding two numbers comes twice.
+ * @param {ReadonlyMap<string, string>} here - CSS this version writes, by class.
+ * @param {ReadonlyMap<string, string>} pinned - CSS the pin writes, by class.
+ * @returns {string[]} One line per declaration, sorted.
+ */
+export function bracketDifferences(bracketed, here, pinned) {
+    const lines = new Set();
+    for (const [token, value] of bracketed) {
+        if (!here.has(token) || !pinned.has(token)) continue;
+        const expected = new Set(declarationsOf(pinned.get(token), value));
+        if (expected.size === 0) lines.add(`${token}: no declaration of the pin names ${value}`);
+        const written = new Set(declarationsOf(here.get(token), value));
+        for (const declaration of expected) {
+            if (!written.has(declaration)) lines.add(`${token}: the pin writes \`${declaration}\``);
+        }
+        for (const declaration of written) {
+            if (!expected.has(declaration))
+                lines.add(`${token}: the pin does not write \`${declaration}\``);
+        }
+    }
+    return [...lines].sort();
+}
+
+/**
+ * What each `[…]` of a class holds, the variant's (`data-[state=open]`)
+ * and the value's alike. A nested bracket (`[&[data-x]]`) reads as two
+ * parts; the brackets csszyx writes around a number hold none.
+ *
+ * O(length of the class).
+ *
+ * @param {string} token - A class.
+ * @returns {string[]} The text inside each bracket.
+ */
+function bracketsOf(token) {
+    return token
+        .split('[')
+        .slice(1)
+        .map(part => part.slice(0, part.indexOf(']') === -1 ? part.length : part.indexOf(']')));
+}
+
+/**
+ * The classes holding a number the lowering bracketed by itself: in each
+ * case whose value is a number, every class with a bracket whose text holds
+ * it, so a bare number under a bracketed variant (`data-[state=open]:top-4`)
+ * is not one. A class two numbers reach comes once per number.
+ *
+ * @param {ReadonlyArray<{ value?: number, outputs: readonly string[] }>} cases - Each
+ *        case with its number, if any, and what each lane wrote.
+ * @returns {Array<readonly [token: string, value: number]>} Each class with its number.
+ */
+export function selfBracketed(cases) {
+    const pairs = new Map();
+    for (const { value, outputs } of cases) {
+        if (value === undefined) continue;
+        for (const token of outputs.flatMap(output => output.split(' '))) {
+            if (bracketsOf(token).some(inside => inside.includes(String(value))))
+                pairs.set(`${token}\u0000${value}`, [token, value]);
+        }
+    }
+    return [...pairs.values()];
 }
 
 /**
@@ -537,7 +693,7 @@ async function main() {
     const stateNames = [...Object.keys(STATE_VARIANT_FORMS), ...htmlOnly];
     const pinnedStates = [...SERVED_STATE_VARIANTS, ...htmlOnly];
     const hasNames = hasArgumentNames(keyTables.KNOWN_VARIANTS, getVariantPrefix);
-    const { lowerEveryCase } = await import(
+    const { lowerEveryCase, lowerEveryMemberCase, numberOfShape } = await import(
         '../packages/tailwind-oracle/tests/sz-capability-cases.js'
     );
     const { underscoreSpaceFindings } = await import(
@@ -595,8 +751,9 @@ async function main() {
         if (!writes.has(token)) writes.set(token, generateCSSRule(token) !== '');
         return writes.get(token);
     };
-    const lowered = lowerEveryCase(engines).map(c => ({
+    const lowered = [...lowerEveryCase(engines), ...lowerEveryMemberCase(engines)].map(c => ({
         id: c.id,
+        value: numberOfShape(c.shape),
         outputs: [
             ...new Set([c.runtime.className, ...c.engines.map(([, out]) => out.className)]),
         ].map(output => (output === '<throw>' ? '' : output)),
@@ -604,6 +761,7 @@ async function main() {
     const tokens = [
         ...new Set(lowered.flatMap(c => c.outputs.flatMap(o => o.split(' ')).filter(Boolean))),
     ];
+    const bracketed = selfBracketed(lowered);
     const prefixes = [...new Set(Object.values(PROPERTY_MAP))];
     const utilityOf = new Map(
         prefixes.map(prefix => [
@@ -651,6 +809,8 @@ async function main() {
         // pin's output, must hold on every version that serves the class.
         const servedTokens = tokens.filter(token => alive(token) && dynamicWrites(token));
         const tokenCss = oracle.cssFor(servedTokens);
+        const servedBracketed = bracketed.map(([token]) => token).filter(alive);
+        const bracketCss = oracle.cssFor(servedBracketed);
         served.set(version, servedCases(lowered, alive));
         const existing = new Set(prefixes.filter(prefix => utilityOf.get(prefix).some(alive)));
         perVersion.set(version, {
@@ -673,6 +833,9 @@ async function main() {
                 oracle.cssFor(classes),
             ),
             css: new Map(servedTokens.map((token, index) => [token, tokenCss[index] ?? ''])),
+            bracket: new Map(
+                servedBracketed.map((token, index) => [token, bracketCss[index] ?? '']),
+            ),
             wrapper: await wrapperFindings(dir),
             has: stateVariantDifferences(
                 servedHasArguments(hasNames, oracle.findDead),
@@ -699,6 +862,11 @@ async function main() {
                     perVersion.get(pin).underscore,
                 ),
                 css: cssDifferences(perVersion.get(version).css, perVersion.get(pin).css, flatCss),
+                bracket: bracketDifferences(
+                    bracketed,
+                    perVersion.get(version).bracket,
+                    perVersion.get(pin).bracket,
+                ),
                 cells: perVersion.get(version).cells,
                 wrapper: perVersion.get(version).wrapper,
                 has: perVersion.get(version).has,

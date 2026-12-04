@@ -52,6 +52,9 @@ const VALUE_SHAPES: ReadonlyArray<readonly [shape: string, value: number | strin
     ['space', 'calc(1px + 2px)'],
 ];
 
+/** The number the variant shapes put under their key. */
+const VARIANT_NUMBER = 4;
+
 /**
  * A value under a variant key: the lowering takes another path for it, and a
  * prefix that holds at the top level can be lost on the way.
@@ -60,7 +63,7 @@ const VALUE_SHAPES: ReadonlyArray<readonly [shape: string, value: number | strin
  * @returns `{ hover: { [key]: 4 } }`.
  */
 function underVariant(key: string): SzObject {
-    return { hover: { [key]: 4 } };
+    return { hover: { [key]: VARIANT_NUMBER } };
 }
 
 /**
@@ -70,7 +73,7 @@ function underVariant(key: string): SzObject {
  * @returns `{ data: { 'state=open': { [key]: 4 } } }`.
  */
 function underParametricContainer(key: string): SzObject {
-    return { data: { 'state=open': { [key]: 4 } } };
+    return { data: { 'state=open': { [key]: VARIANT_NUMBER } } };
 }
 
 /**
@@ -134,6 +137,107 @@ export const SHAPES: ReadonlyArray<readonly [shape: string, sz: (key: string) =>
     ['hover', underVariant],
     ['data-container', underParametricContainer],
 ];
+
+/** How a member puts a value into an sz object. */
+type Member = (value: unknown) => SzObject;
+
+/**
+ * The members a mask layer's stops are written through: `from`, `to`, and
+ * the `from` stop's `at` position (beside a colour).
+ *
+ * @param mask - `maskLinear`, `maskRadial` or `maskConic`.
+ * @returns Each member as `mask.member`, with the sz object holding the value.
+ */
+function maskStops(mask: string): Record<string, Member> {
+    return {
+        [`${mask}.from`]: value => ({ [mask]: { from: value } }),
+        [`${mask}.to`]: value => ({ [mask]: { to: value } }),
+        [`${mask}.from.at`]: value => ({ [mask]: { from: { at: value, color: 'red-500' } } }),
+    };
+}
+
+/**
+ * Each place a value reaches a class that is not a `PROPERTY_MAP` key's
+ * value: a gradient stop, a mask layer's stop, angle, side stop and stop
+ * position, a `bgImg` direction. Named `key.member`, each gives the sz object
+ * holding the value. The capability suite, the lane-agreement suite and the
+ * multi-version gate all lower these, so none of them misses a member.
+ */
+export const NUMBER_MEMBERS: Readonly<Record<string, Member>> = {
+    fromPos: value => ({ fromPos: value }),
+    viaPos: value => ({ viaPos: value }),
+    toPos: value => ({ toPos: value }),
+    ...maskStops('maskLinear'),
+    'maskLinear.angle': value => ({ maskLinear: { angle: value } }),
+    'maskLinear.b.from': value => ({ maskLinear: { b: { from: value } } }),
+    ...maskStops('maskRadial'),
+    ...maskStops('maskConic'),
+    'maskConic.angle': value => ({ maskConic: { angle: value } }),
+    'bgImg.linear': value => ({ bgImg: { gradient: 'linear', dir: value } }),
+    'bgImg.conic': value => ({ bgImg: { gradient: 'conic', dir: value } }),
+};
+
+/**
+ * The numbers whose spelling differs: a sign, a fraction, zero, and the
+ * edges where JavaScript prints an exponent (below 1e-6, from 1e21), with a
+ * fractional mantissa too. Each stays finite so `JSON.stringify` writes it as
+ * the source would.
+ */
+const MEMBER_NUMBERS: readonly number[] = [
+    4, -4, 2.5, -2.5, 0, 1e-7, -1e-7, -1.5e-7, 0.000001, -0.000001, 1e21, -1e21, 1.5e21,
+];
+
+/**
+ * A shape per value for {@link NUMBER_MEMBERS}, named `n=<value>`: the number
+ * as JavaScript prints it, any other value as JSON.
+ *
+ * @param values - The values.
+ * @returns The shapes, in the order given.
+ */
+export function memberShapes(values: readonly unknown[]): Shape[] {
+    return values.map(
+        value =>
+            [
+                `n=${typeof value === 'number' ? value : JSON.stringify(value)}`,
+                (member: string): SzObject => NUMBER_MEMBERS[member](value),
+            ] as const,
+    );
+}
+
+/** {@link memberShapes} of the numbers whose spelling differs. */
+export const MEMBER_SHAPES: readonly Shape[] = memberShapes(MEMBER_NUMBERS);
+
+/**
+ * Every member of {@link NUMBER_MEMBERS} × every value, on every lane.
+ *
+ * @param engines - The engine artifacts, by name.
+ * @param shapes - The value shapes; {@link MEMBER_SHAPES} by default.
+ * @returns One case per member and value, id `member|n=<value>`.
+ */
+export function lowerEveryMemberCase(
+    engines: ReadonlyArray<readonly [name: string, engine: CapabilityEngine]>,
+    shapes: readonly Shape[] = MEMBER_SHAPES,
+): CapabilityCase[] {
+    return lowerEveryCase(engines, { keys: Object.keys(NUMBER_MEMBERS), shapes });
+}
+
+/**
+ * The number a shape gives its key, for the top-level number shapes, the
+ * variant shapes ({@link VARIANT_NUMBER}) and {@link memberShapes} of a
+ * number; none for any other value.
+ *
+ * @param shape - A shape name.
+ * @returns The number, or `undefined`.
+ */
+export function numberOfShape(shape: string): number | undefined {
+    if (shape.startsWith('n=')) {
+        const value = Number(shape.slice(2));
+        return Number.isNaN(value) ? undefined : value;
+    }
+    if (shape === 'hover' || shape === 'data-container') return VARIANT_NUMBER;
+    const value = VALUE_SHAPES.find(([name]) => name === shape)?.[1];
+    return typeof value === 'number' ? value : undefined;
+}
 
 /** What one lane wrote for a case, and whether it reported anything. */
 export interface LaneOutput {
