@@ -327,6 +327,29 @@ test('reads a nested rule as the flat rule it stands for', () => {
     ]);
 });
 
+test('reads the gradient position 4.0.0 writes with its separator as the same position', () => {
+    // 4.0.0 keeps the comma after the position in the value and leaves it out
+    // of its `--tw-gradient-stops` template (`var(--tw-gradient-position,)
+    // var(--tw-gradient-from)`); 4.0.17 and later put it in the template. One
+    // angle either way. A comma anywhere else is still a difference.
+    const pinned = new Map([
+        ['bg-linear-[2.5deg]', '.l { --tw-gradient-position: 2.5deg; }'],
+        ['x-[2.5]', '.x { --tw-x: 2.5; }'],
+    ]);
+    const here = new Map([
+        ['bg-linear-[2.5deg]', '.l { --tw-gradient-position: 2.5deg,; }'],
+        ['x-[2.5]', '.x { --tw-x: 2.5,; }'],
+    ]);
+    const bracketed = [
+        ['bg-linear-[2.5deg]', 2.5],
+        ['x-[2.5]', 2.5],
+    ];
+    assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
+        'x-[2.5]: the pin does not write `.x { --tw-x:2.5, }`',
+        'x-[2.5]: the pin writes `.x { --tw-x:2.5 }`',
+    ]);
+});
+
 test('names a class the pin serves with no declaration naming its number', () => {
     // Nothing would be compared, so the class is named rather than passed.
     const pinned = new Map([['aspect-[0.5]', '.a { aspect-ratio: .5; }']]);
