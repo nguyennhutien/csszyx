@@ -80,6 +80,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { cssDeclarations, cssOpaqueEnd } from '@csszyx/tailwind-oracle/css-comments';
 import {
     HTML_STATE_ATTRIBUTES,
     hasArgumentNames,
@@ -225,13 +226,48 @@ export function cssDifferences(here, pinned, form = css => css.replaceAll(/\s+/g
 const DECLARATION = /^-{0,2}[a-z][a-z0-9-]*:/;
 
 /**
- * The declarations naming a number, whitespace around `:` and inside values
- * put in one form. The CSS is read as the oracle answers it, never through
- * Tailwind's `optimize`, which reprints numbers (`.5`, `10e-8%`, `-1e21%`)
- * so the number's text would be found nowhere.
+ * A nested rule's selector as the flat rule it stands for: each `&` outside a
+ * string or an escape is the parent, and a child without one is a
+ * descendant. A selector list is taken as one selector: a Tailwind class
+ * writes none.
  *
- * O(length of the rule). Splits on `{`, `}` and `;`: a number in a bracket
- * holds none of them.
+ * O(length of the child).
+ *
+ * @param {string} parent - The flat selector around it.
+ * @param {string} child - The nested selector.
+ * @returns {string} The flat selector.
+ */
+function flatSelector(parent, child) {
+    let out = '';
+    let nests = false;
+    let index = 0;
+    while (index < child.length) {
+        const skipped = cssOpaqueEnd(child, index);
+        if (skipped !== -1) {
+            out += child.slice(index, skipped);
+            index = skipped;
+            continue;
+        }
+        nests ||= child[index] === '&';
+        out += child[index] === '&' ? parent : child[index];
+        index++;
+    }
+    return nests ? out : `${parent} ${child}`;
+}
+
+/**
+ * The declarations naming a number, each with the rules around it, written
+ * `@media (…) { .a:hover { name:value } }` with whitespace in one form. The
+ * CSS is read as the oracle answers it, never through Tailwind's `optimize`,
+ * which reprints numbers (`.5`, `10e-8%`, `-1e21%`) so the number's text
+ * would be found nowhere. The rules count: a declaration moved under another
+ * selector or into an `@supports` is not the same declaration. A nested rule
+ * is read flat, at-rules outermost in their order, because versions print
+ * the same variant nested or flat (`.a { &:hover { @media … } }`, `@media …
+ * { .a:hover }`).
+ *
+ * O(length of the rule): read by the shared CSS reader (`cssDeclarations`),
+ * so a `;` or a brace in a string, an escape or a `(…)` ends nothing.
  *
  * @param {string} css - A rule.
  * @param {number} value - The number, as the class spells it.
@@ -239,23 +275,34 @@ const DECLARATION = /^-{0,2}[a-z][a-z0-9-]*:/;
  */
 function declarationsOf(css, value) {
     const text = String(value);
-    return css
-        .split(/[{};]/)
-        .map(part =>
-            part
-                .replaceAll(/\s+/g, ' ')
-                .trim()
-                .replace(/\s*:\s*/, ':'),
-        )
-        .filter(part => DECLARATION.test(part) && part.includes(text));
+    const oneSpace = part => part.replaceAll(/\s+/g, ' ');
+    const lines = [];
+    for (const { context, text: raw } of cssDeclarations(css)) {
+        const declaration = oneSpace(raw).replace(/ ?: ?/, ':');
+        if (!DECLARATION.test(declaration) || !declaration.includes(text)) continue;
+        const rules = [];
+        let selector = '';
+        for (const rule of context.map(oneSpace)) {
+            if (rule.startsWith('@')) rules.push(rule);
+            else selector = selector === '' ? rule : flatSelector(selector, rule);
+        }
+        if (selector !== '') rules.push(selector);
+        lines.push(
+            `${rules.map(rule => `${rule} { `).join('')}${declaration}${' }'.repeat(rules.length)}`,
+        );
+    }
+    return lines;
 }
 
 /**
  * The classes holding a number the lowering bracketed by itself whose
- * declaration naming the number one version writes otherwise than the pin.
- * A class only one of them serves is `dead` or `regressed`, not this. A
- * class the pin serves with no declaration naming the number is named too:
- * nothing would be compared for it, and a gate that compares nothing passes.
+ * declarations naming the number differ between one version and the pin,
+ * each way: one the pin writes that the version does not, and one the
+ * version writes that the pin does not (an override after it, the same
+ * declaration under another rule). A class only one of them serves is
+ * `dead` or `regressed`, not this. A class the pin serves with no
+ * declaration naming the number is named too: nothing would be compared
+ * for it, and a gate that compares nothing passes.
  *
  * @param {ReadonlyArray<readonly [token: string, value: number]>} bracketed - Each
  *        class with a number it holds; a class holding two numbers comes twice.
@@ -267,20 +314,40 @@ export function bracketDifferences(bracketed, here, pinned) {
     const lines = new Set();
     for (const [token, value] of bracketed) {
         if (!here.has(token) || !pinned.has(token)) continue;
-        const expected = declarationsOf(pinned.get(token), value);
-        if (expected.length === 0) lines.add(`${token}: no declaration of the pin names ${value}`);
+        const expected = new Set(declarationsOf(pinned.get(token), value));
+        if (expected.size === 0) lines.add(`${token}: no declaration of the pin names ${value}`);
         const written = new Set(declarationsOf(here.get(token), value));
         for (const declaration of expected) {
             if (!written.has(declaration)) lines.add(`${token}: the pin writes \`${declaration}\``);
+        }
+        for (const declaration of written) {
+            if (!expected.has(declaration))
+                lines.add(`${token}: the pin does not write \`${declaration}\``);
         }
     }
     return [...lines].sort();
 }
 
 /**
+ * What each `[…]` of a class holds, the variant's (`data-[state=open]`)
+ * and the value's alike. Brackets in a class do not nest.
+ *
+ * O(length of the class).
+ *
+ * @param {string} token - A class.
+ * @returns {string[]} The text inside each bracket.
+ */
+function bracketsOf(token) {
+    return token
+        .split('[')
+        .slice(1)
+        .map(part => part.slice(0, part.indexOf(']') === -1 ? part.length : part.indexOf(']')));
+}
+
+/**
  * The classes holding a number the lowering bracketed by itself: in each
- * case whose value is a number, every class with a `[` that spells it.
- * A class two numbers reach comes once per number.
+ * case whose value is a number, every class with a bracket that spells it
+ * (not a variant's bracket). A class two numbers reach comes once per number.
  *
  * @param {ReadonlyArray<{ value?: number, outputs: readonly string[] }>} cases - Each
  *        case with its number, if any, and what each lane wrote.
@@ -291,7 +358,7 @@ export function selfBracketed(cases) {
     for (const { value, outputs } of cases) {
         if (value === undefined) continue;
         for (const token of outputs.flatMap(output => output.split(' '))) {
-            if (token.includes('[') && token.includes(String(value)))
+            if (bracketsOf(token).some(inside => inside.includes(String(value))))
                 pairs.set(`${token}\u0000${value}`, [token, value]);
         }
     }

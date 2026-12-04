@@ -244,8 +244,8 @@ test('names a declaration of a number csszyx bracketed that a version writes oth
         ['aspect-[4]', 4],
     ];
     assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
-        'aspect-[2.5]: the pin writes `aspect-ratio:2.5`',
-        `${token}: the pin writes \`--tw-mask-left-from-position:calc(var(--spacing) * -1e-7)\``,
+        'aspect-[2.5]: the pin writes `.z { aspect-ratio:2.5 }`',
+        `${token}: the pin writes \`.x { --tw-mask-left-from-position:calc(var(--spacing) * -1e-7) }\``,
     ]);
 });
 
@@ -261,7 +261,7 @@ test('reads the number as the class spells it, in CSS as Tailwind writes it', ()
     const here = new Map([
         ['aspect-[0.5]', '.aspect-\\[0\\.5\\] { aspect-ratio:0.5 }'],
         ['from-[1e-7%]', '.from-\\[1e-7\\%\\] { --tw-gradient-from-position: 1e - 7%; }'],
-        ['[animation-delay:4ms]', '.\\[animation-delay\\:4ms\\]:hover { animation-delay: 4ms; }'],
+        ['[animation-delay:4ms]', '.\\[animation-delay\\:4ms\\] { animation-delay: 4ms; }'],
     ]);
     const bracketed = [
         ['aspect-[0.5]', 0.5],
@@ -269,7 +269,61 @@ test('reads the number as the class spells it, in CSS as Tailwind writes it', ()
         ['[animation-delay:4ms]', 4],
     ];
     assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
-        'from-[1e-7%]: the pin writes `--tw-gradient-from-position:1e-7%`',
+        'from-[1e-7%]: the pin writes `.from-\\[1e-7\\%\\] { --tw-gradient-from-position:1e-7% }`',
+    ]);
+});
+
+test('names a declaration the version moves, wraps or adds to', () => {
+    // The declaration alone matches; the rule around it, or a second
+    // declaration for the number, does not.
+    const pinned = new Map([
+        ['aspect-[4]', '.aspect-\\[4\\] { aspect-ratio: 4; }'],
+        ['aspect-[3]', '.aspect-\\[3\\] { aspect-ratio: 3; }'],
+        ['aspect-[2]', '.aspect-\\[2\\] { aspect-ratio: 2; }'],
+        ['content-[1]', '.content-\\[1\\] { content: "1;}"; }'],
+    ]);
+    const here = new Map([
+        ['aspect-[4]', '.aspect-\\[4\\] > * { aspect-ratio: 4; }'],
+        ['aspect-[3]', '@supports (x: y) { .aspect-\\[3\\] { aspect-ratio: 3; } }'],
+        ['aspect-[2]', '.aspect-\\[2\\] { aspect-ratio: 2; aspect-ratio: 20; }'],
+        ['content-[1]', '.content-\\[1\\] { content: "1;}"; }'],
+    ]);
+    const bracketed = [
+        ['aspect-[4]', 4],
+        ['aspect-[3]', 3],
+        ['aspect-[2]', 2],
+        ['content-[1]', 1],
+    ];
+    assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
+        'aspect-[2]: the pin does not write `.aspect-\\[2\\] { aspect-ratio:20 }`',
+        'aspect-[3]: the pin does not write `@supports (x: y) { .aspect-\\[3\\] { aspect-ratio:3 } }`',
+        'aspect-[3]: the pin writes `.aspect-\\[3\\] { aspect-ratio:3 }`',
+        'aspect-[4]: the pin does not write `.aspect-\\[4\\] > * { aspect-ratio:4 }`',
+        'aspect-[4]: the pin writes `.aspect-\\[4\\] { aspect-ratio:4 }`',
+    ]);
+});
+
+test('reads a nested rule as the flat rule it stands for', () => {
+    // One version prints the variant nested, another flat: the same rule.
+    const pinned = new Map([
+        ['hover:aspect-[4]', '@media (hover: hover) { .h\\:a:hover { aspect-ratio: 4; } }'],
+        ['data-x:aspect-[4]', '.d\\:a[data-x] { aspect-ratio: 4 }'],
+        ['data-y:aspect-[4]', '.e\\&f[data-y] { aspect-ratio: 4 }'],
+    ]);
+    const here = new Map([
+        ['hover:aspect-[4]', '.h\\:a { &:hover { @media (hover: hover) { aspect-ratio: 4; } } }'],
+        ['data-x:aspect-[4]', '.d\\:a { &[data-x] { aspect-ratio: 4 } }'],
+        // An escaped `&` is part of the class, a child without `&` a descendant.
+        ['data-y:aspect-[4]', '.e\\&f { [data-y] { aspect-ratio: 4 } }'],
+    ]);
+    const bracketed = [
+        ['hover:aspect-[4]', 4],
+        ['data-x:aspect-[4]', 4],
+        ['data-y:aspect-[4]', 4],
+    ];
+    assert.deepEqual(bracketDifferences(bracketed, here, pinned), [
+        'data-y:aspect-[4]: the pin does not write `.e\\&f [data-y] { aspect-ratio:4 }`',
+        'data-y:aspect-[4]: the pin writes `.e\\&f[data-y] { aspect-ratio:4 }`',
     ]);
 });
 
@@ -293,7 +347,7 @@ test('compares a class once per number it holds', () => {
             here,
             pinned,
         ),
-        ['x-[2_4]: the pin writes `b:4`'],
+        ['x-[2_4]: the pin writes `.x { b:4 }`'],
     );
 });
 
@@ -304,6 +358,8 @@ test('takes each class a numeric case bracketed, once per number', () => {
         { value: 2.5, outputs: ['aspect-[2.5] md:aspect-[2.5]', 'aspect-[2.5] md:aspect-[2.5]'] },
         // Bare, or a bracket that holds another number: nothing csszyx bracketed.
         { value: 1e-7, outputs: ['-mask-linear-from-1e-7', 'w-[1px]'] },
+        // The bracket is the variant's; the number stands bare.
+        { value: 4, outputs: ['data-[state=open]:top-4', 'data-[state=open]:aspect-[4]'] },
         // A value that is not a number.
         { outputs: ['p-[10px]'] },
     ];
@@ -311,5 +367,6 @@ test('takes each class a numeric case bracketed, once per number', () => {
         ['mask-linear-from-[calc(var(--spacing)*-2)]', -2],
         ['aspect-[2.5]', 2.5],
         ['md:aspect-[2.5]', 2.5],
+        ['data-[state=open]:aspect-[4]', 4],
     ]);
 });

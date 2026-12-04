@@ -106,3 +106,57 @@ export function stripCssBlockComments(code: string, options: StripCssCommentsOpt
     }
     return out + code.slice(copied);
 }
+
+/** A declaration, and the prelude of each block around it, outermost first. */
+export interface CssDeclaration {
+    context: string[];
+    text: string;
+}
+
+/**
+ * Every declaration of a stylesheet with the selectors and at-rules around
+ * it, each trimmed and otherwise as written. A statement at the top level
+ * (`@import "x";`) comes with an empty context.
+ *
+ * One forward pass after the comments are stripped: a string or an escape is
+ * skipped whole ({@link cssOpaqueEnd}), and inside a `(…)` or `[…]` a `;`,
+ * `{` or `}` ends nothing, as CSS Syntax Level 3 reads a block's contents. A
+ * stray `}` closes nothing; an unclosed block ends at the end of the text.
+ *
+ * Cost: `n` is the text's length, `d` the deepest nesting. `O(n + k·d)` for
+ * `k` declarations, each copying its context. Domain: any text; nothing
+ * throws.
+ *
+ * @param css - The stylesheet.
+ * @returns Each declaration, in source order.
+ */
+export function cssDeclarations(css: string): CssDeclaration[] {
+    const code = stripCssBlockComments(css);
+    const out: CssDeclaration[] = [];
+    const context: string[] = [];
+    let depth = 0;
+    let start = 0;
+    const take = (end: number): string => code.slice(start, end).trim();
+    let index = 0;
+    while (index < code.length) {
+        const skipped = cssOpaqueEnd(code, index);
+        if (skipped !== -1) {
+            index = skipped;
+            continue;
+        }
+        const char = code[index];
+        if (char === '(' || char === '[') depth++;
+        else if ((char === ')' || char === ']') && depth > 0) depth--;
+        else if (depth === 0 && (char === '{' || char === '}' || char === ';')) {
+            const text = take(index);
+            if (char === '{') context.push(text);
+            else if (text) out.push({ context: [...context], text });
+            if (char === '}') context.pop();
+            start = index + 1;
+        }
+        index++;
+    }
+    const tail = take(code.length);
+    if (tail) out.push({ context: [...context], text: tail });
+    return out;
+}

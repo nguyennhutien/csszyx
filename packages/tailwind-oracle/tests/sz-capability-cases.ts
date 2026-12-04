@@ -52,6 +52,9 @@ const VALUE_SHAPES: ReadonlyArray<readonly [shape: string, value: number | strin
     ['space', 'calc(1px + 2px)'],
 ];
 
+/** The number the variant shapes put under their key. */
+const VARIANT_NUMBER = 4;
+
 /**
  * A value under a variant key: the lowering takes another path for it, and a
  * prefix that holds at the top level can be lost on the way.
@@ -60,7 +63,7 @@ const VALUE_SHAPES: ReadonlyArray<readonly [shape: string, value: number | strin
  * @returns `{ hover: { [key]: 4 } }`.
  */
 function underVariant(key: string): SzObject {
-    return { hover: { [key]: 4 } };
+    return { hover: { [key]: VARIANT_NUMBER } };
 }
 
 /**
@@ -70,7 +73,7 @@ function underVariant(key: string): SzObject {
  * @returns `{ data: { 'state=open': { [key]: 4 } } }`.
  */
 function underParametricContainer(key: string): SzObject {
-    return { data: { 'state=open': { [key]: 4 } } };
+    return { data: { 'state=open': { [key]: VARIANT_NUMBER } } };
 }
 
 /**
@@ -230,6 +233,7 @@ export function numberOfShape(shape: string): number | undefined {
         const value = Number(shape.slice(2));
         return Number.isNaN(value) ? undefined : value;
     }
+    if (shape === 'hover' || shape === 'data-container') return VARIANT_NUMBER;
     const value = VALUE_SHAPES.find(([name]) => name === shape)?.[1];
     return typeof value === 'number' ? value : undefined;
 }

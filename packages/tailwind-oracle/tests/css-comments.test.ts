@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { cpuMs } from '../../core/tests/helpers/cpu-time.js';
 import {
     cssCommentEnd,
+    cssDeclarations,
     cssOpaqueEnd,
     cssStringEnd,
     stripCssBlockComments,
@@ -80,6 +81,43 @@ describe('stripCssBlockComments', () => {
         const hostile = `/*${'a/*'.repeat(200_000)}`;
         const start = cpuMs();
         expect(stripCssBlockComments(hostile)).toBe('');
+        expect(cpuMs() - start).toBeLessThan(1000);
+    });
+});
+
+describe('cssDeclarations', () => {
+    it('gives each declaration with the preludes of the blocks around it', () => {
+        const css = '@layer u { @media (hover: hover) { .a:hover { b: 1; c: 2 } } .d { e: 3 } }';
+        expect(cssDeclarations(css)).toEqual([
+            { context: ['@layer u', '@media (hover: hover)', '.a:hover'], text: 'b: 1' },
+            { context: ['@layer u', '@media (hover: hover)', '.a:hover'], text: 'c: 2' },
+            { context: ['@layer u', '.d'], text: 'e: 3' },
+        ]);
+    });
+
+    it('ends a declaration at nothing a comment, string, escape or block holds', () => {
+        const css = '.a\\{\\;b { content: ";}{"; /* x; } */ d: url("a;b"); e: f(g;h) }';
+        expect(cssDeclarations(css)).toEqual([
+            { context: ['.a\\{\\;b'], text: 'content: ";}{"' },
+            { context: ['.a\\{\\;b'], text: 'd: url("a;b")' },
+            { context: ['.a\\{\\;b'], text: 'e: f(g;h)' },
+        ]);
+    });
+
+    it('reads any text without throwing: a statement, a stray close, an open block', () => {
+        expect(cssDeclarations('@import "x"; } .a { b: 1')).toEqual([
+            { context: [], text: '@import "x"' },
+            { context: ['.a'], text: 'b: 1' },
+        ]);
+        expect(cssDeclarations('')).toEqual([]);
+        expect(cssDeclarations('a { b: c(')).toEqual([{ context: ['a'], text: 'b: c(' }]);
+    });
+
+    it('stays linear on deep nesting and on an unclosed parenthesis', () => {
+        const start = cpuMs();
+        expect(cssDeclarations(`${'a{'.repeat(2_000)}b:1`)).toHaveLength(1);
+        expect(cssDeclarations(`a{b:${'('.repeat(200_000)};c:1}`)).toHaveLength(1);
+        expect(cssDeclarations('a{b:1;}'.repeat(50_000))).toHaveLength(50_000);
         expect(cpuMs() - start).toBeLessThan(1000);
     });
 });
