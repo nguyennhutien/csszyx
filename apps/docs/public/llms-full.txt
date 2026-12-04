@@ -888,7 +888,7 @@ Controlling the background of an element.
 | **CSS Var + Opacity** | `background-color: var(--c) / 50%`        | `bg-(--my-color)/50` | `{ bg: { color: '--my-color', op: 50 } }`  | CSS variables are auto-wrapped in `(...)`.       |
 | **Hex + Opacity**     | `background-color: #0d0d12` at 90%        | `bg-[#0d0d12]/90`    | `{ bg: { color: '#0d0d12', op: 90 } }`     | Hex/rgb/hsl values are auto-wrapped in `[...]`.  |
 | **Decimal Opacity**   | `background-color: black / 7.3%`          | `bg-black/[7.3%]`    | `{ bg: { color: 'black', op: 7.3 } }`      | Off a quarter step, the percent stays in `[…%]`. |
-| **Percent Opacity**   | `background-color: pink-500 / 78%`        | `bg-pink-500/[78%]`  | `{ bg: { color: 'pink-500', op: '78%' } }` | String with `%` stays arbitrary.                 |
+| **Percent Opacity**   | `background-color: pink-500 / 78%`        | `bg-pink-500/[78%]`  | `{ bg: { color: 'pink-500', op: '78%' } }` | String with `%` stays arbitrary; `'50'` is 50.   |
 
 ## Background Image
 
@@ -944,6 +944,10 @@ type ColorInterpolation =
 | **Position**           | `radial-gradient(at 50% 75%, ...)`  | `bg-radial-[at_50%_75%]` | `{ bgImg: { gradient: 'radial', dir: 'at 50% 75%' } }` |                                |
 | **CSS Variable**       | `radial-gradient(var(--my-radial))` | `bg-radial-(--var)`      | `{ bgImg: { gradient: 'radial', dir: '--var' } }`      | **Sugar**: Auto-detects `--`.  |
 | **With Interpolation** | `radial-gradient(in oklab, ...)`    | `bg-radial/oklab`        | `{ bgImg: { gradient: 'radial', in: 'oklab' } }`       | Appends `/method` suffix       |
+
+A radial gradient takes no angle. A number (`dir: 45`, or `'45'`) is written as
+spelled, `bg-radial-45`, which Tailwind does not serve: the build's
+`dead-class` check names it, unless the project defines `@utility bg-radial-*`.
 
 #### Conic Gradient
 

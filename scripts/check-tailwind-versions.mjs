@@ -258,6 +258,23 @@ function flatSelector(parent, child) {
 }
 
 /**
+ * A gradient position as every listed version means it. 4.0.0 keeps the
+ * comma after the position in the value (`--tw-gradient-position: 2.5deg,`)
+ * and leaves it out of its `--tw-gradient-stops` template
+ * (`var(--tw-gradient-position,) var(--tw-gradient-from)`); 4.0.17 and later
+ * put it in the template. Only this property: a comma anywhere else is read
+ * as written.
+ *
+ * @param {string} declaration - One declaration, `name:value`.
+ * @returns {string} The declaration, a trailing separator on the position dropped.
+ */
+function sameGradientPosition(declaration) {
+    return declaration.startsWith('--tw-gradient-position:') && declaration.endsWith(',')
+        ? declaration.slice(0, -1)
+        : declaration;
+}
+
+/**
  * The declarations naming a number, each with the rules around it, written
  * `@media (…) { .a:hover { name:value } }` with whitespace in one form. The
  * CSS is read as the oracle answers it, never through Tailwind's `optimize`,
@@ -280,7 +297,7 @@ function declarationsOf(css, value) {
     const oneSpace = part => part.replaceAll(/\s+/g, ' ');
     const lines = [];
     for (const { context, text: raw } of cssDeclarations(css)) {
-        const declaration = oneSpace(raw).replace(/ ?: ?/, ':');
+        const declaration = sameGradientPosition(oneSpace(raw).replace(/ ?: ?/, ':'));
         if (!DECLARATION.test(declaration) || !declaration.includes(text)) continue;
         const rules = [];
         let selector = '';

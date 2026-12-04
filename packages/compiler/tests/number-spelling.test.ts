@@ -29,6 +29,7 @@ const FAMILIES: Record<string, (value: number) => Record<string, unknown>> = {
     'maskLinear.angle': value => ({ maskLinear: { angle: value } }),
     'bgImg.linear': value => ({ bgImg: { gradient: 'linear', dir: value } }),
     'bgImg.conic': value => ({ bgImg: { gradient: 'conic', dir: value } }),
+    'bgImg.radial': value => ({ bgImg: { gradient: 'radial', dir: value } }),
 };
 
 /** A number no row uses, replaced in the source by the number as the table spells it. */
@@ -112,6 +113,10 @@ const SPELLING: Record<string, ReadonlyArray<readonly [value: string, expected: 
         ['4', 'mask-linear-from-4'],
         ['-4', 'mask-linear-from-[calc(var(--spacing)*-4)]'],
         ['2.5', 'mask-linear-from-2.5'],
+        ['0.5', 'mask-linear-from-0.5'],
+        ['0.3', 'mask-linear-from-0.3'],
+        ['0.125', 'mask-linear-from-0.125'],
+        ['2.75', 'mask-linear-from-2.75'],
         ['-2.5', 'mask-linear-from-[calc(var(--spacing)*-2.5)]'],
         ['0', 'mask-linear-from-0'],
         ['-0', 'mask-linear-from-0'],
@@ -127,6 +132,7 @@ const SPELLING: Record<string, ReadonlyArray<readonly [value: string, expected: 
         ['4', 'mask-linear-4'],
         ['-4', '-mask-linear-4'],
         ['2.5', 'mask-linear-2.5'],
+        ['0.5', 'mask-linear-0.5'],
         ['-2.5', '-mask-linear-2.5'],
         ['0', 'mask-linear-0'],
         ['-0', 'mask-linear-0'],
@@ -142,6 +148,7 @@ const SPELLING: Record<string, ReadonlyArray<readonly [value: string, expected: 
         ['4', 'bg-linear-4'],
         ['-4', '-bg-linear-4'],
         ['2.5', 'bg-linear-2.5'],
+        ['0.5', 'bg-linear-0.5'],
         ['-2.5', '-bg-linear-2.5'],
         ['0', 'bg-linear-0'],
         ['-0', 'bg-linear-0'],
@@ -157,6 +164,7 @@ const SPELLING: Record<string, ReadonlyArray<readonly [value: string, expected: 
         ['4', 'bg-conic-4'],
         ['-4', '-bg-conic-4'],
         ['2.5', 'bg-conic-2.5'],
+        ['0.5', 'bg-conic-0.5'],
         ['-2.5', '-bg-conic-2.5'],
         ['0', 'bg-conic-0'],
         ['-0', 'bg-conic-0'],
@@ -167,6 +175,22 @@ const SPELLING: Record<string, ReadonlyArray<readonly [value: string, expected: 
         ['-1e21', '-bg-conic-1e+21'],
         ['1e999', 'bg-conic-Infinity'],
         ['-1e999', '-bg-conic-Infinity'],
+    ],
+    'bgImg.radial': [
+        ['4', 'bg-radial-4'],
+        ['-4', '-bg-radial-4'],
+        ['2.5', 'bg-radial-2.5'],
+        ['0.5', 'bg-radial-0.5'],
+        ['-2.5', '-bg-radial-2.5'],
+        ['0', 'bg-radial-0'],
+        ['-0', 'bg-radial-0'],
+        ['1e-7', 'bg-radial-1e-7'],
+        ['-1e-7', '-bg-radial-1e-7'],
+        ['-0.000001', '-bg-radial-0.000001'],
+        ['1e21', 'bg-radial-1e+21'],
+        ['-1e21', '-bg-radial-1e+21'],
+        ['1e999', 'bg-radial-Infinity'],
+        ['-1e999', '-bg-radial-Infinity'],
     ],
 };
 
@@ -197,6 +221,26 @@ describe('every number a key writes is spelled by one rule', () => {
     });
 });
 
+describe('a gradient angle keeps its interpolation modifier', () => {
+    // An angle is written bare like every number (TASK-13.150 decides whether
+    // csszyx ever brackets one); `in` stays the modifier after it.
+    it.each([
+        [{ gradient: 'linear', dir: 2.5, in: 'hsl' }, 'bg-linear-2.5/hsl'],
+        [{ gradient: 'conic', dir: -2.5, in: 'oklch' }, '-bg-conic-2.5/oklch'],
+        [{ gradient: 'linear', dir: 45, in: 'hsl' }, 'bg-linear-45/hsl'],
+        [{ gradient: 'conic', dir: '2.5' }, 'bg-conic-2.5'],
+        [
+            { gradient: 'linear', dir: Number.POSITIVE_INFINITY, in: 'hsl' },
+            'bg-linear-Infinity/hsl',
+        ],
+    ])('%o → %s', (bgImg, expected) => {
+        // `JSON.stringify` writes Infinity as `null`; the source spells it.
+        const source = escapeUnsafeChars(JSON.stringify({ bgImg })).replace('null', '1e999');
+        expectParity(source, expected);
+        expect(transform({ bgImg } as never).className).toBe(expected);
+    });
+});
+
 describe('a numeric string in an object member lowers like its number (ADR 0037 §1)', () => {
     /** Members that take a number, each wrapped as its sz object. */
     const MEMBERS: Record<string, (value: unknown) => Record<string, unknown>> = {
@@ -208,8 +252,9 @@ describe('a numeric string in an object member lowers like its number (ADR 0037 
         'maskConic.angle': value => ({ maskConic: { angle: value } }),
         'bgImg.linear': value => ({ bgImg: { gradient: 'linear', dir: value } }),
         'bgImg.conic': value => ({ bgImg: { gradient: 'conic', dir: value } }),
+        'bgImg.radial': value => ({ bgImg: { gradient: 'radial', dir: value } }),
     };
-    const TEXTS = ['4', '-4', '2.5', '-2.5', '0', '-0', '.5', '-.5'];
+    const TEXTS = ['4', '-4', '2.5', '-2.5', '0', '-0', '.5', '-.5', '.3'];
     const rows = Object.keys(MEMBERS).flatMap(member => TEXTS.map(text => [member, text] as const));
 
     it.each(rows)("%s: '%s'", (member, text) => {

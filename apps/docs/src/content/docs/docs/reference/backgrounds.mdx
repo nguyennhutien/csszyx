@@ -52,6 +52,9 @@ Use the `bgImg` object syntax for gradients:
   { sz: "{ bgImg: 'repeating-linear-gradient(…)' }", tw: "bg-[repeating-linear-gradient(…)]" },
 ]} />
 
+A radial gradient takes no angle: `dir: 45` on `radial` writes `bg-radial-45`,
+which the build reports as a class with no CSS unless the project defines it.
+
 ## Gradient Color Stops
 
 <PropTable rows={[

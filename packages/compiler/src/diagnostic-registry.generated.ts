@@ -496,7 +496,7 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
         "args": "form key op percent?",
         "text": {
             "range": "`{key}: { op: {op} }` is not a number from 0 to 100, so the colour is written without an opacity.",
-            "fraction": "`{key}: { op: {op} }` is {op}% opacity: `op` is a percent, not a fraction of 1."
+            "fraction": "`{key}: { op: {op} }` is under 1% opacity: `op` is a percent, not a fraction of 1."
         },
         "help": {
             "range": "write `op` as a number from `0` to `100`, such as `op: 50` or `op: 33.3`.",

@@ -82,7 +82,7 @@ describe.each(LANES)('the opacity of a colour object — %s', (_name, lower) => 
         expect(lower(op)).toEqual({ className, kinds: [] });
     });
 
-    it.each(['-20', '150', '100.5', '1e21', "'20'", "'150%'", "'-5%'", 'true'])(
+    it.each(['-20', '150', '100.5', '1e21', "'-20'", "'150'", "'150%'", "'-5%'", 'true'])(
         'op: %s is not an opacity, so the colour is written without one',
         op => {
             expect(lower(op)).toEqual({ className: 'bg-red-500', kinds: ['opacity-value'] });
@@ -104,6 +104,20 @@ describe.each(LANES)('the opacity of a colour object — %s', (_name, lower) => 
         ['1', 'bg-red-500/1'],
     ])('op: %s is no fraction to report', (op, className) => {
         expect(lower(op)).toEqual({ className, kinds: [] });
+    });
+
+    // A string that spells a decimal is its number, as on every object member
+    // (ADR 0037 §1): `op: '50'` dropped the opacity before.
+    it.each([
+        ["'20'", '20'],
+        ["'50'", '50'],
+        ["'12.25'", '12.25'],
+        ["'33.3'", '33.3'],
+        ["'.5'", '0.5'],
+        ["'0.05'", '0.05'],
+        ["'0'", '0'],
+    ])('op: %s lowers like %s', (text, number) => {
+        expect(lower(text)).toEqual(lower(number));
     });
 
     it('reads a null op as no op, as any null value', () => {
@@ -145,6 +159,14 @@ describe.each(lanes(op => `{ maskLinear: { from: { color: 'red-500', op: ${op} }
             expect(lower(op).className).toBe(className);
         });
 
+        it.each([
+            ["'50'", '50'],
+            ["'33.3'", '33.3'],
+            ["'.05'", '0.05'],
+        ])('op: %s lowers like %s at a stop', (text, number) => {
+            expect(lower(text)).toEqual(lower(number));
+        });
+
         it('op: 0.05 is said to be a percent at a stop too', () => {
             expect(lower('0.05')).toEqual({
                 className: 'mask-linear-from-red-500/[0.05%]',
@@ -152,7 +174,7 @@ describe.each(lanes(op => `{ maskLinear: { from: { color: 'red-500', op: ${op} }
             });
         });
 
-        it.each(['150', 'true', "'abc'"])(
+        it.each(['150', 'true', "'abc'", "'150'", "'-20'"])(
             'op: %s is not an opacity, so the colour stands alone',
             op => {
                 expect(lower(op)).toEqual({
@@ -167,6 +189,20 @@ describe.each(lanes(op => `{ maskLinear: { from: { color: 'red-500', op: ${op} }
 describe('the runtime opacity-value warning', () => {
     afterEach(() => {
         vi.unstubAllEnvs();
+    });
+
+    it('names a fraction as under 1%, whatever the written spelling', () => {
+        const warnings: string[] = [];
+        const original = console.warn;
+        console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(' '));
+        try {
+            transform({ bg: { color: 'red-500', op: '.5' } } as never);
+        } finally {
+            console.warn = original;
+        }
+        const line = warnings.find(text => text.includes('opacity-value')) ?? '';
+        expect(line).toContain("`bg: { op: '.5' }` is under 1% opacity");
+        expect(line).not.toContain("'.5'%");
     });
 
     it('is said once per key and op, in development only, and not when muted', () => {

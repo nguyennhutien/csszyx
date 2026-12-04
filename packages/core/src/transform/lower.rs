@@ -3310,6 +3310,7 @@ fn format_mask_position(value: &str) -> String {
 
 fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String> {
     let gradient = object_string_property(object, "gradient")?;
+    let interpolation = object_string_property(object, "in");
     let mut class_name = match gradient {
         "linear" => match object.properties.iter().find(|prop| prop.key == "dir") {
             Some(prop) => match (member_number(&prop.value), &prop.value) {
@@ -3330,11 +3331,17 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
             None => "bg-linear-to-r".to_string(),
         },
         "radial" => match object.properties.iter().find(|prop| prop.key == "dir") {
-            Some(prop) => match &prop.value {
-                StaticSzValue::String(value) if value.starts_with("--") => {
+            // A radial gradient takes no angle, so Tailwind serves no number;
+            // the class is written as spelled and the build's dead-class check
+            // names it (ADR 0036), unless the project serves it itself.
+            Some(prop) => match (member_number(&prop.value), &prop.value) {
+                (Some(value), _) => {
+                    numeric_utility("", "bg-radial", value, true, NumberBracket::Plain)
+                }
+                (None, StaticSzValue::String(value)) if value.starts_with("--") => {
                     format!("bg-radial-({value})")
                 }
-                StaticSzValue::String(value) => {
+                (None, StaticSzValue::String(value)) => {
                     format!("bg-radial-[{}]", normalize_arbitrary_value(value))
                 }
                 _ => return None,
@@ -3359,7 +3366,7 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
         _ => return None,
     };
 
-    if let Some(interpolation) = object_string_property(object, "in") {
+    if let Some(interpolation) = interpolation {
         class_name.push('/');
         class_name.push_str(interpolation);
     }
@@ -3466,18 +3473,17 @@ fn color_base(tw_prefix: &str, raw_color: &str) -> String {
 /// string does (`'78%'`). A custom property is read as the opacity it holds. Mirrors `formatOpacity` in
 /// `transform-core.ts`.
 fn format_opacity_value(value: &StaticSzValue) -> Option<String> {
-    match value {
-        StaticSzValue::Number(op) if (0.0..=100.0).contains(op) => {
-            Some(if (op * 4.0).fract() == 0.0 {
-                format_number_literal(*op)
-            } else {
-                // Never an exponent inside the percent: `Display` writes
-                // `0.0000001`, as `plainDecimal` in `transform-core.ts` does.
-                format!("[{op}%]")
-            })
-        }
-        StaticSzValue::String(op) if op.starts_with("--") => Some(format!("({op})")),
-        StaticSzValue::String(op) if is_percent_opacity(op) => Some(format!("[{op}]")),
+    // A string that spells a decimal is its number (ADR 0037 §1).
+    match (member_number(value), value) {
+        (Some(op), _) if (0.0..=100.0).contains(&op) => Some(if (op * 4.0).fract() == 0.0 {
+            format_number_literal(op)
+        } else {
+            // Never an exponent inside the percent: `Display` writes
+            // `0.0000001`, as `plainDecimal` in `transform-core.ts` does.
+            format!("[{op}%]")
+        }),
+        (None, StaticSzValue::String(op)) if op.starts_with("--") => Some(format!("({op})")),
+        (None, StaticSzValue::String(op)) if is_percent_opacity(op) => Some(format!("[{op}]")),
         _ => None,
     }
 }
@@ -3567,9 +3573,9 @@ pub(crate) enum OpacityFinding {
 /// which 0.17 wrote as a fraction of 1 and which is now the percent it is.
 #[cfg(feature = "native-engine")]
 fn push_invalid_opacity(key: &str, op: &StaticSzProperty, out: &mut Vec<InvalidOpacity>) {
-    let percent = match (&op.value, format_opacity_value(&op.value)) {
+    let percent = match (member_number(&op.value), format_opacity_value(&op.value)) {
         (_, None) => OpacityFinding::Range,
-        (StaticSzValue::Number(number), Some(_)) if *number > 0.0 && *number < 1.0 => {
+        (Some(number), Some(_)) if number > 0.0 && number < 1.0 => {
             // `Display`, never an exponent, as `plainDecimal` writes it.
             OpacityFinding::Fraction(((number * 100.0 * 1e9).round() / 1e9).to_string())
         }
@@ -4775,6 +4781,9 @@ mod tests {
     fn a_negative_mask_stop_keeps_its_sign() {
         for (value, class) in [
             (10.0, "mask-b-from-10"),
+            (2.75, "mask-b-from-2.75"),
+            (0.3, "mask-b-from-0.3"),
+            (1e-7, "mask-b-from-1e-7"),
             (-0.0, "mask-b-from-0"),
             (-2.5, "mask-b-from-[calc(var(--spacing)*-2.5)]"),
             (f64::NEG_INFINITY, "-mask-b-from-Infinity"),
@@ -5319,9 +5328,17 @@ mod tests {
         let object = StaticSzObject {
             properties: vec![
                 property("bg", colour(StaticSzValue::Number(150.0))),
+                // A numeric string is its number (ADR 0037 §1): out of range
+                // here, named as written.
                 property(
                     "borderColor",
-                    colour(StaticSzValue::String("20".to_string())),
+                    colour(StaticSzValue::String("120".to_string())),
+                ),
+                // A percent string past 100 is no opacity: only `'0%'`…`'100%'`
+                // pass the percent guard.
+                property(
+                    "divideColor",
+                    colour(StaticSzValue::String("150%".to_string())),
                 ),
                 property("outlineColor", colour(StaticSzValue::Boolean(true))),
                 property("ringColor", colour(object(vec![]))),
@@ -5350,7 +5367,8 @@ mod tests {
             named,
             [
                 ("bg".to_string(), "150".to_string(), None),
-                ("borderColor".to_string(), "'20'".to_string(), None),
+                ("borderColor".to_string(), "'120'".to_string(), None),
+                ("divideColor".to_string(), "'150%'".to_string(), None),
                 ("outlineColor".to_string(), "true".to_string(), None),
                 ("ringColor".to_string(), "{…}".to_string(), None),
                 (
@@ -7086,6 +7104,52 @@ mod tests {
         assert_eq!(lower_static_sz_object(&object), ["bg-linear-to-br"]);
     }
 
+    /// A gradient direction's number is written bare, a radial one too (no
+    /// radial angle exists; the build's dead-class check names it); anything
+    /// else writes no class.
+    #[test]
+    fn a_gradient_number_takes_its_family_spelling() {
+        let gradient = |kind: &str, dir: StaticSzValue| StaticSzObject {
+            properties: vec![property(
+                "bgImg",
+                object(vec![
+                    property("gradient", StaticSzValue::String(kind.to_string())),
+                    property("dir", dir),
+                ]),
+            )],
+        };
+        for (kind, dir, expected) in [
+            ("linear", StaticSzValue::Number(2.5), vec!["bg-linear-2.5"]),
+            ("conic", StaticSzValue::Number(-2.5), vec!["-bg-conic-2.5"]),
+            (
+                "radial",
+                StaticSzValue::String("45".into()),
+                vec!["bg-radial-45"],
+            ),
+            ("radial", StaticSzValue::Boolean(true), vec![]),
+        ] {
+            assert_eq!(
+                lower_static_sz_object(&gradient(kind, dir)),
+                expected,
+                "{kind}"
+            );
+        }
+        // The interpolation stays the modifier after a bare angle.
+        for (dir, expected) in [(2.5, "bg-linear-2.5/hsl"), (45.0, "bg-linear-45/hsl")] {
+            let object = StaticSzObject {
+                properties: vec![property(
+                    "bgImg",
+                    object(vec![
+                        property("gradient", StaticSzValue::String("linear".into())),
+                        property("dir", StaticSzValue::Number(dir)),
+                        property("in", StaticSzValue::String("hsl".into())),
+                    ]),
+                )],
+            };
+            assert_eq!(lower_static_sz_object(&object), [expected]);
+        }
+    }
+
     #[test]
     fn lowers_background_image_gradient_matrix() {
         let gradient = |kind: &str, dir: Option<StaticSzValue>, interpolation: Option<&str>| {
@@ -7170,9 +7234,11 @@ mod tests {
                 ),
                 Some("bg-conic-[from_45deg]"),
             ),
+            // No radial angle exists: written as spelled, for the build's
+            // dead-class check (ADR 0036).
             (
                 gradient("radial", Some(StaticSzValue::Number(5.0)), None),
-                None,
+                Some("bg-radial-5"),
             ),
             (gradient("unknown", None, None), None),
         ] {

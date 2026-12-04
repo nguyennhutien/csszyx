@@ -175,6 +175,9 @@ export const NUMBER_MEMBERS: Readonly<Record<string, Member>> = {
     'maskConic.angle': value => ({ maskConic: { angle: value } }),
     'bgImg.linear': value => ({ bgImg: { gradient: 'linear', dir: value } }),
     'bgImg.conic': value => ({ bgImg: { gradient: 'conic', dir: value } }),
+    // No radial angle exists: a number is written as spelled and must stay
+    // dead, so the build's dead-class check names it (ADR 0036).
+    'bgImg.radial': value => ({ bgImg: { gradient: 'radial', dir: value } }),
 };
 
 /**

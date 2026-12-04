@@ -316,11 +316,12 @@ describe('bgImg object gradient syntax', () => {
             'bg-linear-to-r/oklch',
         );
     });
-    it('radial: default, var, arbitrary; numeric dir yields nothing', () => {
+    it('radial: default, var, arbitrary; a number is written as spelled', () => {
         expect(cls({ bgImg: { gradient: 'radial' } })).toBe('bg-radial');
         expect(cls({ bgImg: { gradient: 'radial', dir: '--a' } })).toBe('bg-radial-(--a)');
         expect(cls({ bgImg: { gradient: 'radial', dir: 'circle' } })).toBe('bg-radial-[circle]');
-        expect(cls({ bgImg: { gradient: 'radial', dir: 5 } })).toBe('');
+        expect(cls({ bgImg: { gradient: 'radial', dir: 5 } })).toBe('bg-radial-5');
+        expect(cls({ bgImg: { gradient: 'radial', dir: true } })).toBe('');
     });
     it('conic: default, numeric, negative-numeric, var, arbitrary', () => {
         expect(cls({ bgImg: { gradient: 'conic' } })).toBe('bg-conic');
