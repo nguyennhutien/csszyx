@@ -274,8 +274,8 @@ test('reads the number as the class spells it, in CSS as Tailwind writes it', ()
 });
 
 test('names a declaration the version moves, wraps or adds to', () => {
-    // The declaration alone matches; the rule around it, or a second
-    // declaration for the number, does not.
+    // The same declaration text under another rule, or beside a second
+    // declaration for the number, is a difference.
     const pinned = new Map([
         ['aspect-[4]', '.aspect-\\[4\\] { aspect-ratio: 4; }'],
         ['aspect-[3]', '.aspect-\\[3\\] { aspect-ratio: 3; }'],

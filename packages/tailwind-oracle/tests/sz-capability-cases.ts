@@ -142,8 +142,8 @@ export const SHAPES: ReadonlyArray<readonly [shape: string, sz: (key: string) =>
 type Member = (value: unknown) => SzObject;
 
 /**
- * The members a mask layer's stop is written through: the stop, its `at`
- * position (beside a colour).
+ * The members a mask layer's stops are written through: `from`, `to`, and
+ * the `from` stop's `at` position (beside a colour).
  *
  * @param mask - `maskLinear`, `maskRadial` or `maskConic`.
  * @returns Each member as `mask.member`, with the sz object holding the value.
@@ -222,8 +222,9 @@ export function lowerEveryMemberCase(
 }
 
 /**
- * The number a shape gives its key, for the top-level number shapes and
- * {@link memberShapes} of a number; none for any other value.
+ * The number a shape gives its key, for the top-level number shapes, the
+ * variant shapes ({@link VARIANT_NUMBER}) and {@link memberShapes} of a
+ * number; none for any other value.
  *
  * @param shape - A shape name.
  * @returns The number, or `undefined`.

@@ -8,7 +8,8 @@
  * (PROJECT-RULES §4). This repository pins one Tailwind, and every other gate
  * compiles against it (ADR 0012: the repo's gate pins). This one installs each
  * version in {@link TAILWIND_VERSIONS} into a scratch directory — never the
- * workspace, never the lockfile — lowers every sz key × value shape once
+ * workspace, never the lockfile — lowers every sz key × value shape and
+ * every number into each object member that takes one, once
  * (`packages/tailwind-oracle/tests/sz-capability-cases.ts`, the differential
  * test's case set), and asks each version's design system about the classes,
  * through the same oracle the build uses (ADR 0017: the gate runs the tool,
@@ -33,11 +34,12 @@
  *   project's own Tailwind either way;
  * - `bracket`: a number the lowering put in a bracket by itself (`aspect:
  *   2.5`, a mask stop `from: -2`), on a class this version and the pin both
- *   serve, whose declaration naming the number this version writes otherwise
+ *   serve, whose declarations naming the number differ from the pin's either
+ *   way, read with the selector and at-rules around them
  *   (`calc(var(--spacing) * -1e - 7)` on 4.1.0) — ADR 0037 §5 brackets a
  *   number only where the bracket means the same on every listed version.
- *   Only that declaration is compared: the rest of a rule (how `filter` is
- *   composed) changes between versions on its own;
+ *   Only those declarations are compared: the rest of a rule (how `filter`
+ *   is composed) changes between versions on its own;
  * - `css`: a class `dynamic()` writes a rule for that this version and the
  *   pin both serve with other CSS — `dynamic()` writes the pin's rule, the
  *   highest version of the list (ADR 0038), so it must be every version's;
@@ -330,7 +332,8 @@ export function bracketDifferences(bracketed, here, pinned) {
 
 /**
  * What each `[…]` of a class holds, the variant's (`data-[state=open]`)
- * and the value's alike. Brackets in a class do not nest.
+ * and the value's alike. A nested bracket (`[&[data-x]]`) reads as two
+ * parts; the brackets csszyx writes around a number hold none.
  *
  * O(length of the class).
  *
@@ -346,8 +349,9 @@ function bracketsOf(token) {
 
 /**
  * The classes holding a number the lowering bracketed by itself: in each
- * case whose value is a number, every class with a bracket that spells it
- * (not a variant's bracket). A class two numbers reach comes once per number.
+ * case whose value is a number, every class with a bracket whose text holds
+ * it, so a bare number under a bracketed variant (`data-[state=open]:top-4`)
+ * is not one. A class two numbers reach comes once per number.
  *
  * @param {ReadonlyArray<{ value?: number, outputs: readonly string[] }>} cases - Each
  *        case with its number, if any, and what each lane wrote.

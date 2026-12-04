@@ -3,13 +3,14 @@
  * lowering, the wasm engine and the native engine write the same bytes.
  *
  * The capability suite (`sz-capability-differential.test.ts`) asks this of the
- * `PROPERTY_MAP` keys and the ordinary shapes, beside its verdict on what
- * Tailwind serves. This suite asks only the lane question, of more inputs: the
- * keys lowered by a path of their own (`toPos`, `container`,
- * `snapStrictness`), which the capability suite never reaches, and values that
- * open like a number or a parenthesis and are neither. It has no baseline: a
- * case where the lanes differ fails. When the spellings differ, the pattern is
- * `lanes-agree`: keep the one Tailwind serves, and the engine's when neither is.
+ * `PROPERTY_MAP` keys with the ordinary shapes and of the numbers in each
+ * object member, beside its verdict on what Tailwind serves. This suite asks
+ * only the lane question, of more inputs: the keys lowered by a path of their
+ * own (`toPos`, `container`, `snapStrictness`) with every shape, values that
+ * open like a number or a parenthesis and are neither, and member values that
+ * are not numbers. It has no baseline: a case where the lanes differ fails.
+ * When the spellings differ, the pattern is `lanes-agree`: keep the one
+ * Tailwind serves, and the engine's when neither is.
  *
  * Cost: one engine call per key and artifact (each renders every shape as a
  * line of one module), and one runtime lowering per case.

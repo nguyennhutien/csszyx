@@ -9,7 +9,8 @@
  * text.
  *
  * Cost: `n` is the text's length. Each helper searches forward once from
- * where it starts, and the strip visits every index once, so it is `O(n)`.
+ * where it starts, and the strip visits every index once, so it is `O(n)`;
+ * `cssDeclarations` adds a copy of its context per declaration.
  * The regex form (`/\/\*[\s\S]*?\*\//`) is polynomial on an unterminated `/*`
  * followed by many `a/*` (CodeQL js/polynomial-redos), which is why none is
  * used. Domain: any text; nothing throws.

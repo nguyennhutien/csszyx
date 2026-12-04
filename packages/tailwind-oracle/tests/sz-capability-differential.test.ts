@@ -1,6 +1,6 @@
 /**
- * Every sz key × every value shape, on every lane, against the pinned
- * Tailwind.
+ * Every sz key × every value shape, and every number in each object member
+ * that takes one, on every lane, against the pinned Tailwind.
  *
  * For each case the runtime lowering, the wasm engine and the native engine
  * must write the same bytes, and the verdict on what they wrote comes from the
