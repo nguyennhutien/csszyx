@@ -136,7 +136,6 @@ export function cssDeclarations(css: string): CssDeclaration[] {
     const context: string[] = [];
     let depth = 0;
     let start = 0;
-    const take = (end: number): string => code.slice(start, end).trim();
     let index = 0;
     while (index < code.length) {
         const skipped = cssOpaqueEnd(code, index);
@@ -148,15 +147,27 @@ export function cssDeclarations(css: string): CssDeclaration[] {
         if (char === '(' || char === '[') depth++;
         else if ((char === ')' || char === ']') && depth > 0) depth--;
         else if (depth === 0 && (char === '{' || char === '}' || char === ';')) {
-            const text = take(index);
-            if (char === '{') context.push(text);
-            else if (text) out.push({ context: [...context], text });
-            if (char === '}') context.pop();
+            endSegment(char, code.slice(start, index).trim(), context, out);
             start = index + 1;
         }
         index++;
     }
-    const tail = take(code.length);
-    if (tail) out.push({ context: [...context], text: tail });
+    endSegment(';', code.slice(start).trim(), context, out);
     return out;
+}
+
+/**
+ * What a `{`, `}` or `;` at the top of a block does with the text before it:
+ * `{` opens a block whose prelude it is, `}` and `;` end a declaration if the
+ * text holds one, and `}` closes the innermost block.
+ *
+ * @param char - The `{`, `}` or `;`.
+ * @param text - The trimmed text since the last of them.
+ * @param context - The preludes of the open blocks, changed in place.
+ * @param out - The declarations so far, added to in place.
+ */
+function endSegment(char: string, text: string, context: string[], out: CssDeclaration[]): void {
+    if (char === '{') context.push(text);
+    else if (text) out.push({ context: [...context], text });
+    if (char === '}') context.pop();
 }
