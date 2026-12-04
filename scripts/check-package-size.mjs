@@ -361,7 +361,8 @@ export const SIZE_BUDGETS = [
         // `@csszyx/dynamic`, which grew 270 for it); `./browser` did not grow.
         // Raised to 20,550 on 2026-12-03, measured 20,519 (20,471 on `main`):
         // a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
-        maxGzipBytes: 20_550,
+        // Raised to 20,600 on 2026-12-04, measured 20,552 (20,538 on `main`, same container): a radial `bgImg` direction number is written bare and a numeric-string `op` is its number (TASK-13.143, 13.145).
+        maxGzipBytes: 20_600,
         // Measured 2026-10-08: 15,104 / 346 / 675 / 366 / 257 / 691.
         // `./browser` raised from 15,250 the same day: the special-key box
         // roles took it to 15,104, 146 under, so it went back to the usual
@@ -465,7 +466,8 @@ export const SIZE_BUDGETS = [
                 // Raised to 18,000 on 2026-11-25, measured 17,717 (see esbuild).
                 // Raised to 18,025 on 2026-12-03, measured 18,003 (see esbuild).
                 // Raised to 18,075 on 2026-12-03, measured 18,047 (see esbuild).
-                './browser': 18_075,
+                // Raised to 18,100 on 2026-12-04, measured 18,077 (18,068 on `main`, same container): a radial `bgImg` direction number is written bare and a numeric-string `op` is its number (TASK-13.143, 13.145).
+                './browser': 18_100,
                 // Measured 2026-10-20: 527 and 393.
                 './sz-limits': 700,
                 './errors': 700,
@@ -884,7 +886,8 @@ export const SIZE_BUDGETS = [
         // `numeric_utility`, which replaced the sign and bracket arms of the
         // angle, gradient-stop and mask-stop paths (-810 B against the arms).
         // Raised to 613,950 on 2026-12-03, measured 613,882 (+199): a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
-        maxGzipBytes: 613_950,
+        // Raised to 614,150 on 2026-12-04, measured 614,094 (613,882 on `main`, same container): a radial `bgImg` direction number is written bare and a numeric-string `op` is its number (TASK-13.143, 13.145).
+        maxGzipBytes: 614_150,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor

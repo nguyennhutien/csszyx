@@ -117,16 +117,17 @@ describe('Color Opacity Object Form', () => {
             expect(result.className).toBe('bg-blue-500/[73%]');
         });
 
-        // Tailwind reads `/[.5]` as 50% and `/[70.8]` as 7,080%: a number
-        // written as a string is no opacity, so the colour is written alone.
-        it('writes the colour alone for a leading-dot string opacity', () => {
+        // A string that spells a decimal is its number (ADR 0037 §1), so it
+        // takes the number's spelling: `/[.5]` would be 50% and `/[70.8]`
+        // 7,080% in Tailwind, never what the string said.
+        it('writes a leading-dot string opacity as its number', () => {
             const result = transform({ bg: { color: 'pink-500', op: '.5' } } as SzObject);
-            expect(result.className).toBe('bg-pink-500');
+            expect(result.className).toBe('bg-pink-500/0.5');
         });
 
-        it('writes the colour alone for a decimal string opacity', () => {
+        it('writes a decimal string opacity as its number', () => {
             const result = transform({ bg: { color: 'pink-500', op: '70.8' } } as SzObject);
-            expect(result.className).toBe('bg-pink-500');
+            expect(result.className).toBe('bg-pink-500/[70.8%]');
         });
     });
 

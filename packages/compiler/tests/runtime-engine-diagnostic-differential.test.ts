@@ -176,7 +176,7 @@ const CASES: Readonly<Record<string, readonly SzObject[]>> = {
     ],
     'opacity-value/range': [
         { bg: { color: 'red-500', op: 150 } },
-        { hover: { borderColor: { color: 'blue-600', op: '20' } } },
+        { hover: { borderColor: { color: 'blue-600', op: '120' } } },
     ],
     'opacity-value/fraction': [
         { bg: { color: 'red-500', op: 0.05 } },

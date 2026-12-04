@@ -1089,10 +1089,12 @@ const _warnedOpacityValues = new Set<string>();
  * @returns The modifier, or undefined when `op` is no opacity.
  */
 function opacityModifier(key: string, op: unknown): string | undefined {
-    const written = formatOpacity(op);
+    // A string that spells a decimal is its number (ADR 0037 §1).
+    const value = memberValue(op);
+    const written = formatOpacity(value);
     if (written === undefined) warnOpacityValue(key, op);
-    else if (typeof op === 'number' && op > 0 && op < 1) {
-        warnOpacityValue(key, op, plainDecimal(Math.round(op * 100 * 1e9) / 1e9));
+    else if (typeof value === 'number' && value > 0 && value < 1) {
+        warnOpacityValue(key, op, plainDecimal(Math.round(value * 100 * 1e9) / 1e9));
     }
     return written;
 }
@@ -2705,9 +2707,7 @@ function buildBackgroundGradientClass(gradient: BackgroundGradientValue): string
 /** Builds a linear background-gradient utility. */
 function buildLinearGradientClass(written: string | number): string {
     const direction = memberValue(written);
-    if (typeof direction === 'number') {
-        return numericUtility('bg-linear', direction, true);
-    }
+    if (typeof direction === 'number') return numericUtility('bg-linear', direction, true);
     if (direction.startsWith('--')) return `bg-linear-(${direction})`;
     if (direction.startsWith('to-')) return `bg-linear-${direction}`;
     return `bg-linear-[${normalizeArbitraryValue(direction)}]`;
@@ -2716,9 +2716,15 @@ function buildLinearGradientClass(written: string | number): string {
 /** A gradient's direction or position as written: absent, an angle, or a token. */
 type GradientDirection = string | number | undefined;
 
-/** Builds a radial background-gradient utility. */
-function buildRadialGradientClass(direction: GradientDirection): string {
-    if (direction === undefined || direction === null) return 'bg-radial';
+/**
+ * Builds a radial background-gradient utility. A radial gradient takes no
+ * angle, so Tailwind serves no number: the class is written as spelled and the
+ * build's dead-class check names it (ADR 0036), unless the project serves it.
+ */
+function buildRadialGradientClass(written: GradientDirection): string {
+    if (written === undefined || written === null) return 'bg-radial';
+    const direction = memberValue(written);
+    if (typeof direction === 'number') return numericUtility('bg-radial', direction, true);
     if (typeof direction !== 'string') return '';
     return direction.startsWith('--')
         ? `bg-radial-(${direction})`
@@ -2729,9 +2735,7 @@ function buildRadialGradientClass(direction: GradientDirection): string {
 function buildConicGradientClass(written: GradientDirection): string {
     if (written === undefined || written === null) return 'bg-conic';
     const direction = memberValue(written);
-    if (typeof direction === 'number') {
-        return numericUtility('bg-conic', direction, true);
-    }
+    if (typeof direction === 'number') return numericUtility('bg-conic', direction, true);
     return direction.startsWith('--')
         ? `bg-conic-(${direction})`
         : `bg-conic-[${normalizeArbitraryValue(direction)}]`;
@@ -3988,9 +3992,7 @@ function warnUnknownMaskMembers(
 /** Render a linear/conic angle scalar. */
 function buildMaskAngleClasses(family: string, written: unknown): string[] {
     const angle = memberValue(written);
-    if (typeof angle === 'number') {
-        return [numericUtility(`mask-${family}`, angle, true)];
-    }
+    if (typeof angle === 'number') return [numericUtility(`mask-${family}`, angle, true)];
     if (typeof angle !== 'string' || !angle) return [];
     return [angle.startsWith('--') ? `mask-${family}-(${angle})` : `mask-${family}-${angle}`];
 }
