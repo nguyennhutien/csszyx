@@ -104,7 +104,7 @@ const BASELINE: ReadonlyMap<string, Baseline> = new Map([
         'leading-1.4',
         {
             kind: 'accepted',
-            reason: "a number on `leading` is the spacing scale like on `p` (ADR 0037), and 1.4 is off its quarter step; the build reports `off-scale-value` at the site and points to `leading: '1.4'` for the ratio",
+            reason: "a number on `leading` is the spacing scale like on `p` (ADR 0042), and 1.4 is off its quarter step; the build's `dead-class` names it, and `leading: '[1.4]'` is the ratio",
         },
     ],
     [
@@ -115,9 +115,8 @@ const BASELINE: ReadonlyMap<string, Baseline> = new Map([
         },
     ],
     // ── known-dead: a fraction that no bare utility spells ───────────────────
-    // `aspect` and `weight` bracket every number and `grow`/`shrink`/`flex`/
-    // `stroke`/`tabSize` bracket a decimal (ADR 0037), because there the
-    // bracket sets the number written. The entry here is the key a corpus
+    // A number is written bare on every key (ADR 0042), and the author writes
+    // the bracket where it sets the number written. The entry here is the key a corpus
     // record happens to cover; `p`, `w`, `gap`, `rotate` and `z` fail the same
     // way on the same input and have no record yet.
     //

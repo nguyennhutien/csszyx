@@ -86,9 +86,10 @@ font-variant-numeric groups (`numOrdinal`, `numSlashedZero`), default-or-value
 // → className="w-[333px] top-[-1px] bg-[#316ff6]"
 // Note: compiler auto-wraps in [] — no need to add them yourself
 
-// A number is never wrapped: for a value off Tailwind's scale, write the brackets
-<div sz={{ grow: "[2.5]", weight: "[450]", aspect: "[1.6]" }} />
-// → className="grow-[2.5] font-[450] aspect-[1.6]"
+// A number is never wrapped. Off Tailwind's scale, a unitless number takes brackets;
+// a length, percent or angle takes its unit instead.
+<div sz={{ grow: "[2.5]", weight: "[450]", p: "1.4rem", toPos: "12.5%" }} />
+// → className="grow-[2.5] font-[450] p-[1.4rem] to-[12.5%]"
 ```
 
 ### CSS variables
@@ -236,9 +237,9 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 // ❌ Manual brackets on a value with a unit — compiler auto-wraps it
 { w: '[333px]' }             // Wrong → { w: '333px' }
 { top: '[-1px]' }            // Wrong → { top: '-1px' }
-// ✅ A custom number is the one value you bracket yourself
+// ✅ A custom unitless number is the one value you bracket yourself
 { weight: '[450]' }          // → font-[450]; weight: 450 is font-450, no CSS by default
-{ opacity: '[.5]' }          // the CSS value; opacity: '.5' is opacity-0.5, i.e. 0.5%
+{ opacity: '[.5]' }          // the CSS value; opacity: .5 or '.5' is 0.5%, 50% is opacity: 50
 
 // ❌ `_` for a space — write the space; csszyx spells it `_` in the class
 { gridCols: '1fr_2fr' }      // Wrong → { gridCols: '1fr 2fr' }
@@ -381,8 +382,10 @@ value position — `p`, `bg`, `m`, `w`, `text`, …, not just font-size):
 - **A number is the exception.** The compiler never wraps one, and a string
   that spells a number is that number: `{ grow: 2.5 }` -> `grow-2.5`,
   `{ opacity: '.5' }` -> `opacity-0.5`, the class you would write in Tailwind.
-  For a value off Tailwind's scale, write the brackets yourself:
-  `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`.
+  Off Tailwind's scale, a unitless value takes brackets you write:
+  `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`;
+  a length, percent or angle takes its unit: `{ p: '1.4rem' }`,
+  `{ toPos: '12.5%' }`, `dir: '2.5deg'`.
 
 **Global Parsing Rule**: The compiler **MUST normalize whitespace** in arbitrary variant _keys_ before generation.
 
@@ -998,12 +1001,12 @@ Appends `/method` suffix to gradient class:
 | **From Position Arbitrary**    | `... <decimal>%`          | `from-[<decimal>%]`        | `{ fromPos: '<decimal>%' }` |                                                                                                        |
 | **From Position Arbitrary**    | `... 300px`               | `from-[300px]`             | `{ fromPos: '300px' }`      |                                                                                                        |
 | **From Position CSS Variable** | `... var(--from-pos)`     | `from-(length:--from-pos)` | `{ fromPos: '--from-pos' }` | `length:` hint: `from-(--x)` is the stop colour.                                                       |
-| **Via Position**               | `... <number>%`           | `via-<number>%`            | `{ viaPos: <number> }`      | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                             |
-| **Via Position Arbitrary**     | `... <decimal>%`          | `via-[<decimal>%]`         | `{ viaPos: <decimal> }`     |                                                                                                        |
+| **Via Position**               | `... <number>%`           | `via-<number>%`            | `{ viaPos: <number> }`      | v4: fully dynamic, no static scale; a whole, unsigned number is served                                 |
+| **Via Position Arbitrary**     | `... <decimal>%`          | `via-[<decimal>%]`         | `{ viaPos: '<decimal>%' }`  |                                                                                                        |
 | **Via Position Arbitrary**     | `... 300px`               | `via-[300px]`              | `{ viaPos: '300px' }`       |                                                                                                        |
 | **Via Position CSS Variable**  | `... var(--via-pos)`      | `via-(length:--via-pos)`   | `{ viaPos: '--via-pos' }`   | `length:` hint, as on `fromPos`.                                                                       |
-| **To Position**                | `... <number>%`           | `to-<number>%`             | `{ toPos: <number> }`       | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                             |
-| **To Position Arbitrary**      | `... <decimal>%`          | `to-[<decimal>%]`          | `{ toPos: <decimal> }`      |                                                                                                        |
+| **To Position**                | `... <number>%`           | `to-<number>%`             | `{ toPos: <number> }`       | v4: fully dynamic, no static scale; a whole, unsigned number is served                                 |
+| **To Position Arbitrary**      | `... <decimal>%`          | `to-[<decimal>%]`          | `{ toPos: '<decimal>%' }`   |                                                                                                        |
 | **To Position Arbitrary**      | `... 300px`               | `to-[300px]`               | `{ toPos: '300px' }`        |                                                                                                        |
 | **To Position CSS Variable**   | `... var(--to-pos)`       | `to-(length:--to-pos)`     | `{ toPos: '--to-pos' }`     | `length:` hint, as on `fromPos`.                                                                       |
 
@@ -1556,13 +1559,13 @@ Controls how multiple masks are combined.
 
 Control the color stops used in mask gradient functions.
 
-| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                                               |
-| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :----------------------------------------------------------------- |
-| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.                                   |
-| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                                              |
-| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars.                             |
-| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.                                    |
-| **Negative**   | `--tw-mask-linear-from-position` | `mask-linear-from-[calc(var(--spacing)*-10)]`   | `{ maskLinear: { from: -10 } }`                                 | A number is a `--spacing` multiple; Tailwind has no negative form. |
+| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                                                                                                  |
+| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.                                                                                      |
+| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                                                                                                 |
+| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars.                                                                                |
+| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.                                                                                       |
+| **Negative**   | `--tw-mask-linear-from-position` | `mask-linear-from-[calc(var(--spacing)*-10)]`   | `{ maskLinear: { from: '[calc(var(--spacing)*-10)]' } }`        | A number is bare, its sign on the utility (`-mask-linear-from-10`), which Tailwind does not serve; write the bracket. |
 
 
 # Filters
@@ -3633,13 +3636,13 @@ Controlling the tracking (letter spacing).
 
 Controlling the leading (line height).
 
-| Concept            | CSS Rule                   | Tailwind v4 Class                                                                                       | `sz` Prop (Object Syntax)  | Note                                                                                                                                                        |
-| :----------------- | :------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Keywords**       | `line-height: 1.5`         | `leading-none`, `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed`, `leading-loose`   | `{ leading: 'none' }` etc. |                                                                                                                                                             |
-| **Fixed**          | `line-height: .75rem`(etc) | `leading-3`, `leading-4`, `leading-5`, `leading-6`, `leading-7`, `leading-8`, `leading-9`, `leading-10` | `{ leading: 3 }` etc.      | **Number = spacing scale** (length, quarter steps: `1.5` → `0.375rem`).                                                                                     |
-| **Unitless Ratio** | `line-height: 1.5`         | `leading-[1.5]`                                                                                         | `{ leading: '[1.5]' }`     | **The ratio in brackets** (× font-size). Without brackets a number is the spacing scale; one off the quarter step (`1.4`) is reported as `off-scale-value`. |
-| **Arbitrary**      | `line-height: 3rem`        | `leading-[3rem]`                                                                                        | `{ leading: '3rem' }`      |                                                                                                                                                             |
-| **CSS Variable**   | `line-height: var(--l)`    | `leading-(--l)`                                                                                         | `{ leading: '--l' }`       | **Sugar**: Auto-detects `--`.                                                                                                                               |
+| Concept            | CSS Rule                   | Tailwind v4 Class                                                                                       | `sz` Prop (Object Syntax)  | Note                                                                                                                                                           |
+| :----------------- | :------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Keywords**       | `line-height: 1.5`         | `leading-none`, `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed`, `leading-loose`   | `{ leading: 'none' }` etc. |                                                                                                                                                                |
+| **Fixed**          | `line-height: .75rem`(etc) | `leading-3`, `leading-4`, `leading-5`, `leading-6`, `leading-7`, `leading-8`, `leading-9`, `leading-10` | `{ leading: 3 }` etc.      | **Number = spacing scale** (length, quarter steps: `1.5` → `0.375rem`).                                                                                        |
+| **Unitless Ratio** | `line-height: 1.5`         | `leading-[1.5]`                                                                                         | `{ leading: '[1.5]' }`     | **The ratio in brackets** (× font-size). Without brackets a number is the spacing scale; `leading: 1.4` writes `leading-1.4`, which has no CSS (`dead-class`). |
+| **Arbitrary**      | `line-height: 3rem`        | `leading-[3rem]`                                                                                        | `{ leading: '3rem' }`      |                                                                                                                                                                |
+| **CSS Variable**   | `line-height: var(--l)`    | `leading-(--l)`                                                                                         | `{ leading: '--l' }`       | **Sugar**: Auto-detects `--`.                                                                                                                                  |
 
 ### Text/Leading Shorthand
 
@@ -4401,7 +4404,7 @@ Result: `{ bg: 'brand-500' }` gets autocomplete and type-checking.
 - Requires `@tailwindcss/vite` or `@tailwindcss/postcss` v4.x
 - `csszyx` Vite plugin MUST come before `tailwindcss` in plugins array
 - All spacing values are dynamic (any integer, 0.5-step decimals work bare)
-- Arbitrary values: `{ p: '5px' }` → `p-[5px]` (auto-wrapped); a custom number takes brackets: `{ grow: '[2.5]' }` → `grow-[2.5]`
+- Arbitrary values: `{ p: '5px' }` → `p-[5px]` (auto-wrapped)
 - CSS variables: `{ p: '--my-var' }` → `p-(--my-var)` (auto-wrapped)
 - Build-time functions: `{ text: '--spacing(4)' }` → `text-[--spacing(4)]`
 - Grid auto-track spacing: `{ autoCols: 12, autoRows: 16 }` → `auto-cols-12 auto-rows-16`

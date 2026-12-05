@@ -143,11 +143,11 @@ Without it: \`Property 'sz' does not exist on type 'DetailedHTMLProps<...>'\`.
   or install the matching \`@csszyx/core-<platform>\` package, or set
   \`build.parser\` explicitly to silence it. Only an EXPLICIT \`parser:'rust'\`
   hard-fails. Do NOT tell the user to debug their styles over this.
-- **A class generates no CSS**: it wasn't safelisted. The file must contain a
-  statically analyzable \`sz=\` or \`szv(\` (the prescan qualifies files by those
-  tokens). Arbitrary values (\`m:'20px'\`→\`m-[20px]\`) and large numbers
-  (\`p:100\`→\`p-100\`) DO work — a missing class is a safelisting issue, not a
-  lowering one. For a sibling workspace package, opt it in with
+- **A class generates no CSS**: if \`dead-class\` names it, Tailwind has no such
+  utility: a number csszyx writes bare (\`weight: 700\` → \`font-700\`) needs
+  brackets (\`weight: '[450]'\`) or a unit (\`toPos: '12.5%'\`). Otherwise it
+  wasn't safelisted: the file must contain a statically analyzable \`sz=\` or
+  \`szv(\` (the prescan qualifies files by those tokens). For a sibling workspace package, opt it in with
   \`compileSources: ['packages/name']\`. In a monorepo, scope Tailwind to the
   generated safelist file.
 - **\`dynamic()\` vs build-time**: \`dynamic()\` is an escape hatch (runtime CSS

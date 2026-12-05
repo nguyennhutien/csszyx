@@ -185,6 +185,8 @@ describe('a runtime value on a factor key', () => {
         expect(__szFactorVar('1.5', 'leading')).toBe('calc(1.5 * var(--spacing))');
         expect(__szFactorVar('[1.5]', 'leading')).toBe('1.5');
         expect(__szFactorVar('normal', 'leading')).toBe('normal');
+        expect(__szFactorVar('[]', 'opacity')).toBeUndefined();
+        expect(__szFactorVar('-1', 'opacity')).toBe('-1%');
         expect(__szFactorVar(Number.NaN, 'opacity')).toBeUndefined();
         expect(__szFactorVar(undefined, 'opacity')).toBeUndefined();
     });

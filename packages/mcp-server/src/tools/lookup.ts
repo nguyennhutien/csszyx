@@ -119,7 +119,7 @@ const EXAMPLES: Record<string, string[]> = {
     h: ['{ h: 16 }', "{ h: 'screen' }"],
     text: ["{ text: 'lg' }", "{ text: '2xl' }"],
     color: ["{ color: 'white' }", "{ color: 'slate-500' }"],
-    weight: ["{ weight: 'bold' }", '{ weight: 700 }'],
+    weight: ["{ weight: 'bold' }", "{ weight: '[450]' }"],
     fontFamily: ["{ fontFamily: 'sans' }", "{ fontFamily: 'mono' }"],
     display: ["{ display: 'flex' }", "{ display: 'none' }"],
     position: ["{ position: 'absolute' }", "{ position: 'relative' }"],

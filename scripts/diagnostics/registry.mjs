@@ -1172,7 +1172,7 @@ export const DIAGNOSTICS = [
         text: "`{className}` produces no CSS: this project's Tailwind serves no such utility.",
         // A number csszyx writes bare (ADR 0042) and Tailwind's scale lacks
         // is fixed with brackets, not with another value.
-        help: "fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+        help: "fix the sz key or value: a unitless number off Tailwind's scale goes in brackets (`weight: '[450]'`), a length, percent or angle takes its unit (`toPos: '12.5%'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
     },
@@ -3537,7 +3537,7 @@ export const REMOVED = [
         was: 'rule-id',
         reason:
             "`opacity: '50'` was the CSS value 50, which the browser clamps to 1. A numeric string " +
-            'is now the number on every key (`opacity-50`, 50%), so nothing is clamped (ADR 0042).',
+            'is now the number on every key (`opacity-50`, 50%), so nothing is clamped.',
     },
     {
         id: 'numeric-font-weight',

@@ -375,7 +375,7 @@ describe('the prose of a pass whose findings are below --fail-on', () => {
     it.each([
         [
             'dead-class',
-            /\n! 1 emitted class\(es\) produce no CSS: fix the sz key or value, write a custom value in brackets/,
+            /\n! 1 emitted class\(es\) produce no CSS: fix the sz key or value \(a unitless number in brackets/,
         ],
         [
             'broken-opacity',

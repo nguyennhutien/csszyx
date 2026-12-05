@@ -389,7 +389,7 @@ describe('csszyx check — a sign this project serves no negative of', () => {
             "\u2716 1 emitted class(es) produce no CSS: this project's Tailwind serves no negative form of their utility; drop the sign, or define the negative with Tailwind's `@utility`.",
         );
         expect(report).toContain(
-            "\u2716 1 emitted class(es) produce no CSS: fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`.",
+            "\u2716 1 emitted class(es) produce no CSS: fix the sz key or value (a unitless number in brackets, `weight: '[450]'`; a length with its unit), or define the class with Tailwind's `@utility`.",
         );
     });
 
@@ -417,7 +417,7 @@ describe('csszyx check — a sign this project serves no negative of', () => {
                 kind: 'dead-class',
                 message:
                     "`-p-medium` produces no CSS: this project's Tailwind serves no such utility.",
-                help: "fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+                help: "fix the sz key or value: a unitless number off Tailwind's scale goes in brackets (`weight: '[450]'`), a length, percent or angle takes its unit (`toPos: '12.5%'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
                 note: 'the class is still emitted, and it styles nothing.',
                 args: { className: '-p-medium' },
                 url: 'https://csszyx.com/e/dead-class',

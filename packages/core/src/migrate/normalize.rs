@@ -504,9 +504,9 @@ fn normalize_ambiguous_font(
 /// CSS does not know — the class is emitted and the style is silently lost.
 ///
 /// Only a string replaces a string, and only when it differs. A weight
-/// resolves to a NUMBER, and the two spellings are different classes
-/// (`weight: '700'` is `font-700`, `weight: 700` is `font-[700]`), so
-/// anything but a different non-empty string leaves the author's value alone.
+/// resolves to a NUMBER, so anything but a different non-empty string leaves
+/// the author's value alone (`weight: '700'` and `weight: 700` both write
+/// `font-700`; `weight: '[700]'` writes `font-[700]`).
 fn push_resolved_value(
     property: &oxc_ast::ast::ObjectProperty<'_>,
     original: &str,

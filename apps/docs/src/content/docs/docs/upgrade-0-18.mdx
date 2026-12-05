@@ -1359,7 +1359,7 @@ every class an `sz` prop emitted, and print each one it serves no CSS for:
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
   `break-bogus` produces no CSS: this project's Tailwind serves no such utility.
-  help: fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+  help: fix the sz key or value: a unitless number off Tailwind's scale goes in brackets (`weight: '[450]'`), a length, percent or angle takes its unit (`toPos: '12.5%'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class
 ```
@@ -1764,8 +1764,9 @@ the one you see: `mask: '[radial]'` is reported as `moved-value`, as
 `mask: 'radial'` is.
 
 When the value without brackets writes another class, the brackets are the
-only way to write this one and nothing is reported: `p: '[4]'` writes `p-[4]`,
-while `p: 4` writes `p-4`. That is how a custom number is written: see
+only way to write this one and nothing is reported: `weight: '[450]'` writes
+`font-[450]`, while `weight: 450` writes `font-450`. That is how a custom
+unitless number is written: see
 [A number is written as Tailwind writes it](#a-number-is-written-as-tailwind-writes-it). A bracket class with a modifier after it is written
 as given, and on a colour key the modifier is a slash opacity:
 `bg: '[#f00]/50'` writes `bg-[#f00]/50` and is reported as
@@ -1791,7 +1792,7 @@ A custom property (`{ '--x': '[a]' }`) is a declaration value and is not read.
 **The edit.** Write what the help names: `w: '[1/2]'` → `w: '1/2'`,
 `animate: '(--spin)'` → `animate: '--spin'`. For `redundant-bracket` the edit
 is optional, since the class is the same. Where nothing is reported, as on
-`p: '[4]'`, keep the brackets. `csszyx migrate` writes `font-(--v)` as
+`weight: '[450]'`, keep the brackets. `csszyx migrate` writes `font-(--v)` as
 `weight: '--v'`.
 
 Grid line names are CSS's own brackets, and `gridCols` and `gridRows` lower
@@ -1814,7 +1815,8 @@ csszyx wrote some numbers in brackets by itself, and read a numeric string on
 0.18.1 a number, and a string that spells one, writes the class you would type
 in Tailwind on every key, its sign on the utility. Whether that class has CSS
 is your Tailwind's answer, and the build's `dead-class` check names a class
-that has none. A custom number is written in brackets, as in Tailwind.
+that has none. A custom unitless number is written in brackets, as in Tailwind;
+a length, percent or angle is written with its unit.
 
 | `sz` | 0.18.0 | 0.18.1 | To keep the 0.18.0 CSS |
 | --- | --- | --- | --- |
@@ -2053,7 +2055,7 @@ each one as [`dead-class`](#the-build-names-sz-classes-that-produce-no-css):
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
   `pbs-4` produces no CSS: this project's Tailwind serves no such utility.
-  help: fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+  help: fix the sz key or value: a unitless number off Tailwind's scale goes in brackets (`weight: '[450]'`), a length, percent or angle takes its unit (`toPos: '12.5%'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class
 ```

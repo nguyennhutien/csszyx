@@ -148,6 +148,7 @@ export function __szFactorVar(v: unknown, key: string): string | undefined {
     }
     if (typeof v === 'string' && v !== '') {
         if (NUMERIC_STRING.test(v)) return factorScale(v, key);
+        if (v === '[]') return undefined;
         return v.startsWith('[') && v.endsWith(']') ? v.slice(1, -1) : v;
     }
     if (v !== null && v !== undefined && v !== false && v !== '') warnUnresolvable(key, v);

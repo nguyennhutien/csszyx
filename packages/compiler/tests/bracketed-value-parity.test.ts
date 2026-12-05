@@ -145,6 +145,13 @@ describe.each(LANES)('a value wrapped in brackets — %s', (_name, lower) => {
         [{ weight: '[450]' }, 'font-[450]'],
         [{ opacity: '[50]' }, 'opacity-[50]'],
         [{ opacity: '50', hover: { opacity: '[.5]' } }, 'opacity-50 hover:opacity-[.5]'],
+        // A mask layer's members are fields, not sz keys: no lane reads them
+        // as a bracketed sz value (the docs teach this spelling for a stop).
+        [
+            { maskLinear: { b: { from: '[calc(var(--spacing)*-10)]' } } },
+            'mask-b-from-[calc(var(--spacing)*-10)]',
+        ],
+        [{ maskConic: { angle: '[2.5deg]' } }, 'mask-conic-[2.5deg]'],
     ])('%j writes %s and names nothing', (sz, className) => {
         expect(lower(sz)).toEqual({ className, kinds: [] });
     });

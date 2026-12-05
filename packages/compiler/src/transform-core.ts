@@ -2675,7 +2675,23 @@ function buildLinearGradientClass(written: string | number): string {
     if (typeof direction === 'number') return numericUtility('bg-linear', direction);
     if (direction.startsWith('--')) return `bg-linear-(${direction})`;
     if (direction.startsWith('to-')) return `bg-linear-${direction}`;
-    return `bg-linear-[${normalizeArbitraryValue(direction)}]`;
+    return `bg-linear-[${gradientArbitrary(direction)}]`;
+}
+
+/**
+ * A gradient direction's arbitrary value: the inside of one pair of brackets
+ * around the whole value, which is the author's spelling of the arbitrary
+ * class (ADR 0037 §2), or the value itself. Mirrors `gradient_arbitrary`.
+ *
+ * @param direction - The direction as written.
+ * @returns The value inside the class's brackets.
+ */
+function gradientArbitrary(direction: string): string {
+    const inner =
+        direction.startsWith('[') && direction.endsWith(']') && outerBracketPair(direction)
+            ? direction.slice(1, -1)
+            : direction;
+    return normalizeArbitraryValue(inner);
 }
 
 /** A gradient's direction or position as written: absent, an angle, or a token. */
@@ -2693,7 +2709,7 @@ function buildRadialGradientClass(written: GradientDirection): string {
     if (typeof direction !== 'string') return '';
     return direction.startsWith('--')
         ? `bg-radial-(${direction})`
-        : `bg-radial-[${normalizeArbitraryValue(direction)}]`;
+        : `bg-radial-[${gradientArbitrary(direction)}]`;
 }
 
 /** Builds a conic background-gradient utility. */
@@ -2703,7 +2719,7 @@ function buildConicGradientClass(written: GradientDirection): string {
     if (typeof direction === 'number') return numericUtility('bg-conic', direction);
     return direction.startsWith('--')
         ? `bg-conic-(${direction})`
-        : `bg-conic-[${normalizeArbitraryValue(direction)}]`;
+        : `bg-conic-[${gradientArbitrary(direction)}]`;
 }
 
 /**

@@ -264,3 +264,20 @@ describe('a numeric string in an object member lowers like its number (ADR 0037 
         expect(transform(MEMBERS[member](text) as never).className).toBe(expected);
     });
 });
+
+describe("a gradient direction in the author's brackets is the arbitrary value", () => {
+    // ADR 0037 §2, ADR 0042 §2: `dir: '[2.5deg]'` is `bg-linear-[2.5deg]`,
+    // never a second pair around the first (`bg-linear-[[2.5deg]]`), which
+    // Tailwind serves as `--tw-gradient-position: [2.5deg]` and paints nothing.
+    it.each([
+        [{ gradient: 'linear', dir: '[2.5deg]' }, 'bg-linear-[2.5deg]'],
+        [{ gradient: 'conic', dir: '[from_2.5deg_in_oklab]' }, 'bg-conic-[from_2.5deg_in_oklab]'],
+        [{ gradient: 'radial', dir: '[at_25%_25%]' }, 'bg-radial-[at_25%_25%]'],
+        [{ gradient: 'linear', dir: '[2.5deg]', in: 'hsl' }, 'bg-linear-[2.5deg]/hsl'],
+        // Not one pair around the whole value: written as given.
+        [{ gradient: 'linear', dir: '[a]_[b]' }, 'bg-linear-[[a]_[b]]'],
+    ])('%o → %s', (bgImg, expected) => {
+        expectParity(escapeUnsafeChars(JSON.stringify({ bgImg })), expected);
+        expect(transform({ bgImg } as never).className).toBe(expected);
+    });
+});

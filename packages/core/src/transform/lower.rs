@@ -695,7 +695,9 @@ pub(crate) fn for_each_sz_object_in(
     visit: &mut dyn FnMut(&StaticSzObject),
 ) {
     match key {
-        "css" | "bgImg" => {}
+        // Objects of fields, not sz keys: a mask layer's `from`, `to`,
+        // `angle` and sides are read by the layer's own lowering.
+        "css" | "bgImg" | "maskLinear" | "maskRadial" | "maskConic" => {}
         "group" | "peer" => for_each_group_peer_body(nested, visit),
         "not" => {
             for (condition, body) in object_children(nested) {
@@ -3289,7 +3291,7 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
                     format!("bg-linear-{value}")
                 }
                 (None, StaticSzValue::String(value)) => {
-                    format!("bg-linear-[{}]", normalize_arbitrary_value(value))
+                    format!("bg-linear-[{}]", gradient_arbitrary(value))
                 }
                 _ => return None,
             },
@@ -3305,7 +3307,7 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
                     format!("bg-radial-({value})")
                 }
                 (None, StaticSzValue::String(value)) => {
-                    format!("bg-radial-[{}]", normalize_arbitrary_value(value))
+                    format!("bg-radial-[{}]", gradient_arbitrary(value))
                 }
                 _ => return None,
             },
@@ -3318,7 +3320,7 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
                     format!("bg-conic-({value})")
                 }
                 (None, StaticSzValue::String(value)) => {
-                    format!("bg-conic-[{}]", normalize_arbitrary_value(value))
+                    format!("bg-conic-[{}]", gradient_arbitrary(value))
                 }
                 _ => return None,
             },
@@ -4392,6 +4394,19 @@ fn is_grid_track_list(value: &str) -> bool {
                     || segment.contains(['(', '%'])
                     || crate::transform::generated::tables::is_grid_track_keyword(segment)
             }))
+}
+
+/// A gradient direction's arbitrary value: the inside of one pair of
+/// brackets around the whole value, which is the author's spelling of the
+/// arbitrary class (ADR 0037 §2), or the value itself. Mirrors
+/// `gradientArbitrary` in `transform-core.ts`.
+fn gradient_arbitrary(value: &str) -> String {
+    let inner = value
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .filter(|_| outer_bracket_pair(value) == Some(true))
+        .unwrap_or(value);
+    normalize_arbitrary_value(inner)
 }
 
 /// Whether the first `[` of a value closes at its last `]`, so the two are one

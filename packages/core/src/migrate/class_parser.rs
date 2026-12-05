@@ -484,10 +484,10 @@ fn hint_names_key(hint: &str, prop: &str) -> bool {
 ///
 /// In order: the main lane's own spelling (`var(--v)` is `--v`), the reading
 /// as made, then the bracket lane (`origin-[0]` is `origin: '[0]'`, since
-/// `origin: '0'` writes `origin-0`). A number alone in brackets tries the
-/// bracket lane first: no sz number lowers to a bracket (ADR 0042), so
-/// `font-[700]` is `weight: '[700]'` and not `weight: 700`, which writes
-/// `font-700`. What counts as writing it back is [`same_class`].
+/// `origin: '0'` writes `origin-0`). No sz number lowers to a bracket
+/// (ADR 0042), so a number alone in brackets reaches the bracket lane:
+/// `font-[700]` is `weight: '[700]'`, since `weight: 700` writes `font-700`.
+/// What counts as writing it back is [`same_class`].
 ///
 /// Cost: at most three lowerings of one property, each linear in the value.
 /// Input domain: one utility with no variant and no `!`, `raw_value` its part
@@ -506,21 +506,10 @@ fn written_back(
     };
     let main_lane = main_lane_spelling(&parsed);
     let bracketed = bracket_lane_spelling(&parsed, raw_value);
-    // `js_number` reads an empty string as 0, which `[]` is not.
-    let number_alone = wrapped(raw_value, '[', ']')
-        .filter(|inner| !inner.is_empty())
-        .and_then(js_number)
-        .is_some();
-    let (first, last) = if number_alone {
-        (bracketed, None)
-    } else {
-        (None, bracketed)
-    };
-    first
+    main_lane
         .into_iter()
-        .chain(main_lane)
         .chain(std::iter::once(parsed))
-        .chain(last)
+        .chain(bracketed)
         .find(|candidate| writes_back(candidate))
 }
 
