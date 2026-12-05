@@ -171,7 +171,7 @@ describe('the unsigned-value report', () => {
         expect(unsignedValueMessage('-p-2', 'p-2', 'src/A.tsx', SITE)).toBe(
             '[csszyx] unsigned-value: src/A.tsx:1:34\n' +
                 "  `-p-2` produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.\n" +
-                "  help: drop the sign where the property takes no negative (padding); a gradient or mask stop takes the negative with its unit (`fromPos: '-4%'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.\n" +
+                "  help: drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.\n" +
                 '  note: the class is still emitted, and it styles nothing.\n' +
                 '  docs: https://csszyx.com/e/unsigned-value',
         );

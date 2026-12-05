@@ -1542,7 +1542,9 @@ export const SIZE_BUDGETS = [
         // the store's caps per form and guarded install (TASK-13.127 review).
         // 33,940 on 2026-12-03, measured 33,877: the second review's store
         // fixes and the `dev-warnings` line without a number.
-        maxGzipBytes: 33_940,
+        // 34,000 on 2026-12-05, measured 33,954: the `dead-class` and
+        // `unsigned-value` help name the bracket or unit to write (ADR 0042).
+        maxGzipBytes: 34_000,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

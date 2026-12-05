@@ -55,8 +55,10 @@ which you search for.
    [produces no CSS](#the-build-names-sz-classes-that-produce-no-css), and one
    headed `[csszyx] unsigned-value:` a
    [sign your Tailwind has no negative for](#a-negative-your-tailwind-does-not-serve-is-reported).
-8. Search for a numeric string on `scale`, `opacity`, the filters and `leading`
-   ([the command](#a-number-is-written-as-tailwind-writes-it)); nothing reports
+8. Search for a numeric string on `scale`, `brightness`, `contrast`, `saturate`
+   and `leading`, a string that starts with a dot, and a runtime value on
+   `opacity`, `scale` and the filters
+   ([the commands](#a-number-is-written-as-tailwind-writes-it)); nothing reports
    that one now means Tailwind's scale.
 
 | Change | What you see | Found by | Fixed by |
@@ -1406,7 +1408,7 @@ Tailwind whether it serves the class:
 ```text
 [csszyx] unsigned-value: src/Card.tsx:3:22
   `-p-2` produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.
-  help: drop the sign where the property takes no negative (padding); a gradient or mask stop takes the negative with its unit (`fromPos: '-4%'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.
+  help: drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/unsigned-value
 ```
@@ -1815,47 +1817,60 @@ the build. `csszyx migrate` does not rewrite these values.
 
 ## A number is written as Tailwind writes it
 
-0.18.0 read a string that spells a number as the CSS value on `opacity`,
-`scale*`, `zoom`, the filters and `leading`, and wrote a number on `weight` in
-brackets. From 0.18.1 a number, and a string that spells one, writes the class
-you would type in Tailwind on every key, its sign on the utility. Whether that
-class has CSS is your Tailwind's answer, and the build's `dead-class` check
-names a class that has none. Where the property takes a plain number (a font
-weight, a flex factor, a line-height ratio) a custom value is written in
-brackets, as in Tailwind; a length, percentage, angle or time is written with
-its unit.
+0.18.0 read every numeric string on `scale`, `brightness`, `contrast`,
+`saturate`, their `backdrop*` keys and `leading` as the CSS value, read a string
+that starts with a dot (`'.5'`) on any key as the CSS value, passed a runtime
+value on `opacity`, `scale*`, `zoom`, the filters and `leading` through as
+written, and wrote a number on `weight` in brackets. From 0.18.1 a number, and a
+string that spells one, writes the class you would type in Tailwind on every
+key, its sign on the utility, and a runtime value on those keys is read the same
+way. Whether the class has CSS is your Tailwind's answer, and the build's
+`dead-class` check names a class that has none. Where the property takes a plain
+number (a font weight, a flex factor, a line-height ratio) a custom value is
+written in brackets, as in Tailwind; a length, percentage, angle or time is
+written with its unit.
 
 | `sz` | 0.18.0 | 0.18.1 | To keep the 0.18.0 CSS |
 | --- | --- | --- | --- |
 | `{ scale: '1' }` | `scale-[1]`, 100% | `scale-1`, 1% | `{ scale: 100 }` or `'[1]'` |
-| `{ scale: '2' }` | `scale-[2]`, 200% | `scale-2`, 2% | `{ scale: 200 }` or `'[2]'` |
 | `{ brightness: '1' }` | `brightness-[1]`, 100% | `brightness-1`, 1% | `{ brightness: 100 }` or `'[1]'` |
 | `{ opacity: '.5' }` | `opacity-[.5]`, 50% | `opacity-0.5`, 0.5% | `{ opacity: 50 }` or `'[.5]'` |
+| `{ p: '.5' }` | `p-[.5]`, `padding: .5`, which no browser applies | `p-0.5`, 0.125rem | nothing to keep; `p: '[2px]'` for a length |
 | `{ leading: '1.5' }` | `leading-[1.5]`, the ratio | `leading-1.5`, spacing | `{ leading: '[1.5]' }` |
 | `{ text: 'sm', leading: '1.5' }` | `text-sm/[1.5]`, the ratio | `text-sm/1.5`, spacing | `leading: '[1.5]'` |
+| `{ opacity: v }`, `v = 0.5` or `'.5'` | 50%, the value as written | 0.5% | `v = 50`, or `'[.5]'` |
+| `{ scale: v }`, `v = 1.1` | 110% | 1.1% | `v = 110`, or `'[1.1]'` |
 | `{ weight: 700 }` | `font-[700]` | `font-700`, no CSS by default | `{ weight: '[700]' }` or `'bold'` |
 | `{ grow: '.5' }` | `grow-[.5]` | `grow-0.5`, no CSS | `{ grow: '[.5]' }` |
-| `{ fromPos: '1.5' }` | `from-[1.5]` | `from-1.5%` | `{ fromPos: '1.5%' }` |
+| `{ fromPos: '1.5' }` | `from-[1.5]`, a colour of 1.5, no stop | `from-1.5%`, no CSS | `{ fromPos: '1.5%' }` |
 
-**Nothing reports a changed meaning where Tailwind serves the new class.**
-That is every numeric string on `scale*`, `zoom`, `brightness`, `contrast`,
-`saturate` and their `backdrop*` keys, on `opacity` and `backdropOpacity` (a
-string below 1 is now under 1%), and on `leading`, including
-`{ text: 'sm', leading: '1.5' }`. List them with
+**Nothing reports a changed meaning where Tailwind serves the new class.** That
+is every numeric string on `scale`, `brightness`, `contrast`, `saturate`,
+`backdropBrightness`, `backdropContrast`, `backdropSaturate` and `leading`,
+including `{ text: 'sm', leading: '1.5' }`; a string that starts with a dot on
+`opacity`, `backdropOpacity` and the spacing keys; and a runtime value on
+`opacity`, `scale*`, `zoom`, the filters and `leading`. `zoom`, `scaleX`, the
+other filters and `opacity: '0.5'` write what 0.18.0 wrote; leave them as they
+are. List the literals with
 
 ```bash
-grep -rnE "\b(opacity|scale[XYZ]?|zoom|brightness|contrast|saturate|grayscale|invert|sepia|leading|backdrop(Opacity|Brightness|Contrast|Saturate|Grayscale|Invert|Sepia)): *['\"\`][-+]?([0-9]+(\.[0-9]*)?|\.[0-9]+)['\"\`]" src
+grep -rnE "\b(scale|brightness|contrast|saturate|backdrop(Brightness|Contrast|Saturate)|leading)['\"]? *:[^,}]*['\"\`][-+]?([0-9]+(\.[0-9]*)?|\.[0-9]+)['\"\`]|:[^,}]*['\"\`][-+]?\.[0-9]+['\"\`]" --include='*.[jt]sx' --include='*.[jt]s' --include='*.vue' --include='*.svelte' --include='*.astro' --exclude-dir=node_modules .
 ```
 
-and keep the 0.18.0 CSS with brackets: `scale: '[1]'`, `leading: '[1.5]'`. A
-string that starts with a dot on any other key (`grow: '.5'`, `aspect: '.5'`)
-and a weight number become classes that `dead-class` reports. `csszyx migrate`
-writes `font-[700]` as `{ weight: '[700]' }` and `text-sm/[1.5]` as
-`{ text: 'sm', leading: '[1.5]' }`.
+and the runtime values with
 
-**The edit.** Run the search above and bracket each value whose 0.18.0 meaning
-you want, or use the number on Tailwind's scale (`scale: 100`). Then run
-`csszyx check --rule dead-class` to list the classes that now have no CSS.
+```bash
+grep -rnE "\b(opacity|scale[XYZ]?|zoom|brightness|contrast|saturate|grayscale|invert|sepia|leading|backdrop(Opacity|Brightness|Contrast|Saturate|Grayscale|Invert|Sepia))['\"]? *: *[A-Za-z_$(]" --include='*.[jt]sx' --exclude-dir=node_modules .
+```
+
+**The edit.** Bracket each literal whose 0.18.0 meaning you want
+(`scale: '[1]'`, `leading: '[1.5]'`), or use the number on Tailwind's scale
+(`scale: 100`); pass a runtime value as a number on that scale or a string in
+brackets. A weight number and a string that starts with a dot on a key with no
+such step (`grow: '.5'`) become classes that `dead-class` reports: run
+`csszyx check --rule dead-class` to list them. `csszyx migrate` writes
+`font-[700]` as `{ weight: '[700]' }` and `text-sm/[1.5]` as
+`{ text: 'sm', leading: '[1.5]' }`.
 
 ## A value with a space in it is one class
 

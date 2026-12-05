@@ -1148,7 +1148,7 @@ export const DIAGNOSTICS = [
         position: 'file',
         args: { className: STRING, utility: STRING },
         text: "`{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
-        help: "drop the sign where the property takes no negative (padding); a gradient or mask stop takes the negative with its unit (`fromPos: '-4%'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
+        help: "drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
     },

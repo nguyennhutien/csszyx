@@ -460,6 +460,7 @@ describe('transform cache', () => {
     it.each([
         [25, 'predates `usesFactorVar` and the numeric cells'],
         [26, 'predates the bare spacing fraction and the `off-scale-value` form'],
+        [27, 'predates the bare numbers of ADR 0042 and still carries `clamped-factor`'],
     ])('rejects a schema-%i entry, which %s', version => {
         const cacheRoot = resolveTransformCacheDir(tempRoot());
         writeTransformCache(cacheRoot, input(), result());
