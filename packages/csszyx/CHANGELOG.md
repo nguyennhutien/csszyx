@@ -1,5 +1,68 @@
 # csszyx
 
+## [0.18.1](https://github.com/nguyennhutien/csszyx/compare/v0.18.0...v0.18.1) (2026-12-05)
+
+
+### Features
+
+* **compiler:** give a shadow's size and opacity the object form ([#504](https://github.com/nguyennhutien/csszyx/issues/504)) ([d4a6582](https://github.com/nguyennhutien/csszyx/commit/d4a65821ed17242855ef9c738d0482f835e9f121))
+* **compiler:** lower numbers and numeric strings by what the bracket means ([#497](https://github.com/nguyennhutien/csszyx/issues/497)) ([fa29f1f](https://github.com/nguyennhutien/csszyx/commit/fa29f1f4de4eae73fef3209acfd10dd7f57ec89c))
+* **compiler:** write the class a key writes for a bracketed value ([#500](https://github.com/nguyennhutien/csszyx/issues/500)) ([c1e32f9](https://github.com/nguyennhutien/csszyx/commit/c1e32f9c9074f302ab18dbf2968d264ffa9bf3c3))
+* **dynamic:** write Tailwind's rule for each class, wrapped by the project's variants ([#506](https://github.com/nguyennhutien/csszyx/issues/506)) ([485e05d](https://github.com/nguyennhutien/csszyx/commit/485e05d872caffe9fc8a82c3f35c58f7d34d716c))
+* list every development report with `__csszyx_dev.reports()` and agree on one class per value ([#518](https://github.com/nguyennhutien/csszyx/issues/518)) ([185a8fe](https://github.com/nguyennhutien/csszyx/commit/185a8fe9f18f9009b89fdada5178fb3d06bff76a))
+
+
+### Bug Fixes
+
+* a numeric string on `scale`, `brightness`, `contrast`, `saturate` and `leading` is Tailwind's scale (`scale: '1'` is 1%); write `'[1]'` for the CSS value ([09578a8](https://github.com/nguyennhutien/csszyx/commit/09578a82752b904a6a2d6cbae8a0d5a96d56a5d1))
+* a runtime value on `opacity`, `scale`, `zoom`, the filters and `leading` is read on Tailwind's scale; pass `'[.5]'` for the CSS value ([09578a8](https://github.com/nguyennhutien/csszyx/commit/09578a82752b904a6a2d6cbae8a0d5a96d56a5d1))
+* a string that starts with a dot is the number (`opacity: '.5'` is 0.5%, `p: '.5'` is `p-0.5`) ([09578a8](https://github.com/nguyennhutien/csszyx/commit/09578a82752b904a6a2d6cbae8a0d5a96d56a5d1))
+* ask each stylesheet under its own prefix when the MCP tools check an `_` ([#467](https://github.com/nguyennhutien/csszyx/issues/467)) ([7766e9f](https://github.com/nguyennhutien/csszyx/commit/7766e9f93c8113e7e56d99fcb13721c7be6ffa43))
+* bind compiled class marks and helper calls to csszyx in a mangle build ([#480](https://github.com/nguyennhutien/csszyx/issues/480)) ([30b69ed](https://github.com/nguyennhutien/csszyx/commit/30b69ed7c94ef6299e5c6fe36ad7e8bf39cea71a))
+* **check:** the `dead-class` and `unsigned-value` help name the bracket or the unit to write ([09578a8](https://github.com/nguyennhutien/csszyx/commit/09578a82752b904a6a2d6cbae8a0d5a96d56a5d1))
+* **compiler:** fold `leading` only into a font size, report spacing fractions with no CSS ([#498](https://github.com/nguyennhutien/csszyx/issues/498)) ([10bc848](https://github.com/nguyennhutien/csszyx/commit/10bc848b82f764e346302549da08399dc14b4bb9))
+* **core:** lower grid line names and name only one outer bracket pair in `bracketed-value` ([#461](https://github.com/nguyennhutien/csszyx/issues/461)) ([dc0447e](https://github.com/nguyennhutien/csszyx/commit/dc0447e02758b9de5156d2b0535c7fa9cf572b6b))
+* **core:** merge class names across a spread that carries no class ([#459](https://github.com/nguyennhutien/csszyx/issues/459)) ([776d759](https://github.com/nguyennhutien/csszyx/commit/776d759724f52cc236409950d91ae56502af5f94))
+* **core:** read a JSX attribute string as JSX decodes it ([#486](https://github.com/nguyennhutien/csszyx/issues/486)) ([35faf85](https://github.com/nguyennhutien/csszyx/commit/35faf85ef2e5dbcdc20522cd8513b911f5e571c6))
+* **core:** update oxc and keep lone-surrogate strings at runtime ([#478](https://github.com/nguyennhutien/csszyx/issues/478)) ([96067b3](https://github.com/nguyennhutien/csszyx/commit/96067b36b4c0cd9c3d5d8403c8915a8449e784e5))
+* **dynamic:** keep a runtime value inside its own declaration ([#499](https://github.com/nguyennhutien/csszyx/issues/499)) ([b78654e](https://github.com/nguyennhutien/csszyx/commit/b78654ebe6f1b6d22485e5536abfe3c86b0c6b7a))
+* **dynamic:** keep built-class copies across a variant table change ([#508](https://github.com/nguyennhutien/csszyx/issues/508)) ([fe5c450](https://github.com/nguyennhutien/csszyx/commit/fe5c4507fe9ee47416d44826e0144186e42163e4))
+* **dynamic:** order runtime rules the way the project's Tailwind does ([#507](https://github.com/nguyennhutien/csszyx/issues/507)) ([7e1134d](https://github.com/nguyennhutien/csszyx/commit/7e1134d2bdd962df761899a2409ffdcb60ec2164))
+* keep a reportable class and one variable per class for a runtime variant value ([#514](https://github.com/nguyennhutien/csszyx/issues/514)) ([1a68b20](https://github.com/nguyennhutien/csszyx/commit/1a68b209c54d97c6757e38d4206bdf0c096fe25d))
+* keep the sign and value of a number in a mask stop, angle or gradient direction ([#519](https://github.com/nguyennhutien/csszyx/issues/519)) ([5180611](https://github.com/nguyennhutien/csszyx/commit/51806110bf99b8fa3ce34075ecadd3f90f121b5c))
+* **mcp-server:** show the classes under the project's prefix, or say they are not its ([#466](https://github.com/nguyennhutien/csszyx/issues/466)) ([4359b5f](https://github.com/nguyennhutien/csszyx/commit/4359b5fe4f5258a060e5325157b2c202d7f3af1b))
+* **migrate:** keep the brackets of a number alone in a class (`font-[700]` is `{ weight: '[700]' }`) ([09578a8](https://github.com/nguyennhutien/csszyx/commit/09578a82752b904a6a2d6cbae8a0d5a96d56a5d1))
+* name a colour object member other than `color` and `op` instead of dropping it ([#468](https://github.com/nguyennhutien/csszyx/issues/468)) ([384471e](https://github.com/nguyennhutien/csszyx/commit/384471e7370442ede8a9917004a135b90312b94e))
+* read class attributes and Vue and Svelte templates as the DOM gets them ([#494](https://github.com/nguyennhutien/csszyx/issues/494)) ([7535e89](https://github.com/nguyennhutien/csszyx/commit/7535e8980285accf7e827679d3b9f3c2042e5f8e))
+* read directives, whitespace and szs escapes through shared helpers ([#481](https://github.com/nguyennhutien/csszyx/issues/481)) ([61fc500](https://github.com/nguyennhutien/csszyx/commit/61fc50001627520e7c813c76a8f03ab61e0741b5))
+* read HTML `class` and JSX attributes as their parsers do ([#492](https://github.com/nguyennhutien/csszyx/issues/492)) ([c1b8c72](https://github.com/nguyennhutien/csszyx/commit/c1b8c72013c07641f2e6e362b5a541e51f9b429e))
+* read whitespace as Unicode White_Space in the runtime `transform`, as the engine does ([#471](https://github.com/nguyennhutien/csszyx/issues/471)) ([411eb22](https://github.com/nguyennhutien/csszyx/commit/411eb2224ec9fbdbbe21501ef794761a631238af))
+* rename only the class strings the compiler marks in a mangle build ([#475](https://github.com/nguyennhutien/csszyx/issues/475)) ([9a8146c](https://github.com/nguyennhutien/csszyx/commit/9a8146c4a1b566169da3aa3591c062e8ef29d8e9))
+* report a dead class from MCP `csszyx_validate` and `csszyx explain` ([#522](https://github.com/nguyennhutien/csszyx/issues/522)) ([6954dba](https://github.com/nguyennhutien/csszyx/commit/6954dbaae4fd977a3db46fa6db84fa09ddfde781))
+* report a non-boolean value on a boolean key, and keep stale output out of two build caches ([#495](https://github.com/nguyennhutien/csszyx/issues/495)) ([4fdb253](https://github.com/nguyennhutien/csszyx/commit/4fdb25393a11aeb1210b8b2423d99cddd1bc9884))
+* **runtime:** name the setup-file route in `merge-table-missing` help ([#457](https://github.com/nguyennhutien/csszyx/issues/457)) ([cefdba5](https://github.com/nguyennhutien/csszyx/commit/cefdba52b1c1ca69ea7c4cf170e697041a36f254))
+* scan every module the build lowers in `check`, and follow `.gitignore` in the sz walk ([#464](https://github.com/nguyennhutien/csszyx/issues/464)) ([b7b13e5](https://github.com/nguyennhutien/csszyx/commit/b7b13e59afa0bbe6df21188a8241d50d6b33f543))
+* **tailwind-oracle:** read `.gitignore` with the latest `ignore` ([#450](https://github.com/nguyennhutien/csszyx/issues/450)) ([9e71933](https://github.com/nguyennhutien/csszyx/commit/9e71933bcb2c4fdf18230013dcb5353a4a87b0e4))
+* type project breakpoints and `szv` selections under every package manager ([#460](https://github.com/nguyennhutien/csszyx/issues/460)) ([3f4ddae](https://github.com/nguyennhutien/csszyx/commit/3f4ddae4134eb3b130f690eeeeac015fa36fdb48))
+* **unplugin:** emit the webpack manifest from the parent compilation only ([#462](https://github.com/nguyennhutien/csszyx/issues/462)) ([9ee55e9](https://github.com/nguyennhutien/csszyx/commit/9ee55e954845e71bd77f0fca30945c3f3fddb787))
+* **unplugin:** emit the webpack manifest only when `build.emitManifest` asks for it ([#469](https://github.com/nguyennhutien/csszyx/issues/469)) ([41bf9ea](https://github.com/nguyennhutien/csszyx/commit/41bf9ea20870ff69774d5ea7e18d96fa2ea41546))
+* **unplugin:** mangle an Astro build that a content sync served first ([#485](https://github.com/nguyennhutien/csszyx/issues/485)) ([7614b9d](https://github.com/nguyennhutien/csszyx/commit/7614b9d7ffb4c2b6f3113e630fee21ee0a70390b))
+* **unplugin:** read comments and code through one shared lexer ([#484](https://github.com/nguyennhutien/csszyx/issues/484)) ([b695558](https://github.com/nguyennhutien/csszyx/commit/b69555824f4098988389ecb72fdf10abf3707940))
+* **unplugin:** read only the top level of a runtime `_sz` object ([#434](https://github.com/nguyennhutien/csszyx/issues/434)) ([b218dfe](https://github.com/nguyennhutien/csszyx/commit/b218dfec6353ff96957f89b63cffe10edaab3181))
+* **vscode:** publish with the Entra token even when a PAT is set ([#433](https://github.com/nguyennhutien/csszyx/issues/433)) ([d2158dc](https://github.com/nguyennhutien/csszyx/commit/d2158dc04f6d0a091e6d51d14d0eab5194730b06))
+* warn when an `_` in an `sz` value styles a space, and keep the one migrate should keep ([#463](https://github.com/nguyennhutien/csszyx/issues/463)) ([02b6b2d](https://github.com/nguyennhutien/csszyx/commit/02b6b2da59e72400ea45a54d5a3eb1f5a1535047))
+* write a number as Tailwind writes it; a custom number takes `'[…]'` ([09578a8](https://github.com/nguyennhutien/csszyx/commit/09578a82752b904a6a2d6cbae8a0d5a96d56a5d1))
+* write a radial gradient number and read a numeric-string `op` ([#521](https://github.com/nguyennhutien/csszyx/issues/521)) ([f694449](https://github.com/nguyennhutien/csszyx/commit/f694449accaf102df84c764082b8a217ebe153bf))
+* write no `dynamic()` rule for a bare number Tailwind does not read ([#523](https://github.com/nguyennhutien/csszyx/issues/523)) ([5715035](https://github.com/nguyennhutien/csszyx/commit/5715035d8350c96a10f16e87d0fa6247aa2d80f5))
+* write Tailwind's `has-*` compound for a variant used as a `has` argument ([#509](https://github.com/nguyennhutien/csszyx/issues/509)) ([19b938d](https://github.com/nguyennhutien/csszyx/commit/19b938d5b9471d9b0aafa2e482bbd068d0d6b730))
+* write the `has-*` compound under a named group or peer and under `not` ([#510](https://github.com/nguyennhutien/csszyx/issues/510)) ([d8ae189](https://github.com/nguyennhutien/csszyx/commit/d8ae189e3cd30305610dcebc03ff18c1d4cf3ccd))
+* write the variant prefix the static lowering writes for a runtime value ([#511](https://github.com/nguyennhutien/csszyx/issues/511)) ([d44fd2d](https://github.com/nguyennhutien/csszyx/commit/d44fd2d19e71160bb38688a61e0db6d0cfdcdeea))
+
+
+### Performance
+
+* load the template adapters' kit only for a template file ([#443](https://github.com/nguyennhutien/csszyx/issues/443)) ([5db7c11](https://github.com/nguyennhutien/csszyx/commit/5db7c118ce48b11dfbd9c3757735add5b6dcc6c3))
+
 ## [0.18.0](https://github.com/nguyennhutien/csszyx/compare/v0.17.2...v0.18.0) (2026-11-03)
 
 ### ⚠ BREAKING CHANGES
