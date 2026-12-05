@@ -1358,7 +1358,7 @@ every class an `sz` prop emitted, and print each one it serves no CSS for:
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
   `break-bogus` produces no CSS: this project's Tailwind serves no such utility.
-  help: fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+  help: fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class
 ```
@@ -2015,7 +2015,7 @@ each one as [`dead-class`](#the-build-names-sz-classes-that-produce-no-css):
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
   `pbs-4` produces no CSS: this project's Tailwind serves no such utility.
-  help: fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+  help: fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class
 ```

@@ -106,7 +106,7 @@ describe('explain', () => {
         expect(lines).toEqual([
             'z-1.5 bg-blue-500',
             "⚠ dead-class: `z-1.5` produces no CSS: this project's Tailwind serves no such utility.\n" +
-                "  help: fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
+                "  help: fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
                 '  note: the class is still emitted, and it styles nothing.',
         ]);
         expect(process.exitCode).toBe(1);
@@ -162,7 +162,7 @@ describe('explain', () => {
                     level: 'error',
                     message:
                         "`foo-4` produces no CSS: this project's Tailwind serves no such utility.",
-                    help: "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+                    help: "fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
                     note: 'the class is still emitted, and it styles nothing.',
                     url: 'https://csszyx.com/e/dead-class',
                 },

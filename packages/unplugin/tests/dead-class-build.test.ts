@@ -103,7 +103,7 @@ describe('a Vite build', () => {
         expect(deadClassMessage('break-bogus', 'src/A.tsx')).toBe(
             '[csszyx] dead-class: src/A.tsx\n' +
                 "  `break-bogus` produces no CSS: this project's Tailwind serves no such utility.\n" +
-                "  help: fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
+                "  help: fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
                 '  note: the class is still emitted, and it styles nothing.\n' +
                 '  docs: https://csszyx.com/e/dead-class',
         );

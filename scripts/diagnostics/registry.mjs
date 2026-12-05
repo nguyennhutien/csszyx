@@ -1180,7 +1180,9 @@ export const DIAGNOSTICS = [
         position: 'file',
         args: { className: STRING },
         text: "`{className}` produces no CSS: this project's Tailwind serves no such utility.",
-        help: "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+        // A number csszyx writes bare (ADR 0042) and Tailwind's scale lacks
+        // is fixed with brackets, not with another value.
+        help: "fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
     },

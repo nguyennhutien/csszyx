@@ -1167,6 +1167,7 @@ function printDeadClassReport(out: Reporter, report: DeadClassReport): void {
         );
         out.warn(
             `\n${mark} ${shownDead.length} emitted class(es) produce no CSS: fix the sz key or value, ` +
+                `write a custom value in brackets (\`weight: '[450]'\`), ` +
                 `or define the class with Tailwind's \`@utility\`.${belowNote(below, failOn)}`,
         );
     }

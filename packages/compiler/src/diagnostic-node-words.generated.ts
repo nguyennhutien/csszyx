@@ -19,7 +19,7 @@ export const SZ_NODE_DIAGNOSTIC_WORDS: Readonly<Record<string, SzDiagnosticWords
     },
     "dead-class": {
         "text": "`{className}` produces no CSS: this project's Tailwind serves no such utility.",
-        "help": "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+        "help": "fix the sz key or value, write a custom value in brackets (`weight: '[450]'`), or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
         "note": "the class is still emitted, and it styles nothing."
     },
     "prefix-disagreement": {
