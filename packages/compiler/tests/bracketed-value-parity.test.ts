@@ -175,6 +175,15 @@ describe.each(LANES)('a value wrapped in brackets — %s', (_name, lower) => {
         expect(lower(sz)).toEqual({ className, kinds: ['slash-opacity-string'] });
     });
 
+    // The value without its brackets writes the same class and is reported,
+    // so the bracketed value carries that report, not `redundant-bracket`.
+    it('reports a redundant bracket as the slash opacity its value is', () => {
+        expect(lower({ bg: '[#fff/50]' })).toEqual({
+            className: 'bg-[#fff/50]',
+            kinds: ['slash-opacity-string'],
+        });
+    });
+
     // The value without its brackets writes another class, so the brackets
     // are the only spelling of this one.
     it.each([

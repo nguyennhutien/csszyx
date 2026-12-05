@@ -3927,6 +3927,46 @@ mod tests {
         );
     }
 
+    /// A bracketed value whose class the key writes anyway is reported as
+    /// the value without brackets when that value is reported:
+    /// `bg: '[#fff/50]'` writes `bg-[#fff/50]`, as `bg: '#fff/50'` does, so
+    /// it carries that value's `slash-opacity-string`. One whose value says
+    /// nothing keeps its own `redundant-bracket`.
+    #[test]
+    fn a_redundant_bracket_reports_what_its_value_reports() {
+        let file = TransformFile {
+            filename: "src/App.tsx".to_string(),
+            source: "export const A = () => <div sz={{ bg: '[#fff/50]', w: '[10px]' }} />;"
+                .to_string(),
+        };
+
+        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+        assert_eq!(result.classes, ["bg-[#fff/50]", "w-[10px]"]);
+        assert_eq!(
+            lines(&result),
+            [
+                r##"slash-opacity-string {"form":"same-key","key":"bg","member":"color","color":"#fff","opacity":"50","op":"50"}"##,
+                r#"redundant-bracket {"key":"w","value":"[10px]","inner":"10px"}"#,
+            ]
+        );
+    }
+
+    /// Each family a reader is told about counts as a finding on its own.
+    #[test]
+    fn a_finding_in_any_reported_family_is_a_finding() {
+        assert!(!super::KeyValueFindings::default().has_findings());
+        let mut found = super::KeyValueFindings::default();
+        found.unknown.push(("xyzzy".into(), 0));
+        assert!(found.has_findings());
+        let mut found = super::KeyValueFindings::default();
+        found.dead_steps.push(("p".into(), 1.3, 0));
+        assert!(found.has_findings());
+        let mut found = super::KeyValueFindings::default();
+        found.spacing_fractions.push(("p".into(), "1/3".into(), 0));
+        assert!(found.has_findings());
+    }
+
     /// A bracketed value reported as what it stands for changes that
     /// property only: another key with the same value is not reported as it.
     #[test]

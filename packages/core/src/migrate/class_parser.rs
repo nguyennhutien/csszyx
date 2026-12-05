@@ -2146,4 +2146,13 @@ mod tests {
         assert_eq!(mask_json("mask-b-20"), r#"{"prop":"mask","value":"b-20"}"#);
         assert_eq!(mask_json("mask-none"), r#"{"prop":"mask","value":"none"}"#);
     }
+
+    /// A number alone in a `leading` modifier's brackets keeps them, since
+    /// `leading: 1.5` is the spacing scale (ADR 0042); any other value in
+    /// brackets is the value itself.
+    #[test]
+    fn a_leading_modifier_keeps_brackets_around_a_number_alone() {
+        assert_eq!(parse_leading_modifier("[1.5]"), SzValue::from("[1.5]"));
+        assert_eq!(parse_leading_modifier("[1.5rem]"), SzValue::from("1.5rem"));
+    }
 }

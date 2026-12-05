@@ -8825,4 +8825,18 @@ mod tests {
             );
         }
     }
+
+    /// A gradient direction in one pair of brackets around the whole value
+    /// writes the inside of that pair, so `'[2.5deg]'` is the author's
+    /// arbitrary class once and not a bracket inside a bracket. Brackets that
+    /// are not one such pair are part of the value.
+    #[test]
+    fn a_gradient_direction_unwraps_one_pair_around_the_whole_value() {
+        assert_eq!(super::gradient_arbitrary("[2.5deg]"), "2.5deg");
+        assert_eq!(
+            super::gradient_arbitrary("45deg in oklab"),
+            "45deg_in_oklab"
+        );
+        assert_eq!(super::gradient_arbitrary("[a]_[b]"), "[a]_[b]");
+    }
 }
