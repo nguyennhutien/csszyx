@@ -1558,7 +1558,12 @@ export const SIZE_BUDGETS = [
         // 2026-11-11, measured 14,598 with the other 0.18.1 changes merged
         // (14,482 alone): the preview names a classPrefix the build does not
         // lower under, and validate shows the engine's prefixed classes.
-        maxGzipBytes: 15_650,
+        // 16,350 on 2026-12-05, measured 16,039 (main 15,484 on the same
+        // machine, +512 by `gzip -9`): validate asks the project's Tailwind
+        // whether each class produces CSS (`dead-class` on the entry that
+        // writes it), says when it could not, and takes the file the object
+        // is written in for the config's per-file overrides.
+        maxGzipBytes: 16_350,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

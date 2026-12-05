@@ -13,13 +13,17 @@
  * per process and muted in production, and are not read.
  *
  * Each engine diagnostic comes as its parts — `code`, the main sentence as
- * `message`, `help`, `note` and `url` — the same fields `csszyx check --json`
- * writes, so a caller reads advice without cutting a terminal layout apart.
+ * `message`, `help`, `note` and `url` — the fields `csszyx check --json`
+ * writes, with the id as `code` (`kind` there), so a caller reads advice
+ * without cutting a terminal layout apart.
+ *
+ * The classes are then asked of the project's Tailwind, as `check` asks them
+ * (`dead-class` and its kinds), at the config's levels for `file` when given.
  *
  * Example: { padding: 4 } → error "Unknown prop 'padding'. Use 'p' instead."
  */
 
-import { projectAnswers } from '@csszyx/cli';
+import { type ClassFinding, type ProjectAnswers, projectAnswers } from '@csszyx/cli';
 import {
     BOOLEAN_SHORTHANDS,
     CLASS_LIST_SPACE,
@@ -46,6 +50,10 @@ export const validateSchema = z.object({
     sz: z
         .record(z.string(), z.any())
         .describe('The sz prop object to validate. Example: { padding: 4, bg: "blue-500" }'),
+    file: z
+        .string()
+        .optional()
+        .describe("The file the object is written in, for csszyx.config's per-file overrides."),
 });
 
 /** Validated input type for the csszyx_validate tool. */
@@ -357,9 +365,13 @@ export async function handleValidateInProject(
             args: { key, value, className, literal, spaced, escaped },
         } as SzDiagnosticIssue),
     );
-    const warnings = [...(validated.warnings ?? []), ...found];
+    const classes = await classAnswers(input.sz, answers, prefix, input.file);
+    const errors = [...(validated.errors ?? []), ...classes.errors];
+    const warnings = [...(validated.warnings ?? []), ...found, ...classes.warnings];
     return reply({
         ...validated,
+        valid: validated.valid && classes.errors.length === 0,
+        errors: errors.length > 0 ? errors : undefined,
         // The classes as the project serves them: the engine's, lowered under
         // its prefix as the build lowers them, not a second copy of the rule.
         ...(prefix === null || validated.transformResult === undefined || result === null
@@ -374,7 +386,64 @@ export async function handleValidateInProject(
         ...(underscore.skipped === null
             ? {}
             : { underscoreNote: underscoreUncheckedNote(underscore.skipped) }),
+        ...(classes.skipped === null ? {} : { classesUnchecked: classes.skipped }),
     });
+}
+
+/**
+ * What the project's Tailwind does with the object's classes, asked as
+ * `csszyx check` asks it: a class at the config's `error` level is an error
+ * (`dead-class` is one in both presets), any other a warning. Each entry is
+ * lowered on its own under the prefix, so an error names the entry that
+ * writes the class.
+ *
+ * @param sz - The object.
+ * @param answers - The project.
+ * @param prefix - The project's prefix, or null for none.
+ * @param file - The file the object is written in, for the config's overrides.
+ * @returns The errors, the warnings, and why the classes were not asked about.
+ */
+async function classAnswers(
+    sz: Record<string, unknown>,
+    answers: ProjectAnswers,
+    prefix: string | null,
+    file: string | undefined,
+): Promise<{ errors: ValidationError[]; warnings: ToolDiagnostic[]; skipped: string | null }> {
+    const owners = leaves(sz).map(leaf => ({
+        key: leaf.path.join('.'),
+        classes: new Set<string>(engineResult(nest(leaf), prefix)?.classes),
+    }));
+    const classes = [...new Set(owners.flatMap(owner => [...owner.classes]))];
+    let answered: Awaited<ReturnType<ProjectAnswers['classFindings']>>;
+    try {
+        answered = await answers.classFindings(classes, file);
+    } catch (error) {
+        // The rest of the answer stands: only the classes go unchecked.
+        const reason = error instanceof Error ? error.message : String(error);
+        answered = { findings: [], skipped: `asking it failed: ${reason}` };
+    }
+    const { findings, skipped } = answered;
+    const errors: ValidationError[] = [];
+    const warnings: ToolDiagnostic[] = [];
+    for (const finding of findings) {
+        const diagnostic = classDiagnostic(finding);
+        if (finding.level !== 'error') warnings.push(diagnostic);
+        for (const { key, classes } of owners) {
+            if (finding.level === 'error' && classes.has(finding.className)) {
+                errors.push({ key, ...diagnostic });
+            }
+        }
+    }
+    return { errors, warnings, skipped };
+}
+
+/**
+ * @param finding - What the project's Tailwind does with one class.
+ * @returns It as the tool's diagnostic parts.
+ */
+function classDiagnostic(finding: ClassFinding): ToolDiagnostic {
+    const { code, message, help, note, url } = finding;
+    return { code: code as SzDiagnosticCode, message, help, note, url };
 }
 
 /**

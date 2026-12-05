@@ -114,6 +114,27 @@ export async function projectPrefix(
     return read;
 }
 
+/**
+ * What the project's Tailwind does with one emitted class it reports: as
+ * `csszyx check` says it, without the file.
+ */
+export interface ClassFinding {
+    /** The registry id: `dead-class`, or the kind it is sorted as (`kind` in `check --json`). */
+    code: string;
+    /** The class, under the project's prefix. */
+    className: string;
+    /** How loudly the project's config reports it; never `off`. */
+    level: 'error' | 'warn' | 'info';
+    /** The main sentence. */
+    message: string;
+    /** What to do, when the kind says. */
+    help?: string;
+    /** What happened to the output, when the kind says. */
+    note?: string;
+    /** The kind's page. */
+    url: string;
+}
+
 /** One project's Tailwind, for one conversion. */
 export interface ProjectAnswers {
     /** The prefix the project's classes carry. */
@@ -159,6 +180,22 @@ export interface ProjectAnswers {
         }>;
         skipped: string | null;
     }>;
+    /**
+     * Ask which classes the project's Tailwind serves no CSS for, or serves
+     * in a way that styles nothing, as `csszyx check` asks it of a scan.
+     *
+     * @param classes - The classes, under the project's prefix.
+     * @param file - The file the classes are written in, for the config's
+     *   `overrides`; none for its levels without them.
+     * @returns The findings; and why the question could not be asked, or null.
+     */
+    classFindings(
+        classes: readonly string[],
+        file?: string,
+    ): Promise<{
+        findings: ClassFinding[];
+        skipped: string | null;
+    }>;
 }
 
 /**
@@ -189,6 +226,8 @@ export function projectAnswers(cwd: string): ProjectAnswers {
                     skipped: questions?.length ? unread : null,
                 }),
             stylesheets: () => Promise.resolve({ roots: [], skipped: unread }),
+            classFindings: classes =>
+                Promise.resolve({ findings: [], skipped: classes.length > 0 ? unread : null }),
         };
     }
     let opened: ReturnType<typeof openCheckOracles> | undefined;
@@ -213,6 +252,20 @@ export function projectAnswers(cwd: string): ProjectAnswers {
                 unanswered,
                 skipped: unanswered.length > 0 ? why : null,
             };
+        },
+        classFindings: async (classes, file) => {
+            if (classes.length === 0) return { findings: [], skipped: null };
+            // Entries that set different prefixes leave no one prefix to ask
+            // under, which `csszyx check` reports instead of guessing.
+            const { unread } = await projectPrefix(cwd, open);
+            if (unread !== null) return { findings: [], skipped: unread };
+            // With a prefix read, no compiled stylesheet means none imports Tailwind.
+            const { oracles } = await open(cwd);
+            if (oracles.length === 0) {
+                return { findings: [], skipped: 'this project has no Tailwind stylesheet' };
+            }
+            const { classFindings } = await import('../commands/check.js');
+            return { findings: await classFindings(cwd, oracles, classes, file), skipped: null };
         },
         stylesheets: async () => {
             const { oracles, skipped, hadEntries } = await open(cwd);

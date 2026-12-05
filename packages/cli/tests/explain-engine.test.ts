@@ -35,7 +35,10 @@ function thrown(call: () => unknown): unknown {
     throw new Error('expected the call to throw');
 }
 
-type Engine = (source: string, options?: { filename?: string }) => SourceTransformResult;
+type Engine = (
+    source: string,
+    options?: { filename?: string; classPrefix?: string | null },
+) => SourceTransformResult;
 
 const ARTIFACTS: Array<[string, Engine]> = [
     ['native', transformRust],
@@ -99,7 +102,14 @@ describe.each(ARTIFACTS)('explainSz on the %s artifact', (_name, engine) => {
             className: '',
             runtimeValues: [],
             diagnostics: [],
+            diagnosticParts: [],
         });
+    });
+
+    it('lowers under the prefix it is given', () => {
+        expect(explainSz('{ p: 4, hover: { m: 2 } }', engine, 'tw').className).toBe(
+            'tw:p-4 tw:hover:m-2',
+        );
     });
 
     it("passes the engine's diagnostics through without the synthesized location", () => {
@@ -109,6 +119,14 @@ describe.each(ARTIFACTS)('explainSz on the %s artifact', (_name, engine) => {
         expect(unknown.diagnostics[0]).toMatch(/^\[csszyx\] unknown-key\b/);
         expect(unknown.diagnostics[0]).toContain('`foo` is not an sz property.');
         expect(unknown.diagnostics[0]).not.toMatch(/\.tsx|\d:\d/);
+        // The same diagnostic as its parts, for `--json`.
+        expect(unknown.diagnosticParts).toEqual([
+            expect.objectContaining({
+                code: 'unknown-key',
+                message: expect.stringContaining('`foo` is not an sz property.'),
+                url: 'https://csszyx.com/e/unknown-key',
+            }),
+        ]);
 
         const numeric = explainSz('{ 4: 1 }', engine);
         expect(numeric.className).toBe('');

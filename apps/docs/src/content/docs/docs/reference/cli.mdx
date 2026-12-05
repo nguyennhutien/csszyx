@@ -13,8 +13,8 @@ npx csszyx <command> [options]
 
 `csszyx --help` lists the commands. `csszyx --version` reads the installed
 package's own manifest, so it reports the version that is actually on disk.
-Every command except `explain` accepts `--cwd <dir>` and runs against that
-directory instead of the shell's.
+Every command accepts `--cwd <dir>` and runs against that directory instead of
+the shell's.
 
 ## Every command
 
@@ -24,7 +24,7 @@ directory instead of the shell's.
 | `migrate [dir]` | Rewrites `className=` and `class=` to `sz` props, and normalises legacy `sz` keys under `--keys-only`. | [Migrate from Tailwind](/docs/migrate/) |
 | `check [dir]` | Scans static `sz` props and `szv()`/`szr()` catalogs for keys that emit nothing, then asks the project's own Tailwind whether every emitted class produces CSS. It exits 1 on a finding at `error`, or at the level `--fail-on` names, and the levels come from [`csszyx.config`](/docs/reference/config/#csszyxconfig), so it is the command to run in CI. | [What `check` reports](/docs/reference/warnings/#what-check-reports), [Running it in CI](/docs/reference/warnings/#running-it-in-ci) |
 | `doctor` | Reports on the install itself: `csszyx.config` and what is wrong in it, Tailwind, packages, build output, optional tooling. | [CLI](/docs/reference/warnings/#cli) |
-| `explain <sz>` | Prints the className one `sz` value compiles to, lowered by the same engine as the build. `csszyx explain "{ p: 4, bg: 'blue-500' }"` prints `p-4 bg-blue-500`. A value read at runtime is named under the className (``{ p: `4` }`` prints `p-(--_sz-p)` and says `--_sz-p` is set through `style`), the build's warnings follow it, and an object the build leaves to the runtime `_sz()` helper exits 1 with the build's reason. | [Plugin Config](/docs/reference/config/#production) |
+| `explain <sz>` | Prints the className one `sz` value compiles to, lowered by the same engine as the build. `csszyx explain "{ p: 4, bg: 'blue-500' }"` prints `p-4 bg-blue-500`. A value read at runtime is named under the className (``{ p: `4` }`` prints `p-(--_sz-p)` and says `--_sz-p` is set through `style`), the build's warnings follow it, and an object the build leaves to the runtime `_sz()` helper exits 1 with the build's reason. Each class is then asked of the project's Tailwind as `csszyx check` asks it: `{ z: 1.5 }` reports `dead-class` for `z-1.5` and exits 1, at the level `csszyx.config` sets. These class findings follow the config's levels; the build's warnings above them do not change the exit code. `--file <path>`, relative to `--cwd`, names the file the object is written in, for the config's per-file `overrides`. `--json` prints one document with `className`, `runtimeValues`, `diagnostics` and `classFindings` (each with `code`), and `classesUnchecked` when the project could not be asked. | [Plugin Config](/docs/reference/config/#production) |
 | `generate-types` | Turns a Tailwind v3 `tailwind.config.js` into TypeScript declarations. Only v3 projects have a config to read. | [`generate-types` and Tailwind v3](/docs/reference/warnings/#generate-types-and-tailwind-v3) |
 | `next-prebuild [pattern]` | Seeds the Next.js Turbopack safelist and generation manifest before `next build`. Also spelled `csszyx next prebuild`. | [Installation](/docs/installation/#nextjs-turbopack-setup) |
 | `next-watch [pattern]` | Keeps that safelist current beside `next dev`. Also spelled `csszyx next watch`. | [Installation](/docs/installation/#nextjs-turbopack-setup) |
