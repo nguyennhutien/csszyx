@@ -2673,6 +2673,7 @@ function buildBackgroundGradientClass(gradient: BackgroundGradientValue): string
 function buildLinearGradientClass(written: string | number): string {
     const direction = memberValue(written);
     if (typeof direction === 'number') return numericUtility('bg-linear', direction);
+    if (typeof direction !== 'string') return '';
     if (direction.startsWith('--')) return `bg-linear-(${direction})`;
     if (direction.startsWith('to-')) return `bg-linear-${direction}`;
     return `bg-linear-[${gradientArbitrary(direction)}]`;
@@ -2717,6 +2718,7 @@ function buildConicGradientClass(written: GradientDirection): string {
     if (written === undefined || written === null) return 'bg-conic';
     const direction = memberValue(written);
     if (typeof direction === 'number') return numericUtility('bg-conic', direction);
+    if (typeof direction !== 'string') return '';
     return direction.startsWith('--')
         ? `bg-conic-(${direction})`
         : `bg-conic-[${gradientArbitrary(direction)}]`;

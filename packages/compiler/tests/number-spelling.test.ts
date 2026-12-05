@@ -281,3 +281,12 @@ describe("a gradient direction in the author's brackets is the arbitrary value",
         expect(transform({ bgImg } as never).className).toBe(expected);
     });
 });
+
+describe('a gradient direction that is neither a string nor a number', () => {
+    // The engines write no class; the runtime wrote none either, without throwing.
+    it.each(['linear', 'radial', 'conic'])('%s writes nothing', gradient => {
+        for (const dir of [true, false, {}, [1]]) {
+            expect(transform({ bgImg: { gradient, dir } } as never).className).toBe('');
+        }
+    });
+});

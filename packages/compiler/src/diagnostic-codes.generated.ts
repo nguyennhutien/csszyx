@@ -637,8 +637,7 @@ export const SZ_DIAGNOSTIC_DEFAULT_LEVELS: Readonly<
  * Ids that shipped in a release and are no longer reported, with the id that
  * replaced each, if any. A config naming one still loads.
  */
-export const SZ_REMOVED_DIAGNOSTIC_IDS: Readonly<Record<'clamped-factor' | 'numeric-font-weight' | 'other', string | undefined>> = {
-    'clamped-factor': undefined,
+export const SZ_REMOVED_DIAGNOSTIC_IDS: Readonly<Record<'numeric-font-weight' | 'other', string | undefined>> = {
     'numeric-font-weight': undefined,
     'other': 'sz-diagnostic',
 };

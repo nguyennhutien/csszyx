@@ -147,7 +147,9 @@ export function __szFactorVar(v: unknown, key: string): string | undefined {
         return factorScale(String(v), key);
     }
     if (typeof v === 'string' && v !== '') {
-        if (NUMERIC_STRING.test(v)) return factorScale(v, key);
+        if (NUMERIC_STRING.test(v)) {
+            return Number.isFinite(Number(v)) ? factorScale(v, key) : undefined;
+        }
         if (v === '[]') return undefined;
         return v.startsWith('[') && v.endsWith(']') ? v.slice(1, -1) : v;
     }

@@ -1148,7 +1148,7 @@ export const DIAGNOSTICS = [
         position: 'file',
         args: { className: STRING, utility: STRING },
         text: "`{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
-        help: "drop the sign, or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
+        help: "drop the sign where the property takes no negative (padding); a gradient or mask stop takes the negative with its unit (`fromPos: '-4%'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
     },
@@ -3531,14 +3531,6 @@ export const DIAGNOSTICS = [
 
 /** Ids that existed in a released tag and are no longer produced. */
 export const REMOVED = [
-    {
-        id: 'clamped-factor',
-        since: '0.18.1',
-        was: 'rule-id',
-        reason:
-            "`opacity: '50'` was the CSS value 50, which the browser clamps to 1. A numeric string " +
-            'is now the number on every key (`opacity-50`, 50%), so nothing is clamped.',
-    },
     {
         id: 'numeric-font-weight',
         since: '0.18.1',

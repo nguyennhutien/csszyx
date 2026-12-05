@@ -57,7 +57,10 @@ import { sha256Of } from './content-digest.js';
 // 27: a spacing fraction lowers bare (`p-1/2`) and `off-scale-value` carries a
 // `form`; a schema-26 entry replays `p-[1/2]` with no report, and its form-less
 // issue throws when it is rendered.
-const CACHE_SCHEMA_VERSION = 27;
+// 28: every number lowers bare (`aspect-2.5`, `font-700`, `opacity-0.5`) and
+// `clamped-factor` is gone; a schema-27 entry replays the bracketed classes
+// and a removed diagnostic.
+const CACHE_SCHEMA_VERSION = 28;
 
 /** Parser implementation that produced a cache entry. */
 export type TransformCacheProducer = 'rust' | 'wasm';

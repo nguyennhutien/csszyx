@@ -357,7 +357,7 @@ describe('csszyx check — a sign this project serves no negative of', () => {
                 level: 'error',
                 message:
                     "`-p-2` produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.",
-                help: "drop the sign, or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
+                help: "drop the sign where the property takes no negative (padding); a gradient or mask stop takes the negative with its unit (`fromPos: '-4%'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
                 note: 'the class is still emitted, and it styles nothing.',
                 args: { className: '-p-2', utility: 'p-2' },
                 url: 'https://csszyx.com/e/unsigned-value',
@@ -386,7 +386,7 @@ describe('csszyx check — a sign this project serves no negative of', () => {
         );
         expect(report).not.toMatch(/Classes that produce no CSS:\n(.*\n)*.*-p-2 /);
         expect(report).toContain(
-            "\u2716 1 emitted class(es) produce no CSS: this project's Tailwind serves no negative form of their utility; drop the sign, or define the negative with Tailwind's `@utility`.",
+            "\u2716 1 emitted class(es) produce no CSS: this project's Tailwind serves no negative form of their utility; drop the sign, or write a stop's negative with its unit (`fromPos: '-4%'`), or define the negative with Tailwind's `@utility`.",
         );
         expect(report).toContain(
             "\u2716 1 emitted class(es) produce no CSS: fix the sz key or value (a plain number in brackets, `weight: '[450]'`; a length, angle or time with its unit), or define the class with Tailwind's `@utility`.",

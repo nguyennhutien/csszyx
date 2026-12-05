@@ -125,16 +125,22 @@ function codesFor(sz: Record<string, unknown>): string[][] {
 }
 
 describe('a numeric string above 1 on a key CSS clamps at 1', () => {
-    // `clamped-factor` is retired (ADR 0042 §3): the string is the number on
-    // Tailwind's percent scale, as the number is, so nothing is clamped.
+    // The string is the number on Tailwind's percent scale, as the number is
+    // (ADR 0042 §3), so nothing is clamped and nothing is reported.
     it.each([
         [{ opacity: '50' }, 'opacity-50'],
         [{ grayscale: '2' }, 'grayscale-2'],
         [{ backdropInvert: '1.5' }, 'backdrop-invert-1.5'],
         [{ hover: { sepia: '100' } }, 'hover:sepia-100'],
-    ])('%j is the number on every lane, with no clamped-factor', (sz, expected) => {
+    ])('%j is the number on every lane, with no report', (sz, expected) => {
         expect(transform(sz as SzObject).className).toBe(expected);
-        for (const codes of codesFor(sz)) expect(codes).not.toContain('clamped-factor');
+        const source = `export const A = () => <div sz={${escapeUnsafeChars(JSON.stringify(sz))}} />;`;
+        for (const [name, engine] of ENGINES) {
+            const result = engine(source, { filename: '/p/src/C.tsx' });
+            expect(result.code, name).toContain(`className="${expected}"`);
+            expect(result.issues ?? [], name).toEqual([]);
+        }
+        for (const codes of codesFor(sz)) expect(codes).toEqual([]);
     });
 });
 
@@ -186,6 +192,8 @@ describe('a runtime value on a factor key', () => {
         expect(__szFactorVar('[1.5]', 'leading')).toBe('1.5');
         expect(__szFactorVar('normal', 'leading')).toBe('normal');
         expect(__szFactorVar('[]', 'opacity')).toBeUndefined();
+        // Past f64, as the static class `opacity-Infinity` is: no value.
+        expect(__szFactorVar(`1${'0'.repeat(400)}`, 'opacity')).toBeUndefined();
         expect(__szFactorVar('-1', 'opacity')).toBe('-1%');
         expect(__szFactorVar(Number.NaN, 'opacity')).toBeUndefined();
         expect(__szFactorVar(undefined, 'opacity')).toBeUndefined();

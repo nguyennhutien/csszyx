@@ -1002,7 +1002,7 @@ function printUnsignedValues(
             args: KIND_ARGS['unsigned-value'],
             summary:
                 "emitted class(es) produce no CSS: this project's Tailwind serves no negative form " +
-                "of their utility; drop the sign, or define the negative with Tailwind's `@utility`.",
+                "of their utility; drop the sign, or write a stop's negative with its unit (`fromPos: '-4%'`), or define the negative with Tailwind's `@utility`.",
         },
         wants,
         failOn,
