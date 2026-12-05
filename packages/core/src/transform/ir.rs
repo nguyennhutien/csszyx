@@ -772,7 +772,7 @@ pub enum DynamicCssVarCategory {
     /// (`'full'`, `'100%'`, `'3/12'`, `'screen'`) as well as numbers, and the
     /// output is axis-dependent, so the original sz key rides along.
     Spacing,
-    /// `__szColorVar(value)`.
+    /// `__szColorVar(value, key)` — the key only names the value in a report.
     Color,
     /// `__szUnitVar(value, "deg", key)`.
     Angle,

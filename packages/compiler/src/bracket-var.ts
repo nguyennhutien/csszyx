@@ -20,7 +20,12 @@ import { BRACKETED_VALUE, szReport } from './report.js';
  */
 const ONE_VALUE = /^\[(?!--|\d+\/\d+\]|[a-z][a-z-]*:)([^[\]]+)\]$/;
 
-/** A type hint before the value; mirrors `BRACKET_TYPE_HINT`. */
+/**
+ * A type hint before the value; mirrors `BRACKET_TYPE_HINT` in
+ * `transform-core.ts`. Not imported from there or into there: one shared
+ * module measured +619 gzip bytes on the Node entry and +746 on the CDN
+ * development bundle (`pnpm check:package-size`, 2026-12-05).
+ */
 const TYPE_HINT = /^[a-z][a-z-]*:/;
 
 /** Values already named, so a render loop names each once. */
@@ -45,10 +50,11 @@ export function bracketVar(v: string, key: string): string | undefined | null {
 }
 
 /**
- * Name a bracket that writes nothing, in development and once per key and
- * value, with the form the static lowering gives it: `unwrap` with the
- * value without its brackets (and without a hint), or `escape` for a shape
- * with no one pair around it.
+ * Name a bracket that writes nothing, once per key and value, with the form
+ * the static lowering gives it: `unwrap` with the value without its brackets
+ * (and without a hint; a `!` lead moves to the end), or `escape` for a shape
+ * with no one pair around it. Development only, as ADR 0011 keeps a message
+ * in production only when the registry marks it so.
  *
  * @param v - The runtime string.
  * @param key - The sz key it arrived on.
@@ -56,10 +62,13 @@ export function bracketVar(v: string, key: string): string | undefined | null {
 function nameDropped(v: string, key: string): void {
     if (process.env.NODE_ENV !== 'production' && !named.has(`${key}:${v}`)) {
         named.add(`${key}:${v}`);
-        const pair = /^(-?)\[([^[\]]+)\]$/.exec(v);
-        const unwrap = pair
-            ? pair[1] + (pair[2] as string).replace(TYPE_HINT, '')
-            : /^\(--[^()]*\)$/.test(v) && v.slice(1, -1);
+        let unwrap = /^\(--[^()]*\)$/.test(v) && v.slice(1, -1);
+        const pair = /^([-!]?)\[([^[\]]+)\]$/.exec(v);
+        if (pair) {
+            const [, lead, inner] = pair as unknown as [string, string, string];
+            // A `-` lead stays in front; a `!` lead goes after the value.
+            unwrap = lead.replace('!', '') + inner.replace(TYPE_HINT, '') + lead.replace('-', '');
+        }
         const args = {
             form: unwrap ? 'unwrap' : 'escape',
             key,

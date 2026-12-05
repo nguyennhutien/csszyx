@@ -15,7 +15,7 @@
 export enum PropertyCategory {
     /** Spacing props (p, m, gap, inset, top, etc.) → calc(N * var(--spacing)) */
     SPACING,
-    /** Color props (bg, color, borderColor, etc.) → __szColorVar(value) */
+    /** Color props (bg, color, borderColor, etc.) → __szColorVar(value, key) */
     COLOR,
     /** Fraction props (w, h when value like '1/2') → percentage */
     FRACTION,

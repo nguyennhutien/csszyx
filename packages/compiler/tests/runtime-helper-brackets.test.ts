@@ -48,6 +48,7 @@ const VALUES = [
     '[calc(1px+2px)]',
     '[var(--x)]',
     '-[3px]',
+    '![3px]',
     '[]',
     '[[3px]]',
     '[3px',
