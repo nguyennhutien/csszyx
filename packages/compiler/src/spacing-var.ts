@@ -14,6 +14,7 @@
  * have lowered the same literal.
  */
 
+import { bracketVar } from './bracket-var.js';
 import { NUMERIC_STRING } from './numeric-string.js';
 import { own } from './own.js';
 import { DYNAMIC_UNRESOLVABLE, szReport } from './report.js';
@@ -81,6 +82,9 @@ function warnUnresolvable(key: string, value: unknown): void {
  * literal (Tailwind v4 conventions):
  *   - number / numeric string → `calc(v * var(--spacing))` (spacing scale)
  *   - `a/b` fraction → `calc(a / b * 100%)` (w-3/12 parity)
+ *   - one pair of brackets → the value inside, as `p: '[3px]'` writes
+ *     `p-[3px]`; a bracket the static path writes nothing for → undefined
+ *     ({@link bracketVar})
  *   - named tokens → their CSS value (`full` → 100%, `max` → max-content, …);
  *     `screen` resolves per axis from the key (w → 100vw, h → 100vh)
  *   - any other string (raw length, %, calc(), var(), keyword) → verbatim
@@ -103,6 +107,8 @@ export function __szSpacingVar(v: unknown, key: string): string | undefined {
     if (NUMERIC_STRING.test(v)) {
         return `calc(${v} * var(--spacing))`;
     }
+    const bracketed = bracketVar(v, key);
+    if (bracketed !== null) return bracketed;
     const fraction = /^(\d+)\/(\d+)$/.exec(v);
     if (fraction) {
         return `calc(${fraction[1]} / ${fraction[2]} * 100%)`;
@@ -158,8 +164,8 @@ export function __szFactorVar(v: unknown, key: string): string | undefined {
  */
 function factorString(v: string, key: string): string | undefined {
     if (NUMERIC_STRING.test(v)) return factorScale(v, key);
-    if (v === '[]') return undefined;
-    return v.startsWith('[') && v.endsWith(']') ? v.slice(1, -1) : v;
+    const bracketed = bracketVar(v, key);
+    return bracketed === null ? v : bracketed;
 }
 
 /**
@@ -200,5 +206,6 @@ export function __szUnitVar(v: unknown, unit: string, key: string): string | und
     if (NUMERIC_STRING.test(v)) {
         return `${v}${unit}`;
     }
-    return v;
+    const bracketed = bracketVar(v, key);
+    return bracketed === null ? v : bracketed;
 }

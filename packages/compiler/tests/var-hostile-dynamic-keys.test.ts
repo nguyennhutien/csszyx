@@ -107,7 +107,7 @@ describe.each(ENGINES)('what the same lane must keep doing (%s)', (_name, engine
         const run = compile(engine, '{ color: v }');
 
         expect([...(run.result.classes ?? [])]).toEqual(['text-(--_sz-color)']);
-        expect(run.result.code).toContain('__szColorVar(v)');
+        expect(run.result.code).toContain('__szColorVar(v, "color")');
         expect(run.warnings).toEqual([]);
     });
 

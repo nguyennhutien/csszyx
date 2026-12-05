@@ -1,3 +1,5 @@
+import { bracketVar } from './bracket-var.js';
+
 /**
  * Canonical implementation of __szColorVar.
  *
@@ -10,12 +12,17 @@
  *   - Raw CSS values (#hex, rgb, hsl, oklch) → pass through unchanged
  *   - CSS custom properties (--*) → wrapped in var()
  *   - Tailwind color names (blue-500, etc.) → var(--color-<name>)
+ *   - One pair of brackets → the colour inside, as written (`bg: '[#abc]'`
+ *     is `bg-[#abc]`); a bracket the static lowering writes nothing for →
+ *     undefined ({@link bracketVar})
  *
  * @param v - Color value: Tailwind name, hex, rgb/hsl/oklch, or CSS variable
+ * @param key - The sz key the value arrived on, for a report; code compiled
+ *   before the engine passed it calls without one.
  * @returns CSS-compatible color string, or undefined when there is no colour
  * @internal Called by generated code, not written by hand.
  */
-export function __szColorVar(v: string | null | undefined): string | undefined {
+export function __szColorVar(v: string | null | undefined, key = 'color'): string | undefined {
     // A runtime-conditional colour can resolve to undefined/null
     // (`sz={{ color: cond ? 'muted' : undefined }}`). Treat it as "no colour" and
     // omit the CSS variable — matching dynamic() and object-spread/React
@@ -23,6 +30,8 @@ export function __szColorVar(v: string | null | undefined): string | undefined {
     if (typeof v !== 'string' || v === '') {
         return undefined;
     }
+    const bracketed = bracketVar(v, key);
+    if (bracketed !== null) return bracketed;
     if (v.startsWith('#') || v.startsWith('rgb') || v.startsWith('hsl') || v.startsWith('oklch')) {
         return v;
     }

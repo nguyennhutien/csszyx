@@ -459,7 +459,7 @@ const activeStyles = { bg: 'blue-500', color: 'white' };
 <div className={_szMerge(baseStyles, isActive ? activeStyles : {})} />
 ```
 
-## `__szColorVar(value)`
+## `__szColorVar(value, key?)`
 
 Converts a color value to the correct CSS variable format for use in
 `style` props or CSS custom properties.
@@ -473,7 +473,7 @@ but available for manual use in advanced scenarios.
 ```ts
 import { __szColorVar } from 'csszyx/lite';
 
-function __szColorVar(value: string): string
+function __szColorVar(value: string, key?: string): string | undefined
 ```
 
 | Input | Output |
@@ -482,6 +482,11 @@ function __szColorVar(value: string): string
 | `'#ff0000'` | `'#ff0000'` (passthrough) |
 | `'--my-var'` | `var(--my-var)` |
 | `'white'` | `var(--color-white)` |
+| `'[#abc]'` | `'#abc'` (the value inside one pair of brackets, as `bg: '[#abc]'` writes `bg-[#abc]`) |
+| `'[[#abc]]'`, `'[]'` | `undefined`, reported as `bracketed-value` in development |
+
+`key` is the sz key the value is for; the compiler passes it, and it only names
+the key in a report. It defaults to `'color'`.
 
 **Usage:**
 

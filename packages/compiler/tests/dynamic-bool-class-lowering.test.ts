@@ -104,7 +104,7 @@ describe.each(ENGINES)('dynamic boolean-only key lowering (%s)', (_name, run) =>
             'className="z-(--_sz-z) w-(--_sz-w) bg-(--_sz-bg) p-(--_sz-p)"',
         );
         expect(result.code).toContain(
-            'style={{"--_sz-z": v, "--_sz-w": __szSpacingVar(v, "w"), "--_sz-bg": __szColorVar(v), "--_sz-p": __szSpacingVar(v, "p")}}',
+            'style={{"--_sz-z": v, "--_sz-w": __szSpacingVar(v, "w"), "--_sz-bg": __szColorVar(v, "bg"), "--_sz-p": __szSpacingVar(v, "p")}}',
         );
         expect(result.usesBoolClass).toBe(false);
         expect(result.usesSpacingVar).toBe(true);
