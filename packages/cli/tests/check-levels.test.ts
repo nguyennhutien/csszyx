@@ -373,7 +373,10 @@ describe('the prose of a pass whose findings are below --fail-on', () => {
     // The sz-issue report already marked a quieter finding; every other pass
     // printed its failure cross over a run that exited 0.
     it.each([
-        ['dead-class', /\n! 1 emitted class\(es\) produce no CSS: fix the sz key or value/],
+        [
+            'dead-class',
+            /\n! 1 emitted class\(es\) produce no CSS: fix the sz key or value \(a plain number in brackets/,
+        ],
         [
             'broken-opacity',
             /\n! 1 emitted class\(es\) carry an opacity modifier that does not apply\./,

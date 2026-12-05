@@ -467,9 +467,9 @@ describe('string property handler chain', () => {
     it('brightness/scale/backdrop* string handling', () => {
         expect(cls({ scale: '3d' })).toBe('scale-3d');
         expect(cls({ brightness: '--b' })).toBe('brightness-(--b)');
-        expect(cls({ brightness: '1.5' })).toBe('brightness-[1.5]');
-        expect(cls({ backdropBrightness: '50' })).toBe('backdrop-brightness-[50]');
-        expect(cls({ backdropSaturate: '150' })).toBe('backdrop-saturate-[150]');
+        expect(cls({ brightness: '1.5' })).toBe('brightness-1.5');
+        expect(cls({ backdropBrightness: '50' })).toBe('backdrop-brightness-50');
+        expect(cls({ backdropSaturate: '150' })).toBe('backdrop-saturate-150');
     });
     it('textShadow / textShadowColor', () => {
         expect(cls({ textShadow: 'none' })).toBe('text-shadow-none');

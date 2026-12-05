@@ -87,16 +87,16 @@ describe('typography — font weight', () => {
         expect(t({ weight: 'bold' })).toBe('font-bold');
     });
 
-    it('{ weight: 500 } → font-[500]', () => {
-        expect(t({ weight: 500 })).toBe('font-[500]');
+    it('{ weight: 500 } → font-500', () => {
+        expect(t({ weight: 500 })).toBe('font-500');
     });
 
     it('{ weight: "semibold" } → font-semibold (alias)', () => {
         expect(t({ weight: 'semibold' })).toBe('font-semibold');
     });
 
-    it('{ weight: 550 } → font-[550] (arbitrary)', () => {
-        expect(t({ weight: 550 })).toBe('font-[550]');
+    it("{ weight: '[550]' } → font-[550] (arbitrary)", () => {
+        expect(t({ weight: '[550]' })).toBe('font-[550]');
     });
 
     it('{ weight: "--w" } → font-(--w) (css variable)', () => {
@@ -106,17 +106,17 @@ describe('typography — font weight', () => {
 });
 
 // Tailwind v4 spells font weights through the `--font-weight-*` theme
-// namespace, so the utility is a NAME (`font-thin`) and never a number: stock
-// Tailwind serves no `font-<number>` at all, and every numeric weight csszyx
-// emitted styled nothing. The bracket form carries the literal the author
-// wrote, which is what `{ weight: N }` means, and works with no theme setup.
-describe('typography — a numeric font weight brackets on every engine', () => {
-    it('{ weight: 100 } → font-[100]', () => {
-        expectParity('{ weight: 100 }', 'font-[100]');
+// namespace, so stock Tailwind serves no `font-<number>`. csszyx writes the
+// class a Tailwind author writes (ADR 0042): `font-100`, served when the
+// project's theme names the weight and reported as `dead-class` otherwise.
+// The bracket is the author's: `weight: '[550]'`.
+describe('typography — a numeric font weight is the bare class on every engine', () => {
+    it('{ weight: 100 } → font-100', () => {
+        expectParity('{ weight: 100 }', 'font-100');
     });
 
-    it('{ weight: 550 } → font-[550]', () => {
-        expectParity('{ weight: 550 }', 'font-[550]');
+    it("{ weight: '[550]' } → font-[550]", () => {
+        expectParity("{ weight: '[550]' }", 'font-[550]');
     });
 
     it('{ weight: "thin" } stays a named utility', () => {
@@ -222,16 +222,17 @@ describe('typography — line height (leading)', () => {
         expect(t({ leading: 1.5 })).toBe('leading-1.5');
     });
 
-    it('{ leading: "1.5" } → leading-[1.5] (numeric string = unitless ratio)', () => {
-        expect(t({ leading: '1.5' })).toBe('leading-[1.5]');
+    it('{ leading: "1.5" } → leading-1.5, and the bracket for the ratio (ADR 0042)', () => {
+        expect(t({ leading: '1.5' })).toBe('leading-1.5');
+        expect(t({ leading: '[1.5]' })).toBe('leading-[1.5]');
     });
 
     it('{ leading: 1.4 } → leading-1.4 (a number is the spacing scale, off-step included)', () => {
         expect(t({ leading: 1.4 })).toBe('leading-1.4');
     });
 
-    it('{ leading: "6" } → leading-[6] (integer string is still a ratio)', () => {
-        expect(t({ leading: '6' })).toBe('leading-[6]');
+    it('{ leading: "6" } → leading-6 (a numeric string is the number)', () => {
+        expect(t({ leading: '6' })).toBe('leading-6');
     });
 });
 
@@ -251,8 +252,8 @@ describe('typography — text/leading shorthand', () => {
         expect(result).toBe('text-xl/[1.5rem]');
     });
 
-    it('{ text: "sm", leading: "1.5" } → text-sm/[1.5] (ratio merges bracketed)', () => {
-        expect(t({ text: 'sm', leading: '1.5' })).toBe('text-sm/[1.5]');
+    it('{ text: "sm", leading: "[1.5]" } → text-sm/[1.5] (the ratio merges bracketed)', () => {
+        expect(t({ text: 'sm', leading: '[1.5]' })).toBe('text-sm/[1.5]');
     });
 
     it('{ text: "sm", leading: 1.5 } → text-sm/1.5 (spacing scale merges bare)', () => {
@@ -263,8 +264,8 @@ describe('typography — text/leading shorthand', () => {
         expect(t({ text: 'sm', leading: 1.4 })).toBe('text-sm/1.4');
     });
 
-    it('{ text: "sm", leading: ".5" } → text-sm/[0.5] (a numeric string is the ratio)', () => {
-        expect(t({ text: 'sm', leading: '.5' })).toBe('text-sm/[0.5]');
+    it('{ text: "sm", leading: ".5" } → text-sm/0.5 (a numeric string is the number)', () => {
+        expect(t({ text: 'sm', leading: '.5' })).toBe('text-sm/0.5');
     });
 });
 

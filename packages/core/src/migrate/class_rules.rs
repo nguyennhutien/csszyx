@@ -95,8 +95,6 @@ pub enum Emit {
     Unwrapped,
     /// The integer the value reads as.
     Number,
-    /// The number inside the value's brackets.
-    BracketedNumber,
     ParenInner,
     ParenColorInner,
     /// The bracket's inside with underscores read as spaces.
@@ -142,8 +140,8 @@ macro_rules! rule {
 }
 
 use Emit::{
-    AfterHint, AfterMarker, BracketInner, BracketedNumber, Number, ParenColorInner, ParenInner,
-    ParseValue, ParseValueUnsigned, Unwrapped, Verbatim,
+    AfterHint, AfterMarker, BracketInner, Number, ParenColorInner, ParenInner, ParseValue,
+    ParseValueUnsigned, Unwrapped, Verbatim,
 };
 use Prop::{Key, Prefix, PrefixPos, Reverse};
 use Test::{
@@ -246,8 +244,9 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
             rule!(Paren, Key("weight"), ParenInner),
             rule!(StartsWith("[var("), Key("weight"), Unwrapped),
             // Tailwind reads a number in brackets as a weight: `font-[700]`
-            // read as the family `700` lowered to `font-700`.
-            rule!(BracketNumber, Key("weight"), BracketedNumber),
+            // read as the family `700` lowered to `font-700`. The brackets
+            // stay, since `weight: 700` is `font-700` (ADR 0042).
+            rule!(BracketNumber, Key("weight"), Verbatim),
             // `font-condensed` is not a Tailwind class, so a bare keyword is
             // a family like any other word.
             rule!(Always, Key("fontFamily"), Unwrapped),
@@ -602,7 +601,6 @@ pub fn emit(
         Verbatim => SzValue::from(value),
         Unwrapped => SzValue::from(parse_string_value(value, judge)),
         Number => SzValue::Number(shape.number.unwrap_or(f64::NAN)),
-        BracketedNumber => SzValue::Number(shape.bracket.and_then(js_number).unwrap_or(f64::NAN)),
         ParenInner => SzValue::from(reference_value(shape.paren.unwrap_or_default())),
         ParenColorInner => SzValue::from(
             shape

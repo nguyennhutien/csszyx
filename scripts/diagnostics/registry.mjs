@@ -527,16 +527,6 @@ export const DIAGNOSTICS = [
         sources: [ENGINE, CORE_TS],
     },
     {
-        id: 'clamped-factor',
-        summary: 'A numeric string above 1 on a key whose CSS function stops at 1.',
-        surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },
-        position: 'site',
-        args: { key: STRING, value: STRING },
-        text: "`{key}: '{value}'` is the CSS value {value}, which the browser clamps to 1, the same as `'1'`.",
-        help: "for {value}%, write the number `{key}: {value}`; for a fraction of 1, write a string below 1 such as `'0.5'`.",
-        sources: [ENGINE, CORE_TS],
-    },
-    {
         id: 'per-side-border-style',
         summary: 'A border style on one side, which Tailwind cannot express.',
         surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },
@@ -1158,7 +1148,7 @@ export const DIAGNOSTICS = [
         position: 'file',
         args: { className: STRING, utility: STRING },
         text: "`{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
-        help: "drop the sign, or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
+        help: "drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
     },
@@ -1180,7 +1170,9 @@ export const DIAGNOSTICS = [
         position: 'file',
         args: { className: STRING },
         text: "`{className}` produces no CSS: this project's Tailwind serves no such utility.",
-        help: "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+        // A number csszyx writes bare (ADR 0042) and Tailwind's scale lacks
+        // is fixed with brackets, not with another value.
+        help: "fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
     },
@@ -3545,7 +3537,8 @@ export const REMOVED = [
         was: 'rule-id',
         reason:
             "`weight: '700'` emitted the dead `font-700`. A numeric string now lowers like its " +
-            'number on every key, so it writes `font-[700]` and there is nothing left to report.',
+            'number on every key, and the dead class is reported as `dead-class`, which names ' +
+            "the bracket (`weight: '[700]'`).",
     },
     {
         id: 'other',

@@ -85,6 +85,11 @@ font-variant-numeric groups (`numOrdinal`, `numSlashedZero`), default-or-value
 <div sz={{ w: "333px", top: "-1px", bg: "#316ff6" }} />
 // → className="w-[333px] top-[-1px] bg-[#316ff6]"
 // Note: compiler auto-wraps in [] — no need to add them yourself
+
+// A number is never wrapped. Off Tailwind's scale, a plain number (weight, flex factor,
+// line-height ratio) takes brackets; a length, percent, angle or time takes its unit.
+<div sz={{ grow: "[2.5]", weight: "[450]", p: "1.4rem", toPos: "12.5%" }} />
+// → className="grow-[2.5] font-[450] p-[1.4rem] to-[12.5%]"
 ```
 
 ### CSS variables
@@ -229,9 +234,12 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 { marginTop: 4 }             // Wrong → { mt: 4 }
 { fontSize: 'lg' }           // Wrong → { text: 'lg' }
 
-// ❌ Manual brackets — compiler auto-wraps arbitrary values
+// ❌ Manual brackets on a value with a unit — compiler auto-wraps it
 { w: '[333px]' }             // Wrong → { w: '333px' }
 { top: '[-1px]' }            // Wrong → { top: '-1px' }
+// ✅ A custom unitless number is the one value you bracket yourself
+{ weight: '[450]' }          // → font-[450]; weight: 450 is font-450, no CSS by default
+{ opacity: '[.5]' }          // the CSS value; opacity: .5 or '.5' is 0.5%, 50% is opacity: 50
 
 // ❌ `_` for a space — write the space; csszyx spells it `_` in the class
 { gridCols: '1fr_2fr' }      // Wrong → { gridCols: '1fr 2fr' }

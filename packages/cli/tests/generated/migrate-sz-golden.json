@@ -109,10 +109,9 @@
         "aspect": [
             {
                 "class": "aspect-2",
-                "sz": {},
-                "unrecognized": [
-                    "aspect-2"
-                ]
+                "sz": {
+                    "aspect": 2
+                }
             },
             {
                 "class": "aspect-red-500",

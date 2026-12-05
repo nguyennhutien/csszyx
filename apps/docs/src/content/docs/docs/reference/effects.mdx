@@ -175,7 +175,7 @@ value Tailwind would compute, in a bracket.
 
 <PropTable rows={[
   { sz: "{ maskLinear: { b: { from: '20%' } } }", tw: "mask-b-from-20%" },
-  { sz: "{ maskLinear: { b: { from: -10 } } }", tw: "mask-b-from-[calc(var(--spacing)*-10)]" },
+  { sz: "{ maskLinear: { b: { from: '[calc(var(--spacing)*-10)]' } } }", tw: "mask-b-from-[calc(var(--spacing)*-10)]" },
   { sz: "{ maskLinear: { b: { from: 'red-500' } } }", tw: "mask-b-from-red-500" },
   { sz: "{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }", tw: "mask-b-from-red-500/30" },
   { sz: "{ maskLinear: { b: { from: { at: '20%', color: 'red-500' } } } }", tw: "mask-b-from-20% mask-b-from-red-500" },

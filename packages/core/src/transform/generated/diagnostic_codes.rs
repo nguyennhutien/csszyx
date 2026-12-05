@@ -27,8 +27,6 @@ pub enum DiagnosticCode {
     ColorSlashOpacity,
     /// A spacing value off Tailwind's quarter-step scale, or a fraction on a key that takes none.
     OffScaleValue,
-    /// A numeric string above 1 on a key whose CSS function stops at 1.
-    ClampedFactor,
     /// A border style on one side, which Tailwind cannot express.
     PerSideBorderStyle,
     /// An object on a key that names a property, not a variant.
@@ -104,7 +102,6 @@ impl DiagnosticCode {
             Self::SlashOpacityString => "slash-opacity-string",
             Self::ColorSlashOpacity => "color-slash-opacity",
             Self::OffScaleValue => "off-scale-value",
-            Self::ClampedFactor => "clamped-factor",
             Self::PerSideBorderStyle => "per-side-border-style",
             Self::PropertyObject => "property-object",
             Self::HasArgumentVariant => "has-argument-variant",
@@ -140,7 +137,7 @@ impl DiagnosticCode {
 }
 
 /// Every code, in registry order.
-pub const DIAGNOSTIC_CODES: [DiagnosticCode; 39] = [
+pub const DIAGNOSTIC_CODES: [DiagnosticCode; 38] = [
     DiagnosticCode::UnknownKey,
     DiagnosticCode::CanonicalKey,
     DiagnosticCode::RemovedKey,
@@ -149,7 +146,6 @@ pub const DIAGNOSTIC_CODES: [DiagnosticCode; 39] = [
     DiagnosticCode::SlashOpacityString,
     DiagnosticCode::ColorSlashOpacity,
     DiagnosticCode::OffScaleValue,
-    DiagnosticCode::ClampedFactor,
     DiagnosticCode::PerSideBorderStyle,
     DiagnosticCode::PropertyObject,
     DiagnosticCode::HasArgumentVariant,
@@ -593,16 +589,6 @@ pub mod issue {
                 .text("key", key)
                 .text("value", value)
                 .optional_text("percent", percent),
-        )
-    }
-
-    /// `clamped-factor`: A numeric string above 1 on a key whose CSS function stops at 1.
-    #[must_use]
-    #[inline]
-    pub fn clamped_factor(key: &str, value: &str) -> (DiagnosticCode, Args) {
-        (
-            DiagnosticCode::ClampedFactor,
-            Args::default().text("key", key).text("value", value),
         )
     }
 
@@ -1601,12 +1587,6 @@ mod tests {
             args.to_json(),
             r#"{"form":"fraction","key":"key","value":"value"}"#
         );
-        let (code, args) = issue::clamped_factor("key", "value");
-        assert_eq!(code, DiagnosticCode::ClampedFactor);
-        assert_eq!(args.to_json(), r#"{"key":"key","value":"value"}"#);
-        let (code, args) = issue::clamped_factor("key", "value");
-        assert_eq!(code, DiagnosticCode::ClampedFactor);
-        assert_eq!(args.to_json(), r#"{"key":"key","value":"value"}"#);
         let (code, args) = issue::per_side_border_style("key", "value");
         assert_eq!(code, DiagnosticCode::PerSideBorderStyle);
         assert_eq!(args.to_json(), r#"{"key":"key","value":"value"}"#);

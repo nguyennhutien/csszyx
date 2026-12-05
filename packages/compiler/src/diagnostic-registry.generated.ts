@@ -156,13 +156,6 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
         }
     },
     {
-        "id": "clamped-factor",
-        "position": "site",
-        "args": "key value",
-        "text": "`{key}: '{value}'` is the CSS value {value}, which the browser clamps to 1, the same as `'1'`.",
-        "help": "for {value}%, write the number `{key}: {value}`; for a fraction of 1, write a string below 1 such as `'0.5'`."
-    },
-    {
         "id": "per-side-border-style",
         "position": "site",
         "args": "key value",

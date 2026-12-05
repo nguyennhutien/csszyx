@@ -695,7 +695,9 @@ pub(crate) fn for_each_sz_object_in(
     visit: &mut dyn FnMut(&StaticSzObject),
 ) {
     match key {
-        "css" | "bgImg" => {}
+        // Objects of fields, not sz keys: a mask layer's `from`, `to`,
+        // `angle` and sides are read by the layer's own lowering.
+        "css" | "bgImg" | "maskLinear" | "maskRadial" | "maskConic" => {}
         "group" | "peer" => for_each_group_peer_body(nested, visit),
         "not" => {
             for (condition, body) in object_children(nested) {
@@ -2515,13 +2517,6 @@ fn animation_delay_value(value: &StaticSzValue) -> Option<String> {
 /// below read the value as written.
 #[allow(clippy::too_many_lines)]
 fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> Option<String> {
-    if let Some(number) = factor_string_value(key, value) {
-        let class_key = property_prefix(key)?;
-        return Some(format!(
-            "{prefix}{class_key}-[{}]",
-            format_number_literal(number)
-        ));
-    }
     if let Some(number) = numeric_string_value(key, value) {
         return format_static_class_value(key, &StaticSzValue::Number(number), prefix);
     }
@@ -2554,32 +2549,12 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
         )),
         StaticSzValue::Boolean(false) | StaticSzValue::Object(_) => None,
         StaticSzValue::Number(value) => {
-            // Gradient color-stop positions: Tailwind serves a bare percent for a
-            // whole, unsigned number only (`from-50%`); a sign or a fraction goes
-            // in brackets, where it keeps its value (`to-[-12.5%]`).
-            if let Some(grad) = gradient_stop_prefix(key) {
-                let bare = value.fract() == 0.0 && *value >= 0.0;
-                return Some(numeric_utility(
-                    prefix,
-                    grad,
-                    *value,
-                    bare,
-                    NumberBracket::Percent,
-                ));
-            }
-            // The bare class is dead and the bracket sets the number written:
-            // every number on `aspect`/`weight` (Tailwind spells weights by
-            // name through `--font-weight-*`), a decimal where bare and
-            // bracket otherwise agree (`grow-[2.5]`). ADR 0037.
-            let bare = !(super::generated::tables::brackets_every_number(key)
-                || (super::generated::tables::brackets_bare_decimal(key) && value.fract() != 0.0));
-            Some(numeric_utility(
-                prefix,
-                class_key.as_ref(),
-                *value,
-                bare,
-                NumberBracket::Plain,
-            ))
+            // A gradient stop position is a percent (`from-50%`, `-to-4%`).
+            // No number is bracketed (ADR 0042): the class is the one a
+            // Tailwind author writes, and `dead-class` says when it has no CSS.
+            let (root, unit) = gradient_stop_prefix(key)
+                .map_or_else(|| (class_key.as_ref(), ""), |grad| (grad, "%"));
+            Some(numeric_utility(prefix, root, *value, unit))
         }
         StaticSzValue::String(value) => {
             // A string under a variant key is a ready-made utility to prefix.
@@ -3077,7 +3052,7 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
         return Vec::new();
     };
     if let Some(number) = member_number(value) {
-        return vec![mask_stop_number(base, number)];
+        return vec![numeric_utility("", base, number, "")];
     }
     match value {
         StaticSzValue::String(text) if text.starts_with("--") => vec![format!("{base}-({text})")],
@@ -3086,7 +3061,7 @@ fn build_mask_stop_classes(base: &str, value: Option<&StaticSzValue>) -> Vec<Str
             let mut out = Vec::new();
             if let Some(at) = object.properties.iter().find(|prop| prop.key == "at") {
                 let rendered = match (member_number(&at.value), &at.value) {
-                    (Some(number), _) => mask_stop_number(base, number),
+                    (Some(number), _) => numeric_utility("", base, number, ""),
                     (None, StaticSzValue::String(text)) if text.starts_with("--") => {
                         format!("{base}-({text})")
                     }
@@ -3160,13 +3135,7 @@ fn build_mask_slot_classes(slot_key: &str, object: &StaticSzObject) -> Vec<Strin
     if let Some(angle) = object.properties.iter().find(|prop| prop.key == "angle") {
         match (member_number(&angle.value), &angle.value) {
             (Some(number), _) => {
-                out.push(numeric_utility(
-                    "",
-                    &format!("mask-{family}"),
-                    number,
-                    true,
-                    NumberBracket::Plain,
-                ));
+                out.push(numeric_utility("", &format!("mask-{family}"), number, ""));
             }
             (None, StaticSzValue::String(text)) if text.starts_with("--") => {
                 out.push(format!("mask-{family}-({text})"));
@@ -3314,9 +3283,7 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
     let mut class_name = match gradient {
         "linear" => match object.properties.iter().find(|prop| prop.key == "dir") {
             Some(prop) => match (member_number(&prop.value), &prop.value) {
-                (Some(value), _) => {
-                    numeric_utility("", "bg-linear", value, true, NumberBracket::Plain)
-                }
+                (Some(value), _) => numeric_utility("", "bg-linear", value, ""),
                 (None, StaticSzValue::String(value)) if value.starts_with("--") => {
                     format!("bg-linear-({value})")
                 }
@@ -3324,7 +3291,7 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
                     format!("bg-linear-{value}")
                 }
                 (None, StaticSzValue::String(value)) => {
-                    format!("bg-linear-[{}]", normalize_arbitrary_value(value))
+                    format!("bg-linear-[{}]", gradient_arbitrary(value))
                 }
                 _ => return None,
             },
@@ -3335,14 +3302,12 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
             // the class is written as spelled and the build's dead-class check
             // names it (ADR 0036), unless the project serves it itself.
             Some(prop) => match (member_number(&prop.value), &prop.value) {
-                (Some(value), _) => {
-                    numeric_utility("", "bg-radial", value, true, NumberBracket::Plain)
-                }
+                (Some(value), _) => numeric_utility("", "bg-radial", value, ""),
                 (None, StaticSzValue::String(value)) if value.starts_with("--") => {
                     format!("bg-radial-({value})")
                 }
                 (None, StaticSzValue::String(value)) => {
-                    format!("bg-radial-[{}]", normalize_arbitrary_value(value))
+                    format!("bg-radial-[{}]", gradient_arbitrary(value))
                 }
                 _ => return None,
             },
@@ -3350,14 +3315,12 @@ fn format_bg_img_object(object: &StaticSzObject, prefix: &str) -> Option<String>
         },
         "conic" => match object.properties.iter().find(|prop| prop.key == "dir") {
             Some(prop) => match (member_number(&prop.value), &prop.value) {
-                (Some(value), _) => {
-                    numeric_utility("", "bg-conic", value, true, NumberBracket::Plain)
-                }
+                (Some(value), _) => numeric_utility("", "bg-conic", value, ""),
                 (None, StaticSzValue::String(value)) if value.starts_with("--") => {
                     format!("bg-conic-({value})")
                 }
                 (None, StaticSzValue::String(value)) => {
-                    format!("bg-conic-[{}]", normalize_arbitrary_value(value))
+                    format!("bg-conic-[{}]", gradient_arbitrary(value))
                 }
                 _ => return None,
             },
@@ -3711,55 +3674,16 @@ fn member_number(value: &StaticSzValue) -> Option<f64> {
     }
 }
 
-/// What a bracket around a number holds, by the utility's value type.
-#[derive(Clone, Copy)]
-enum NumberBracket {
-    /// The number as written: `grow-[2.5]`.
-    Plain,
-    /// A percent: `to-[-12.5%]`; the bare form carries the `%` too.
-    Percent,
-    /// A multiple of `--spacing`: `mask-b-from-[calc(var(--spacing)*-10)]`.
-    Spacing,
-}
-
-/// Every number a key writes is spelled here, so the sign, the bracket and
-/// a number past finite follow one rule on every key. The caller says
-/// whether the bare utility serves this number (`bare`); a finite number
-/// it does not serve goes in a bracket of the utility's value type; every
-/// other number is written bare, its sign on the utility (`-p-2`), which a
-/// number past finite takes too: Tailwind reads `[Infinity]` as a name or a
-/// colour. Mirrors `numericUtility` in `transform-core.ts`.
-fn numeric_utility(
-    prefix: &str,
-    root: &str,
-    value: f64,
-    bare: bool,
-    bracket: NumberBracket,
-) -> String {
-    if !bare && value.is_finite() {
-        let text = format_number_literal(value);
-        return match bracket {
-            NumberBracket::Plain => format!("{prefix}{root}-[{text}]"),
-            NumberBracket::Percent => format!("{prefix}{root}-[{text}%]"),
-            NumberBracket::Spacing => format!("{prefix}{root}-[calc(var(--spacing)*{text})]"),
-        };
-    }
+/// Every number a key writes is spelled here, so the sign and a number past
+/// finite follow one rule on every key: bare, the sign on the utility
+/// (`-p-2`, Tailwind's spelling on every v4), printed as JavaScript prints
+/// it. csszyx never brackets a number (ADR 0042); whether the class has CSS
+/// is the project's Tailwind's answer, and a custom number is the author's
+/// `'[…]'`. `unit` is `%` for a gradient stop (`-to-4%`). Mirrors
+/// `numericUtility` in `transform-core.ts`.
+fn numeric_utility(prefix: &str, root: &str, value: f64, unit: &str) -> String {
     let sign = if value < 0.0 { "-" } else { "" };
-    let unit = if matches!(bracket, NumberBracket::Percent) {
-        "%"
-    } else {
-        ""
-    };
     format!("{prefix}{sign}{root}-{}{unit}", format_abs_number(value))
-}
-
-/// A mask stop number is a multiple of `--spacing` (`mask-b-from-10`), with
-/// no negative form in Tailwind, so a negative one is bracketed. Not one
-/// JavaScript prints with an exponent (outside 1e-6 ≤ |n| < 1e21): Tailwind
-/// 4.1.0 reads `-1e-7` inside `calc` as `-1e - 7`. Mirrors `buildMaskPositionClass`.
-fn mask_stop_number(base: &str, number: f64) -> String {
-    let served_bare = !(number > -1e21 && number <= -1e-6);
-    numeric_utility("", base, number, served_bare, NumberBracket::Spacing)
 }
 
 /// Render a number the way JavaScript prints it, sign kept.
@@ -3845,65 +3769,17 @@ fn spells_decimal(text: &str) -> bool {
         })
 }
 
-/// The number a numeric string spells on a factor key, where the string is
-/// the CSS value itself and lowers to the bracket (`opacity: '.5'` →
-/// `opacity-[0.5]`) while a number keeps Tailwind's scale (ADR 0037).
-/// Mirrors `collectFactorString` in `transform-core.ts`.
-pub(crate) fn factor_string_value(key: &str, value: &StaticSzValue) -> Option<f64> {
-    let StaticSzValue::String(text) = value else {
-        return None;
-    };
-    if !super::generated::tables::is_factor_string_key(key) || !spells_decimal(text) {
-        return None;
-    }
-    text.parse::<f64>().ok()
-}
-
-/// Factor strings above 1 on a key whose CSS function clamps at 1, for the
-/// `clamped-factor` diagnostic: `(key, value as written, offset)`.
-///
-/// Same descent rules as [`collect_dead_spacing_steps`].
-#[cfg(feature = "native-engine")]
-pub(crate) fn collect_clamped_factors(
-    object: &StaticSzObject,
-    out: &mut Vec<(String, String, u32)>,
-) {
-    for property in &object.properties {
-        match &property.value {
-            StaticSzValue::String(text) => {
-                let unbanged = text.strip_suffix('!').unwrap_or(text);
-                let probe = StaticSzValue::String(unbanged.to_string());
-                if super::generated::tables::clamps_factor_at_one(&property.key)
-                    && factor_string_value(&property.key, &probe).is_some_and(|n| n > 1.0)
-                {
-                    out.push((
-                        property.key.clone(),
-                        unbanged.to_string(),
-                        property.span.start,
-                    ));
-                }
-            }
-            StaticSzValue::Object(nested) if !is_value_object(&property.key, nested) => {
-                for_each_sz_object_in(&property.key, nested, &mut |object| {
-                    collect_clamped_factors(object, out);
-                });
-            }
-            _ => {}
-        }
-    }
-}
-
 /// The number a numeric string spells, when the key reads it as one (ADR 0037):
 /// `{ p: '4' }` from JSON writes what `{ p: 4 }` writes. A key whose string is
 /// text or a name (`content`, `bgImg`, `group`, `peer`, `'@md'`), a closed-enum
-/// key and a custom property keep the string. Mirrors `numericStringValue` in
-/// `transform-core.ts`.
+/// key and a custom property keep the string. A factor key is no exception
+/// (ADR 0042 §3): `opacity: '.5'` is `opacity-0.5`. Mirrors
+/// `numericStringValue` in `transform-core.ts`.
 pub(crate) fn numeric_string_value(key: &str, value: &StaticSzValue) -> Option<f64> {
     let StaticSzValue::String(text) = value else {
         return None;
     };
     if super::generated::tables::keeps_numeric_string(key)
-        || super::generated::tables::is_factor_string_key(key)
         || key.starts_with("--")
         || key.starts_with('@')
         || super::generated::tables::is_closed_enum_key(key)
@@ -4520,10 +4396,23 @@ fn is_grid_track_list(value: &str) -> bool {
             }))
 }
 
+/// A gradient direction's arbitrary value: the inside of one pair of
+/// brackets around the whole value, which is the author's spelling of the
+/// arbitrary class (ADR 0037 §2), or the value itself. Mirrors
+/// `gradientArbitrary` in `transform-core.ts`.
+fn gradient_arbitrary(value: &str) -> String {
+    let inner = value
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .filter(|_| outer_bracket_pair(value) == Some(true))
+        .unwrap_or(value);
+    normalize_arbitrary_value(inner)
+}
+
 /// Whether the first `[` of a value closes at its last `]`, so the two are one
 /// pair around the whole value: `Some(true)` for `[[a]_1fr]`, `Some(false)`
 /// for `[a]_1fr_[b]`, and `None` when the brackets do not balance (`[[a]`),
-/// which no grid template is. Mirrors `outerBracketPair` in
+/// which no grid template or gradient direction is. Mirrors `outerBracketPair` in
 /// `transform-core.ts`.
 fn outer_bracket_pair(value: &str) -> Option<bool> {
     let last = value.rfind(']');
@@ -4773,26 +4662,30 @@ pub(crate) fn collect_bracketed_values(object: &StaticSzObject, out: &mut Vec<Br
 
 #[cfg(test)]
 mod tests {
-    use super::{format_number_literal, mask_stop_number};
+    use super::{format_number_literal, numeric_utility};
 
-    /// A negative finite stop keeps its sign inside a spacing `calc`; every
-    /// other number stays bare, spelled as the runtime's `String(n)`.
+    /// A mask stop is bare like every number, its sign on the utility
+    /// (ADR 0042), spelled as the runtime's `String(n)`.
     #[test]
-    fn a_negative_mask_stop_keeps_its_sign() {
+    fn a_negative_mask_stop_puts_its_sign_on_the_utility() {
         for (value, class) in [
             (10.0, "mask-b-from-10"),
             (2.75, "mask-b-from-2.75"),
             (0.3, "mask-b-from-0.3"),
             (1e-7, "mask-b-from-1e-7"),
             (-0.0, "mask-b-from-0"),
-            (-2.5, "mask-b-from-[calc(var(--spacing)*-2.5)]"),
+            (-2.5, "-mask-b-from-2.5"),
             (f64::NEG_INFINITY, "-mask-b-from-Infinity"),
             (-1e-7, "-mask-b-from-1e-7"),
-            (-0.000_001, "mask-b-from-[calc(var(--spacing)*-0.000001)]"),
+            (-0.000_001, "-mask-b-from-0.000001"),
             (-1e21, "-mask-b-from-1e+21"),
             (f64::NAN, "mask-b-from-NaN"),
         ] {
-            assert_eq!(mask_stop_number("mask-b-from", value), class, "{value:?}");
+            assert_eq!(
+                numeric_utility("", "mask-b-from", value, ""),
+                class,
+                "{value:?}"
+            );
         }
     }
 
@@ -4822,8 +4715,6 @@ mod tests {
 
     #[cfg(feature = "native-engine")]
     use super::collect_bracketed_values;
-    #[cfg(feature = "native-engine")]
-    use super::collect_clamped_factors;
     #[cfg(feature = "native-engine")]
     use super::collect_dead_enum_values;
     #[cfg(feature = "native-engine")]
@@ -4896,7 +4787,7 @@ mod tests {
         );
         assert_eq!(
             classes(StaticSzValue::String("-2".into())),
-            ["mask-b-from-[calc(var(--spacing)*-2)]"]
+            ["-mask-b-from-2"]
         );
         assert!(classes(StaticSzValue::Boolean(true)).is_empty());
     }
@@ -5225,7 +5116,7 @@ mod tests {
     #[cfg(feature = "native-engine")]
     #[test]
     fn a_value_in_brackets_csszyx_writes_is_named_with_what_to_write() {
-        use super::BracketedForm::{Escape, Redundant, Unwrap};
+        use super::BracketedForm::{Escape, Redundant, TypeHint, Unwrap};
         let text = |value: &str| StaticSzValue::String(value.to_string());
         let object = StaticSzObject {
             properties: vec![
@@ -5299,7 +5190,7 @@ mod tests {
                 ("animate", "(--spin)", Unwrap, Some("--spin")),
                 ("ease", "(--snappy)!", Unwrap, Some("--snappy!")),
                 ("w", "[length:13px]", Unwrap, Some("13px")),
-                ("leading", "[line-height:2]", Unwrap, Some("2")),
+                ("leading", "[line-height:2]", TypeHint, Some("2")),
                 ("w", "[1/2]", Unwrap, Some("1/2")),
             ]
         );
@@ -5841,44 +5732,6 @@ mod tests {
         );
     }
 
-    /// Which strings `clamped-factor` collects, and how deep it looks. The
-    /// lanes are compared from the JavaScript side too; this one is for
-    /// mutation testing, which reads `cargo test` alone.
-    #[cfg(feature = "native-engine")]
-    #[test]
-    fn collects_a_factor_string_above_one_only_where_it_clamps() {
-        let text = |value: &str| StaticSzValue::String(value.to_string());
-        let collect = |properties: Vec<StaticSzProperty>| {
-            let mut out = Vec::new();
-            collect_clamped_factors(&StaticSzObject { properties }, &mut out);
-            out.into_iter()
-                .map(|(key, value, _)| format!("{key}:{value}"))
-                .collect::<Vec<_>>()
-        };
-
-        assert_eq!(
-            collect(vec![
-                property("opacity", text("50")),
-                property("grayscale", text("1.5!")),
-                property("opacity", text("1")),
-                property("opacity", text(".5")),
-                property("opacity", StaticSzValue::Number(50.0)),
-                property("scale", text("105")),
-                property("p", text("50")),
-                property("hover", object(vec![property("sepia", text("2"))])),
-                // A colour object's members are fields, not sz keys.
-                property(
-                    "bg",
-                    object(vec![
-                        property("color", text("red-500")),
-                        property("opacity", text("50")),
-                    ]),
-                ),
-            ]),
-            ["opacity:50", "grayscale:1.5", "sepia:2"]
-        );
-    }
-
     /// The strings both lanes read as a plain decimal: an optional `-`, then
     /// digits with at most one point, or a point and digits. Mirrors
     /// `NUMERIC_STRING` in `numeric-string.ts`.
@@ -5907,7 +5760,9 @@ mod tests {
             super::numeric_string_value("p", &StaticSzValue::Number(4.0)),
             None
         );
-        for key in ["content", "opacity", "--gap", "@md", "display"] {
+        // A factor key reads it as the number too (ADR 0042 §3).
+        assert_eq!(read("opacity", ".5"), Some(0.5));
+        for key in ["content", "--gap", "@md", "display"] {
             assert_eq!(read(key, "4"), None, "{key}");
         }
     }
@@ -8291,7 +8146,7 @@ mod tests {
     }
 
     #[test]
-    fn brackets_a_finite_signed_or_fractional_stop_and_a_decimal_length() {
+    fn writes_every_stop_bare_and_brackets_a_decimal_length() {
         let object = StaticSzObject {
             properties: vec![
                 property("toPos", StaticSzValue::Number(12.5)),
@@ -8306,8 +8161,8 @@ mod tests {
         assert_eq!(
             lower_static_sz_object(&object),
             [
-                "to-[12.5%]",
-                "from-[-4%]",
+                "to-12.5%",
+                "-from-4%",
                 "via-50%",
                 "from-Infinity%",
                 "-to-Infinity%",
@@ -8969,5 +8824,19 @@ mod tests {
                 "{object:?}"
             );
         }
+    }
+
+    /// A gradient direction in one pair of brackets around the whole value
+    /// writes the inside of that pair, so `'[2.5deg]'` is the author's
+    /// arbitrary class once and not a bracket inside a bracket. Brackets that
+    /// are not one such pair are part of the value.
+    #[test]
+    fn a_gradient_direction_unwraps_one_pair_around_the_whole_value() {
+        assert_eq!(super::gradient_arbitrary("[2.5deg]"), "2.5deg");
+        assert_eq!(
+            super::gradient_arbitrary("45deg in oklab"),
+            "45deg_in_oklab"
+        );
+        assert_eq!(super::gradient_arbitrary("[a]_[b]"), "[a]_[b]");
     }
 }

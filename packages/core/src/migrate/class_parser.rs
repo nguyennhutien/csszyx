@@ -484,8 +484,10 @@ fn hint_names_key(hint: &str, prop: &str) -> bool {
 ///
 /// In order: the main lane's own spelling (`var(--v)` is `--v`), the reading
 /// as made, then the bracket lane (`origin-[0]` is `origin: '[0]'`, since
-/// `origin: '0'` writes `origin-0`). What counts as writing it back is
-/// [`same_class`].
+/// `origin: '0'` writes `origin-0`). No sz number lowers to a bracket
+/// (ADR 0042), so a number alone in brackets reaches the bracket lane:
+/// `font-[700]` is `weight: '[700]'`, since `weight: 700` writes `font-700`.
+/// What counts as writing it back is [`same_class`].
 ///
 /// Cost: at most three lowerings of one property, each linear in the value.
 /// Input domain: one utility with no variant and no `!`, `raw_value` its part
@@ -902,14 +904,19 @@ fn takes_colour(prop: &str) -> bool {
 }
 
 /// The `leading` value a `text-*/modifier` carries: a bare number rides the
-/// spacing scale, a bracket's inside is the unitless ratio, a paren's inside
-/// is the custom property.
+/// spacing scale, a paren's inside is the custom property, and a bracket's
+/// inside is the value, its brackets kept around a number alone, since no sz
+/// number lowers to a bracket (ADR 0042): `text-sm/[1.5]` is `'[1.5]'`.
 fn parse_leading_modifier(raw: &str) -> SzValue {
     if is_leading_number(raw) {
         return SzValue::Number(js_number(raw).unwrap_or(f64::NAN));
     }
-    if let Some(inner) = wrapped(raw, '(', ')').or_else(|| wrapped(raw, '[', ']')) {
+    if let Some(inner) = wrapped(raw, '(', ')') {
         return SzValue::from(inner);
+    }
+    if let Some(inner) = wrapped(raw, '[', ']') {
+        let number_alone = !inner.is_empty() && js_number(inner).is_some();
+        return SzValue::from(if number_alone { raw } else { inner });
     }
     SzValue::from(raw)
 }
@@ -1291,8 +1298,16 @@ mod tests {
             // The hint names another type than the unhinted class is read as.
             ("text-[length:var(--x)]", "null"),
             ("font-[family-name:x]", r#"fontFamily="[x]""#),
-            // A number in brackets is a weight, as Tailwind reads it.
-            ("font-[700]", "weight=700"),
+            // A number alone in brackets keeps them: no sz number lowers to
+            // a bracket (ADR 0042), so the bare reading writes another class
+            // (`weight: 700` is `font-700`, `opacity: '.5'` is `opacity-0.5`).
+            ("font-[700]", r#"weight="[700]""#),
+            ("aspect-[2.5]", r#"aspect="[2.5]""#),
+            ("grow-[2.5]", r#"grow="[2.5]""#),
+            ("opacity-[.5]", r#"opacity="[.5]""#),
+            ("leading-[1.5]", r#"leading="[1.5]""#),
+            ("scale-[1.5]", r#"scale="[1.5]""#),
+            ("brightness-[2]", r#"brightness="[2]""#),
             // `var(--v)` alone is the main lane's `--v`.
             ("bg-[var(--v)]", r#"bg="--v""#),
             ("shadow-[var(--v)]", r#"shadow="--v""#),
@@ -2130,5 +2145,14 @@ mod tests {
         // Not a layer or keyword: left to the prefix path.
         assert_eq!(mask_json("mask-b-20"), r#"{"prop":"mask","value":"b-20"}"#);
         assert_eq!(mask_json("mask-none"), r#"{"prop":"mask","value":"none"}"#);
+    }
+
+    /// A number alone in a `leading` modifier's brackets keeps them, since
+    /// `leading: 1.5` is the spacing scale (ADR 0042); any other value in
+    /// brackets is the value itself.
+    #[test]
+    fn a_leading_modifier_keeps_brackets_around_a_number_alone() {
+        assert_eq!(parse_leading_modifier("[1.5]"), SzValue::from("[1.5]"));
+        assert_eq!(parse_leading_modifier("[1.5rem]"), SzValue::from("1.5rem"));
     }
 }

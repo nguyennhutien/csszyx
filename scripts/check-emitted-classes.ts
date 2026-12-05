@@ -104,7 +104,7 @@ const BASELINE: ReadonlyMap<string, Baseline> = new Map([
         'leading-1.4',
         {
             kind: 'accepted',
-            reason: "a number on `leading` is the spacing scale like on `p` (ADR 0037), and 1.4 is off its quarter step; the build reports `off-scale-value` at the site and points to `leading: '1.4'` for the ratio",
+            reason: "a number on `leading` is the spacing scale like on `p` (ADR 0042), and 1.4 is off its quarter step; the build's `dead-class` names it, and `leading: '[1.4]'` is the ratio",
         },
     ],
     [
@@ -114,21 +114,35 @@ const BASELINE: ReadonlyMap<string, Baseline> = new Map([
             reason: "a fraction on a spacing key with no fraction utilities is written as a Tailwind author would (ADR 0036): its bracket `p-[1/2]` was `padding: 1/2`, which the browser drops; every lane reports `off-scale-value` (form `fraction`) at the site and names `p: '50%'`",
         },
     ],
+    // ── accepted: a number Tailwind's default theme does not name (ADR 0042) ─
+    // Written bare as a Tailwind author would; the build's `dead-class` names
+    // it, and its help points at the bracket (`weight: '[600]'`).
+    ...(
+        [
+            ['font-600', 'a weight number: Tailwind names weights through `--font-weight-*`'],
+            ['aspect-1.6', 'a decimal aspect: Tailwind serves `aspect-<int>/<int>`'],
+            ['text-sm/1.4', "`leading: '1.4'` is the spacing scale, off its quarter step"],
+        ] as const
+    ).map(
+        ([c, why]) =>
+            [
+                c,
+                {
+                    kind: 'accepted',
+                    reason: `${why}; written bare (ADR 0042), reported as \`dead-class\`, fixed with the author's bracket`,
+                    themeConditional: c === 'font-600',
+                },
+            ] as const,
+    ),
     // ── known-dead: a fraction that no bare utility spells ───────────────────
-    // `aspect` and `weight` bracket every number and `grow`/`shrink`/`flex`/
-    // `stroke`/`tabSize` bracket a decimal (ADR 0037), because there the
-    // bracket sets the number written. The entry here is the key a corpus
+    // A number is written bare on every key (ADR 0042), and the author writes
+    // the bracket where it sets the number written. The entry here is the key a corpus
     // record happens to cover; `p`, `w`, `gap`, `rotate` and `z` fail the same
     // way on the same input and have no record yet.
     //
-    // Bracketing everything is NOT the fix and must not be treated as one:
-    // Tailwind serves `p-[1.4]` and emits `padding: 1.4`, which a browser drops
-    // for want of a unit. That trades a dead class this gate can see for an
-    // invalid declaration it cannot, because the oracle asks whether a rule
-    // exists and not whether the rule is valid. The repair is a per-key value
-    // domain — unitless number, unitless integer, length, angle — that brackets
-    // where the property takes a bare number and reports the value invalid
-    // where it does not, together with the oracle work needed to defend it.
+    // csszyx never brackets on the author's behalf: Tailwind serves `p-[1.4]`
+    // as `padding: 1.4`, which a browser drops for want of a unit, and this
+    // gate cannot see an invalid declaration, only a missing rule.
     [
         'scale-1.05',
         {

@@ -9,7 +9,7 @@ import type { SzDiagnosticWords } from './diagnostic-registry.generated.js';
 export const SZ_NODE_DIAGNOSTIC_WORDS: Readonly<Record<string, SzDiagnosticWords>> = {
     "unsigned-value": {
         "text": "`{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
-        "help": "drop the sign, or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
+        "help": "drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
         "note": "the class is still emitted, and it styles nothing."
     },
     "inert-keyword": {
@@ -19,7 +19,7 @@ export const SZ_NODE_DIAGNOSTIC_WORDS: Readonly<Record<string, SzDiagnosticWords
     },
     "dead-class": {
         "text": "`{className}` produces no CSS: this project's Tailwind serves no such utility.",
-        "help": "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+        "help": "fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
         "note": "the class is still emitted, and it styles nothing."
     },
     "prefix-disagreement": {

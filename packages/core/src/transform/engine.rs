@@ -905,7 +905,6 @@ struct KeyValueFindings {
     unknown: Vec<(String, u32)>,
     dead_steps: Vec<(String, f64, u32)>,
     spacing_fractions: Vec<(String, String, u32)>,
-    clamped_factors: Vec<(String, String, u32)>,
     removed_sugar: Vec<(String, &'static str, &'static str, u32)>,
     border_side_styles: Vec<(String, String, u32)>,
     property_objects: Vec<(String, Vec<String>, u32)>,
@@ -930,7 +929,6 @@ impl KeyValueFindings {
         self.unknown.clear();
         self.dead_steps.clear();
         self.spacing_fractions.clear();
-        self.clamped_factors.clear();
         self.removed_sugar.clear();
         self.border_side_styles.clear();
         self.property_objects.clear();
@@ -956,7 +954,6 @@ impl KeyValueFindings {
         !(self.unknown.is_empty()
             && self.dead_steps.is_empty()
             && self.spacing_fractions.is_empty()
-            && self.clamped_factors.is_empty()
             && self.removed_sugar.is_empty()
             && self.border_side_styles.is_empty()
             && self.property_objects.is_empty()
@@ -1050,7 +1047,6 @@ impl KeyValueFindings {
         collect_unknown_sz_keys(object, &mut self.unknown);
         super::lower::collect_dead_spacing_steps(object, &mut self.dead_steps);
         super::lower::collect_spacing_fractions(object, &mut self.spacing_fractions);
-        super::lower::collect_clamped_factors(object, &mut self.clamped_factors);
         super::lower::collect_removed_boolean_sugar(object, &mut self.removed_sugar);
         super::lower::collect_border_side_styles(object, &mut self.border_side_styles);
         super::lower::collect_property_object_values(object, &mut self.property_objects);
@@ -1123,7 +1119,6 @@ fn push_group_key_value_diagnostics<'a>(
         let seen = &mut std::collections::HashSet::new();
         retain_first_occurrence(&mut found.unknown, 0, seen, |(_, at)| *at);
         retain_first_occurrence(&mut found.dead_steps, 1, seen, |(_, _, at)| *at);
-        retain_first_occurrence(&mut found.clamped_factors, 2, seen, |(.., at)| *at);
         retain_first_occurrence(&mut found.removed_sugar, 3, seen, |(.., at)| *at);
         retain_first_occurrence(&mut found.border_side_styles, 4, seen, |(.., at)| *at);
         retain_first_occurrence(&mut found.property_objects, 5, seen, |(.., at)| *at);
@@ -1165,9 +1160,6 @@ fn push_group_key_value_diagnostics<'a>(
     push_unknown_key_diagnostics(&found.unknown, out);
     push_dead_spacing_step_diagnostics(&found.dead_steps, out);
     push_spacing_fraction_diagnostics(&found.spacing_fractions, out);
-    for (key, value, offset) in &found.clamped_factors {
-        out.push_issue(issue::clamped_factor(key, value), *offset);
-    }
     push_removed_sugar_diagnostics(&found.removed_sugar, out);
     push_border_side_style_diagnostics(&found.border_side_styles, out);
     push_property_object_diagnostics(&found.property_objects, out);
@@ -2160,9 +2152,9 @@ mod tests {
         assert_eq!(uses("export const A = () => <div />;"), (false, false));
     }
 
-    /// A numeric string lowers like the number it spells, except on a factor
-    /// key, where it is the CSS value (ADR 0037). Nothing is reported for any
-    /// of them, `scale` included: a factor above 1 is a real scale.
+    /// A numeric string lowers like the number it spells on every key, a
+    /// factor key included (ADR 0042). Nothing is reported for any of them:
+    /// whether the class has CSS is `dead-class`'s answer, outside the engine.
     #[test]
     fn a_numeric_string_lowers_like_its_number() {
         let file = TransformFile {
@@ -2172,7 +2164,7 @@ mod tests {
         };
         let result = transform_file(&file);
         assert!(lines(&result).is_empty(), "{:?}", lines(&result));
-        for class in ["font-[700]", "hover:p-0.5", "scale-[105]", "opacity-[0.5]!"] {
+        for class in ["font-700", "hover:p-0.5", "scale-105", "opacity-0.5!"] {
             assert!(
                 result.classes.iter().any(|written| written == class),
                 "{class}: {:?}",
@@ -3917,7 +3909,7 @@ mod tests {
     fn a_bracketed_value_reports_what_its_value_without_brackets_reports() {
         let file = TransformFile {
             filename: "src/App.tsx".to_string(),
-            source: "export const A = () => <div sz={{ opacity: '[50]', mask: '[radial]', borderT: '[dashed]', w: '[10px]', text: '[color:--x]', hover: { opacity: '[60]' } }} />;"
+            source: "export const A = () => <div sz={{ mask: '[radial]', borderT: '[dashed]', w: '[10px]', text: '[color:--x]', hover: { borderB: '[dotted]' } }} />;"
                 .to_string(),
         };
 
@@ -3926,14 +3918,53 @@ mod tests {
         assert_eq!(
             lines(&result),
             [
-                r#"clamped-factor {"key":"opacity","value":"50"}"#,
-                r#"clamped-factor {"key":"opacity","value":"60"}"#,
                 r#"per-side-border-style {"key":"borderT","value":"dashed"}"#,
+                r#"per-side-border-style {"key":"borderB","value":"dotted"}"#,
                 r#"redundant-bracket {"key":"w","value":"[10px]","inner":"10px"}"#,
                 r#"bracketed-value {"form":"type-hint","key":"text","value":"[color:--x]","inner":"--x"}"#,
                 r#"moved-value {"form":"mask-layer","key":"mask","value":"radial","layerKey":"maskRadial"}"#,
             ]
         );
+    }
+
+    /// A bracketed value whose class the key writes anyway is reported as
+    /// the value without brackets when that value is reported:
+    /// `bg: '[#fff/50]'` writes `bg-[#fff/50]`, as `bg: '#fff/50'` does, so
+    /// it carries that value's `slash-opacity-string`. One whose value says
+    /// nothing keeps its own `redundant-bracket`.
+    #[test]
+    fn a_redundant_bracket_reports_what_its_value_reports() {
+        let file = TransformFile {
+            filename: "src/App.tsx".to_string(),
+            source: "export const A = () => <div sz={{ bg: '[#fff/50]', w: '[10px]' }} />;"
+                .to_string(),
+        };
+
+        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+        assert_eq!(result.classes, ["bg-[#fff/50]", "w-[10px]"]);
+        assert_eq!(
+            lines(&result),
+            [
+                r##"slash-opacity-string {"form":"same-key","key":"bg","member":"color","color":"#fff","opacity":"50","op":"50"}"##,
+                r#"redundant-bracket {"key":"w","value":"[10px]","inner":"10px"}"#,
+            ]
+        );
+    }
+
+    /// Each family a reader is told about counts as a finding on its own.
+    #[test]
+    fn a_finding_in_any_reported_family_is_a_finding() {
+        assert!(!super::KeyValueFindings::default().has_findings());
+        let mut found = super::KeyValueFindings::default();
+        found.unknown.push(("xyzzy".into(), 0));
+        assert!(found.has_findings());
+        let mut found = super::KeyValueFindings::default();
+        found.dead_steps.push(("p".into(), 1.3, 0));
+        assert!(found.has_findings());
+        let mut found = super::KeyValueFindings::default();
+        found.spacing_fractions.push(("p".into(), "1/3".into(), 0));
+        assert!(found.has_findings());
     }
 
     /// A bracketed value reported as what it stands for changes that
@@ -5853,7 +5884,7 @@ mod tests {
     #[allow(clippy::too_many_lines)]
     fn every_diagnostic_carries_its_code_at_its_offset() {
         use super::super::generated::diagnostic_codes::{DiagnosticCode, DIAGNOSTIC_CODES};
-        let cases: [(DiagnosticCode, String, TransformOptions); 39] = [
+        let cases: [(DiagnosticCode, String, TransformOptions); 38] = [
             (
                 DiagnosticCode::UnknownKey,
                 "<div sz={{ xyzzy: 4 }} />".into(),
@@ -5892,11 +5923,6 @@ mod tests {
             (
                 DiagnosticCode::OffScaleValue,
                 "<div sz={{ p: 1.3 }} />".into(),
-                TransformOptions::default(),
-            ),
-            (
-                DiagnosticCode::ClampedFactor,
-                "<div sz={{ opacity: '50' }} />".into(),
                 TransformOptions::default(),
             ),
             (

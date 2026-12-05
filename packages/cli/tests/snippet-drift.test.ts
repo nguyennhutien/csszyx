@@ -54,7 +54,6 @@ const COMPILER_EMITS_DEAD_CLASS: readonly string[] = [
 const BOTH_SPELLINGS_WORK: readonly string[] = [
     '{"fontStretch":"110%"} font-stretch-[110%] -> font-stretch-110%',
     '{"from":{"color":"red-500","op":30}} mask-b-from-red-500/30 -> from-red-500/30',
-    '{"lineClamp":7} line-clamp-[7] -> line-clamp-7',
     `{"mask":"url('/img.png')"} mask-[url(/img.png)] -> mask-[url('/img.png')]`,
 ];
 

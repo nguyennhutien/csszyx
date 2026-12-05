@@ -36,14 +36,10 @@ import {
 } from './sz-dev-warnings.js';
 import {
     BOOLEAN_SHORTHANDS,
-    CLAMPED_FACTOR_KEYS,
-    DECIMAL_BRACKET_KEYS,
-    FACTOR_STRING_KEYS,
     FLAG_ONLY_KEYS,
     KNOWN_SPECIAL_PROPERTIES,
     KNOWN_VARIANTS,
     MIGRATION_NOTES,
-    NUMBER_BRACKET_KEYS,
     NUMERIC_TEXT_KEYS,
     PROPERTY_MAP,
     SPLIT_SHORTHAND_KEYS,
@@ -118,7 +114,6 @@ import {
     BRACKETED_VALUE,
     BROKEN_OPACITY,
     CANONICAL_KEY,
-    CLAMPED_FACTOR,
     CLOSED_ENUM_VALUE,
     COLOR_SLASH_OPACITY,
     DEV_WARNINGS_PARTIAL,
@@ -1007,36 +1002,6 @@ function warnBorderSideStyle(key: string, value: string): void {
     }
 }
 
-/** `key:value` pairs already reported as `clamped-factor` (once each). */
-const _warnedClampedFactors = new Set<string>();
-
-/**
- * Reports a numeric string above 1 on a key whose CSS function clamps at 1.
- *
- * `opacity: '50'` is the CSS value 50, which the browser applies as 1: the
- * string is almost always a percent that arrived as text. The class is still
- * written, since it is what the author asked for.
- *
- * @param rawKey - The factor key.
- * @param value - The numeric string, as written.
- */
-function warnClampedFactor(rawKey: string, value: string): void {
-    if (!CLAMPED_FACTOR_KEYS.has(rawKey) || Number(value) <= 1) return;
-    const seen = `${rawKey}:${value}`;
-    if (
-        process.env.NODE_ENV !== 'production' &&
-        szNodeWarningsUnmuted() &&
-        !_warnedClampedFactors.has(seen)
-    ) {
-        _warnedClampedFactors.add(seen);
-        szReport({
-            diagnostic: CLAMPED_FACTOR,
-            args: { key: rawKey, value },
-            at: szWarnLocation,
-        });
-    }
-}
-
 /** Custom theme tokens already nudged about slash-opacity (once per token). */
 const _warnedOpacityTokens = new Set<string>();
 
@@ -1436,7 +1401,7 @@ function isGridTrackList(value: string): boolean {
  * Whether the first `[` of a value closes at its last `]`, so the two are one
  * pair around the whole value: `true` for `[[a]_1fr]`, `false` for
  * `[a]_1fr_[b]`, and `undefined` when the brackets do not balance (`[[a]`),
- * which no grid template is. Mirrors `outer_bracket_pair`.
+ * which no grid template or gradient direction is. Mirrors `outer_bracket_pair`.
  *
  * @param value - The value as written.
  * @returns Whether the outer pair wraps the whole value, if the brackets balance.
@@ -2707,10 +2672,27 @@ function buildBackgroundGradientClass(gradient: BackgroundGradientValue): string
 /** Builds a linear background-gradient utility. */
 function buildLinearGradientClass(written: string | number): string {
     const direction = memberValue(written);
-    if (typeof direction === 'number') return numericUtility('bg-linear', direction, true);
+    if (typeof direction === 'number') return numericUtility('bg-linear', direction);
+    if (typeof direction !== 'string') return '';
     if (direction.startsWith('--')) return `bg-linear-(${direction})`;
     if (direction.startsWith('to-')) return `bg-linear-${direction}`;
-    return `bg-linear-[${normalizeArbitraryValue(direction)}]`;
+    return `bg-linear-[${gradientArbitrary(direction)}]`;
+}
+
+/**
+ * A gradient direction's arbitrary value: the inside of one pair of brackets
+ * around the whole value, which is the author's spelling of the arbitrary
+ * class (ADR 0037 §2), or the value itself. Mirrors `gradient_arbitrary`.
+ *
+ * @param direction - The direction as written.
+ * @returns The value inside the class's brackets.
+ */
+function gradientArbitrary(direction: string): string {
+    const inner =
+        direction.startsWith('[') && direction.endsWith(']') && outerBracketPair(direction)
+            ? direction.slice(1, -1)
+            : direction;
+    return normalizeArbitraryValue(inner);
 }
 
 /** A gradient's direction or position as written: absent, an angle, or a token. */
@@ -2724,21 +2706,22 @@ type GradientDirection = string | number | undefined;
 function buildRadialGradientClass(written: GradientDirection): string {
     if (written === undefined || written === null) return 'bg-radial';
     const direction = memberValue(written);
-    if (typeof direction === 'number') return numericUtility('bg-radial', direction, true);
+    if (typeof direction === 'number') return numericUtility('bg-radial', direction);
     if (typeof direction !== 'string') return '';
     return direction.startsWith('--')
         ? `bg-radial-(${direction})`
-        : `bg-radial-[${normalizeArbitraryValue(direction)}]`;
+        : `bg-radial-[${gradientArbitrary(direction)}]`;
 }
 
 /** Builds a conic background-gradient utility. */
 function buildConicGradientClass(written: GradientDirection): string {
     if (written === undefined || written === null) return 'bg-conic';
     const direction = memberValue(written);
-    if (typeof direction === 'number') return numericUtility('bg-conic', direction, true);
+    if (typeof direction === 'number') return numericUtility('bg-conic', direction);
+    if (typeof direction !== 'string') return '';
     return direction.startsWith('--')
         ? `bg-conic-(${direction})`
-        : `bg-conic-[${normalizeArbitraryValue(direction)}]`;
+        : `bg-conic-[${gradientArbitrary(direction)}]`;
 }
 
 /**
@@ -3222,12 +3205,11 @@ function collectBasicSpecialProperty(
         classes.push(`${prefix}${bare}`);
         return true;
     }
-    // Tailwind serves a bare stop position for a whole, unsigned percent only
-    // (`from-50%`); a sign or a fraction goes in brackets, where it keeps its
-    // value (`to-[-12.5%]`). Rust: the number arm of `lower.rs`.
+    // A stop position is a percent (`from-50%`, `-to-4%`), bare like every
+    // number (ADR 0042); a custom one is the author's bracket. Rust: the
+    // number arm of `lower.rs`.
     if (isGradientPositionKey(rawKey) && typeof value === 'number') {
-        const bare = Number.isInteger(value) && value >= 0;
-        classes.push(`${prefix}${numericUtility(rawKey.replace('Pos', ''), value, bare, '%')}`);
+        classes.push(`${prefix}${numericUtility(rawKey.replace('Pos', ''), value, '%')}`);
         return true;
     }
     return false;
@@ -3928,15 +3910,14 @@ function buildMaskStopClasses(base: string, stop: unknown): string[] {
 
 /**
  * Render a mask position scalar, including CSS custom properties. A number is
- * a multiple of `--spacing` (`mask-b-from-10`), with no negative form in
- * Tailwind, so a negative one is bracketed. Not one `String` prints with an
- * exponent (outside 1e-6 ≤ |n| < 1e21): Tailwind 4.1.0 reads `-1e-7` inside
- * `calc` as `-1e - 7`. Mirrors `mask_stop_number` in `lower.rs`.
+ * a multiple of `--spacing` (`mask-b-from-10`), bare like every number, its
+ * sign on the utility (`-mask-b-from-2`, ADR 0042). Mirrors the mask stop arm
+ * of `lower.rs`.
  */
 function buildMaskPositionClass(base: string, written: unknown): string {
     const value = memberValue(written);
     if (typeof value === 'number') {
-        return numericUtility(base, value, !(value > -1e21 && value <= -1e-6), '', true);
+        return numericUtility(base, value);
     }
     const text = String(value);
     return text.startsWith('--') ? `${base}-(${text})` : `${base}-${text}`;
@@ -3992,7 +3973,7 @@ function warnUnknownMaskMembers(
 /** Render a linear/conic angle scalar. */
 function buildMaskAngleClasses(family: string, written: unknown): string[] {
     const angle = memberValue(written);
-    if (typeof angle === 'number') return [numericUtility(`mask-${family}`, angle, true)];
+    if (typeof angle === 'number') return [numericUtility(`mask-${family}`, angle)];
     if (typeof angle !== 'string' || !angle) return [];
     return [angle.startsWith('--') ? `mask-${family}-(${angle})` : `mask-${family}-${angle}`];
 }
@@ -4573,32 +4554,19 @@ function memberValue<T>(value: T): T | number {
 }
 
 /**
- * Every number a key writes is spelled here, so the sign, the bracket and a
- * number past finite follow one rule on every key. The caller says whether
- * the bare utility serves this number (`bare`); a finite number it does not
- * serve goes in a bracket of the utility's value type; every other number is
- * written bare, its sign on the utility (`-p-2`, Tailwind's spelling on every
- * v4), which a number past finite takes too: Tailwind reads `[Infinity]` as a
- * name or a colour. Mirrors `numeric_utility` in `lower.rs`.
+ * Every number a key writes is spelled here, so the sign and a number past
+ * finite follow one rule on every key: bare, the sign on the utility (`-p-2`,
+ * Tailwind's spelling on every v4), printed as JavaScript prints it. csszyx
+ * never brackets a number (ADR 0042); whether the class has CSS is the
+ * project's Tailwind's answer, and a custom number is the author's `'[…]'`.
+ * Mirrors `numeric_utility` in `lower.rs`.
  *
  * @param root - The utility without its value, e.g. `p`, `to`, `mask-b-from`.
  * @param value - The number.
- * @param bare - Whether the bare utility serves this number.
- * @param unit - `%` for a percent utility (`to-50%`, `to-[-12.5%]`).
- * @param spacing - The value is a multiple of `--spacing`, bracketed as a `calc`.
+ * @param unit - `%` for a gradient stop (`to-50%`, `-to-4%`).
  * @returns The utility, without a variant prefix.
  */
-function numericUtility(
-    root: string,
-    value: number,
-    bare: boolean,
-    unit = '',
-    spacing = false,
-): string {
-    if (!bare && Number.isFinite(value)) {
-        const body = spacing ? `calc(var(--spacing)*${value})` : value;
-        return `${root}-[${body}${unit}]`;
-    }
+function numericUtility(root: string, value: number, unit = ''): string {
     return value < 0 ? `-${root}-${-value}${unit}` : `${root}-${value}${unit}`;
 }
 
@@ -4658,16 +4626,10 @@ function collectNumericProperty(
     prefix: string,
     classes: string[],
 ): void {
-    // The bare class is dead and the bracket sets the number written: every
-    // number on `aspect`/`weight` (Tailwind spells weights by name through
-    // `--font-weight-*`), a decimal where bare and bracket otherwise agree
-    // (`grow-[2.5]`). ADR 0037; mirrors `format_static_class_value`.
-    const bare = !(
-        NUMBER_BRACKET_KEYS.has(rawKey) ||
-        (DECIMAL_BRACKET_KEYS.has(rawKey) && !Number.isInteger(value))
-    );
+    // The class a Tailwind author writes by hand (ADR 0042): csszyx never
+    // brackets a number; whether the class has CSS is `dead-class`'s answer.
     if (isDeadSpacingStep(rawKey, value)) warnDeadSpacingStep(rawKey, value);
-    classes.push(`${prefix}${numericUtility(key, value, bare)}`);
+    classes.push(`${prefix}${numericUtility(key, value)}`);
 }
 
 /**
@@ -4835,7 +4797,6 @@ export function __resetSzWarnDedupForTests(): void {
     warnedRemovedSugar.clear();
     _warnedUnknownSzProperties.clear();
     _announcedUnknownSzPropertyCap = false;
-    _warnedClampedFactors.clear();
     _warnedMovedValues.clear();
     _warnedGlobalsBeforeGroups.clear();
 }
@@ -5145,9 +5106,9 @@ function collectAliasOrRemovedKey(rawKey: string, value: SzValue, szProp: SzObje
 /**
  * The value a key lowers: a numeric string as the number it spells (ADR 0037),
  * so `{ p: '4' }` from JSON writes what `{ p: 4 }` writes. A key whose string
- * is text or a name (`content`, `bgImg`, `group`, `peer`, `'@md'`), a factor
- * key (whose string is the CSS value, see `collectFactorString`), a
- * closed-enum key and a custom property keep the string. Mirrors
+ * is text or a name (`content`, `bgImg`, `group`, `peer`, `'@md'`), a
+ * closed-enum key and a custom property keep the string. A factor key is no
+ * exception (ADR 0042 §3): `opacity: '.5'` is `opacity-0.5`. Mirrors
  * `numeric_string_value` in `lower.rs`.
  *
  * @param rawKey - The sz key as written.
@@ -5156,44 +5117,11 @@ function collectAliasOrRemovedKey(rawKey: string, value: SzValue, szProp: SzObje
  */
 function numericStringValue(rawKey: string, value: SzValue): SzValue {
     if (typeof value !== 'string' || !NUMERIC_STRING.test(value)) return value;
-    if (
-        NUMERIC_TEXT_KEYS.has(rawKey) ||
-        FACTOR_STRING_KEYS.has(rawKey) ||
-        rawKey.startsWith('--') ||
-        rawKey.startsWith('@')
-    ) {
+    if (NUMERIC_TEXT_KEYS.has(rawKey) || rawKey.startsWith('--') || rawKey.startsWith('@')) {
         return value;
     }
     if (own(CLOSED_ENUM_CLASSES, rawKey) !== undefined) return value;
     return Number(value);
-}
-
-/**
- * A numeric string on a factor key is the CSS value itself (ADR 0037):
- * `opacity: '.5'` → `opacity-[0.5]`, where the number `opacity: 50` keeps
- * Tailwind's percent. The number is written the way JavaScript prints it, so
- * `'.5'`, `'0.5'` and `'0.50'` share one class. Mirrors `factor_string_class`
- * in `lower.rs`.
- *
- * Cost: one regex test on the value, linear in its length; every lane.
- *
- * @param rawKey - The sz key as written.
- * @param value - Its value, after the important modifier was split off.
- * @param prefix - The variant prefix in effect.
- * @param classes - Where the class goes.
- * @returns True when the value was a numeric string on a factor key.
- */
-function collectFactorString(
-    rawKey: string,
-    value: SzValue,
-    prefix: string,
-    classes: string[],
-): boolean {
-    if (typeof value !== 'string' || !FACTOR_STRING_KEYS.has(rawKey)) return false;
-    if (!NUMERIC_STRING.test(value)) return false;
-    warnClampedFactor(rawKey, value);
-    classes.push(`${prefix}${own(PROPERTY_MAP, rawKey) as string}-[${String(Number(value))}]`);
-    return true;
 }
 
 /**
@@ -5227,7 +5155,6 @@ function collectValueProperty(
     classes: string[],
 ): void {
     if (collectAliasOrRemovedKey(rawKey, value, szProp)) return;
-    if (collectFactorString(rawKey, value, prefix, classes)) return;
     if (typeof value === 'string' && ALIGNMENT_KEYS.has(rawKey)) warnAlignmentValue(rawKey, value);
     if (collectRemovedBooleanSugar(rawKey, value)) return;
     if (collectObjectProperty(rawKey, value, prefix, classes)) return;

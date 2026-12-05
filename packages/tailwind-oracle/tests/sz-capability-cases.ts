@@ -224,24 +224,6 @@ export function lowerEveryMemberCase(
     return lowerEveryCase(engines, { keys: Object.keys(NUMBER_MEMBERS), shapes });
 }
 
-/**
- * The number a shape gives its key, for the top-level number shapes, the
- * variant shapes ({@link VARIANT_NUMBER}) and {@link memberShapes} of a
- * number; none for any other value.
- *
- * @param shape - A shape name.
- * @returns The number, or `undefined`.
- */
-export function numberOfShape(shape: string): number | undefined {
-    if (shape.startsWith('n=')) {
-        const value = Number(shape.slice(2));
-        return Number.isNaN(value) ? undefined : value;
-    }
-    if (shape === 'hover' || shape === 'data-container') return VARIANT_NUMBER;
-    const value = VALUE_SHAPES.find(([name]) => name === shape)?.[1];
-    return typeof value === 'number' ? value : undefined;
-}
-
 /** What one lane wrote for a case, and whether it reported anything. */
 export interface LaneOutput {
     className: string;

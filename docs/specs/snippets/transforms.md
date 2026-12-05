@@ -43,7 +43,7 @@ Utilities for scaling elements.
 | **Y Axis**    | `scale-y: 0.5`    | `scale-y-50`      | `{ scaleY: 50 }`          |      |
 | **Z Axis**    | `scale-z: 0.5`    | `scale-z-50`      | `{ scaleZ: 50 }`          |      |
 | **3D**        | `scale: 0.5`      | `scale-3d`        | `{ scale: '3d' }`         |      |
-| **Arbitrary** | `scale: 1.5`      | `scale-[1.5]`     | `{ scale: '1.5' }`        |      |
+| **Arbitrary** | `scale: 1.5`      | `scale-[1.5]`     | `{ scale: '[1.5]' }`      |      |
 | **Variable**  | `scale: var(--s)` | `scale-(--s)`     | `{ scale: '--s' }`        |      |
 
 ## Skew

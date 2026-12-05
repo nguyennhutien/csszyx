@@ -85,6 +85,11 @@ font-variant-numeric groups (`numOrdinal`, `numSlashedZero`), default-or-value
 <div sz={{ w: "333px", top: "-1px", bg: "#316ff6" }} />
 // → className="w-[333px] top-[-1px] bg-[#316ff6]"
 // Note: compiler auto-wraps in [] — no need to add them yourself
+
+// A number is never wrapped. Off Tailwind's scale, a plain number (weight, flex factor,
+// line-height ratio) takes brackets; a length, percent, angle or time takes its unit.
+<div sz={{ grow: "[2.5]", weight: "[450]", p: "1.4rem", toPos: "12.5%" }} />
+// → className="grow-[2.5] font-[450] p-[1.4rem] to-[12.5%]"
 ```
 
 ### CSS variables
@@ -229,9 +234,12 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 { marginTop: 4 }             // Wrong → { mt: 4 }
 { fontSize: 'lg' }           // Wrong → { text: 'lg' }
 
-// ❌ Manual brackets — compiler auto-wraps arbitrary values
+// ❌ Manual brackets on a value with a unit — compiler auto-wraps it
 { w: '[333px]' }             // Wrong → { w: '333px' }
 { top: '[-1px]' }            // Wrong → { top: '-1px' }
+// ✅ A custom unitless number is the one value you bracket yourself
+{ weight: '[450]' }          // → font-[450]; weight: 450 is font-450, no CSS by default
+{ opacity: '[.5]' }          // the CSS value; opacity: .5 or '.5' is 0.5%, 50% is opacity: 50
 
 // ❌ `_` for a space — write the space; csszyx spells it `_` in the class
 { gridCols: '1fr_2fr' }      // Wrong → { gridCols: '1fr 2fr' }
@@ -371,11 +379,19 @@ value position — `p`, `bg`, `m`, `w`, `text`, …, not just font-size):
   (`--spacing()`, `--alpha()`, …), not a fixed list.
 - Either way you write **no brackets and no parens in `sz`** — the compiler picks
   the right wrapper from the value's shape.
+- **A number is the exception.** The compiler never wraps one, and a string
+  that spells a number is that number: `{ grow: 2.5 }` -> `grow-2.5`,
+  `{ opacity: '.5' }` -> `opacity-0.5`, which is 0.5% as in Tailwind
+  (`opacity: 50` for 50%, `opacity: '[.5]'` for the CSS value).
+  Off Tailwind's scale, a property that takes a plain number gets brackets you write:
+  `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`;
+  a length, percent, angle or time takes its unit: `{ p: '1.4rem' }`,
+  `{ toPos: '12.5%' }`, `{ duration: '150ms' }`.
 
 **Global Parsing Rule**: The compiler **MUST normalize whitespace** in arbitrary variant _keys_ before generation.
 
 - `{ '[ & > span ]': (etc) }` -> `[&>span]:(etc)` — whitespace in arbitrary selector keys is stripped
-- Values never need brackets: `{ w: 'calc(100% - 20px)' }` -> `w-[calc(100%_-_20px)]` — the compiler auto-wraps arbitrary values
+- Values other than numbers never need brackets: `{ w: 'calc(100% - 20px)' }` -> `w-[calc(100%_-_20px)]` — the compiler auto-wraps arbitrary values
 - Matching does not depend on user formatting.
 
 ## Complex Selectors & Modifiers
@@ -976,24 +992,24 @@ Appends `/method` suffix to gradient class:
 
 ## Gradient Color Stops
 
-| Concept                        | CSS Rule                  | Tailwind v4 Class          | `sz` Prop (Object Syntax)   | Note                                                                                             |
-| :----------------------------- | :------------------------ | :------------------------- | :-------------------------- | :----------------------------------------------------------------------------------------------- |
-| **From**                       | `--tw-gradient-from: ...` | `from-blue-500`            | `{ from: 'blue-500' }`      |                                                                                                  |
-| **Via**                        | `--tw-gradient-via: ...`  | `via-blue-500`             | `{ via: 'blue-500' }`       |                                                                                                  |
-| **To**                         | `--tw-gradient-to: ...`   | `to-blue-500`              | `{ to: 'blue-500' }`        |                                                                                                  |
-| **From Position**              | `... <number>%`           | `from-<number>%`           | `{ fromPos: <number> }`     | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                       |
-| **From Position Negative**     | `... -<number>%`          | `from-[-<number>%]`        | `{ fromPos: -<number> }`    | A sign goes in brackets, as a decimal does: `from--4%` is not served. Same on `viaPos`, `toPos`. |
-| **From Position Arbitrary**    | `... <decimal>%`          | `from-[<decimal>%]`        | `{ fromPos: <decimal> }`    |                                                                                                  |
-| **From Position Arbitrary**    | `... 300px`               | `from-[300px]`             | `{ fromPos: '300px' }`      |                                                                                                  |
-| **From Position CSS Variable** | `... var(--from-pos)`     | `from-(length:--from-pos)` | `{ fromPos: '--from-pos' }` | `length:` hint: `from-(--x)` is the stop colour.                                                 |
-| **Via Position**               | `... <number>%`           | `via-<number>%`            | `{ viaPos: <number> }`      | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                       |
-| **Via Position Arbitrary**     | `... <decimal>%`          | `via-[<decimal>%]`         | `{ viaPos: <decimal> }`     |                                                                                                  |
-| **Via Position Arbitrary**     | `... 300px`               | `via-[300px]`              | `{ viaPos: '300px' }`       |                                                                                                  |
-| **Via Position CSS Variable**  | `... var(--via-pos)`      | `via-(length:--via-pos)`   | `{ viaPos: '--via-pos' }`   | `length:` hint, as on `fromPos`.                                                                 |
-| **To Position**                | `... <number>%`           | `to-<number>%`             | `{ toPos: <number> }`       | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                       |
-| **To Position Arbitrary**      | `... <decimal>%`          | `to-[<decimal>%]`          | `{ toPos: <decimal> }`      |                                                                                                  |
-| **To Position Arbitrary**      | `... 300px`               | `to-[300px]`               | `{ toPos: '300px' }`        |                                                                                                  |
-| **To Position CSS Variable**   | `... var(--to-pos)`       | `to-(length:--to-pos)`     | `{ toPos: '--to-pos' }`     | `length:` hint, as on `fromPos`.                                                                 |
+| Concept                        | CSS Rule                  | Tailwind v4 Class          | `sz` Prop (Object Syntax)   | Note                                                                                                   |
+| :----------------------------- | :------------------------ | :------------------------- | :-------------------------- | :----------------------------------------------------------------------------------------------------- |
+| **From**                       | `--tw-gradient-from: ...` | `from-blue-500`            | `{ from: 'blue-500' }`      |                                                                                                        |
+| **Via**                        | `--tw-gradient-via: ...`  | `via-blue-500`             | `{ via: 'blue-500' }`       |                                                                                                        |
+| **To**                         | `--tw-gradient-to: ...`   | `to-blue-500`              | `{ to: 'blue-500' }`        |                                                                                                        |
+| **From Position**              | `... <number>%`           | `from-<number>%`           | `{ fromPos: <number> }`     | v4: fully dynamic, no static scale; a whole, unsigned number is served                                 |
+| **From Position Negative**     | `... -<number>%`          | `from-[-<number>%]`        | `{ fromPos: '-<number>%' }` | Write the unit: `fromPos: -4` is `-from-4%`, which Tailwind does not serve. Same on `viaPos`, `toPos`. |
+| **From Position Arbitrary**    | `... <decimal>%`          | `from-[<decimal>%]`        | `{ fromPos: '<decimal>%' }` |                                                                                                        |
+| **From Position Arbitrary**    | `... 300px`               | `from-[300px]`             | `{ fromPos: '300px' }`      |                                                                                                        |
+| **From Position CSS Variable** | `... var(--from-pos)`     | `from-(length:--from-pos)` | `{ fromPos: '--from-pos' }` | `length:` hint: `from-(--x)` is the stop colour.                                                       |
+| **Via Position**               | `... <number>%`           | `via-<number>%`            | `{ viaPos: <number> }`      | v4: fully dynamic, no static scale; a whole, unsigned number is served                                 |
+| **Via Position Arbitrary**     | `... <decimal>%`          | `via-[<decimal>%]`         | `{ viaPos: '<decimal>%' }`  |                                                                                                        |
+| **Via Position Arbitrary**     | `... 300px`               | `via-[300px]`              | `{ viaPos: '300px' }`       |                                                                                                        |
+| **Via Position CSS Variable**  | `... var(--via-pos)`      | `via-(length:--via-pos)`   | `{ viaPos: '--via-pos' }`   | `length:` hint, as on `fromPos`.                                                                       |
+| **To Position**                | `... <number>%`           | `to-<number>%`             | `{ toPos: <number> }`       | v4: fully dynamic, no static scale; a whole, unsigned number is served                                 |
+| **To Position Arbitrary**      | `... <decimal>%`          | `to-[<decimal>%]`          | `{ toPos: '<decimal>%' }`   |                                                                                                        |
+| **To Position Arbitrary**      | `... 300px`               | `to-[300px]`               | `{ toPos: '300px' }`        |                                                                                                        |
+| **To Position CSS Variable**   | `... var(--to-pos)`       | `to-(length:--to-pos)`     | `{ toPos: '--to-pos' }`     | `length:` hint, as on `fromPos`.                                                                       |
 
 ## Background Position
 
@@ -1282,11 +1298,11 @@ Controlling the shadow of a text element.
 
 Controlling the opacity of an element.
 
-| Concept       | CSS Rule            | Tailwind v4 Class                | `sz` Prop (Object Syntax)                                | Note                                                                             |
-| :------------ | :------------------ | :------------------------------- | :------------------------------------------------------- | :------------------------------------------------------------------------------- |
-| **Dynamic**   | `opacity: 0 to 1`   | `opacity-<number>` (any integer) | `{ opacity: 50 }`, `{ opacity: 88 }`, `{ opacity: 999 }` | v4: fully dynamic, no static scale.                                              |
-| **Arbitrary** | `opacity: .33`      | `opacity-[0.33]`                 | `{ opacity: '.33' }`                                     | Numeric string = the CSS value. A string above 1 is reported (`clamped-factor`). |
-| **Var**       | `opacity: var(--o)` | `opacity-(--o)`                  | `{ opacity: '--o' }`                                     |                                                                                  |
+| Concept       | CSS Rule            | Tailwind v4 Class                | `sz` Prop (Object Syntax)                                | Note                                                                          |
+| :------------ | :------------------ | :------------------------------- | :------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **Dynamic**   | `opacity: 0 to 1`   | `opacity-<number>` (any integer) | `{ opacity: 50 }`, `{ opacity: 88 }`, `{ opacity: 999 }` | v4: fully dynamic, no static scale.                                           |
+| **Arbitrary** | `opacity: .33`      | `opacity-[.33]`                  | `{ opacity: '[.33]' }`                                   | The CSS value in brackets; without them a number is Tailwind's percent scale. |
+| **Var**       | `opacity: var(--o)` | `opacity-(--o)`                  | `{ opacity: '--o' }`                                     |                                                                               |
 
 ## Mix Blend Mode
 
@@ -1544,13 +1560,13 @@ Controls how multiple masks are combined.
 
 Control the color stops used in mask gradient functions.
 
-| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                                               |
-| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :----------------------------------------------------------------- |
-| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.                                   |
-| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                                              |
-| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars.                             |
-| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.                                    |
-| **Negative**   | `--tw-mask-linear-from-position` | `mask-linear-from-[calc(var(--spacing)*-10)]`   | `{ maskLinear: { from: -10 } }`                                 | A number is a `--spacing` multiple; Tailwind has no negative form. |
+| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                                                                                                  |
+| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.                                                                                      |
+| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                                                                                                 |
+| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars.                                                                                |
+| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.                                                                                       |
+| **Negative**   | `--tw-mask-linear-from-position` | `mask-linear-from-[calc(var(--spacing)*-10)]`   | `{ maskLinear: { from: '[calc(var(--spacing)*-10)]' } }`        | A number is bare, its sign on the utility (`-mask-linear-from-10`), which Tailwind does not serve; write the bracket. |
 
 
 # Filters
@@ -1577,10 +1593,10 @@ Utilities for controlling the overall filter property.
 | **Blur Arb**              | `filter: var(--c)`                                    | `blur-[4px]`                                                                 | `{ blur: '4px' }`                                            |                                                  |
 | **Brightness**            | `filter: brightness(0%)` to `200%`                    | `brightness-0` to `brightness-200`                                           | `{ brightness: 0 }` to `{ brightness: 200 }`                 |                                                  |
 | **Brightness Var**        | `filter: brightness(var(--c))`                        | `brightness-(--c)`                                                           | `{ brightness: '--c' }`                                      |                                                  |
-| **Brightness Arb**        | `filter: brightness(1.25)`                            | `brightness-[1.25]`                                                          | `{ brightness: '1.25' }`                                     |                                                  |
+| **Brightness Arb**        | `filter: brightness(1.25)`                            | `brightness-[1.25]`                                                          | `{ brightness: '[1.25]' }`                                   |                                                  |
 | **Contrast**              | `filter: contrast(0%)` to `200%`                      | `contrast-0` to `contrast-200`                                               | `{ contrast: 0 }` to `{ contrast: 200 }`                     |                                                  |
 | **Contrast Var**          | `filter: contrast(var(--c))`                          | `contrast-(--c)`                                                             | `{ contrast: '--c' }`                                        |                                                  |
-| **Contrast Arb**          | `filter: contrast(1.5)`                               | `contrast-[1.5]`                                                             | `{ contrast: '1.5' }`                                        |                                                  |
+| **Contrast Arb**          | `filter: contrast(1.5)`                               | `contrast-[1.5]`                                                             | `{ contrast: '[1.5]' }`                                      |                                                  |
 | **Drop Shadow**           | `filter: drop-shadow(var(--drop-shadow-xs))` to `2xl` | `drop-shadow-xs` to `drop-shadow-2xl`                                        | `{ dropShadow: 'xs' }` to `{ dropShadow: '2xl' }`            |                                                  |
 | **Drop Shadow None**      | `filter: drop-shadow(0 0 #0000)`                      | `drop-shadow-none`                                                           | `{ dropShadow: 'none' }`                                     |                                                  |
 | **Drop Shadow Size + Op** | `filter: drop-shadow((size) / 12.5%)`                 | `drop-shadow-sm/12.5`                                                        | `{ dropShadow: { size: 'sm', op: 12.5 } }`                   | **TW 4.3.3**: fractional opacity on named sizes. |
@@ -1603,7 +1619,7 @@ Utilities for controlling the overall filter property.
 | **Invert Arb**            | `filter: invert(25%)`                                 | `invert-[25%]`                                                               | `{ invert: '25%' }`                                          |                                                  |
 | **Saturate**              | `filter: saturate(0%)` to `200%`                      | `saturate-0` to `saturate-200`                                               | `{ saturate: 0 }` to `{ saturate: 200 }`                     |                                                  |
 | **Saturate Var**          | `filter: saturate(var(--c))`                          | `saturate-(--c)`                                                             | `{ saturate: '--c' }`                                        |                                                  |
-| **Saturate Arb**          | `filter: saturate(1.5)`                               | `saturate-[1.5]`                                                             | `{ saturate: '1.5' }`                                        |                                                  |
+| **Saturate Arb**          | `filter: saturate(1.5)`                               | `saturate-[1.5]`                                                             | `{ saturate: '[1.5]' }`                                      |                                                  |
 | **Sepia**                 | `filter: sepia(100%)`                                 | `sepia`                                                                      | `{ sepia: true }`                                            |                                                  |
 | **Sepia Scale**           | `filter: sepia(0%)` to `100%`                         | `sepia-0` to `sepia-100`                                                     | `{ sepia: 0 }` to `{ sepia: 100 }`                           |                                                  |
 | **Sepia Var**             | `filter: sepia(var(--c))`                             | `sepia-(--c)`                                                                | `{ sepia: '--c' }`                                           |                                                  |
@@ -1627,10 +1643,10 @@ Utilities for controlling the backdrop-filter property.
 | **Blur Arb**        | `backdrop-filter: var(--c)`                     | `backdrop-blur-[4px]`            | `{ backdropBlur: '4px' }`            |      |
 | **Brightness**      | `backdrop-filter: brightness(0%)` to `200%`     | `backdrop-brightness-0` to `200` | `{ backdropBrightness: 0 }` to `200` |      |
 | **Brightness Var**  | `backdrop-filter: var(--c)`                     | `backdrop-brightness-(--c)`      | `{ backdropBrightness: '--c' }`      |      |
-| **Brightness Arb**  | `backdrop-filter: brightness(1.25)`             | `backdrop-brightness-[1.25]`     | `{ backdropBrightness: '1.25' }`     |      |
+| **Brightness Arb**  | `backdrop-filter: brightness(1.25)`             | `backdrop-brightness-[1.25]`     | `{ backdropBrightness: '[1.25]' }`   |      |
 | **Contrast**        | `backdrop-filter: contrast(0%)` to `200%`       | `backdrop-contrast-0` to `200`   | `{ backdropContrast: 0 }` to `200`   |      |
 | **Contrast Var**    | `backdrop-filter: var(--c)`                     | `backdrop-contrast-(--c)`        | `{ backdropContrast: '--c' }`        |      |
-| **Contrast Arb**    | `backdrop-filter: contrast(1.5)`                | `backdrop-contrast-[1.5]`        | `{ backdropContrast: '1.5' }`        |      |
+| **Contrast Arb**    | `backdrop-filter: contrast(1.5)`                | `backdrop-contrast-[1.5]`        | `{ backdropContrast: '[1.5]' }`      |      |
 | **Grayscale**       | `backdrop-filter: grayscale(100%)`              | `backdrop-grayscale`             | `{ backdropGrayscale: true }`        |      |
 | **Grayscale Scale** | `backdrop-filter: grayscale(0%)` to `100%`      | `backdrop-grayscale-0` to `100`  | `{ backdropGrayscale: 0 }` to `100`  |      |
 | **Grayscale Var**   | `backdrop-filter: var(--c)`                     | `backdrop-grayscale-(--c)`       | `{ backdropGrayscale: '--c' }`       |      |
@@ -1648,7 +1664,7 @@ Utilities for controlling the backdrop-filter property.
 | **Opacity Arb**     | `backdrop-filter: opacity(75%)`                 | `backdrop-opacity-[75%]`         | `{ backdropOpacity: '75%' }`         |      |
 | **Saturate**        | `backdrop-filter: saturate(0%)` to `200%`       | `backdrop-saturate-0` to `200`   | `{ backdropSaturate: 0 }` to `200`   |      |
 | **Saturate Var**    | `backdrop-filter: var(--c)`                     | `backdrop-saturate-(--c)`        | `{ backdropSaturate: '--c' }`        |      |
-| **Saturate Arb**    | `backdrop-filter: saturate(1.5)`                | `backdrop-saturate-[1.5]`        | `{ backdropSaturate: '1.5' }`        |      |
+| **Saturate Arb**    | `backdrop-filter: saturate(1.5)`                | `backdrop-saturate-[1.5]`        | `{ backdropSaturate: '[1.5]' }`      |      |
 | **Sepia**           | `backdrop-filter: sepia(100%)`                  | `backdrop-sepia`                 | `{ backdropSepia: true }`            |      |
 | **Sepia Scale**     | `backdrop-filter: sepia(0%)` to `100%`          | `backdrop-sepia-0` to `100`      | `{ backdropSepia: 0 }` to `100`      |      |
 | **Sepia Var**       | `backdrop-filter: var(--c)`                     | `backdrop-sepia-(--c)`           | `{ backdropSepia: '--c' }`           |      |
@@ -1717,7 +1733,7 @@ Controlling flex item growth.
 | :--------------- | :---------------------------- | :------------------------ | :----------------------------- | :---------------------------------------------------------- |
 | **Grow**         | `flex-grow: 1`                | `grow`                    | `{ grow: true }`               |                                                             |
 | **Grow 0**       | `flex-grow: <number>`         | `grow-<number>`           | `{ grow: <number> }`           | v4: fully dynamic, no static scale, accept any integer bare |
-| **Arbitrary**    | `flex-grow: 2.5`              | `grow-[2.5]`              | `{ grow: 2.5 }`                | decimal                                                     |
+| **Arbitrary**    | `flex-grow: 2.5`              | `grow-[2.5]`              | `{ grow: '[2.5]' }`            | custom number: brackets                                     |
 | **Arbitrary**    | `flex-grow: calc(1rem + 2px)` | `grow-[calc(1rem_+_2px)]` | `{ grow: 'calc(1rem + 2px)' }` | string                                                      |
 | **CSS Variable** | `flex-grow: var(--grow)`      | `grow-(--grow)`           | `{ grow: '--grow' }`           | **Sugar**: Auto-detects `--`.                               |
 
@@ -1729,7 +1745,7 @@ Controlling flex item shrinking.
 | :--------------- | :------------------------------ | :-------------------------- | :------------------------------- | :---------------------------------------------------------- |
 | **Shrink**       | `flex-shrink: 1`                | `shrink`                    | `{ shrink: true }`               |                                                             |
 | **Shrink 0**     | `flex-shrink: <number>`         | `shrink-<number>`           | `{ shrink: <number> }`           | v4: fully dynamic, no static scale, accept any integer bare |
-| **Arbitrary**    | `flex-shrink: 2.5`              | `shrink-[2.5]`              | `{ shrink: 2.5 }`                | decimal                                                     |
+| **Arbitrary**    | `flex-shrink: 2.5`              | `shrink-[2.5]`              | `{ shrink: '[2.5]' }`            | custom number: brackets                                     |
 | **Arbitrary**    | `flex-shrink: calc(1rem + 2px)` | `shrink-[calc(1rem_+_2px)]` | `{ shrink: 'calc(1rem + 2px)' }` | string                                                      |
 | **CSS Variable** | `flex-shrink: var(--shrink)`    | `shrink-(--shrink)`         | `{ shrink: '--shrink' }`         | **Sugar**: Auto-detects `--`.                               |
 
@@ -1744,7 +1760,7 @@ Controlling flex item resizing behaviour.
 | **Auto**         | `flex: auto`                    | `flex-auto`       | `{ flex: 'auto' }`        |                                                             |
 | **Initial**      | `flex: 0 auto`                  | `flex-initial`    | `{ flex: 'initial' }`     |                                                             |
 | **None**         | `flex: none`                    | `flex-none`       | `{ flex: 'none' }`        |                                                             |
-| **Arbitrary**    | `flex: 3.5`                     | `flex-[3.5]`      | `{ flex: 3.5 }`           | decimal                                                     |
+| **Arbitrary**    | `flex: 3.5`                     | `flex-[3.5]`      | `{ flex: '[3.5]' }`       | custom number: brackets                                     |
 | **Arbitrary**    | `flex: 3.5/4` (not working)     | `flex-[3.5/4]`    | `{ flex: '3.5/4' }`       | not integer/integer fraction                                |
 | **Arbitrary**    | `flex: 2 2 0%`                  | `flex-[2_2_0%]`   | `{ flex: '2 2 0%' }`      |                                                             |
 | **CSS Variable** | `flex: var(--flex)`             | `flex-(--flex)`   | `{ flex: '--flex' }`      | **Sugar**: Auto-detects `--`.                               |
@@ -2727,7 +2743,7 @@ Utilities for controlling the stroke width of SVG elements.
 | Concept       | CSS Rule                 | Tailwind v4 Class     | `sz` Prop (Object Syntax)   | Note                                                         |
 | :------------ | :----------------------- | :-------------------- | :-------------------------- | :----------------------------------------------------------- |
 | **Scale**     | `stroke-width: <number>` | `stroke-<number>`     | `{ strokeWidth: <number> }` | v4: fully dynamic, no static scale, accept any integer bare. |
-| **Arbitrary** | `stroke-width: 0.5`      | `stroke-[0.5]`        | `{ strokeWidth: 0.5 }`      | decimal                                                      |
+| **Arbitrary** | `stroke-width: 0.5`      | `stroke-[0.5]`        | `{ strokeWidth: '[0.5]' }`  | custom number: brackets                                      |
 | **Arbitrary** | `stroke-width: 0.5rem`   | `stroke-[0.5rem]`     | `{ strokeWidth: '0.5rem' }` | CSS unit                                                     |
 | **Variable**  | `stroke-width: var(--w)` | `stroke-(length:--w)` | `{ strokeWidth: '--w' }`    | `length:` hint: `stroke-(--w)` is the stroke colour.         |
 
@@ -3313,7 +3329,7 @@ Utilities for scaling elements.
 | **Y Axis**    | `scale-y: 0.5`    | `scale-y-50`      | `{ scaleY: 50 }`          |      |
 | **Z Axis**    | `scale-z: 0.5`    | `scale-z-50`      | `{ scaleZ: 50 }`          |      |
 | **3D**        | `scale: 0.5`      | `scale-3d`        | `{ scale: '3d' }`         |      |
-| **Arbitrary** | `scale: 1.5`      | `scale-[1.5]`     | `{ scale: '1.5' }`        |      |
+| **Arbitrary** | `scale: 1.5`      | `scale-[1.5]`     | `{ scale: '[1.5]' }`      |      |
 | **Variable**  | `scale: var(--s)` | `scale-(--s)`     | `{ scale: '--s' }`        |      |
 
 ## Skew
@@ -3540,9 +3556,9 @@ Controlling the font weight.
 | Concept          | CSS Rule                | Tailwind v4 Class                                                                                                                        | `sz` Prop (Object Syntax)                             | Note                                                                                                                                        |
 | :--------------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Keywords**     | `font-weight: 100-900`  | `font-thin`, `font-extralight`, `font-light`, `font-normal`, `font-medium`, `font-semibold`, `font-bold`, `font-extrabold`, `font-black` | `{ weight: 'thin' }`, `{ weight: 'extralight' }` etc. |                                                                                                                                             |
-| **Number**       | `font-weight: 100-900`  | `font-[100]`, `font-[200]`, `font-[300]`, `font-[400]`, `font-[500]`, `font-[600]`, `font-[700]`, `font-[800]`, `font-[900]`             | `{ weight: 100 }`, `{ weight: 200 }` etc.             | v4 spells weights through `--font-weight-*`, so a NUMBER brackets.                                                                          |
+| **Number**       | `font-weight: 100-900`  | `font-[100]`, `font-[200]`, `font-[300]`, `font-[400]`, `font-[500]`, `font-[600]`, `font-[700]`, `font-[800]`, `font-[900]`             | `{ weight: '[100]' }`, `{ weight: '[200]' }` etc.     | v4 spells weights through `--font-weight-*`; a number goes in brackets.                                                                     |
 | **Alias**        | (Sugar)                 | `font-bold`                                                                                                                              | `{ weight: 'bold' }`                                  | Sugar for `weight`.                                                                                                                         |
-| **Arbitrary**    | `font-weight: 550`      | `font-[550]`                                                                                                                             | `{ weight: 550 }`                                     |                                                                                                                                             |
+| **Arbitrary**    | `font-weight: 550`      | `font-[550]`                                                                                                                             | `{ weight: '[550]' }`                                 |                                                                                                                                             |
 | **CSS Variable** | `font-weight: var(--w)` | `font-(--w)`                                                                                                                             | `{ weight: '--w' }`                                   | **Sugar**: Auto-detects `--`. Tailwind reads an untyped `font-(--w)` as the weight on every v4; `fontFamily` takes the `family-name:` hint. |
 
 ## Font Stretch
@@ -3621,13 +3637,13 @@ Controlling the tracking (letter spacing).
 
 Controlling the leading (line height).
 
-| Concept            | CSS Rule                   | Tailwind v4 Class                                                                                       | `sz` Prop (Object Syntax)  | Note                                                                                                                                                                                          |
-| :----------------- | :------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Keywords**       | `line-height: 1.5`         | `leading-none`, `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed`, `leading-loose`   | `{ leading: 'none' }` etc. |                                                                                                                                                                                               |
-| **Fixed**          | `line-height: .75rem`(etc) | `leading-3`, `leading-4`, `leading-5`, `leading-6`, `leading-7`, `leading-8`, `leading-9`, `leading-10` | `{ leading: 3 }` etc.      | **Number = spacing scale** (length, quarter steps: `1.5` → `0.375rem`).                                                                                                                       |
-| **Unitless Ratio** | `line-height: 1.5`         | `leading-[1.5]`                                                                                         | `{ leading: '1.5' }`       | **Numeric STRING = ratio** (× font-size), auto-bracketed. A number off the quarter step (`1.4`) stays on the spacing scale and is reported as `off-scale-value`; write `'1.4'` for the ratio. |
-| **Arbitrary**      | `line-height: 3rem`        | `leading-[3rem]`                                                                                        | `{ leading: '3rem' }`      |                                                                                                                                                                                               |
-| **CSS Variable**   | `line-height: var(--l)`    | `leading-(--l)`                                                                                         | `{ leading: '--l' }`       | **Sugar**: Auto-detects `--`.                                                                                                                                                                 |
+| Concept            | CSS Rule                   | Tailwind v4 Class                                                                                       | `sz` Prop (Object Syntax)  | Note                                                                                                                                                           |
+| :----------------- | :------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Keywords**       | `line-height: 1.5`         | `leading-none`, `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed`, `leading-loose`   | `{ leading: 'none' }` etc. |                                                                                                                                                                |
+| **Fixed**          | `line-height: .75rem`(etc) | `leading-3`, `leading-4`, `leading-5`, `leading-6`, `leading-7`, `leading-8`, `leading-9`, `leading-10` | `{ leading: 3 }` etc.      | **Number = spacing scale** (length, quarter steps: `1.5` → `0.375rem`).                                                                                        |
+| **Unitless Ratio** | `line-height: 1.5`         | `leading-[1.5]`                                                                                         | `{ leading: '[1.5]' }`     | **The ratio in brackets** (× font-size). Without brackets a number is the spacing scale; `leading: 1.4` writes `leading-1.4`, which has no CSS (`dead-class`). |
+| **Arbitrary**      | `line-height: 3rem`        | `leading-[3rem]`                                                                                        | `{ leading: '3rem' }`      |                                                                                                                                                                |
+| **CSS Variable**   | `line-height: var(--l)`    | `leading-(--l)`                                                                                         | `{ leading: '--l' }`       | **Sugar**: Auto-detects `--`.                                                                                                                                  |
 
 ### Text/Leading Shorthand
 
@@ -3637,7 +3653,7 @@ When `text` is a font size and `leading` (line-height) is set beside it, they ar
 | :---------------------------------- | :---------------------- | :---------------------------------------------------------------------------------------- |
 | `{ text: 'lg', leading: 7 }`        | `text-lg/7`             | Numeric leading merged with text size.                                                    |
 | `{ text: 'sm', leading: 'tight' }`  | `text-sm/tight`         | Keyword leading merged with text size.                                                    |
-| `{ text: 'sm', leading: '1.5' }`    | `text-sm/[1.5]`         | Numeric string = unitless ratio (1.5 × font-size).                                        |
+| `{ text: 'sm', leading: '[1.5]' }`  | `text-sm/[1.5]`         | The unitless ratio in brackets (1.5 × font-size).                                         |
 | `{ text: 'sm', leading: 1.5 }`      | `text-sm/1.5`           | Number = spacing scale (`calc(var(--spacing) * 1.5)` = 0.375rem — a length, not a ratio). |
 | `{ text: 'xl', leading: '1.5rem' }` | `text-xl/[1.5rem]`      | Arbitrary leading merged with text size.                                                  |
 | `{ text: 'lg' }`                    | `text-lg`               | No merge — `leading` not present.                                                         |
@@ -3714,7 +3730,7 @@ Controlling text wrapping and overflow.
 | **Arbitrary Content**   | `content: (value)`                             | `content-['hello']`                                                                                                                 | `{ content: "'hello'" }` or `{ content: '"hello"' }` | Double-quote-wrapped values are normalized to single-quote brackets at compile time.                                       |
 | **Var Content**         | `content: (value)`                             | `content-(--c)`                                                                                                                     | `{ content: '--c' }`                                 |                                                                                                                            |
 | **Line Clamp**          | `line-clamp`                                   | `line-clamp-1`, `line-clamp-2`, `line-clamp-3`, `line-clamp-4`, `line-clamp-5`, `line-clamp-6`, `line-clamp-none`                   | `{ lineClamp: 1 }`(etc)                              |                                                                                                                            |
-| **Arbitrary Clamp**     | `line-clamp`                                   | `line-clamp-[7]`                                                                                                                    | `{ lineClamp: 7 }`                                   |                                                                                                                            |
+| **Arbitrary Clamp**     | `line-clamp`                                   | `line-clamp-7`                                                                                                                      | `{ lineClamp: 7 }`                                   |                                                                                                                            |
 | **Var Clamp**           | `line-clamp`                                   | `line-clamp-(--c)`                                                                                                                  | `{ lineClamp: '--c' }`                               |                                                                                                                            |
 
 ## List Style

@@ -43,9 +43,9 @@ const lower = (sz: SzObject): string => transform(sz).className;
 const STRING_VALUED: readonly (readonly [string, string, string, string])[] = [
     [
         'backdropBrightness',
-        '1.25',
+        '[1.25]',
         'backdrop-brightness-[1.25]',
-        "export const A = () => <div sz={{ sm: { backdropBrightness: '1.25' } }} />;",
+        "export const A = () => <div sz={{ sm: { backdropBrightness: '[1.25]' } }} />;",
     ],
     [
         'backdropContrast',
@@ -55,9 +55,9 @@ const STRING_VALUED: readonly (readonly [string, string, string, string])[] = [
     ],
     [
         'backdropSaturate',
-        '1.5',
+        '[1.5]',
         'backdrop-saturate-[1.5]',
-        "export const A = () => <div sz={{ sm: { backdropSaturate: '1.5' } }} />;",
+        "export const A = () => <div sz={{ sm: { backdropSaturate: '[1.5]' } }} />;",
     ],
     [
         'brightness',
@@ -67,9 +67,9 @@ const STRING_VALUED: readonly (readonly [string, string, string, string])[] = [
     ],
     [
         'contrast',
-        '1.5',
+        '[1.5]',
         'contrast-[1.5]',
-        "export const A = () => <div sz={{ sm: { contrast: '1.5' } }} />;",
+        "export const A = () => <div sz={{ sm: { contrast: '[1.5]' } }} />;",
     ],
     [
         'saturate',
@@ -79,9 +79,9 @@ const STRING_VALUED: readonly (readonly [string, string, string, string])[] = [
     ],
     [
         'scale',
-        '1.5',
+        '[1.5]',
         'scale-[1.5]',
-        "export const A = () => <div sz={{ sm: { scale: '1.5' } }} />;",
+        "export const A = () => <div sz={{ sm: { scale: '[1.5]' } }} />;",
     ],
     [
         'shadowColor',

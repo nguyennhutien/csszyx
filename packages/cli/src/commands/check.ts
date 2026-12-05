@@ -1002,7 +1002,7 @@ function printUnsignedValues(
             args: KIND_ARGS['unsigned-value'],
             summary:
                 "emitted class(es) produce no CSS: this project's Tailwind serves no negative form " +
-                "of their utility; drop the sign, or define the negative with Tailwind's `@utility`.",
+                "of their utility; drop the sign, write a gradient stop's negative with its unit (`fromPos: '-4%'`) or a mask stop's in brackets, or define the negative with Tailwind's `@utility`.",
         },
         wants,
         failOn,
@@ -1166,7 +1166,8 @@ function printDeadClassReport(out: Reporter, report: DeadClassReport): void {
             failOn,
         );
         out.warn(
-            `\n${mark} ${shownDead.length} emitted class(es) produce no CSS: fix the sz key or value, ` +
+            `\n${mark} ${shownDead.length} emitted class(es) produce no CSS: fix the sz key or value ` +
+                `(a plain number in brackets, \`weight: '[450]'\`; a length, percentage, angle or time with its unit, \`toPos: '12.5%'\`), ` +
                 `or define the class with Tailwind's \`@utility\`.${belowNote(below, failOn)}`,
         );
     }

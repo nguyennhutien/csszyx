@@ -131,10 +131,10 @@ export function __szSpacingVar(v: unknown, key: string): string | undefined {
 /**
  * Resolve a dynamic value on a factor key (`opacity`, `scale*`, `zoom`, the
  * filters, `leading`) the way the static path lowers the same literal
- * (ADR 0037): a number is Tailwind's scale — a percent, or the spacing scale
- * on `leading` — and a string is the CSS value itself. Passing the value
- * through untouched made `opacity: x` with `x = 50` the CSS value 50 (fully
- * opaque) where `opacity: 50` written in the source is 50%.
+ * (ADR 0042): a number, or a string that spells one, is Tailwind's scale — a
+ * percent, or the spacing scale on `leading` — and a bracketed string is the
+ * CSS value inside it. `opacity: x` with `x = '.5'` is 0.5%, as
+ * `opacity: '.5'` → `opacity-0.5` is.
  *
  * @param v - The runtime value from the sz object.
  * @param key - The sz key the value arrived on.
@@ -142,13 +142,38 @@ export function __szSpacingVar(v: unknown, key: string): string | undefined {
  * @internal Called by generated code, not written by hand.
  */
 export function __szFactorVar(v: unknown, key: string): string | undefined {
-    if (typeof v === 'number') {
-        if (!Number.isFinite(v)) return undefined;
-        return key === 'leading' ? `calc(${v} * var(--spacing))` : `${v}%`;
-    }
-    if (typeof v === 'string' && v !== '') return v;
+    if (typeof v === 'number') return factorScale(String(v), key);
+    if (typeof v === 'string' && v !== '') return factorString(v, key);
     if (v !== null && v !== undefined && v !== false && v !== '') warnUnresolvable(key, v);
     return undefined;
+}
+
+/**
+ * A non-empty string on a factor key: a numeric string on the scale, a
+ * bracket's inside as the CSS value, any other string as written.
+ *
+ * @param v - The string value.
+ * @param key - The factor key.
+ * @returns CSS-compatible value string, or undefined when there is none.
+ */
+function factorString(v: string, key: string): string | undefined {
+    if (NUMERIC_STRING.test(v)) return factorScale(v, key);
+    if (v === '[]') return undefined;
+    return v.startsWith('[') && v.endsWith(']') ? v.slice(1, -1) : v;
+}
+
+/**
+ * A number as written, on the factor key's scale, or nothing past finite
+ * (`NaN`, `Infinity`, a numeric string past f64), as the static class
+ * `opacity-Infinity` has no CSS.
+ *
+ * @param number - The number, as the value spells it.
+ * @param key - The factor key.
+ * @returns A percent, or a multiple of `--spacing` on `leading`.
+ */
+function factorScale(number: string, key: string): string | undefined {
+    if (!Number.isFinite(Number(number))) return undefined;
+    return key === 'leading' ? `calc(${number} * var(--spacing))` : `${number}%`;
 }
 
 /**

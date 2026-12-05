@@ -52,44 +52,33 @@ describe('mask layers — falsy values that are real values', () => {
 
 describe('mask layers — a negative stop keeps its sign', () => {
     // A number stop is a multiple of `--spacing` (`mask-b-from-10`), and
-    // Tailwind has no negative form for it: `mask-b-from--10` and
-    // `-mask-b-from-10` are dead on 4.1.0 → 4.3.3. The bracket carries the
-    // value Tailwind would compute, so the stop sits where the author put it.
+    // Tailwind has no negative form for it: `-mask-b-from-10` is dead on
+    // 4.1.0 → 4.3.3. csszyx writes it bare, its sign on the utility as on
+    // every key (ADR 0042), so the build's `dead-class` names it; a negative
+    // stop is the author's bracket, `from: '[calc(var(--spacing)*-10)]'`.
     // The source is written by hand: `JSON.stringify` would turn `-0` into
     // `0` and `-Infinity` into `null`, so the engines would never see them.
     const cases: ReadonlyArray<
         readonly [source: string, sz: Record<string, unknown>, expected: string]
     > = [
-        [
-            '{ maskLinear: { from: -10 } }',
-            { maskLinear: { from: -10 } },
-            'mask-linear-from-[calc(var(--spacing)*-10)]',
-        ],
+        ['{ maskLinear: { from: -10 } }', { maskLinear: { from: -10 } }, '-mask-linear-from-10'],
         [
             '{ maskLinear: { b: { to: -2.5 } } }',
             { maskLinear: { b: { to: -2.5 } } },
-            'mask-b-to-[calc(var(--spacing)*-2.5)]',
+            '-mask-b-to-2.5',
         ],
         [
             "{ maskRadial: { from: { at: -4, color: 'red-500' } } }",
             { maskRadial: { from: { at: -4, color: 'red-500' } } },
-            'mask-radial-from-[calc(var(--spacing)*-4)] mask-radial-from-red-500',
+            '-mask-radial-from-4 mask-radial-from-red-500',
         ],
-        [
-            '{ maskConic: { to: -1 } }',
-            { maskConic: { to: -1 } },
-            'mask-conic-to-[calc(var(--spacing)*-1)]',
-        ],
+        ['{ maskConic: { to: -1 } }', { maskConic: { to: -1 } }, '-mask-conic-to-1'],
         [
             '{ hover: { maskLinear: { from: -10 } } }',
             { hover: { maskLinear: { from: -10 } } },
-            'hover:mask-linear-from-[calc(var(--spacing)*-10)]',
+            'hover:-mask-linear-from-10',
         ],
         ['{ maskLinear: { from: -0 } }', { maskLinear: { from: -0 } }, 'mask-linear-from-0'],
-        // Tailwind 4.1.0 reads an exponent inside `calc` as a subtraction
-        // (`-1e-7` → `-1e - 7`), which the browser drops with no report. The
-        // bare class, its sign on the utility as on every key, is dead on
-        // every version, so the build reports it.
         [
             '{ maskLinear: { from: -1e-7 } }',
             { maskLinear: { from: -1e-7 } },
@@ -99,7 +88,7 @@ describe('mask layers — a negative stop keeps its sign', () => {
         [
             '{ maskLinear: { from: -0.000001 } }',
             { maskLinear: { from: -0.000001 } },
-            'mask-linear-from-[calc(var(--spacing)*-0.000001)]',
+            '-mask-linear-from-0.000001',
         ],
         [
             '{ maskLinear: { from: -1e21 } }',

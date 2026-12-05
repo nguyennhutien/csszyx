@@ -46,11 +46,11 @@ Controlling the shadow of a text element.
 
 Controlling the opacity of an element.
 
-| Concept       | CSS Rule            | Tailwind v4 Class                | `sz` Prop (Object Syntax)                                | Note                                                                             |
-| :------------ | :------------------ | :------------------------------- | :------------------------------------------------------- | :------------------------------------------------------------------------------- |
-| **Dynamic**   | `opacity: 0 to 1`   | `opacity-<number>` (any integer) | `{ opacity: 50 }`, `{ opacity: 88 }`, `{ opacity: 999 }` | v4: fully dynamic, no static scale.                                              |
-| **Arbitrary** | `opacity: .33`      | `opacity-[0.33]`                 | `{ opacity: '.33' }`                                     | Numeric string = the CSS value. A string above 1 is reported (`clamped-factor`). |
-| **Var**       | `opacity: var(--o)` | `opacity-(--o)`                  | `{ opacity: '--o' }`                                     |                                                                                  |
+| Concept       | CSS Rule            | Tailwind v4 Class                | `sz` Prop (Object Syntax)                                | Note                                                                          |
+| :------------ | :------------------ | :------------------------------- | :------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **Dynamic**   | `opacity: 0 to 1`   | `opacity-<number>` (any integer) | `{ opacity: 50 }`, `{ opacity: 88 }`, `{ opacity: 999 }` | v4: fully dynamic, no static scale.                                           |
+| **Arbitrary** | `opacity: .33`      | `opacity-[.33]`                  | `{ opacity: '[.33]' }`                                   | The CSS value in brackets; without them a number is Tailwind's percent scale. |
+| **Var**       | `opacity: var(--o)` | `opacity-(--o)`                  | `{ opacity: '--o' }`                                     |                                                                               |
 
 ## Mix Blend Mode
 
@@ -308,10 +308,10 @@ Controls how multiple masks are combined.
 
 Control the color stops used in mask gradient functions.
 
-| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                                               |
-| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :----------------------------------------------------------------- |
-| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.                                   |
-| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                                              |
-| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars.                             |
-| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.                                    |
-| **Negative**   | `--tw-mask-linear-from-position` | `mask-linear-from-[calc(var(--spacing)*-10)]`   | `{ maskLinear: { from: -10 } }`                                 | A number is a `--spacing` multiple; Tailwind has no negative form. |
+| Concept        | CSS Rule                         | Tailwind v4 Class                               | `sz` Prop (Object Syntax)                                       | Note                                                                                                                  |
+| :------------- | :------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Layer stop** | `--tw-mask-linear-from-position` | `mask-linear-from-20%`                          | `{ maskLinear: { from: '20%' } }`                               | Also `maskRadial` / `maskConic`.                                                                                      |
+| **Side stop**  | `--tw-mask-bottom-from-position` | `mask-b-from-20%`                               | `{ maskLinear: { b: { from: '20%' } } }`                        | Sides: `t r b l x y`.                                                                                                 |
+| **Colour**     | `--tw-mask-bottom-from-color`    | `mask-b-from-red-500/30`                        | `{ maskLinear: { b: { from: { color: 'red-500', op: 30 } } } }` | Position and colour are separate vars.                                                                                |
+| **Variable**   | position vs colour               | `mask-b-from-(--c)` / `mask-b-from-(color:--c)` | `{ from: { at: '--c' } }` / `{ from: { color: '--c' } }`        | A bare var reads as a POSITION.                                                                                       |
+| **Negative**   | `--tw-mask-linear-from-position` | `mask-linear-from-[calc(var(--spacing)*-10)]`   | `{ maskLinear: { from: '[calc(var(--spacing)*-10)]' } }`        | A number is bare, its sign on the utility (`-mask-linear-from-10`), which Tailwind does not serve; write the bracket. |

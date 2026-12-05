@@ -161,12 +161,13 @@ describe.each(LANES)('decoration with a value that is not a line keyword — %s'
 
 describe.each(LANES)('the important suffix on a scale or filter value — %s', (_name, lower) => {
     it.each([
-        [{ scale: '1.5!' }, 'scale-[1.5]!'],
+        [{ scale: '1.5!' }, 'scale-1.5!'],
+        [{ scale: '[1.5]!' }, 'scale-[1.5]!'],
         [{ scale: 'none!' }, 'scale-none!'],
-        [{ brightness: '1.25!' }, 'brightness-[1.25]!'],
-        [{ backdropSaturate: '2!' }, 'backdrop-saturate-[2]!'],
+        [{ brightness: '1.25!' }, 'brightness-1.25!'],
+        [{ backdropSaturate: '2!' }, 'backdrop-saturate-2!'],
         [{ contrast: '--c!' }, 'contrast-(--c)!'],
-        [{ scale: '1.5' }, 'scale-[1.5]'],
+        [{ scale: '1.5' }, 'scale-1.5'],
     ])('%j writes %s', (sz, className) => {
         expect(lower(sz).className).toBe(className);
     });

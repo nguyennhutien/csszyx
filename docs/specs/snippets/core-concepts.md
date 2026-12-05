@@ -79,11 +79,19 @@ value position — `p`, `bg`, `m`, `w`, `text`, …, not just font-size):
   (`--spacing()`, `--alpha()`, …), not a fixed list.
 - Either way you write **no brackets and no parens in `sz`** — the compiler picks
   the right wrapper from the value's shape.
+- **A number is the exception.** The compiler never wraps one, and a string
+  that spells a number is that number: `{ grow: 2.5 }` -> `grow-2.5`,
+  `{ opacity: '.5' }` -> `opacity-0.5`, which is 0.5% as in Tailwind
+  (`opacity: 50` for 50%, `opacity: '[.5]'` for the CSS value).
+  Off Tailwind's scale, a property that takes a plain number gets brackets you write:
+  `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`;
+  a length, percent, angle or time takes its unit: `{ p: '1.4rem' }`,
+  `{ toPos: '12.5%' }`, `{ duration: '150ms' }`.
 
 **Global Parsing Rule**: The compiler **MUST normalize whitespace** in arbitrary variant _keys_ before generation.
 
 - `{ '[ & > span ]': (etc) }` -> `[&>span]:(etc)` — whitespace in arbitrary selector keys is stripped
-- Values never need brackets: `{ w: 'calc(100% - 20px)' }` -> `w-[calc(100%_-_20px)]` — the compiler auto-wraps arbitrary values
+- Values other than numbers never need brackets: `{ w: 'calc(100% - 20px)' }` -> `w-[calc(100%_-_20px)]` — the compiler auto-wraps arbitrary values
 - Matching does not depend on user formatting.
 
 ## Complex Selectors & Modifiers

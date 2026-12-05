@@ -1,21 +1,12 @@
 /**
- * How a number and a numeric string lower, per key (ADR 0037).
+ * How a number and a numeric string lower, per key (ADR 0042).
  *
- * Which of four cells a key sits in is a fact about Tailwind, measured by
- * comparing the bare class with the bracket class for the same number
- * (`.agent` report, 2026-11-20; gated by `numeric-key-cells.test.ts` in the
- * oracle package):
- *
- * - The bracket is valid CSS that means something else (20 keys: the percent
- *   keys `opacity`, `scale*`, `zoom`, the filters, and `leading`). A number
- *   keeps Tailwind's scale (`opacity-50` = 50%); a numeric string is the CSS
- *   value itself (`opacity: '.5'` → `opacity-[0.5]` = 50%).
- * - The bracket is invalid CSS (spacing, angles, times, integer-only keys). A
- *   numeric string is the number, so `{ p: '4' }` from JSON writes `p-4`.
- * - Bare and bracket are the same CSS (`grow`, `shrink`, `flex`, `stroke`,
- *   `strokeWidth`, `tabSize` on integers). Both write the bare class Tailwind
- *   users write by hand; a decimal, where the bare class is dead, brackets.
- * - The bare class is always dead (`aspect`, `weight`): always the bracket.
+ * A numeric string is the number it spells on every key, and csszyx never
+ * brackets a number by itself: the class is the one a Tailwind author writes
+ * by hand (`opacity: '.5'` → `opacity-0.5`, `weight: 700` → `font-700`).
+ * Whether that class has CSS is the project's Tailwind's answer, which
+ * `dead-class` reports. A custom value is the author's bracket:
+ * `opacity: '[.5]'`, `weight: '[450]'`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,25 +19,31 @@ import { szCodeOf } from './helpers/sz-console-line.js';
 
 /** sz object and the class every lane writes for it. */
 const CASES: ReadonlyArray<readonly [Record<string, unknown>, string]> = [
-    // A numeric string on a key whose bracket means the CSS value.
-    [{ opacity: '.33' }, 'opacity-[0.33]'],
-    [{ opacity: '0.33' }, 'opacity-[0.33]'],
-    [{ opacity: '0.330' }, 'opacity-[0.33]'],
+    // A numeric string on a factor key is the number, on Tailwind's scale.
+    [{ opacity: '.33' }, 'opacity-0.33'],
+    [{ opacity: '0.33' }, 'opacity-0.33'],
+    [{ opacity: '0.330' }, 'opacity-0.33'],
     [{ opacity: 33 }, 'opacity-33'],
-    [{ scale: '1.25' }, 'scale-[1.25]'],
+    [{ scale: '1.25' }, 'scale-1.25'],
     [{ scale: 125 }, 'scale-125'],
-    [{ scaleX: '-1' }, 'scale-x-[-1]'],
-    [{ zoom: '1.5' }, 'zoom-[1.5]'],
-    [{ brightness: '1.25' }, 'brightness-[1.25]'],
-    [{ grayscale: '.5' }, 'grayscale-[0.5]'],
-    [{ backdropOpacity: '.5' }, 'backdrop-opacity-[0.5]'],
-    [{ backdropSaturate: '1.5' }, 'backdrop-saturate-[1.5]'],
-    [{ leading: '1.5' }, 'leading-[1.5]'],
+    [{ scaleX: '-1' }, '-scale-x-1'],
+    [{ zoom: '1.5' }, 'zoom-1.5'],
+    [{ brightness: '1.25' }, 'brightness-1.25'],
+    [{ grayscale: '.5' }, 'grayscale-0.5'],
+    [{ backdropOpacity: '.5' }, 'backdrop-opacity-0.5'],
+    [{ backdropSaturate: '1.5' }, 'backdrop-saturate-1.5'],
+    [{ leading: '1.5' }, 'leading-1.5'],
     [{ leading: 6 }, 'leading-6'],
     [{ leading: 1.4 }, 'leading-1.4'],
-    [{ hover: { opacity: '.5' } }, 'hover:opacity-[0.5]'],
-    [{ opacity: '.5!' }, 'opacity-[0.5]!'],
-    // A numeric string on a key whose bracket is no CSS is the number.
+    [{ hover: { opacity: '.5' } }, 'hover:opacity-0.5'],
+    [{ opacity: '.5!' }, 'opacity-0.5!'],
+    // The CSS value is the author's bracket.
+    [{ opacity: '[.5]' }, 'opacity-[.5]'],
+    [{ leading: '[1.5]' }, 'leading-[1.5]'],
+    [{ weight: '[450]' }, 'font-[450]'],
+    [{ aspect: '[1.6]' }, 'aspect-[1.6]'],
+    [{ grow: '[2.5]' }, 'grow-[2.5]'],
+    // A numeric string on any other key is the number too.
     [{ p: '4' }, 'p-4'],
     [{ p: '.5' }, 'p-0.5'],
     [{ mt: '-2' }, '-mt-2'],
@@ -55,30 +52,29 @@ const CASES: ReadonlyArray<readonly [Record<string, unknown>, string]> = [
     [{ animationDelay: '200' }, '[animation-delay:200ms]'],
     [{ hover: { p: '.5' } }, 'hover:p-0.5'],
     [{ p: '4!' }, 'p-4!'],
-    // Bare and bracket are the same CSS: the bare class, or the bracket where
-    // the bare class is dead.
+    // No key brackets a number: a decimal, and every number on `aspect` and
+    // `weight`, write the bare class, served or not.
     [{ grow: 2 }, 'grow-2'],
     [{ grow: '2' }, 'grow-2'],
-    [{ grow: 2.5 }, 'grow-[2.5]'],
-    [{ shrink: '2.5' }, 'shrink-[2.5]'],
-    [{ flex: 1.5 }, 'flex-[1.5]'],
-    [{ strokeWidth: 1.5 }, 'stroke-[1.5]'],
-    [{ tabSize: '2.5' }, 'tab-[2.5]'],
-    // The bare class is always dead.
-    [{ aspect: 2 }, 'aspect-[2]'],
-    [{ aspect: '1.6' }, 'aspect-[1.6]'],
-    [{ weight: 700 }, 'font-[700]'],
-    [{ weight: '700' }, 'font-[700]'],
+    [{ grow: 2.5 }, 'grow-2.5'],
+    [{ shrink: '2.5' }, 'shrink-2.5'],
+    [{ flex: 1.5 }, 'flex-1.5'],
+    [{ strokeWidth: 1.5 }, 'stroke-1.5'],
+    [{ tabSize: '2.5' }, 'tab-2.5'],
+    [{ aspect: 2 }, 'aspect-2'],
+    [{ aspect: '1.6' }, 'aspect-1.6'],
+    [{ weight: 700 }, 'font-700'],
+    [{ weight: '700' }, 'font-700'],
     // Text keys keep their string.
     [{ content: '"4"' }, "content-['4']"],
     // Every lane prints a number as JavaScript does: the exponent below 1e-6
     // and from 1e21, the shortest digits that read back, and no integer cap.
-    [{ opacity: '0.0000001' }, 'opacity-[1e-7]'],
-    [{ grow: '0.0000005' }, 'grow-[5e-7]'],
-    [{ opacity: '12345678901234567890' }, 'opacity-[12345678901234567000]'],
+    [{ opacity: '0.0000001' }, 'opacity-1e-7'],
+    [{ grow: '0.0000005' }, 'grow-5e-7'],
+    [{ opacity: '12345678901234567890' }, 'opacity-12345678901234567000'],
     [{ p: '1000000000000000000000' }, 'p-1e+21'],
     [{ p: 1e-7 }, 'p-1e-7'],
-    [{ opacity: `1${'0'.repeat(400)}` }, 'opacity-[Infinity]'],
+    [{ opacity: `1${'0'.repeat(400)}` }, 'opacity-Infinity'],
 ];
 
 describe.each(CASES)('%j', (sz, expected) => {
@@ -128,25 +124,23 @@ function codesFor(sz: Record<string, unknown>): string[][] {
     ];
 }
 
-describe('a factor string above 1 on a key CSS clamps at 1', () => {
+describe('a numeric string above 1 on a key CSS clamps at 1', () => {
+    // The string is the number on Tailwind's percent scale, as the number is
+    // (ADR 0042 §3), so nothing is clamped and nothing is reported.
     it.each([
-        [{ opacity: '50' }],
-        [{ grayscale: '2' }],
-        [{ backdropInvert: '1.5' }],
-        [{ hover: { sepia: '100' } }],
-    ])('%j is reported on every lane', sz => {
-        for (const codes of codesFor(sz)) expect(codes).toContain('clamped-factor');
-    });
-
-    it.each([
-        [{ opacity: '1' }],
-        [{ opacity: '.5' }],
-        [{ opacity: 50 }],
-        [{ scale: '105' }],
-        [{ brightness: '2' }],
-        [{ weight: '700' }],
-    ])('%j is not', sz => {
-        for (const codes of codesFor(sz)) expect(codes).not.toContain('clamped-factor');
+        [{ opacity: '50' }, 'opacity-50'],
+        [{ grayscale: '2' }, 'grayscale-2'],
+        [{ backdropInvert: '1.5' }, 'backdrop-invert-1.5'],
+        [{ hover: { sepia: '100' } }, 'hover:sepia-100'],
+    ])('%j is the number on every lane, with no report', (sz, expected) => {
+        expect(transform(sz as SzObject).className).toBe(expected);
+        const source = `export const A = () => <div sz={${escapeUnsafeChars(JSON.stringify(sz))}} />;`;
+        for (const [name, engine] of ENGINES) {
+            const result = engine(source, { filename: '/p/src/C.tsx' });
+            expect(result.code, name).toContain(`className="${expected}"`);
+            expect(result.issues ?? [], name).toEqual([]);
+        }
+        for (const codes of codesFor(sz)) expect(codes).toEqual([]);
     });
 });
 
@@ -177,21 +171,30 @@ describe('a runtime value on a factor key', () => {
         },
     );
 
-    it('reads a number on every factor key as its static class does', () => {
+    it('reads a number and a numeric string on every factor key as its static class does', () => {
         for (const key of FACTOR_STRING_KEYS) {
-            const expected = key === 'leading' ? 'calc(50 * var(--spacing))' : '50%';
-            expect(__szFactorVar(50, key), key).toBe(expected);
-            expect(__szFactorVar('.5', key), key).toBe('.5');
+            const leading = key === 'leading';
+            expect(__szFactorVar(50, key), key).toBe(leading ? 'calc(50 * var(--spacing))' : '50%');
+            expect(__szFactorVar('.5', key), key).toBe(
+                leading ? 'calc(.5 * var(--spacing))' : '.5%',
+            );
+            expect(__szFactorVar('[.5]', key), key).toBe('.5');
         }
     });
 
-    it('resolves a number as the static number and a string as the CSS value', () => {
+    it('resolves a number or numeric string on the scale, a bracket as the CSS value', () => {
         expect(__szFactorVar(50, 'opacity')).toBe('50%');
-        expect(__szFactorVar('0.5', 'opacity')).toBe('0.5');
+        expect(__szFactorVar('0.5', 'opacity')).toBe('0.5%');
+        expect(__szFactorVar('[0.5]', 'opacity')).toBe('0.5');
         expect(__szFactorVar(150, 'scale')).toBe('150%');
         expect(__szFactorVar(6, 'leading')).toBe('calc(6 * var(--spacing))');
-        expect(__szFactorVar('1.5', 'leading')).toBe('1.5');
+        expect(__szFactorVar('1.5', 'leading')).toBe('calc(1.5 * var(--spacing))');
+        expect(__szFactorVar('[1.5]', 'leading')).toBe('1.5');
         expect(__szFactorVar('normal', 'leading')).toBe('normal');
+        expect(__szFactorVar('[]', 'opacity')).toBeUndefined();
+        // Past f64, as the static class `opacity-Infinity` is: no value.
+        expect(__szFactorVar(`1${'0'.repeat(400)}`, 'opacity')).toBeUndefined();
+        expect(__szFactorVar('-1', 'opacity')).toBe('-1%');
         expect(__szFactorVar(Number.NaN, 'opacity')).toBeUndefined();
         expect(__szFactorVar(undefined, 'opacity')).toBeUndefined();
     });

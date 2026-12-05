@@ -125,11 +125,13 @@ describe.each(LANES)('values the lanes once spelled apart — %s', (_name, lower
     // values. Served spellings won where one was served with a real
     // declaration; otherwise the class the build's dead-class check names.
     it.each([
-        // Tailwind serves a bare stop position for a whole, unsigned percent.
+        // A stop position is bare like every number, its sign on the utility
+        // (ADR 0042); a percent written with its unit is the arbitrary value.
         [{ toPos: 50 }, 'to-50%'],
-        [{ toPos: 12.5 }, 'to-[12.5%]'],
-        [{ fromPos: -12.5 }, 'from-[-12.5%]'],
-        [{ viaPos: '-4' }, 'via-[-4%]'],
+        [{ toPos: 12.5 }, 'to-12.5%'],
+        [{ fromPos: -12.5 }, '-from-12.5%'],
+        [{ viaPos: '-4' }, '-via-4%'],
+        [{ viaPos: '-4%' }, 'via-[-4%]'],
         // `_` is a space inside brackets only.
         [{ bgPos: 'left_top' }, 'bg-[left_top]'],
         // A named query container on the engine too.

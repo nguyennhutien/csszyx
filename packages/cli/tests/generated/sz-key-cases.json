@@ -49,14 +49,6 @@
             "emitted": "from-red-500/30"
         },
         {
-            "key": "lineClamp",
-            "sz": {
-                "lineClamp": 7
-            },
-            "documented": "line-clamp-[7]",
-            "emitted": "line-clamp-7"
-        },
-        {
             "key": "mask",
             "sz": {
                 "mask": "url('/img.png')"
@@ -514,7 +506,7 @@
                 },
                 {
                     "sz": {
-                        "backdropBrightness": "1.25"
+                        "backdropBrightness": "[1.25]"
                     },
                     "class": "backdrop-brightness-[1.25]"
                 },
@@ -541,7 +533,7 @@
                 },
                 {
                     "sz": {
-                        "backdropContrast": "1.5"
+                        "backdropContrast": "[1.5]"
                     },
                     "class": "backdrop-contrast-[1.5]"
                 },
@@ -724,7 +716,7 @@
                 },
                 {
                     "sz": {
-                        "backdropSaturate": "1.5"
+                        "backdropSaturate": "[1.5]"
                     },
                     "class": "backdrop-saturate-[1.5]"
                 },
@@ -2488,7 +2480,7 @@
                 },
                 {
                     "sz": {
-                        "brightness": "1.25"
+                        "brightness": "[1.25]"
                     },
                     "class": "brightness-[1.25]"
                 },
@@ -3093,7 +3085,7 @@
                 },
                 {
                     "sz": {
-                        "contrast": "1.5"
+                        "contrast": "[1.5]"
                     },
                     "class": "contrast-[1.5]"
                 },
@@ -3879,7 +3871,7 @@
                 },
                 {
                     "sz": {
-                        "flex": 3.5
+                        "flex": "[3.5]"
                     },
                     "class": "flex-[3.5]"
                 },
@@ -4228,7 +4220,7 @@
                 },
                 {
                     "sz": {
-                        "fromPos": -4
+                        "fromPos": "-4%"
                     },
                     "class": "from-[-4%]"
                 },
@@ -4541,7 +4533,7 @@
                 },
                 {
                     "sz": {
-                        "grow": 2.5
+                        "grow": "[2.5]"
                     },
                     "class": "grow-[2.5]"
                 },
@@ -5377,7 +5369,7 @@
                 },
                 {
                     "sz": {
-                        "leading": "1.5"
+                        "leading": "[1.5]"
                     },
                     "class": "leading-[1.5]"
                 },
@@ -5467,6 +5459,12 @@
                         "lineClamp": 1
                     },
                     "class": "line-clamp-1"
+                },
+                {
+                    "sz": {
+                        "lineClamp": 7
+                    },
+                    "class": "line-clamp-7"
                 }
             ],
             "reverse": [
@@ -5477,7 +5475,7 @@
                 "line-clamp-4",
                 "line-clamp-5",
                 "line-clamp-6",
-                "line-clamp-[7]",
+                "line-clamp-7",
                 "line-clamp-none"
             ]
         },
@@ -7069,15 +7067,15 @@
                 },
                 {
                     "sz": {
-                        "opacity": ".33"
+                        "opacity": "[.33]"
                     },
-                    "class": "opacity-[0.33]"
+                    "class": "opacity-[.33]"
                 }
             ],
             "reverse": [
                 "opacity-(--o)",
                 "opacity-4",
-                "opacity-[0.33]"
+                "opacity-[.33]"
             ]
         },
         "order": {
@@ -8603,7 +8601,7 @@
                 },
                 {
                     "sz": {
-                        "saturate": "1.5"
+                        "saturate": "[1.5]"
                     },
                     "class": "saturate-[1.5]"
                 },
@@ -8637,7 +8635,7 @@
                 },
                 {
                     "sz": {
-                        "scale": "1.5"
+                        "scale": "[1.5]"
                     },
                     "class": "scale-[1.5]"
                 },
@@ -9803,7 +9801,7 @@
                 },
                 {
                     "sz": {
-                        "shrink": 2.5
+                        "shrink": "[2.5]"
                     },
                     "class": "shrink-[2.5]"
                 },
@@ -10265,7 +10263,7 @@
                 },
                 {
                     "sz": {
-                        "strokeWidth": 0.5
+                        "strokeWidth": "[0.5]"
                     },
                     "class": "stroke-[0.5]"
                 },
@@ -11102,19 +11100,19 @@
                 },
                 {
                     "sz": {
-                        "weight": 100
+                        "weight": "[100]"
                     },
                     "class": "font-[100]"
                 },
                 {
                     "sz": {
-                        "weight": 200
+                        "weight": "[200]"
                     },
                     "class": "font-[200]"
                 },
                 {
                     "sz": {
-                        "weight": 550
+                        "weight": "[550]"
                     },
                     "class": "font-[550]"
                 },

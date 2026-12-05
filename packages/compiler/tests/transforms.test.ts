@@ -55,8 +55,9 @@ describe('transforms — scale', () => {
         expect(t({ scale: '3d' })).toBe('scale-3d');
     });
 
-    it('{ scale: "1.5" } → scale-[1.5] (arbitrary)', () => {
-        expect(t({ scale: '1.5' })).toBe('scale-[1.5]');
+    it('{ scale: "1.5" } → scale-1.5, and the bracket for the CSS value (ADR 0042)', () => {
+        expect(t({ scale: '1.5' })).toBe('scale-1.5');
+        expect(t({ scale: '[1.5]' })).toBe('scale-[1.5]');
     });
 
     it('{ scale: "--s" } → scale-(--s) (css variable)', () => {
