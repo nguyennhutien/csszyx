@@ -8283,7 +8283,7 @@
     "runtime": "backdrop-brightness-(--c)"
   },
   {
-    "sz": "{\"backdropBrightness\":\"1.25\"}",
+    "sz": "{\"backdropBrightness\":\"[1.25]\"}",
     "ir": {
       "properties": [
         {
@@ -8294,7 +8294,7 @@
           },
           "value": {
             "kind": "string",
-            "value": "1.25"
+            "value": "[1.25]"
           }
         }
       ]
@@ -8340,7 +8340,7 @@
     "runtime": "backdrop-contrast-(--c)"
   },
   {
-    "sz": "{\"backdropContrast\":\"1.5\"}",
+    "sz": "{\"backdropContrast\":\"[1.5]\"}",
     "ir": {
       "properties": [
         {
@@ -8351,7 +8351,7 @@
           },
           "value": {
             "kind": "string",
-            "value": "1.5"
+            "value": "[1.5]"
           }
         }
       ]
@@ -8739,7 +8739,7 @@
     "runtime": "backdrop-saturate-(--c)"
   },
   {
-    "sz": "{\"backdropSaturate\":\"1.5\"}",
+    "sz": "{\"backdropSaturate\":\"[1.5]\"}",
     "ir": {
       "properties": [
         {
@@ -8750,7 +8750,7 @@
           },
           "value": {
             "kind": "string",
-            "value": "1.5"
+            "value": "[1.5]"
           }
         }
       ]
@@ -12851,7 +12851,7 @@
     "runtime": "brightness-(--c)"
   },
   {
-    "sz": "{\"brightness\":\"1.25\"}",
+    "sz": "{\"brightness\":\"[1.25]\"}",
     "ir": {
       "properties": [
         {
@@ -12862,7 +12862,7 @@
           },
           "value": {
             "kind": "string",
-            "value": "1.25"
+            "value": "[1.25]"
           }
         }
       ]
@@ -14237,7 +14237,7 @@
     "runtime": "contrast-(--c)"
   },
   {
-    "sz": "{\"contrast\":\"1.5\"}",
+    "sz": "{\"contrast\":\"[1.5]\"}",
     "ir": {
       "properties": [
         {
@@ -14248,7 +14248,7 @@
           },
           "value": {
             "kind": "string",
-            "value": "1.5"
+            "value": "[1.5]"
           }
         }
       ]
@@ -15737,7 +15737,7 @@
     "runtime": "flex-[2_2_0%]"
   },
   {
-    "sz": "{\"flex\":3.5}",
+    "sz": "{\"flex\":\"[3.5]\"}",
     "ir": {
       "properties": [
         {
@@ -15747,8 +15747,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 3.5
+            "kind": "string",
+            "value": "[3.5]"
           }
         }
       ]
@@ -17010,7 +17010,7 @@
     "runtime": "grow-(--grow)"
   },
   {
-    "sz": "{\"grow\":2.5}",
+    "sz": "{\"grow\":\"[2.5]\"}",
     "ir": {
       "properties": [
         {
@@ -17020,8 +17020,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 2.5
+            "kind": "string",
+            "value": "[2.5]"
           }
         }
       ]
@@ -18850,6 +18850,25 @@
       ]
     },
     "runtime": "leading-(--l)"
+  },
+  {
+    "sz": "{\"leading\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "leading-[1.5]"
   },
   {
     "sz": "{\"leading\":\"3rem\"}",
@@ -22579,7 +22598,7 @@
     "runtime": "opacity-(--o)"
   },
   {
-    "sz": "{\"opacity\":\".33\"}",
+    "sz": "{\"opacity\":\"[.33]\"}",
     "ir": {
       "properties": [
         {
@@ -22590,7 +22609,7 @@
           },
           "value": {
             "kind": "string",
-            "value": ".33"
+            "value": "[.33]"
           }
         }
       ]
@@ -25543,7 +25562,7 @@
     "runtime": "saturate-(--c)"
   },
   {
-    "sz": "{\"saturate\":\"1.5\"}",
+    "sz": "{\"saturate\":\"[1.5]\"}",
     "ir": {
       "properties": [
         {
@@ -25554,7 +25573,7 @@
           },
           "value": {
             "kind": "string",
-            "value": "1.5"
+            "value": "[1.5]"
           }
         }
       ]
@@ -25619,7 +25638,7 @@
     "runtime": "scale-(--s)"
   },
   {
-    "sz": "{\"scale\":\"1.5\"}",
+    "sz": "{\"scale\":\"[1.5]\"}",
     "ir": {
       "properties": [
         {
@@ -25630,7 +25649,7 @@
           },
           "value": {
             "kind": "string",
-            "value": "1.5"
+            "value": "[1.5]"
           }
         }
       ]
@@ -28398,7 +28417,7 @@
     "runtime": "shrink-(--shrink)"
   },
   {
-    "sz": "{\"shrink\":2.5}",
+    "sz": "{\"shrink\":\"[2.5]\"}",
     "ir": {
       "properties": [
         {
@@ -28408,8 +28427,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 2.5
+            "kind": "string",
+            "value": "[2.5]"
           }
         }
       ]
@@ -29405,7 +29424,7 @@
     "runtime": "stroke-(length:--w)"
   },
   {
-    "sz": "{\"strokeWidth\":0.5}",
+    "sz": "{\"strokeWidth\":\"[0.5]\"}",
     "ir": {
       "properties": [
         {
@@ -29415,8 +29434,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 0.5
+            "kind": "string",
+            "value": "[0.5]"
           }
         }
       ]
@@ -30855,7 +30874,7 @@
     "runtime": "font-(--w)"
   },
   {
-    "sz": "{\"weight\":100}",
+    "sz": "{\"weight\":\"[100]\"}",
     "ir": {
       "properties": [
         {
@@ -30865,8 +30884,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 100
+            "kind": "string",
+            "value": "[100]"
           }
         }
       ]
@@ -30874,7 +30893,7 @@
     "runtime": "font-[100]"
   },
   {
-    "sz": "{\"weight\":200}",
+    "sz": "{\"weight\":\"[200]\"}",
     "ir": {
       "properties": [
         {
@@ -30884,8 +30903,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 200
+            "kind": "string",
+            "value": "[200]"
           }
         }
       ]
@@ -30893,7 +30912,7 @@
     "runtime": "font-[200]"
   },
   {
-    "sz": "{\"weight\":550}",
+    "sz": "{\"weight\":\"[550]\"}",
     "ir": {
       "properties": [
         {
@@ -30903,8 +30922,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 550
+            "kind": "string",
+            "value": "[550]"
           }
         }
       ]

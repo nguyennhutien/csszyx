@@ -60,7 +60,7 @@ Controlling flex item growth.
 | :--------------- | :---------------------------- | :------------------------ | :----------------------------- | :---------------------------------------------------------- |
 | **Grow**         | `flex-grow: 1`                | `grow`                    | `{ grow: true }`               |                                                             |
 | **Grow 0**       | `flex-grow: <number>`         | `grow-<number>`           | `{ grow: <number> }`           | v4: fully dynamic, no static scale, accept any integer bare |
-| **Arbitrary**    | `flex-grow: 2.5`              | `grow-[2.5]`              | `{ grow: 2.5 }`                | decimal                                                     |
+| **Arbitrary**    | `flex-grow: 2.5`              | `grow-[2.5]`              | `{ grow: '[2.5]' }`            | custom number: brackets                                     |
 | **Arbitrary**    | `flex-grow: calc(1rem + 2px)` | `grow-[calc(1rem_+_2px)]` | `{ grow: 'calc(1rem + 2px)' }` | string                                                      |
 | **CSS Variable** | `flex-grow: var(--grow)`      | `grow-(--grow)`           | `{ grow: '--grow' }`           | **Sugar**: Auto-detects `--`.                               |
 
@@ -72,7 +72,7 @@ Controlling flex item shrinking.
 | :--------------- | :------------------------------ | :-------------------------- | :------------------------------- | :---------------------------------------------------------- |
 | **Shrink**       | `flex-shrink: 1`                | `shrink`                    | `{ shrink: true }`               |                                                             |
 | **Shrink 0**     | `flex-shrink: <number>`         | `shrink-<number>`           | `{ shrink: <number> }`           | v4: fully dynamic, no static scale, accept any integer bare |
-| **Arbitrary**    | `flex-shrink: 2.5`              | `shrink-[2.5]`              | `{ shrink: 2.5 }`                | decimal                                                     |
+| **Arbitrary**    | `flex-shrink: 2.5`              | `shrink-[2.5]`              | `{ shrink: '[2.5]' }`            | custom number: brackets                                     |
 | **Arbitrary**    | `flex-shrink: calc(1rem + 2px)` | `shrink-[calc(1rem_+_2px)]` | `{ shrink: 'calc(1rem + 2px)' }` | string                                                      |
 | **CSS Variable** | `flex-shrink: var(--shrink)`    | `shrink-(--shrink)`         | `{ shrink: '--shrink' }`         | **Sugar**: Auto-detects `--`.                               |
 
@@ -87,7 +87,7 @@ Controlling flex item resizing behaviour.
 | **Auto**         | `flex: auto`                    | `flex-auto`       | `{ flex: 'auto' }`        |                                                             |
 | **Initial**      | `flex: 0 auto`                  | `flex-initial`    | `{ flex: 'initial' }`     |                                                             |
 | **None**         | `flex: none`                    | `flex-none`       | `{ flex: 'none' }`        |                                                             |
-| **Arbitrary**    | `flex: 3.5`                     | `flex-[3.5]`      | `{ flex: 3.5 }`           | decimal                                                     |
+| **Arbitrary**    | `flex: 3.5`                     | `flex-[3.5]`      | `{ flex: '[3.5]' }`       | custom number: brackets                                     |
 | **Arbitrary**    | `flex: 3.5/4` (not working)     | `flex-[3.5/4]`    | `{ flex: '3.5/4' }`       | not integer/integer fraction                                |
 | **Arbitrary**    | `flex: 2 2 0%`                  | `flex-[2_2_0%]`   | `{ flex: '2 2 0%' }`      |                                                             |
 | **CSS Variable** | `flex: var(--flex)`             | `flex-(--flex)`   | `{ flex: '--flex' }`      | **Sugar**: Auto-detects `--`.                               |

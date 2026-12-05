@@ -85,6 +85,10 @@ font-variant-numeric groups (`numOrdinal`, `numSlashedZero`), default-or-value
 <div sz={{ w: "333px", top: "-1px", bg: "#316ff6" }} />
 // → className="w-[333px] top-[-1px] bg-[#316ff6]"
 // Note: compiler auto-wraps in [] — no need to add them yourself
+
+// A number is never wrapped: for a value off Tailwind's scale, write the brackets
+<div sz={{ grow: "[2.5]", weight: "[450]", aspect: "[1.6]" }} />
+// → className="grow-[2.5] font-[450] aspect-[1.6]"
 ```
 
 ### CSS variables
@@ -229,9 +233,11 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 { marginTop: 4 }             // Wrong → { mt: 4 }
 { fontSize: 'lg' }           // Wrong → { text: 'lg' }
 
-// ❌ Manual brackets — compiler auto-wraps arbitrary values
+// ❌ Manual brackets on a value with a unit — compiler auto-wraps it
 { w: '[333px]' }             // Wrong → { w: '333px' }
 { top: '[-1px]' }            // Wrong → { top: '-1px' }
+// ✅ A custom number is the one value you bracket yourself
+{ weight: '[450]' }          // → font-[450]
 
 // ❌ `_` for a space — write the space; csszyx spells it `_` in the class
 { gridCols: '1fr_2fr' }      // Wrong → { gridCols: '1fr 2fr' }
@@ -1220,7 +1226,7 @@ Result: `{ bg: 'brand-500' }` gets autocomplete and type-checking.
 - Requires `@tailwindcss/vite` or `@tailwindcss/postcss` v4.x
 - `csszyx` Vite plugin MUST come before `tailwindcss` in plugins array
 - All spacing values are dynamic (any integer, 0.5-step decimals work bare)
-- Arbitrary values: `{ p: '5px' }` → `p-[5px]` (auto-wrapped)
+- Arbitrary values: `{ p: '5px' }` → `p-[5px]` (auto-wrapped); a custom number takes brackets: `{ grow: '[2.5]' }` → `grow-[2.5]`
 - CSS variables: `{ p: '--my-var' }` → `p-(--my-var)` (auto-wrapped)
 - Build-time functions: `{ text: '--spacing(4)' }` → `text-[--spacing(4)]`
 - Grid auto-track spacing: `{ autoCols: 12, autoRows: 16 }` → `auto-cols-12 auto-rows-16`
