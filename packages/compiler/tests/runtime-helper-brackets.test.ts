@@ -131,6 +131,25 @@ describe('the value inside the brackets is the CSS value, as written', () => {
         ]);
     });
 
+    it('strips a hint behind a lead, keeping the sign in front and the mark after', () => {
+        // The static help still keeps the hint here (TASK-13.173); this is the
+        // text it is to write.
+        const run = printed(() => [
+            __szSpacingVar('-[length:5px]', 'm'),
+            __szSpacingVar('![length:5px]', 'm'),
+        ]);
+        expect(run.result).toEqual([undefined, undefined]);
+        expect(run.lines).toEqual(
+            ['-5px', '5px!'].map(inner =>
+                runtimeMessage(
+                    'bracketed-value',
+                    `\`m: '${inner.startsWith('-') ? '-[length:5px]' : '![length:5px]'}'\` wraps its value in brackets or parentheses, which csszyx writes itself, so nothing is emitted for it.`,
+                    `help: write \`m: '${inner}'\`.`,
+                ),
+            ),
+        );
+    });
+
     it('reports a value once per key, so a render loop prints it once', () => {
         const run = printed(() => [
             __szUnitVar('[[1s]]', 'ms', 'delay'),
