@@ -125,8 +125,9 @@ describe('misc utilities — svg stroke width', () => {
         expect(t({ strokeWidth: 2 })).toBe('stroke-2');
     });
 
-    it('{ strokeWidth: 0.5 } → stroke-[0.5] (no bare class for a decimal)', () => {
-        expect(t({ strokeWidth: 0.5 })).toBe('stroke-[0.5]');
+    it('{ strokeWidth: 0.5 } → stroke-0.5 (bare like every number, ADR 0042)', () => {
+        expect(t({ strokeWidth: 0.5 })).toBe('stroke-0.5');
+        expect(t({ strokeWidth: '[0.5]' })).toBe('stroke-[0.5]');
     });
 
     it('{ strokeWidth: "0.5rem" } → stroke-[0.5rem] (arbitrary css unit)', () => {

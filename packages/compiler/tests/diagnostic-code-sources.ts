@@ -47,7 +47,6 @@ export const CODE_SOURCES: ReadonlyArray<
         "export const A = () => <div sz={{ shadow: { size: '--s', op: 50 } }} />;",
     ],
     ['opacity-value', "export const A = () => <div sz={{ bg: { color: 'red-500', op: 150 } }} />;"],
-    ['clamped-factor', "export const A = () => <div sz={{ opacity: '50' }} />;"],
     [
         'per-side-border-style',
         "export const A = () => <div sz={{ hover: { borderT: 'dashed' } }} />;",

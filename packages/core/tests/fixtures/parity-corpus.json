@@ -2043,7 +2043,7 @@
         }
       ]
     },
-    "runtime": "font-[600]"
+    "runtime": "font-600"
   },
   {
     "sz": "{\"indent\":4}",
@@ -2781,7 +2781,7 @@
         }
       ]
     },
-    "runtime": "text-sm/[1.4]"
+    "runtime": "text-sm/1.4"
   },
   {
     "sz": "{\"text\":\"sm\",\"leading\":\"1.5\"}",
@@ -2811,7 +2811,7 @@
         }
       ]
     },
-    "runtime": "text-sm/[1.5]"
+    "runtime": "text-sm/1.5"
   },
   {
     "sz": "{\"leading\":1.4}",
@@ -2849,7 +2849,7 @@
         }
       ]
     },
-    "runtime": "leading-[1.5]"
+    "runtime": "leading-1.5"
   },
   {
     "sz": "{\"leading\":\"6\"}",
@@ -2868,7 +2868,7 @@
         }
       ]
     },
-    "runtime": "leading-[6]"
+    "runtime": "leading-6"
   },
   {
     "sz": "{\"flex\":\"1/2\"}",
@@ -7330,7 +7330,7 @@
         }
       ]
     },
-    "runtime": "aspect-[1.6]"
+    "runtime": "aspect-1.6"
   },
   {
     "sz": "{\"scale\":1.05}",
@@ -16383,7 +16383,7 @@
     "runtime": "from-(length:--from-pos)"
   },
   {
-    "sz": "{\"fromPos\":-4}",
+    "sz": "{\"fromPos\":\"-4%\"}",
     "ir": {
       "properties": [
         {
@@ -16393,8 +16393,8 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": -4
+            "kind": "string",
+            "value": "-4%"
           }
         }
       ]
@@ -19040,6 +19040,25 @@
       ]
     },
     "runtime": "line-clamp-1"
+  },
+  {
+    "sz": "{\"lineClamp\":7}",
+    "ir": {
+      "properties": [
+        {
+          "key": "lineClamp",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 7
+          }
+        }
+      ]
+    },
+    "runtime": "line-clamp-7"
   },
   {
     "sz": "{\"list\":\"--t\"}",
@@ -22614,7 +22633,7 @@
         }
       ]
     },
-    "runtime": "opacity-[0.33]"
+    "runtime": "opacity-[.33]"
   },
   {
     "sz": "{\"order\":-4}",

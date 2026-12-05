@@ -364,10 +364,10 @@ describe('class-parser', () => {
             // its brackets: no sz number lowers to a bracket (ADR 0042).
             expect(parseClass('font-[100]')).toEqual({ prop: 'weight', value: '[100]' });
             expect(parseClass('font-[550]')).toEqual({ prop: 'weight', value: '[550]' });
-            // Tailwind serves no bare number: today `weight: 700` writes
-            // `font-[700]`, not the class written, so it stays in `className`.
-            expect(parseClass('font-100')).toBeNull();
-            expect(parseClass('font-700')).toBeNull();
+            // A bare number writes itself back (`weight: 700` is `font-700`);
+            // whether the theme serves it is `dead-class`'s answer.
+            expect(parseClass('font-100')).toEqual({ prop: 'weight', value: 100 });
+            expect(parseClass('font-700')).toEqual({ prop: 'weight', value: 700 });
         });
 
         it('font family', () => {
@@ -1112,17 +1112,22 @@ describe('class-parser', () => {
                 value: 'sm',
                 extra: { prop: 'leading', value: 'tight' },
             });
-            // Bracket content unwraps to a STRING — numeric strings are the
-            // unitless ratio, which the compiler re-brackets on merge.
+            // A number alone in brackets keeps them: it is the unitless
+            // ratio, and `leading: '1.4'` is the spacing scale (ADR 0042).
             expect(parseClass('text-sm/[1.4]')).toEqual({
                 prop: 'text',
                 value: 'sm',
-                extra: { prop: 'leading', value: '1.4' },
+                extra: { prop: 'leading', value: '[1.4]' },
             });
             expect(parseClass('text-sm/[1.5]')).toEqual({
                 prop: 'text',
                 value: 'sm',
-                extra: { prop: 'leading', value: '1.5' },
+                extra: { prop: 'leading', value: '[1.5]' },
+            });
+            expect(parseClass('text-sm/[1.5rem]')).toEqual({
+                prop: 'text',
+                value: 'sm',
+                extra: { prop: 'leading', value: '1.5rem' },
             });
             expect(parseClass('text-[14px]/6')).toEqual({
                 prop: 'text',

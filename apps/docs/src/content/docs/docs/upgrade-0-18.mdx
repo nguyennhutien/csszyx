@@ -100,6 +100,7 @@ changes rename `sz` keys or change an API shape, and the type checker,
 | [A variable on a width key](#a-css-variable-goes-to-the-property-its-key-names) | `border-(length:--w)` where 0.17 wrote `border-(--w)`, a colour | your snapshots, how the page looks | you, if the variable holds a colour |
 | [`op` is a percent](#a-colour-objects-op-is-a-percent) | `op: 0.05` is 0.05%, where 0.17 wrote 5%; `[csszyx] opacity-value:` | the build, dev runtime | you |
 | [A value in brackets](#a-value-in-the-brackets-csszyx-writes-is-reported) | `[csszyx] bracketed-value:` on `{ animate: '(--spin)' }`, `[csszyx] redundant-bracket:` on `{ w: '[100px]' }` | the build, dev runtime, `csszyx check` | you |
+| [A number as Tailwind writes it](#a-number-is-written-as-tailwind-writes-it) | `weight: 700` emits `font-700`; `opacity: '.5'` is 0.5% | `dead-class`, your snapshots | you: write `'[…]'` |
 | [A value with a space](#a-value-with-a-space-in-it-is-one-class) | `brightness-[calc(1px_+_2px)]` where 0.17 wrote two classes | your snapshots | nothing |
 | [One spelling on both lanes](#the-build-and-the-runtime-write-one-spelling) | `text-fade` where the runtime wrote `text-[fade]` | your snapshots | nothing |
 | [`classNameToSzObject` options](#classnametoszobject-takes-an-options-object) | `options-object-required` thrown | `tsc`, runtime throw | you |
@@ -1759,12 +1760,13 @@ preset and `warn` under `atomic`, since the class is written either way.
 A lone variable in the brackets is spelled as a variable:
 `border: '[var(--x)]'` writes the class of `border: '--x'`, and the help names
 `'--x'`. When the value without brackets is reported itself, that finding is
-the one you see: `opacity: '[50]'` is reported as `clamped-factor`, as
-`opacity: '50'` is.
+the one you see: `mask: '[radial]'` is reported as `moved-value`, as
+`mask: 'radial'` is.
 
 When the value without brackets writes another class, the brackets are the
 only way to write this one and nothing is reported: `p: '[4]'` writes `p-[4]`,
-while `p: 4` writes `p-4`. A bracket class with a modifier after it is written
+while `p: 4` writes `p-4`. That is how a custom number is written: see
+[A number is written as Tailwind writes it](#a-number-is-written-as-tailwind-writes-it). A bracket class with a modifier after it is written
 as given, and on a colour key the modifier is a slash opacity:
 `bg: '[#f00]/50'` writes `bg-[#f00]/50` and is reported as
 `slash-opacity-string`, with `{ color: '#f00', op: 50 }` to write instead.
@@ -1804,6 +1806,42 @@ spelling, and the help points to `css: { … }` or `className` instead.
 it to `error`. A development build lists both; a production build counts
 `redundant-bracket` under `recommended` instead of listing it. Neither fails
 the build. `csszyx migrate` does not rewrite these values.
+
+## A number is written as Tailwind writes it
+
+csszyx wrote some numbers in brackets by itself, and read a numeric string on
+`opacity`, `scale*`, `zoom`, the filters and `leading` as the CSS value. From
+0.18.1 a number, and a string that spells one, writes the class you would type
+in Tailwind on every key, its sign on the utility. Whether that class has CSS
+is your Tailwind's answer, and the build's `dead-class` check names a class
+that has none. A custom number is written in brackets, as in Tailwind.
+
+| `sz` | 0.18.0 | 0.18.1 | To keep the 0.18.0 CSS |
+| --- | --- | --- | --- |
+| `{ weight: 700 }` | `font-[700]` | `font-700`, no CSS by default | `{ weight: '[700]' }` or `'bold'` |
+| `{ aspect: 1.6 }` | `aspect-[1.6]` | `aspect-1.6` | `{ aspect: '[1.6]' }` |
+| `{ grow: 2.5 }` | `grow-[2.5]` | `grow-2.5` | `{ grow: '[2.5]' }` |
+| `{ toPos: 12.5 }` | `to-[12.5%]` | `to-12.5%` | `{ toPos: '12.5%' }` |
+| `{ fromPos: -4 }` | `from-[-4%]` | `-from-4%` | `{ fromPos: '-4%' }` |
+| `{ maskLinear: { from: -2 } }` | `mask-linear-from-[calc(var(--spacing)*-2)]` | `-mask-linear-from-2` | `from: '[calc(var(--spacing)*-2)]'` |
+| `{ opacity: '.5' }` | `opacity-[0.5]`, 50% | `opacity-0.5`, 0.5% | `{ opacity: 50 }` or `'[.5]'` |
+| `{ scale: '2' }` | `scale-[2]`, 200% | `scale-2`, 2% | `{ scale: 200 }` or `'[2]'` |
+| `{ leading: '1.5' }` | `leading-[1.5]`, the ratio | `leading-1.5`, spacing | `{ leading: '[1.5]' }` |
+| `{ opacity: '.33' }` | `opacity-[0.33]` | `opacity-0.33`, no CSS | `{ opacity: '[.33]' }` |
+
+The same holds for `shrink`, `flex`, `stroke`, `strokeWidth` and `tabSize`
+decimals, every gradient and mask stop, and the numeric strings of `zoom`,
+`brightness`, `contrast`, `saturate`, `grayscale`, `invert`, `sepia` and their
+`backdrop*` keys. A value on Tailwind's scale changes its meaning without a
+report (`opacity: '.25'` and `'.75'`, `scale: '2'`, `brightness: '2'`,
+`leading: '6'`); search for a numeric string on those keys. `clamped-factor` is
+gone: a numeric string is a percent like its number, so nothing is clamped.
+`csszyx migrate` writes `font-[700]` as `{ weight: '[700]' }` and
+`text-sm/[1.5]` as `{ text: 'sm', leading: '[1.5]' }`.
+
+**The edit.** Write the brackets on a custom number, or use the number on
+Tailwind's scale. Run `csszyx check --rule dead-class` to list the classes that
+now have no CSS.
 
 ## A value with a space in it is one class
 

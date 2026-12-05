@@ -527,16 +527,6 @@ export const DIAGNOSTICS = [
         sources: [ENGINE, CORE_TS],
     },
     {
-        id: 'clamped-factor',
-        summary: 'A numeric string above 1 on a key whose CSS function stops at 1.',
-        surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },
-        position: 'site',
-        args: { key: STRING, value: STRING },
-        text: "`{key}: '{value}'` is the CSS value {value}, which the browser clamps to 1, the same as `'1'`.",
-        help: "for {value}%, write the number `{key}: {value}`; for a fraction of 1, write a string below 1 such as `'0.5'`.",
-        sources: [ENGINE, CORE_TS],
-    },
-    {
         id: 'per-side-border-style',
         summary: 'A border style on one side, which Tailwind cannot express.',
         surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },
@@ -3542,12 +3532,21 @@ export const DIAGNOSTICS = [
 /** Ids that existed in a released tag and are no longer produced. */
 export const REMOVED = [
     {
+        id: 'clamped-factor',
+        since: '0.18.1',
+        was: 'rule-id',
+        reason:
+            "`opacity: '50'` was the CSS value 50, which the browser clamps to 1. A numeric string " +
+            'is now the number on every key (`opacity-50`, 50%), so nothing is clamped (ADR 0042).',
+    },
+    {
         id: 'numeric-font-weight',
         since: '0.18.1',
         was: 'rule-id',
         reason:
             "`weight: '700'` emitted the dead `font-700`. A numeric string now lowers like its " +
-            'number on every key, so it writes `font-[700]` and there is nothing left to report.',
+            'number on every key, and the dead class is reported as `dead-class`, which names ' +
+            "the bracket (`weight: '[700]'`).",
     },
     {
         id: 'other',

@@ -237,7 +237,8 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 { w: '[333px]' }             // Wrong → { w: '333px' }
 { top: '[-1px]' }            // Wrong → { top: '-1px' }
 // ✅ A custom number is the one value you bracket yourself
-{ weight: '[450]' }          // → font-[450]
+{ weight: '[450]' }          // → font-[450]; weight: 450 is font-450, no CSS by default
+{ opacity: '[.5]' }          // the CSS value; opacity: '.5' is opacity-0.5, i.e. 0.5%
 
 // ❌ `_` for a space — write the space; csszyx spells it `_` in the class
 { gridCols: '1fr_2fr' }      // Wrong → { gridCols: '1fr 2fr' }
@@ -377,8 +378,10 @@ value position — `p`, `bg`, `m`, `w`, `text`, …, not just font-size):
   (`--spacing()`, `--alpha()`, …), not a fixed list.
 - Either way you write **no brackets and no parens in `sz`** — the compiler picks
   the right wrapper from the value's shape.
-- **A number is the exception.** The compiler never wraps one: for a value
-  off Tailwind's scale, write the brackets yourself, as in Tailwind:
+- **A number is the exception.** The compiler never wraps one, and a string
+  that spells a number is that number: `{ grow: 2.5 }` -> `grow-2.5`,
+  `{ opacity: '.5' }` -> `opacity-0.5`, the class you would write in Tailwind.
+  For a value off Tailwind's scale, write the brackets yourself:
   `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`.
 
 **Global Parsing Rule**: The compiler **MUST normalize whitespace** in arbitrary variant _keys_ before generation.
@@ -985,24 +988,24 @@ Appends `/method` suffix to gradient class:
 
 ## Gradient Color Stops
 
-| Concept                        | CSS Rule                  | Tailwind v4 Class          | `sz` Prop (Object Syntax)   | Note                                                                                             |
-| :----------------------------- | :------------------------ | :------------------------- | :-------------------------- | :----------------------------------------------------------------------------------------------- |
-| **From**                       | `--tw-gradient-from: ...` | `from-blue-500`            | `{ from: 'blue-500' }`      |                                                                                                  |
-| **Via**                        | `--tw-gradient-via: ...`  | `via-blue-500`             | `{ via: 'blue-500' }`       |                                                                                                  |
-| **To**                         | `--tw-gradient-to: ...`   | `to-blue-500`              | `{ to: 'blue-500' }`        |                                                                                                  |
-| **From Position**              | `... <number>%`           | `from-<number>%`           | `{ fromPos: <number> }`     | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                       |
-| **From Position Negative**     | `... -<number>%`          | `from-[-<number>%]`        | `{ fromPos: -<number> }`    | A sign goes in brackets, as a decimal does: `from--4%` is not served. Same on `viaPos`, `toPos`. |
-| **From Position Arbitrary**    | `... <decimal>%`          | `from-[<decimal>%]`        | `{ fromPos: <decimal> }`    |                                                                                                  |
-| **From Position Arbitrary**    | `... 300px`               | `from-[300px]`             | `{ fromPos: '300px' }`      |                                                                                                  |
-| **From Position CSS Variable** | `... var(--from-pos)`     | `from-(length:--from-pos)` | `{ fromPos: '--from-pos' }` | `length:` hint: `from-(--x)` is the stop colour.                                                 |
-| **Via Position**               | `... <number>%`           | `via-<number>%`            | `{ viaPos: <number> }`      | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                       |
-| **Via Position Arbitrary**     | `... <decimal>%`          | `via-[<decimal>%]`         | `{ viaPos: <decimal> }`     |                                                                                                  |
-| **Via Position Arbitrary**     | `... 300px`               | `via-[300px]`              | `{ viaPos: '300px' }`       |                                                                                                  |
-| **Via Position CSS Variable**  | `... var(--via-pos)`      | `via-(length:--via-pos)`   | `{ viaPos: '--via-pos' }`   | `length:` hint, as on `fromPos`.                                                                 |
-| **To Position**                | `... <number>%`           | `to-<number>%`             | `{ toPos: <number> }`       | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                       |
-| **To Position Arbitrary**      | `... <decimal>%`          | `to-[<decimal>%]`          | `{ toPos: <decimal> }`      |                                                                                                  |
-| **To Position Arbitrary**      | `... 300px`               | `to-[300px]`               | `{ toPos: '300px' }`        |                                                                                                  |
-| **To Position CSS Variable**   | `... var(--to-pos)`       | `to-(length:--to-pos)`     | `{ toPos: '--to-pos' }`     | `length:` hint, as on `fromPos`.                                                                 |
+| Concept                        | CSS Rule                  | Tailwind v4 Class          | `sz` Prop (Object Syntax)   | Note                                                                                                   |
+| :----------------------------- | :------------------------ | :------------------------- | :-------------------------- | :----------------------------------------------------------------------------------------------------- |
+| **From**                       | `--tw-gradient-from: ...` | `from-blue-500`            | `{ from: 'blue-500' }`      |                                                                                                        |
+| **Via**                        | `--tw-gradient-via: ...`  | `via-blue-500`             | `{ via: 'blue-500' }`       |                                                                                                        |
+| **To**                         | `--tw-gradient-to: ...`   | `to-blue-500`              | `{ to: 'blue-500' }`        |                                                                                                        |
+| **From Position**              | `... <number>%`           | `from-<number>%`           | `{ fromPos: <number> }`     | v4: fully dynamic, no static scale; a whole, unsigned number is served                                 |
+| **From Position Negative**     | `... -<number>%`          | `from-[-<number>%]`        | `{ fromPos: '-<number>%' }` | Write the unit: `fromPos: -4` is `-from-4%`, which Tailwind does not serve. Same on `viaPos`, `toPos`. |
+| **From Position Arbitrary**    | `... <decimal>%`          | `from-[<decimal>%]`        | `{ fromPos: '<decimal>%' }` |                                                                                                        |
+| **From Position Arbitrary**    | `... 300px`               | `from-[300px]`             | `{ fromPos: '300px' }`      |                                                                                                        |
+| **From Position CSS Variable** | `... var(--from-pos)`     | `from-(length:--from-pos)` | `{ fromPos: '--from-pos' }` | `length:` hint: `from-(--x)` is the stop colour.                                                       |
+| **Via Position**               | `... <number>%`           | `via-<number>%`            | `{ viaPos: <number> }`      | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                             |
+| **Via Position Arbitrary**     | `... <decimal>%`          | `via-[<decimal>%]`         | `{ viaPos: <decimal> }`     |                                                                                                        |
+| **Via Position Arbitrary**     | `... 300px`               | `via-[300px]`              | `{ viaPos: '300px' }`       |                                                                                                        |
+| **Via Position CSS Variable**  | `... var(--via-pos)`      | `via-(length:--via-pos)`   | `{ viaPos: '--via-pos' }`   | `length:` hint, as on `fromPos`.                                                                       |
+| **To Position**                | `... <number>%`           | `to-<number>%`             | `{ toPos: <number> }`       | v4: fully dynamic, no static scale; bare for a whole, unsigned number only                             |
+| **To Position Arbitrary**      | `... <decimal>%`          | `to-[<decimal>%]`          | `{ toPos: <decimal> }`      |                                                                                                        |
+| **To Position Arbitrary**      | `... 300px`               | `to-[300px]`               | `{ toPos: '300px' }`        |                                                                                                        |
+| **To Position CSS Variable**   | `... var(--to-pos)`       | `to-(length:--to-pos)`     | `{ toPos: '--to-pos' }`     | `length:` hint, as on `fromPos`.                                                                       |
 
 ## Background Position
 
@@ -1294,7 +1297,7 @@ Controlling the opacity of an element.
 | Concept       | CSS Rule            | Tailwind v4 Class                | `sz` Prop (Object Syntax)                                | Note                                                                          |
 | :------------ | :------------------ | :------------------------------- | :------------------------------------------------------- | :---------------------------------------------------------------------------- |
 | **Dynamic**   | `opacity: 0 to 1`   | `opacity-<number>` (any integer) | `{ opacity: 50 }`, `{ opacity: 88 }`, `{ opacity: 999 }` | v4: fully dynamic, no static scale.                                           |
-| **Arbitrary** | `opacity: .33`      | `opacity-[0.33]`                 | `{ opacity: '[.33]' }`                                   | The CSS value in brackets; without them a number is Tailwind's percent scale. |
+| **Arbitrary** | `opacity: .33`      | `opacity-[.33]`                  | `{ opacity: '[.33]' }`                                   | The CSS value in brackets; without them a number is Tailwind's percent scale. |
 | **Var**       | `opacity: var(--o)` | `opacity-(--o)`                  | `{ opacity: '--o' }`                                     |                                                                               |
 
 ## Mix Blend Mode
@@ -3723,7 +3726,7 @@ Controlling text wrapping and overflow.
 | **Arbitrary Content**   | `content: (value)`                             | `content-['hello']`                                                                                                                 | `{ content: "'hello'" }` or `{ content: '"hello"' }` | Double-quote-wrapped values are normalized to single-quote brackets at compile time.                                       |
 | **Var Content**         | `content: (value)`                             | `content-(--c)`                                                                                                                     | `{ content: '--c' }`                                 |                                                                                                                            |
 | **Line Clamp**          | `line-clamp`                                   | `line-clamp-1`, `line-clamp-2`, `line-clamp-3`, `line-clamp-4`, `line-clamp-5`, `line-clamp-6`, `line-clamp-none`                   | `{ lineClamp: 1 }`(etc)                              |                                                                                                                            |
-| **Arbitrary Clamp**     | `line-clamp`                                   | `line-clamp-[7]`                                                                                                                    | `{ lineClamp: 7 }`                                   |                                                                                                                            |
+| **Arbitrary Clamp**     | `line-clamp`                                   | `line-clamp-7`                                                                                                                      | `{ lineClamp: 7 }`                                   |                                                                                                                            |
 | **Var Clamp**           | `line-clamp`                                   | `line-clamp-(--c)`                                                                                                                  | `{ lineClamp: '--c' }`                               |                                                                                                                            |
 
 ## List Style

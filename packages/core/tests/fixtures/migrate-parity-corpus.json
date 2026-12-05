@@ -256,16 +256,19 @@
   },
   {
    "c": "aspect-2",
-   "p": null,
+   "p": {
+    "prop": "aspect",
+    "value": 2
+   },
    "o": {
-    "sz": {},
-    "szText": "{}",
-    "u": [
-     "aspect-2"
-    ],
+    "sz": {
+     "aspect": 2
+    },
+    "szText": "{\"aspect\":2}",
+    "u": [],
     "k": [],
-    "g": "{}",
-    "h": ""
+    "g": "{ aspect: 2 }",
+    "h": "aspect: 2"
    }
   },
   {
@@ -63552,7 +63555,7 @@
    "p": {
     "extra": {
      "prop": "leading",
-     "value": "1.4"
+     "value": "[1.4]"
     },
     "prop": "text",
     "value": "sm"
@@ -63560,13 +63563,13 @@
    "o": {
     "sz": {
      "text": "sm",
-     "leading": "1.4"
+     "leading": "[1.4]"
     },
-    "szText": "{\"text\":\"sm\",\"leading\":\"1.4\"}",
+    "szText": "{\"text\":\"sm\",\"leading\":\"[1.4]\"}",
     "u": [],
     "k": [],
-    "g": "{ text: 'sm', leading: '1.4' }",
-    "h": "text: 'sm', leading: '1.4'"
+    "g": "{ text: 'sm', leading: '[1.4]' }",
+    "h": "text: 'sm', leading: '[1.4]'"
    }
   },
   {
@@ -64589,16 +64592,19 @@
   },
   {
    "c": "font-700",
-   "p": null,
+   "p": {
+    "prop": "weight",
+    "value": 700
+   },
    "o": {
-    "sz": {},
-    "szText": "{}",
-    "u": [
-     "font-700"
-    ],
+    "sz": {
+     "weight": 700
+    },
+    "szText": "{\"weight\":700}",
+    "u": [],
     "k": [],
-    "g": "{}",
-    "h": ""
+    "g": "{ weight: 700 }",
+    "h": "weight: 700"
    }
   },
   {
@@ -65385,16 +65391,19 @@
   },
   {
    "c": "stroke-1.5",
-   "p": null,
+   "p": {
+    "prop": "stroke",
+    "value": "1.5"
+   },
    "o": {
-    "sz": {},
-    "szText": "{}",
-    "u": [
-     "stroke-1.5"
-    ],
+    "sz": {
+     "stroke": "1.5"
+    },
+    "szText": "{\"stroke\":\"1.5\"}",
+    "u": [],
     "k": [],
-    "g": "{}",
-    "h": ""
+    "g": "{ stroke: '1.5' }",
+    "h": "stroke: '1.5'"
    }
   },
   {
@@ -65604,7 +65613,7 @@
    "p": {
     "extra": {
      "prop": "leading",
-     "value": "1.5"
+     "value": "[1.5]"
     },
     "prop": "text",
     "value": "14px"
@@ -65612,13 +65621,13 @@
    "o": {
     "sz": {
      "text": "14px",
-     "leading": "1.5"
+     "leading": "[1.5]"
     },
-    "szText": "{\"text\":\"14px\",\"leading\":\"1.5\"}",
+    "szText": "{\"text\":\"14px\",\"leading\":\"[1.5]\"}",
     "u": [],
     "k": [],
-    "g": "{ text: '14px', leading: '1.5' }",
-    "h": "text: '14px', leading: '1.5'"
+    "g": "{ text: '14px', leading: '[1.5]' }",
+    "h": "text: '14px', leading: '[1.5]'"
    }
   },
   {

@@ -154,7 +154,7 @@ const CASES: Readonly<Record<string, readonly SzObject[]>> = {
     'redundant-bracket': [
         { w: '[100px]' },
         { md: { gridRows: '[[a]_1fr]' } },
-        { hover: { leading: '[1.5]!' } },
+        { hover: { h: '[2px]!' } },
     ],
     'bracketed-value/unwrap': [
         { w: '[1/2]' },
@@ -183,11 +183,6 @@ const CASES: Readonly<Record<string, readonly SzObject[]>> = {
         { maskLinear: { from: { color: 'red-500', op: 0.3 } } },
         // The op as JavaScript prints it, the percent with no exponent.
         { bg: { color: 'red-500', op: 1e-9 } },
-    ],
-    'clamped-factor': [
-        { opacity: '50' },
-        { peer: { focus: { grayscale: '1.5!' } } },
-        { not: { supports: { 'display:grid': { backdropSepia: '100' } } } },
     ],
     'per-side-border-style': [{ borderB: 'none' }, { not: { first: { borderT: 'dashed' } } }],
     'property-object': [
@@ -312,7 +307,7 @@ describe('runtime and engine diagnostics', () => {
     });
 
     it('has a case for every (id, form) both lanes report', () => {
-        expect(SHARED.map(spec => spec.id)).toHaveLength(21);
+        expect(SHARED.map(spec => spec.id)).toHaveLength(20);
         expect([...Object.keys(CASES), ...Object.keys(ONE_LANE_FORMS)].sort()).toEqual(
             [...SHARED_FORMS].sort(),
         );

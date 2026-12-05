@@ -915,14 +915,19 @@ fn takes_colour(prop: &str) -> bool {
 }
 
 /// The `leading` value a `text-*/modifier` carries: a bare number rides the
-/// spacing scale, a bracket's inside is the unitless ratio, a paren's inside
-/// is the custom property.
+/// spacing scale, a paren's inside is the custom property, and a bracket's
+/// inside is the value, its brackets kept around a number alone, since no sz
+/// number lowers to a bracket (ADR 0042): `text-sm/[1.5]` is `'[1.5]'`.
 fn parse_leading_modifier(raw: &str) -> SzValue {
     if is_leading_number(raw) {
         return SzValue::Number(js_number(raw).unwrap_or(f64::NAN));
     }
-    if let Some(inner) = wrapped(raw, '(', ')').or_else(|| wrapped(raw, '[', ']')) {
+    if let Some(inner) = wrapped(raw, '(', ')') {
         return SzValue::from(inner);
+    }
+    if let Some(inner) = wrapped(raw, '[', ']') {
+        let number_alone = !inner.is_empty() && js_number(inner).is_some();
+        return SzValue::from(if number_alone { raw } else { inner });
     }
     SzValue::from(raw)
 }

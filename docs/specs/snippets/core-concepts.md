@@ -79,8 +79,10 @@ value position — `p`, `bg`, `m`, `w`, `text`, …, not just font-size):
   (`--spacing()`, `--alpha()`, …), not a fixed list.
 - Either way you write **no brackets and no parens in `sz`** — the compiler picks
   the right wrapper from the value's shape.
-- **A number is the exception.** The compiler never wraps one: for a value
-  off Tailwind's scale, write the brackets yourself, as in Tailwind:
+- **A number is the exception.** The compiler never wraps one, and a string
+  that spells a number is that number: `{ grow: 2.5 }` -> `grow-2.5`,
+  `{ opacity: '.5' }` -> `opacity-0.5`, the class you would write in Tailwind.
+  For a value off Tailwind's scale, write the brackets yourself:
   `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`.
 
 **Global Parsing Rule**: The compiler **MUST normalize whitespace** in arbitrary variant _keys_ before generation.

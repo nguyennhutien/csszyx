@@ -49,14 +49,6 @@
             "emitted": "from-red-500/30"
         },
         {
-            "key": "lineClamp",
-            "sz": {
-                "lineClamp": 7
-            },
-            "documented": "line-clamp-[7]",
-            "emitted": "line-clamp-7"
-        },
-        {
             "key": "mask",
             "sz": {
                 "mask": "url('/img.png')"
@@ -4228,7 +4220,7 @@
                 },
                 {
                     "sz": {
-                        "fromPos": -4
+                        "fromPos": "-4%"
                     },
                     "class": "from-[-4%]"
                 },
@@ -5467,6 +5459,12 @@
                         "lineClamp": 1
                     },
                     "class": "line-clamp-1"
+                },
+                {
+                    "sz": {
+                        "lineClamp": 7
+                    },
+                    "class": "line-clamp-7"
                 }
             ],
             "reverse": [
@@ -5477,7 +5475,7 @@
                 "line-clamp-4",
                 "line-clamp-5",
                 "line-clamp-6",
-                "line-clamp-[7]",
+                "line-clamp-7",
                 "line-clamp-none"
             ]
         },
@@ -7071,13 +7069,13 @@
                     "sz": {
                         "opacity": "[.33]"
                     },
-                    "class": "opacity-[0.33]"
+                    "class": "opacity-[.33]"
                 }
             ],
             "reverse": [
                 "opacity-(--o)",
                 "opacity-4",
-                "opacity-[0.33]"
+                "opacity-[.33]"
             ]
         },
         "order": {

@@ -438,28 +438,6 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         }
     },
     {
-        "id": "clamped-factor",
-        "summary": "A numeric string above 1 on a key whose CSS function stops at 1.",
-        "surfaces": {
-            "engine": {},
-            "runtime": {
-                "production": false,
-                "host": "browser"
-            }
-        },
-        "position": "site",
-        "args": {
-            "key": {
-                "type": "string"
-            },
-            "value": {
-                "type": "string"
-            }
-        },
-        "text": "`{key}: '{value}'` is the CSS value {value}, which the browser clamps to 1, the same as `'1'`.",
-        "help": "for {value}%, write the number `{key}: {value}`; for a fraction of 1, write a string below 1 such as `'0.5'`."
-    },
-    {
         "id": "per-side-border-style",
         "summary": "A border style on one side, which Tailwind cannot express.",
         "surfaces": {

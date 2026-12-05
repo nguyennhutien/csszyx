@@ -780,35 +780,11 @@ export const FLAG_ONLY_KEYS: ReadonlySet<string> = new Set([
     'spaceYReverse',
 ]);
 
-// The four tables below place a key by comparing Tailwind's bare class with
-// its bracket class for the same number (ADR 0037). Every Tailwind in the
-// version matrix answers the same, which `numeric-key-cells.test.ts` in the
-// oracle package checks; each is generated into the engine's tables.
-
-// Bare and bracket are the same CSS on an integer (`grow-2`, `grow-[2]`), and
-// the bare class is dead on a decimal: a number writes the bare class Tailwind
-// users write by hand, and csszyx brackets a decimal itself (`grow-[2.5]`).
-// Generated as `brackets_bare_decimal`.
-/** @internal Used by csszyx's own packages; not a stable API. */
-export const DECIMAL_BRACKET_KEYS: ReadonlySet<string> = new Set([
-    'grow',
-    'shrink',
-    'flex',
-    'stroke',
-    'strokeWidth',
-    'tabSize',
-]);
-
-// The bare class is dead for every number (`aspect-2`, `font-700`), and the
-// bracket sets the number written. Generated as `brackets_every_number`.
-/** @internal Used by csszyx's own packages; not a stable API. */
-export const NUMBER_BRACKET_KEYS: ReadonlySet<string> = new Set(['aspect', 'weight']);
-
-// The bracket is valid CSS that means something other than the bare class: a
-// number is Tailwind's scale (`opacity-50` = 50%, `leading-6` = spacing), and a
-// numeric string is the CSS value itself (`opacity: '.5'` → `opacity-[0.5]`).
-// A runtime value on these keys goes through `__szFactorVar`, which reads a
-// number and a string the same two ways. Generated as `is_factor_string_key`.
+// The keys whose runtime value goes through `__szFactorVar`: a number, or a
+// string that spells one, is Tailwind's scale (a percent, or the spacing scale
+// on `leading`), and a bracketed string is the CSS value, as the static class
+// reads them (ADR 0042). Generated as `is_factor_string_key`, which routes the
+// engine's dynamic lane.
 /** @internal Used by csszyx's own packages; not a stable API. */
 export const FACTOR_STRING_KEYS: ReadonlySet<string> = new Set([
     'opacity',
@@ -831,21 +807,6 @@ export const FACTOR_STRING_KEYS: ReadonlySet<string> = new Set([
     'backdropSepia',
     'backdropOpacity',
     'leading',
-]);
-
-// Factor keys whose CSS function clamps at 1, so a string above 1 is the same
-// as 1 and almost always a percent written as a string (`opacity: '50'`).
-// Reported as `clamped-factor`. Generated as `clamps_factor_at_one`.
-/** @internal Used by csszyx's own packages; not a stable API. */
-export const CLAMPED_FACTOR_KEYS: ReadonlySet<string> = new Set([
-    'opacity',
-    'grayscale',
-    'invert',
-    'sepia',
-    'backdropOpacity',
-    'backdropGrayscale',
-    'backdropInvert',
-    'backdropSepia',
 ]);
 
 // Keys whose string value is text, not a number, so a numeric string keeps its

@@ -486,22 +486,6 @@
         ]
     },
     {
-        "code": "clamped-factor",
-        "variant": "percent-string",
-        "issues": [
-            {
-                "code": "clamped-factor",
-                "line": 1,
-                "column": 35,
-                "args": {
-                    "key": "opacity",
-                    "value": "50"
-                },
-                "text": "[csszyx] clamped-factor: src/freeze.tsx:1:35\n  `opacity: '50'` is the CSS value 50, which the browser clamps to 1, the same as `'1'`.\n  help: for 50%, write the number `opacity: 50`; for a fraction of 1, write a string below 1 such as `'0.5'`.\n  docs: https://csszyx.com/e/clamped-factor"
-            }
-        ]
-    },
-    {
         "code": "removed-key",
         "variant": "sugar-replaced",
         "issues": [

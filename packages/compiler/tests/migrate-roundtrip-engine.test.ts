@@ -151,9 +151,8 @@ describe('migrate → lower writes a bracketed class back with no report', () =>
 
 /**
  * A number alone in brackets keeps them (ADR 0042): `font-[700]` is
- * `weight: '[700]'`. While the lowering still wraps the bare number itself,
- * the brackets write the class the bare number does, which is reported as
- * `redundant-bracket` and nothing else.
+ * `weight: '[700]'`, since `weight: 700` writes `font-700`. The brackets are
+ * the only spelling of the class, so nothing is reported.
  */
 describe('migrate → lower keeps the brackets of a number alone', () => {
     it.each(['font-[700]', 'aspect-[2.5]', 'grow-[2.5]', 'scale-[1.5]', 'opacity-[0.5]'])(
@@ -170,8 +169,7 @@ describe('migrate → lower keeps the brackets of a number alone', () => {
                     `export const A = () => <div sz={${escapeUnsafeChars(sz)}} />;`,
                     '/p/src/M.tsx',
                 );
-                expect(run.warnings.length, `${name} — ${sz}`).toBe(1);
-                expect(run.warnings[0], `${name} — ${sz}`).toContain('redundant-bracket');
+                expect(run.warnings, `${name} — ${sz}`).toEqual([]);
             }
         },
     );

@@ -84,8 +84,6 @@ describe.each(LANES)('a value wrapped in brackets — %s', (_name, lower) => {
         [{ w: '[10px]!' }, 'w-[10px]!'],
         [{ top: '[-1px]' }, 'top-[-1px]'],
         [{ bg: '[#f00]' }, 'bg-[#f00]'],
-        [{ leading: '[1.5]' }, 'leading-[1.5]'],
-        [{ grow: '[2.5]' }, 'grow-[2.5]'],
         [{ content: '[x]' }, 'content-[x]'],
         // One pair around a whole grid template, line names inside or not.
         [{ gridCols: '[1fr_2fr]' }, 'grid-cols-[1fr_2fr]'],
@@ -117,7 +115,6 @@ describe.each(LANES)('a value wrapped in brackets — %s', (_name, lower) => {
     // A finding on the value without brackets is the finding: the brackets
     // do not hide it, and nothing else is said.
     it.each([
-        [{ opacity: '[50]' }, 'opacity-[50]', ['clamped-factor']],
         [{ mask: '[linear-to-r]' }, '', ['moved-value']],
         [{ hover: { mask: '[radial]' } }, '', ['moved-value']],
     ])('%j writes %j and reports what its value without brackets does', (sz, className, kinds) => {
@@ -127,20 +124,27 @@ describe.each(LANES)('a value wrapped in brackets — %s', (_name, lower) => {
     // The value without brackets written beside the bracketed one: its
     // finding stands for both, whichever a dedup set printed first. The
     // runtime prints a value's finding once, the engines once per site.
-    it.each([
-        [{ opacity: '50', hover: { opacity: '[50]' } }, 'opacity-[50] hover:opacity-[50]'],
-        [{ mask: 'radial', hover: { mask: '[radial]' } }, ''],
-    ])('%j does not name the brackets beside their own value', (sz, className) => {
-        const { className: written, kinds } = lower(sz);
-        expect(written).toBe(className);
-        expect(new Set(kinds)).toEqual(new Set([written ? 'clamped-factor' : 'moved-value']));
-    });
+    it.each([[{ mask: 'radial', hover: { mask: '[radial]' } }, '']])(
+        '%j does not name the brackets beside their own value',
+        (sz, className) => {
+            const { className: written, kinds } = lower(sz);
+            expect(written).toBe(className);
+            expect(new Set(kinds)).toEqual(new Set(['moved-value']));
+        },
+    );
 
     // A value whose key writes a bare class says nothing for the trial: the
     // brackets are the only spelling of their class (`justify-[flex-start]`).
+    // A number is bare on every key (ADR 0042), so its brackets are the
+    // author's custom value, and a clamp they ask for is theirs too.
     it.each([
         [{ justify: '[flex-start]' }, 'justify-[flex-start]'],
         [{ items: '[flex-end]' }, 'items-[flex-end]'],
+        [{ leading: '[1.5]' }, 'leading-[1.5]'],
+        [{ grow: '[2.5]' }, 'grow-[2.5]'],
+        [{ weight: '[450]' }, 'font-[450]'],
+        [{ opacity: '[50]' }, 'opacity-[50]'],
+        [{ opacity: '50', hover: { opacity: '[.5]' } }, 'opacity-50 hover:opacity-[.5]'],
     ])('%j writes %s and names nothing', (sz, className) => {
         expect(lower(sz)).toEqual({ className, kinds: [] });
     });
@@ -387,8 +391,6 @@ describe.each(HELP_LANES)('what the help offers for a wrapped value — %s', (_n
         [{ w: '[100px]' }, "write `w: '100px'`"],
         [{ top: '-[1px]!' }, "write `top: '-1px!'`"],
         [{ animate: '(--spin)' }, "write `animate: '--spin'`"],
-        // `grow: '2.5'` writes `grow-[2.5]` since ADR 0037 §1 (TASK-13.19).
-        [{ grow: '[2.5]' }, "write `grow: '2.5'`"],
         // A type hint is dropped: the key already says what the value is.
         [{ text: '[length:13px]' }, "write `text: '13px'`"],
         [{ text: '[length:var(--x)]' }, "write `text: '--x'`"],
@@ -452,8 +454,9 @@ describe.each(ENGINES)('the args of a bracketed value — %s', (_name, engine) =
         ],
         [{ w: '![10px]' }, { form: 'unwrap', key: 'w', value: '![10px]', inner: '10px!' }],
         [
+            // `leading: '2'` is the spacing scale (ADR 0042), not the ratio.
             { leading: '[line-height:2]' },
-            { form: 'unwrap', key: 'leading', value: '[line-height:2]', inner: '2' },
+            { form: 'type-hint', key: 'leading', value: '[line-height:2]', inner: '2' },
         ],
         [{ w: '[10px' }, { form: 'escape', key: 'w', value: '[10px', inner: '[10px' }],
         [

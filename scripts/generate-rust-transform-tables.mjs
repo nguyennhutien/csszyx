@@ -22,11 +22,8 @@ const SZ_CAPABILITY_READ_FORMAT = 1;
 
 /** The bit each numeric-key table owns in \`numeric_key_bits\`. */
 const NUMERIC_KEY_BITS = {
-    decimalBracketKeys: 1,
-    numberBracketKeys: 2,
-    factorStringKeys: 4,
-    clampedFactorKeys: 8,
-    numericTextKeys: 16,
+    factorStringKeys: 1,
+    numericTextKeys: 2,
 };
 
 /**
@@ -100,11 +97,8 @@ function readTables() {
             booleanToClass: core.stringObject('BOOLEAN_TO_CLASS'),
             booleanShorthands: keyTables.stringSet('BOOLEAN_SHORTHANDS'),
             flagOnlyKeys: keyTables.stringSet('FLAG_ONLY_KEYS'),
-            decimalBracketKeys: keyTables.stringSet('DECIMAL_BRACKET_KEYS'),
             numericTextKeys: keyTables.stringSet('NUMERIC_TEXT_KEYS'),
-            numberBracketKeys: keyTables.stringSet('NUMBER_BRACKET_KEYS'),
             factorStringKeys: keyTables.stringSet('FACTOR_STRING_KEYS'),
-            clampedFactorKeys: keyTables.stringSet('CLAMPED_FACTOR_KEYS'),
             booleanOnlyDynamicKeys: core.objectKeys('BOOLEAN_ONLY_DYNAMIC_VOCABULARY'),
             knownSpecialProperties: keyTables.stringSet('KNOWN_SPECIAL_PROPERTIES'),
             cssWideKeywords: keywords.stringSet('CSS_WIDE_KEYWORDS'),
@@ -185,11 +179,8 @@ function renderRust({
     booleanToClass,
     booleanShorthands,
     flagOnlyKeys,
-    decimalBracketKeys,
     numericTextKeys,
-    numberBracketKeys,
     factorStringKeys,
-    clampedFactorKeys,
     booleanOnlyDynamicKeys,
     knownSpecialProperties,
     cssWideKeywords,
@@ -327,40 +318,20 @@ ${renderMatchPatterns(flagOnlyKeys)}
     )
 }
 
-/// Where a key sits among the numeric-key tables of \`sz-key-tables.ts\`
-/// (ADR 0037), one bit per table: one string match for all five, where five
-/// \`matches!\` cost the wasm artifact five chains of comparisons.
+/// Where a key sits among the numeric-key tables of \`sz-key-tables.ts\`,
+/// one bit per table: one string match for both.
 fn numeric_key_bits(key: &str) -> u8 {
     match key {
-${renderNumericKeyBits({ decimalBracketKeys, numberBracketKeys, factorStringKeys, clampedFactorKeys, numericTextKeys })}
+${renderNumericKeyBits({ factorStringKeys, numericTextKeys })}
         _ => 0,
     }
 }
 
-/// Returns true when csszyx brackets a bare decimal on this key itself
-/// (\`grow: 2.5\` → \`grow-[2.5]\`): the bare class has no rule, and the
-/// bracket sets the property to the number written (ADR 0037).
-pub(crate) fn brackets_bare_decimal(key: &str) -> bool {
-    numeric_key_bits(key) & ${NUMERIC_KEY_BITS.decimalBracketKeys} != 0
-}
-
-/// Returns true when every number on this key brackets (\`aspect: 2\` →
-/// \`aspect-[2]\`): the bare class is dead for any number (ADR 0037).
-pub(crate) fn brackets_every_number(key: &str) -> bool {
-    numeric_key_bits(key) & ${NUMERIC_KEY_BITS.numberBracketKeys} != 0
-}
-
-/// Returns true when a numeric string on this key is the CSS value itself
-/// (\`opacity: '.5'\` → \`opacity-[0.5]\`) while a number keeps Tailwind's
-/// scale (ADR 0037).
+/// Returns true when a runtime value on this key goes through
+/// \`__szFactorVar\`: a number is Tailwind's scale, a bracket the CSS value
+/// (ADR 0042).
 pub(crate) fn is_factor_string_key(key: &str) -> bool {
     numeric_key_bits(key) & ${NUMERIC_KEY_BITS.factorStringKeys} != 0
-}
-
-/// Returns true when this factor key's CSS function clamps at 1, so a string
-/// above 1 is reported as \`clamped-factor\`.
-pub(crate) fn clamps_factor_at_one(key: &str) -> bool {
-    numeric_key_bits(key) & ${NUMERIC_KEY_BITS.clampedFactorKeys} != 0
 }
 
 /// Returns true when a key's string value is text, not a number, so a numeric

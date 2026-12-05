@@ -11,7 +11,6 @@ export type SzDiagnosticCode =
     | 'slash-opacity-string'
     | 'color-slash-opacity'
     | 'off-scale-value'
-    | 'clamped-factor'
     | 'per-side-border-style'
     | 'property-object'
     | 'has-argument-variant'
@@ -57,7 +56,6 @@ export interface SzDiagnosticArgs {
     'slash-opacity-string': { readonly form: 'same-key' | 'colour-key'; readonly key: string; readonly member: 'color' | 'size'; readonly owner?: string; readonly color: string; readonly opacity: string; readonly op: string; readonly important?: '!' };
     'color-slash-opacity': { readonly form: 'op-given' | 'op-absent'; readonly key: string; readonly member: 'color' | 'size'; readonly base: string; readonly opacity: string; readonly important?: '!'; readonly op: string };
     'off-scale-value': { readonly form: 'step' | 'fraction'; readonly key: string; readonly value: string; readonly percent?: string };
-    'clamped-factor': { readonly key: string; readonly value: string };
     'per-side-border-style': { readonly key: string; readonly value: string };
     'property-object': { readonly key: string; readonly nestedKeys: readonly string[] };
     'has-argument-variant': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly key: string };
@@ -232,7 +230,6 @@ export const SZ_DIAGNOSTIC_CODES: readonly SzDiagnosticCode[] = [
     'slash-opacity-string',
     'color-slash-opacity',
     'off-scale-value',
-    'clamped-factor',
     'per-side-border-style',
     'property-object',
     'has-argument-variant',
@@ -303,7 +300,6 @@ export type SzSettableDiagnosticId =
     | 'slash-opacity-string'
     | 'color-slash-opacity'
     | 'off-scale-value'
-    | 'clamped-factor'
     | 'per-side-border-style'
     | 'property-object'
     | 'has-argument-variant'
@@ -356,7 +352,6 @@ export const SZ_SETTABLE_DIAGNOSTIC_IDS: readonly SzSettableDiagnosticId[] = [
     'slash-opacity-string',
     'color-slash-opacity',
     'off-scale-value',
-    'clamped-factor',
     'per-side-border-style',
     'property-object',
     'has-argument-variant',
@@ -403,7 +398,6 @@ export type SzDiagnosticId =
     | 'slash-opacity-string'
     | 'color-slash-opacity'
     | 'off-scale-value'
-    | 'clamped-factor'
     | 'per-side-border-style'
     | 'property-object'
     | 'has-argument-variant'
@@ -643,7 +637,8 @@ export const SZ_DIAGNOSTIC_DEFAULT_LEVELS: Readonly<
  * Ids that shipped in a release and are no longer reported, with the id that
  * replaced each, if any. A config naming one still loads.
  */
-export const SZ_REMOVED_DIAGNOSTIC_IDS: Readonly<Record<'numeric-font-weight' | 'other', string | undefined>> = {
+export const SZ_REMOVED_DIAGNOSTIC_IDS: Readonly<Record<'clamped-factor' | 'numeric-font-weight' | 'other', string | undefined>> = {
+    'clamped-factor': undefined,
     'numeric-font-weight': undefined,
     'other': 'sz-diagnostic',
 };

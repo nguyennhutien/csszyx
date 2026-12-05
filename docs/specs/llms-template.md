@@ -237,7 +237,8 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 { w: '[333px]' }             // Wrong → { w: '333px' }
 { top: '[-1px]' }            // Wrong → { top: '-1px' }
 // ✅ A custom number is the one value you bracket yourself
-{ weight: '[450]' }          // → font-[450]
+{ weight: '[450]' }          // → font-[450]; weight: 450 is font-450, no CSS by default
+{ opacity: '[.5]' }          // the CSS value; opacity: '.5' is opacity-0.5, i.e. 0.5%
 
 // ❌ `_` for a space — write the space; csszyx spells it `_` in the class
 { gridCols: '1fr_2fr' }      // Wrong → { gridCols: '1fr 2fr' }

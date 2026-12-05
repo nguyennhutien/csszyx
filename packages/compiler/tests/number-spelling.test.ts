@@ -2,9 +2,10 @@
  * Every number a key writes, spelled by one function per lane
  * (`numeric_utility` in `lower.rs`, `numericUtility` in `transform-core.ts`;
  * `.agent` pattern `number-spelling`). One family per way a number reaches a
- * class: the generic path, a key bracketed for every number (`aspect`), a key
- * bracketed for a decimal (`grow`), a gradient stop (percent), a mask stop (a
- * `--spacing` multiple), a mask angle and a `bgImg` direction. Each family is
+ * class: the generic path, `aspect` and `grow` (which csszyx bracketed by itself
+ * before ADR 0042), a gradient stop (percent), a mask stop (a `--spacing`
+ * multiple), a mask angle and a `bgImg` direction. No family brackets a number:
+ * a custom number is the author's `'[…]'` (ADR 0042). Each family is
  * given the numbers whose spelling differs: a sign, a fraction, zero and minus
  * zero, the exponent edges JavaScript prints (1e-6 and 1e21) and a number past
  * finite.
@@ -65,30 +66,30 @@ const SPELLING: Record<string, ReadonlyArray<readonly [value: string, expected: 
         ['-1e999', '-p-Infinity'],
     ],
     aspect: [
-        ['4', 'aspect-[4]'],
-        ['-4', 'aspect-[-4]'],
-        ['2.5', 'aspect-[2.5]'],
-        ['-2.5', 'aspect-[-2.5]'],
-        ['0', 'aspect-[0]'],
-        ['-0', 'aspect-[0]'],
-        ['1e-7', 'aspect-[1e-7]'],
-        ['-1e-7', 'aspect-[-1e-7]'],
-        ['-0.000001', 'aspect-[-0.000001]'],
-        ['1e21', 'aspect-[1e+21]'],
-        ['-1e21', 'aspect-[-1e+21]'],
+        ['4', 'aspect-4'],
+        ['-4', '-aspect-4'],
+        ['2.5', 'aspect-2.5'],
+        ['-2.5', '-aspect-2.5'],
+        ['0', 'aspect-0'],
+        ['-0', 'aspect-0'],
+        ['1e-7', 'aspect-1e-7'],
+        ['-1e-7', '-aspect-1e-7'],
+        ['-0.000001', '-aspect-0.000001'],
+        ['1e21', 'aspect-1e+21'],
+        ['-1e21', '-aspect-1e+21'],
         ['1e999', 'aspect-Infinity'],
         ['-1e999', '-aspect-Infinity'],
     ],
     grow: [
         ['4', 'grow-4'],
         ['-4', '-grow-4'],
-        ['2.5', 'grow-[2.5]'],
-        ['-2.5', 'grow-[-2.5]'],
+        ['2.5', 'grow-2.5'],
+        ['-2.5', '-grow-2.5'],
         ['0', 'grow-0'],
         ['-0', 'grow-0'],
-        ['1e-7', 'grow-[1e-7]'],
-        ['-1e-7', 'grow-[-1e-7]'],
-        ['-0.000001', 'grow-[-0.000001]'],
+        ['1e-7', 'grow-1e-7'],
+        ['-1e-7', '-grow-1e-7'],
+        ['-0.000001', '-grow-0.000001'],
         ['1e21', 'grow-1e+21'],
         ['-1e21', '-grow-1e+21'],
         ['1e999', 'grow-Infinity'],
@@ -96,33 +97,33 @@ const SPELLING: Record<string, ReadonlyArray<readonly [value: string, expected: 
     ],
     toPos: [
         ['4', 'to-4%'],
-        ['-4', 'to-[-4%]'],
-        ['2.5', 'to-[2.5%]'],
-        ['-2.5', 'to-[-2.5%]'],
+        ['-4', '-to-4%'],
+        ['2.5', 'to-2.5%'],
+        ['-2.5', '-to-2.5%'],
         ['0', 'to-0%'],
         ['-0', 'to-0%'],
-        ['1e-7', 'to-[1e-7%]'],
-        ['-1e-7', 'to-[-1e-7%]'],
-        ['-0.000001', 'to-[-0.000001%]'],
+        ['1e-7', 'to-1e-7%'],
+        ['-1e-7', '-to-1e-7%'],
+        ['-0.000001', '-to-0.000001%'],
         ['1e21', 'to-1e+21%'],
-        ['-1e21', 'to-[-1e+21%]'],
+        ['-1e21', '-to-1e+21%'],
         ['1e999', 'to-Infinity%'],
         ['-1e999', '-to-Infinity%'],
     ],
     'maskLinear.from': [
         ['4', 'mask-linear-from-4'],
-        ['-4', 'mask-linear-from-[calc(var(--spacing)*-4)]'],
+        ['-4', '-mask-linear-from-4'],
         ['2.5', 'mask-linear-from-2.5'],
         ['0.5', 'mask-linear-from-0.5'],
         ['0.3', 'mask-linear-from-0.3'],
         ['0.125', 'mask-linear-from-0.125'],
         ['2.75', 'mask-linear-from-2.75'],
-        ['-2.5', 'mask-linear-from-[calc(var(--spacing)*-2.5)]'],
+        ['-2.5', '-mask-linear-from-2.5'],
         ['0', 'mask-linear-from-0'],
         ['-0', 'mask-linear-from-0'],
         ['1e-7', 'mask-linear-from-1e-7'],
         ['-1e-7', '-mask-linear-from-1e-7'],
-        ['-0.000001', 'mask-linear-from-[calc(var(--spacing)*-0.000001)]'],
+        ['-0.000001', '-mask-linear-from-0.000001'],
         ['1e21', 'mask-linear-from-1e+21'],
         ['-1e21', '-mask-linear-from-1e+21'],
         ['1e999', 'mask-linear-from-Infinity'],
@@ -222,8 +223,8 @@ describe('every number a key writes is spelled by one rule', () => {
 });
 
 describe('a gradient angle keeps its interpolation modifier', () => {
-    // An angle is written bare like every number (TASK-13.150 decides whether
-    // csszyx ever brackets one); `in` stays the modifier after it.
+    // An angle is written bare like every number (ADR 0042); `in` stays the
+    // modifier after it.
     it.each([
         [{ gradient: 'linear', dir: 2.5, in: 'hsl' }, 'bg-linear-2.5/hsl'],
         [{ gradient: 'conic', dir: -2.5, in: 'oklch' }, '-bg-conic-2.5/oklch'],

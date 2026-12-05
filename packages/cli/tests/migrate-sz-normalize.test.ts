@@ -54,10 +54,10 @@ describe('migrate normalizes legacy sz prop keys', () => {
     });
 
     it('leaves a weight value as written', () => {
-        // A numeric string lowers like its number (ADR 0037), so both spellings
-        // write `font-[700]`; the key is renamed and the value kept.
+        // A numeric string lowers like its number (ADR 0042), so both spellings
+        // write `font-700`; the key is renamed and the value kept.
         expect(run("<div sz={{ font: '700' }} />").code).toBe("<div sz={{ weight: '700' }} />");
-        expect(transform({ weight: '700' }).className).toBe('font-[700]');
+        expect(transform({ weight: '700' }).className).toBe('font-700');
         expect(run('<div sz={{ font: 700 }} />').code).toBe('<div sz={{ weight: 700 }} />');
         expect(run("<div sz={{ font: 'bold' }} />").code).toBe("<div sz={{ weight: 'bold' }} />");
         expect(run("<div sz={{ font: 'sans' }} />").code).toBe(

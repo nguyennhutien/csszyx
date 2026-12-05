@@ -49,7 +49,7 @@ Controlling the opacity of an element.
 | Concept       | CSS Rule            | Tailwind v4 Class                | `sz` Prop (Object Syntax)                                | Note                                                                          |
 | :------------ | :------------------ | :------------------------------- | :------------------------------------------------------- | :---------------------------------------------------------------------------- |
 | **Dynamic**   | `opacity: 0 to 1`   | `opacity-<number>` (any integer) | `{ opacity: 50 }`, `{ opacity: 88 }`, `{ opacity: 999 }` | v4: fully dynamic, no static scale.                                           |
-| **Arbitrary** | `opacity: .33`      | `opacity-[0.33]`                 | `{ opacity: '[.33]' }`                                   | The CSS value in brackets; without them a number is Tailwind's percent scale. |
+| **Arbitrary** | `opacity: .33`      | `opacity-[.33]`                  | `{ opacity: '[.33]' }`                                   | The CSS value in brackets; without them a number is Tailwind's percent scale. |
 | **Var**       | `opacity: var(--o)` | `opacity-(--o)`                  | `{ opacity: '--o' }`                                     |                                                                               |
 
 ## Mix Blend Mode
