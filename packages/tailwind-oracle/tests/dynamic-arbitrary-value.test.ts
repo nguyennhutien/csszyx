@@ -25,7 +25,14 @@ import { PROPERTY_MAP } from '../../compiler/src/transform-core.js';
 import { generateCSSRule, generateDeclarations } from '../../dynamic/src/css-generator.js';
 import { REGISTERED_PROPERTIES } from '../../dynamic/src/injector.js';
 import { createEmittedClassOracle } from '../src/index.js';
-import { runtimeCase, SHAPES, tokensOf } from './sz-capability-cases.js';
+import {
+    MEMBER_SHAPES,
+    memberShapes,
+    NUMBER_MEMBERS,
+    runtimeCase,
+    SHAPES,
+    tokensOf,
+} from './sz-capability-cases.js';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 
@@ -117,6 +124,51 @@ const DOMAIN: ReadonlyMap<string, readonly string[]> = new Map(
         .map(key => [key, classesOf(key)] as const)
         .filter(([, classes]) => classes.some(cls => !cls.includes(':') && generateCSSRule(cls))),
 );
+
+/** A number the lowering puts in a bracket by itself: `grow-[2.5]`, `scale-[-4]!`. */
+const SELF_BRACKETED = /^(-?)([a-z][a-z\d-]*?)-\[(-?)((?:\d*\.)?\d+(?:e[+-]?\d+)?%?)\](!?)$/;
+
+/** A class whose value is a number, sign and `%` included: `grow-2.5`, `-to-4%`. */
+const NUMBER_CLASS = /^-?[a-z][a-z\d-]*?-(?:\d*\.)?\d+(?:e[+-]?\d+)?%?!?$/;
+
+/**
+ * The class ADR 0042 lowers a number to: bare, its sign on the utility. Once
+ * TASK-13.150 lowers every number bare, the lowering writes this itself.
+ *
+ * @param cls - A class the lowering writes today.
+ * @returns It with a self-bracketed number unwrapped.
+ */
+function bareSpelling(cls: string): string {
+    const match = SELF_BRACKETED.exec(cls);
+    if (match === null) return cls;
+    const [, outer, root, inner, value, important] = match;
+    return `${outer === inner ? '' : '-'}${root}-${value}${important}`;
+}
+
+/** Numbers beside the gate's shapes: decimals on and off a quarter step, a weight, a negative, `!`. */
+const BARE_NUMBERS = [1.5, 2.5, 450, -4, 1.3, 1.25, 0.75, '2.5!', '-1.3!'] as const;
+
+/**
+ * Every class with a number for a value that a key or an object member
+ * lowers to under ADR 0042, on the keys `dynamic()` has a rule for and on
+ * every member. ADR 0042 §4: `dynamic()` writes what the build gets for it,
+ * Tailwind's rule or none.
+ */
+const NUMBER_CLASSES: readonly string[] = [
+    ...new Set(
+        [
+            ...[...DOMAIN.keys()].flatMap(key =>
+                [...BARE_NUMBERS, ...BARE_NUMBERS.map(String)].map(value => ({ [key]: value })),
+            ),
+            ...Object.keys(NUMBER_MEMBERS).flatMap(member =>
+                [...MEMBER_SHAPES, ...memberShapes(BARE_NUMBERS)].map(([, sz]) => sz(member)),
+            ),
+        ]
+            .flatMap(sz => tokensOf(runtimeCase(sz).className))
+            .map(bareSpelling)
+            .filter(cls => NUMBER_CLASS.test(cls)),
+    ),
+];
 
 /** Classes Tailwind writes no rule for, so `dynamic()` writes none either. */
 const UNSERVED = ['bg-(--a:b)', 'w-(--a:b)', 'p-(length:b)'];
@@ -285,7 +337,7 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
         expect(generateDeclarations(utility), utility).not.toBe('');
     });
 
-    const classes = [...new Set([...SERVED, ...[...DOMAIN.values()].flat()])];
+    const classes = [...new Set([...SERVED, ...[...DOMAIN.values()].flat(), ...NUMBER_CLASSES])];
     it(`each of ${classes.length} classes, over ${DOMAIN.size} keys, gets the rule Tailwind writes`, () => {
         const css = oracle.cssFor(classes);
         const initial = initialValues(css);
@@ -327,6 +379,30 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
                 `syntax: "${syntax}"; inherits: false; initial-value: ${initial};`,
             );
         }
+    });
+
+    // A rule that only reads the theme variable the number names
+    // (`stroke-1.5` → `var(--color-1.5)`) is a theme name, which a project's
+    // theme may hold: the project's Tailwind says whether it does (ADR 0022,
+    // ADR 0041 §5).
+    it(`each of ${NUMBER_CLASSES.length} number classes Tailwind serves no rule for gets none, or reads the theme`, () => {
+        const css = oracle.cssFor(NUMBER_CLASSES);
+        expect(
+            NUMBER_CLASSES.filter((utility, index) => {
+                const declarations = generateDeclarations(utility);
+                if (css[index] !== null || !declarations) return false;
+                const value = utility
+                    .slice(utility.search(/-[\d.]+(?:e[+-]?\d+)?%?!?$/) + 1)
+                    .replace('!', '');
+                return !declarations
+                    .split('; ')
+                    .every(
+                        declaration =>
+                            /: var\(--[a-z]+-/.test(declaration) &&
+                            declaration.replace(' !important', '').endsWith(`-${value})`),
+                    );
+            }),
+        ).toEqual([]);
     });
 
     it.each(UNSERVED)('%s gets no rule', utility => {

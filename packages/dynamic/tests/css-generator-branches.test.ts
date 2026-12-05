@@ -146,8 +146,9 @@ describe('generateDeclarations — named-lookup-miss fall-through paths', () => 
         ['opacity-foo', ''],
         // z-index: garbage value matches neither auto/bracket/number
         ['z-foo', ''],
-        // leading: named lookup hit (not previously covered — only numeric was)
-        ['leading-tight', 'line-height: 1.25'],
+        // leading: a name is its theme variable, as Tailwind 4 writes it
+        ['leading-tight', 'line-height: var(--leading-tight)'],
+        ['leading-none', 'line-height: 1'],
         // leading: no named/bracket/numeric match at all
         ['leading-foo', ''],
         // tracking: no named/bracket match — no numeric fallback for tracking

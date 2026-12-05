@@ -332,6 +332,62 @@ describe('a decoration or stroke width with no bracket', () => {
     });
 });
 
+// ADR 0042 lowers every number bare, so `grow: 2.5` becomes `grow-2.5`. No
+// Tailwind 4.0.0 → 4.3.3 writes CSS for these, and the build reports them as
+// dead classes; `dynamic()` writes no rule either and reports
+// `dynamic-unsupported`. The bracket the docs teach still gets the rule.
+// The sweep over every key and member: `tailwind-oracle/tests/dynamic-arbitrary-value.test.ts`.
+describe('a number no Tailwind serves without a bracket', () => {
+    it.each([
+        'grow-2.5',
+        'grow-0.5',
+        'shrink-1.5',
+        'grow-abc',
+        // Bare today too: a whole number is the only one Tailwind reads here.
+        'z-1.5',
+        'order-2.5',
+        'order-abc',
+        'col-span-1.5',
+        'row-span-2.5',
+        'rotate-2.5',
+        'duration-1.5',
+        'delay-2.5',
+        'grid-cols-1.5',
+        // Off a quarter step: the spacing scale, `opacity`, `leading`.
+        'p-1.3',
+        'w-1.3',
+        'opacity-1.3',
+        'leading-1.3',
+        'translate-x-1.3',
+    ])('%s gets no rule', utility => {
+        expect(generateDeclarations(utility)).toBe('');
+    });
+
+    it.each([
+        ['grow-[2.5]', 'flex-grow: 2.5'],
+        ['shrink-[1.5]', 'flex-shrink: 1.5'],
+        ['stroke-[1.5]', 'stroke-width: 1.5'],
+        ['to-[2.5%]', '--tw-gradient-to-position: 2.5%'],
+        ['grow-3', 'flex-grow: 3'],
+        ['p-0.75', 'padding: calc(var(--spacing) * 0.75)'],
+        ['opacity-1.25', 'opacity: 1.25%'],
+    ])('%s, as Tailwind writes it', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+
+    // A name a theme may hold, even a number (`--color-1.5`, `--ease-1`): the
+    // theme variable, as Tailwind writes it where the theme has it. Whether it
+    // does is the project's Tailwind's to say (ADR 0022, ADR 0041 §5).
+    it.each([
+        ['stroke-1.5', 'stroke: var(--color-1.5)'],
+        ['to-1e-7%', '--tw-gradient-to: var(--color-1e-7%)'],
+        ['ease-1', 'transition-timing-function: var(--ease-1)'],
+        ['columns-2.5', 'columns: var(--container-2.5)'],
+    ])('%s reads its theme variable', (utility, declarations) => {
+        expect(generateDeclarations(utility)).toBe(declarations);
+    });
+});
+
 describe('a value no resolver here writes', () => {
     it.each(['w-(--x', 'translate-z-4', 'translate-4', 'rotate-foo'])('%s', utility => {
         expect(generateDeclarations(utility)).toBe('');
