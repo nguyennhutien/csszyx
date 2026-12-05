@@ -1,9 +1,13 @@
 /**
  * bin.ts explain action end-to-end: dispatching `explain <sz>` through cac
- * carries the positional argument into the command and prints the className.
+ * carries the positional argument and the options into the command.
  *
  * One bin dispatch per file (see bin-dispatch-migrate.test.ts for why).
  */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGINAL_ARGV = process.argv;
@@ -15,13 +19,23 @@ afterEach(() => {
 });
 
 describe('bin explain dispatch (real command)', () => {
-    it('compiles the positional sz literal and prints its className', async () => {
+    it('compiles the positional sz literal and prints it as --json asks, in --cwd', async () => {
         const logs: string[] = [];
         vi.spyOn(console, 'log').mockImplementation((...parts: unknown[]) => {
             logs.push(parts.join(' '));
         });
 
-        process.argv = ['node', 'csszyx', 'explain', "{ p: 4, bg: 'blue-500' }"];
+        // No package.json: the answer says no stylesheet was read there.
+        const cwd = mkdtempSync(path.join(tmpdir(), 'csszyx-explain-'));
+        process.argv = [
+            'node',
+            'csszyx',
+            'explain',
+            "{ p: 4, bg: 'blue-500' }",
+            '--json',
+            '--cwd',
+            cwd,
+        ];
         await import('../src/bin.js?scenario=explain-literal');
         // Poll for the effect rather than sleeping a fixed span: the action is
         // async and loads its command module on demand, so any constant is a
@@ -30,8 +44,11 @@ describe('bin explain dispatch (real command)', () => {
             await new Promise(resolve => setTimeout(resolve, 25));
         }
 
-        expect(logs.join('\n')).toContain('p-4');
-        expect(logs.join('\n')).toContain('bg-blue-500');
+        const answer = JSON.parse(logs.join('\n'));
+        expect(answer.className).toBe('p-4 bg-blue-500');
+        expect(answer.classesUnchecked).toBe(
+            `${cwd} has no package.json, so no stylesheet was read`,
+        );
         expect(process.exitCode).toBeUndefined();
     }, 15000);
 });

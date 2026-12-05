@@ -241,11 +241,23 @@ cli.command(
     });
 
 // explain command
-cli.command('explain <sz>', 'Print the Tailwind className an sz object compiles to').action(
-    async (sz: string) => {
-        (await import('./commands/explain.js')).explain(sz);
-    },
-);
+cli.command(
+    'explain <sz>',
+    "Print the className an sz object compiles to, and report a class the project's Tailwind serves no CSS for",
+)
+    .option('--json', 'Print one JSON document instead of the text')
+    .option('--cwd <dir>', 'Directory to run in (default: the current one)')
+    .option(
+        '--file <path>',
+        'File the object is written in, relative to --cwd, so csszyx.config overrides for it apply',
+    )
+    .action(async (sz: string, options) => {
+        await (await import('./commands/explain.js')).explain(sz, {
+            json: options.json,
+            cwd: options.cwd,
+            file: options.file,
+        });
+    });
 
 // audit command
 cli.command('audit', 'Print the size of the built HTML and CSS under dist/')

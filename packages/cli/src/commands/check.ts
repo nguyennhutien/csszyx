@@ -81,6 +81,7 @@ import {
     type FindingInput,
     PREFIX_DISAGREEMENT,
     partLines,
+    type RegistryFindingInput,
     type Reporter,
     registryFinding,
     renderJsonReport,
@@ -91,6 +92,7 @@ import {
     reportMergeAudit,
 } from '../scanner/merge-audit-report.js';
 import { namedSourcesToAdd } from '../scanner/named-sources.js';
+import type { ClassFinding } from '../scanner/project-answers.js';
 import { declaredThemeTokens } from '../scanner/theme-declarations.js';
 import { relativePosix, withPosixSeparators } from '../utils/posix-path.js';
 import { registryMessage } from '../utils/registry-words.js';
@@ -641,6 +643,35 @@ function reportDeadClasses(
         return stylesheetFailed;
     }
 
+    printDeadClassReport(out, {
+        ...classVerdicts(oracles, origins, allow),
+        emittedCount: origins.size,
+        wants,
+        failOn,
+    });
+    return false;
+}
+
+/** What the project's Tailwind says of each emitted class, before it is printed. */
+type ClassVerdicts = Omit<DeadClassReport, 'emittedCount' | 'wants' | 'failOn'>;
+
+/**
+ * Sort the emitted classes by what the project's Tailwind does with them:
+ * dead, dead with a hoisted sign it serves without, dead with a variant it
+ * does not serve, served with an opacity modifier that does not apply, or
+ * served with a CSS-wide keyword no property takes. The one place this is
+ * decided: `csszyx check`, `csszyx explain` and MCP `csszyx_validate` read it.
+ *
+ * @param oracles - Every compiled stylesheet; at least one.
+ * @param origins - Emitted class mapped to the file that first emitted it.
+ * @param allow - Classes the project vouched for.
+ * @returns Each kind's classes with their origin, and how many were vouched for.
+ */
+function classVerdicts(
+    oracles: OpenedOracles['oracles'],
+    origins: ReadonlyMap<string, string>,
+    allow: readonly string[],
+): ClassVerdicts {
     const vouched = new Set(allow);
     // Dead means dead under EVERY design system the project has. One that
     // serves the class is enough for it to be real — the project ships that
@@ -697,7 +728,7 @@ function reportDeadClasses(
             origin,
             value: brokenPerOracle[0].get(token) as string,
         }));
-    printDeadClassReport(out, {
+    return {
         inert: inertKeywordClasses(
             oracles,
             origins,
@@ -714,11 +745,56 @@ function reportDeadClasses(
             })),
         broken,
         acceptedCount: accepted.length,
-        emittedCount: origins.size,
-        wants,
-        failOn,
+    };
+}
+
+/**
+ * What the dead-class pass says of a few classes outside a scan: the
+ * question `csszyx explain` and MCP `csszyx_validate` ask of one sz object,
+ * answered by the same sorting, allow list and levels as `csszyx check`.
+ *
+ * @internal Used by `projectAnswers`; not a stable API.
+ * @param cwd - Project root, where `csszyx.config` is read.
+ * @param oracles - Every compiled stylesheet; at least one.
+ * @param classes - The classes, under the prefix the project settled.
+ * @param file - The file the object is written in, absolute or relative to
+ *   `cwd`, so the config's `overrides` for it apply as `check` applies them;
+ *   none for the config's levels without overrides.
+ * @returns Each finding in the registry's words, with its level.
+ */
+export async function classFindings(
+    cwd: string,
+    oracles: OpenedOracles['oracles'],
+    classes: readonly string[],
+    file?: string,
+): Promise<ClassFinding[]> {
+    const { policy } = await loadCurrentDiagnosticPolicy(cwd, diagnosticPolicyInputs(cwd));
+    const origin = file === undefined ? undefined : relativePosix(cwd, path.resolve(cwd, file));
+    const origins = new Map(classes.map(token => [token, origin ?? '']));
+    const verdicts = classVerdicts(oracles, origins, policy.toJSON().config.allow.classes);
+    const found: RegistryFindingInput[] = [
+        ...verdicts.dead.map(kindFinding('dead-class')),
+        ...verdicts.unsigned.map(kindFinding('unsigned-value')),
+        ...verdicts.variants.map(entry => ({
+            rule: 'dead-class' as const,
+            code: 'unserved-variant' as const,
+            args: variantArgs(entry.token, entry.variant),
+        })),
+        ...verdicts.inert.map(kindFinding('inert-keyword')),
+        ...verdicts.broken.map(entry => ({
+            rule: 'broken-opacity' as const,
+            code: 'broken-opacity' as const,
+            args: brokenArgs(entry),
+        })),
+    ];
+    return found.flatMap(input => {
+        const level = policy.levelOf({ rule: input.rule, kind: input.code, file: origin });
+        if (level === 'off') return [];
+        // An absent part stays `undefined`, which the JSON leaves out.
+        const { message, help, note, url } = registryFinding(input);
+        const className = input.args.className as string;
+        return [{ code: input.code, className, level, message, help, note, url: url as string }];
     });
-    return false;
 }
 
 /** One emitted class the project serves with one of its variants dropped. */
@@ -808,6 +884,54 @@ interface KindList {
     summary: string;
 }
 
+/** The registry arguments of each kind named by its class alone. */
+const KIND_ARGS = {
+    'dead-class': (token: string) => ({ className: token }),
+    // Only a class with a hoisted sign is sorted as this kind.
+    'unsigned-value': (token: string) => ({
+        className: token,
+        utility: hoistedSignUtility(token) as string,
+    }),
+    // Only a class carrying a keyword is sorted as this kind.
+    'inert-keyword': (token: string) => ({
+        className: token,
+        keyword: cssWideKeywordOf(token) as string,
+    }),
+} satisfies Record<string, (token: string) => Record<string, string>>;
+
+/**
+ * A finding of a kind named by its class alone, as the pass records it.
+ *
+ * @param code - The kind.
+ * @returns The finding for one class and its origin.
+ */
+function kindFinding(
+    code: keyof typeof KIND_ARGS,
+): (entry: readonly [string, string]) => RegistryFindingInput {
+    return ([token]) => ({ rule: 'dead-class', code, args: KIND_ARGS[code](token) });
+}
+
+/**
+ * The registry arguments of an `unserved-variant` finding.
+ *
+ * @param token - The class.
+ * @param variant - The variant the project does not serve.
+ * @returns The arguments.
+ */
+function variantArgs(token: string, variant: UnservedVariant): Record<string, string> {
+    return { form: variant.form, variant: variant.name, className: token };
+}
+
+/**
+ * The registry arguments of a `broken-opacity` finding.
+ *
+ * @param entry - The class and the modifier value.
+ * @returns The arguments.
+ */
+function brokenArgs(entry: BrokenOpacityFinding): Record<string, string> {
+    return { className: entry.token, value: entry.value };
+}
+
 /**
  * Print one dead-class kind: each class at its level, then a summary. Never
  * said again as `dead-class`, and a level or a `--rule` for either id reaches
@@ -875,8 +999,7 @@ function printUnsignedValues(
             kind: 'unsigned-value',
             heading: "Negative values this project's Tailwind does not serve:",
             entries: unsigned,
-            // Only a class with a hoisted sign reaches this list.
-            args: token => ({ className: token, utility: hoistedSignUtility(token) as string }),
+            args: KIND_ARGS['unsigned-value'],
             summary:
                 "emitted class(es) produce no CSS: this project's Tailwind serves no negative form " +
                 "of their utility; drop the sign, or define the negative with Tailwind's `@utility`.",
@@ -908,8 +1031,7 @@ function printInertKeywords(
             kind: 'inert-keyword',
             heading: 'CSS-wide keywords no property takes:',
             entries: inert,
-            // Only a class carrying a keyword reaches this list.
-            args: token => ({ className: token, keyword: cssWideKeywordOf(token) as string }),
+            args: KIND_ARGS['inert-keyword'],
             summary:
                 'emitted class(es) style nothing: no property they set takes their CSS-wide ' +
                 'keyword; set the property in `css: { … }`.',
@@ -954,7 +1076,7 @@ function printUnservedVariants(
             rule: 'dead-class',
             code: 'unserved-variant',
             file: origin,
-            args: { form: variant.form, variant: variant.name, className: token },
+            args: variantArgs(token, variant),
         });
         out.push(finding);
         out.info(`  ${levelTag(level)}${token.padEnd(28)} ${origin}`);
@@ -1034,7 +1156,7 @@ function printDeadClassReport(out: Reporter, report: DeadClassReport): void {
                     rule: 'dead-class',
                     code: 'dead-class',
                     file: origin,
-                    args: { className: token },
+                    args: KIND_ARGS['dead-class'](token),
                 }),
             );
             out.info(`  ${levelTag(level)}${token.padEnd(28)} ${origin}`);
@@ -1060,7 +1182,7 @@ function printDeadClassReport(out: Reporter, report: DeadClassReport): void {
                 rule: 'broken-opacity',
                 code: 'broken-opacity',
                 file: entry.origin,
-                args: { className: entry.token, value: entry.value },
+                args: brokenArgs(entry),
             });
             out.push(finding);
             out.info(

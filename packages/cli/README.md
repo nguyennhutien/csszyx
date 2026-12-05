@@ -93,9 +93,17 @@ the answer is the build's: the className, any style variable a class reads
 at runtime, and the build's warnings. An object the build leaves to the
 runtime `_sz()` helper exits 1 with the reason.
 
+Each class is then asked of the project's Tailwind, as `csszyx check` asks
+it: a class it serves no CSS for is reported (`dead-class`), and one at the
+`error` level exits 1, at the config's level for `--file <path>` when given.
+`--json` prints the same answer as one document.
+
 ```bash
 npx csszyx explain '{ p: 4, hover: { bg: "blue-500" } }'
 # → p-4 hover:bg-blue-500
+npx csszyx explain '{ z: 1.5 }'
+# → z-1.5
+# ⚠ dead-class: `z-1.5` produces no CSS: this project's Tailwind serves no such utility.
 ```
 
 ### `scan-collisions`

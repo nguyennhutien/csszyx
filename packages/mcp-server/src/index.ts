@@ -117,7 +117,7 @@ export const TOOLS = [
     {
         name: 'csszyx_validate',
         description:
-            'Validate a csszyx sz object for correctness. Detects unknown props, wrong types, deprecated CSS property names, and suggests fixes. Also asks the Tailwind stylesheets of the project the server runs in whether an `_` in a value is read as a space (`underscore-space`); `underscoreNote` says when they could not be asked.',
+            "Validate a csszyx sz object for correctness. Detects unknown props, wrong types, deprecated CSS property names, and suggests fixes. Also asks the Tailwind stylesheets of the project the server runs in whether an `_` in a value is read as a space (`underscore-space`); `underscoreNote` says when they could not be asked. Each class is asked of that Tailwind too: one it serves no CSS for is a `dead-class` error on the entry that writes it. `valid` covers the classes only when `classesUnchecked` is absent; pass `file` for the config's per-file overrides.",
         inputSchema: {
             type: 'object' as const,
             properties: {
@@ -125,6 +125,11 @@ export const TOOLS = [
                     type: 'object' as const,
                     description:
                         'The sz prop object to validate. Example: { padding: 4, bg: "blue-500" }',
+                },
+                file: {
+                    type: 'string' as const,
+                    description:
+                        "The file the object is written in, for csszyx.config's per-file overrides.",
                 },
             },
             required: ['sz'],
