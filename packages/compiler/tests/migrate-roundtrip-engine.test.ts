@@ -114,7 +114,6 @@ const BRACKETED_CLASSES = [
     // class, the class the migrated object writes
     ['text-[length:13px]', 'text-[13px]'],
     ['text-[color:red]', 'text-[red]'],
-    ['font-[700]', 'font-[700]'],
     ['font-[family-name:x]', 'font-[x]'],
     ['!p-[10px]', 'p-[10px]!'],
     ['!font-bold', 'font-bold!'],
@@ -148,6 +147,34 @@ describe('migrate → lower writes a bracketed class back with no report', () =>
     it.each(['text-[length:var(--x)]', '!p-4!'])('%s stays in className', className => {
         expect(migrateRustClassName(className).unrecognized).toEqual([className]);
     });
+});
+
+/**
+ * A number alone in brackets keeps them (ADR 0042): `font-[700]` is
+ * `weight: '[700]'`. While the lowering still wraps the bare number itself,
+ * the brackets write the class the bare number does, which is reported as
+ * `redundant-bracket` and nothing else.
+ */
+describe('migrate → lower keeps the brackets of a number alone', () => {
+    it.each(['font-[700]', 'aspect-[2.5]', 'grow-[2.5]', 'scale-[1.5]', 'opacity-[0.5]'])(
+        '%s',
+        className => {
+            const { szObject, unrecognized } = migrateRustClassName(className);
+            expect(unrecognized).toEqual([]);
+            const sz = JSON.stringify(szObject);
+            expect(sz).toMatch(/:"\[[-.\d]+\]"/);
+            expectParity(sz, className);
+            for (const [name, engine] of ENGINES) {
+                const run = captureWarnings(
+                    engine,
+                    `export const A = () => <div sz={${escapeUnsafeChars(sz)}} />;`,
+                    '/p/src/M.tsx',
+                );
+                expect(run.warnings.length, `${name} — ${sz}`).toBe(1);
+                expect(run.warnings[0], `${name} — ${sz}`).toContain('redundant-bracket');
+            }
+        },
+    );
 });
 
 describe('migrate → lower keeps a has under not or a named scope', () => {

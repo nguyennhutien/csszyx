@@ -360,11 +360,12 @@ describe('class-parser', () => {
         });
 
         it('font weight numeric', () => {
-            // A number in brackets is a weight, as Tailwind reads it.
-            expect(parseClass('font-[100]')).toEqual({ prop: 'weight', value: 100 });
-            expect(parseClass('font-[550]')).toEqual({ prop: 'weight', value: 550 });
-            // Tailwind serves no bare number: `weight: 700` writes `font-[700]`,
-            // not the class written, so it stays in `className`.
+            // A number in brackets is a weight, as Tailwind reads it, and keeps
+            // its brackets: no sz number lowers to a bracket (ADR 0042).
+            expect(parseClass('font-[100]')).toEqual({ prop: 'weight', value: '[100]' });
+            expect(parseClass('font-[550]')).toEqual({ prop: 'weight', value: '[550]' });
+            // Tailwind serves no bare number: today `weight: 700` writes
+            // `font-[700]`, not the class written, so it stays in `className`.
             expect(parseClass('font-100')).toBeNull();
             expect(parseClass('font-700')).toBeNull();
         });
