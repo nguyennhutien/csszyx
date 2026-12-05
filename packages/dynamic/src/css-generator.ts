@@ -518,10 +518,9 @@ function resolveSpacingValue(v: string, prop?: string): string {
         return fraction;
     }
 
-    // Numeric: 4 → calc(var(--spacing) * 4); a negative is `negated`'s.
-    if (!Number.isNaN(Number.parseFloat(v))) {
-        return `calc(var(--spacing) * ${v})`;
-    }
+    // A step of the scale: 4 → calc(var(--spacing) * 4); a negative is
+    // `negated`'s.
+    if (QUARTER_STEP.test(v)) return `calc(var(--spacing) * ${v})`;
 
     // A name the theme here does not hold (`p-red-500`): no value, as
     // Tailwind writes no rule.
@@ -996,8 +995,14 @@ export function variantKey(cls: string): number[] {
     return 'key' in resolved ? resolved.key : [];
 }
 
-/** A plain number: `4`, `2.5`. */
-const NUMBER_TEXT = /^\d+(?:\.\d+)?$/;
+/**
+ * A step of a quarter, the bare numbers Tailwind reads on the spacing scale,
+ * `opacity` and `leading`: `4`, `2.5`, `0.75`, not `1.3`.
+ */
+const QUARTER_STEP = /^\d+(?:\.(?:[05]|[27]5)0*)?$/;
+
+/** A whole number, the only bare number Tailwind reads as a count, time or angle. */
+const WHOLE_NUMBER = /^\d+$/;
 
 /** One stage in the ordered utility-to-declaration pipeline. */
 type DeclarationResolver = (utility: string) => string | null;
@@ -1060,10 +1065,8 @@ const DECLARATION_RESOLVERS: readonly DeclarationResolver[] = [
 function resolveOpacityDeclaration(utility: string): string | null {
     if (!utility.startsWith('opacity-')) return null;
     const value = utility.slice(8);
-    const arbitrary = arbitraryDeclaration('opacity', value);
-    if (arbitrary !== null) return arbitrary;
     // A number is a percentage, as Tailwind writes it (`opacity-50` is 50%).
-    return NUMBER_TEXT.test(value) ? `opacity: ${value}%` : null;
+    return numberDeclaration('opacity', value, QUARTER_STEP, '%');
 }
 
 /**
@@ -1073,10 +1076,7 @@ function resolveOpacityDeclaration(utility: string): string | null {
 function resolveZIndexDeclaration(utility: string): string | null {
     if (!utility.startsWith('z-')) return null;
     const value = utility.slice(2);
-    if (value === 'auto') return 'z-index: auto';
-    const arbitrary = arbitraryDeclaration('z-index', value);
-    if (arbitrary !== null) return arbitrary;
-    return Number.isNaN(Number.parseInt(value, 10)) ? null : `z-index: ${value}`;
+    return value === 'auto' ? 'z-index: auto' : numberDeclaration('z-index', value);
 }
 
 /**
@@ -1125,7 +1125,7 @@ function resolveDivideDeclaration(utility: string): string | null {
 function divideWidth(width: string): string {
     if (width === '') return '1px';
     if (delimited(width)) return delimitedValue(width);
-    return /^\d+$/.test(width) ? `${width}px` : '';
+    return WHOLE_NUMBER.test(width) ? `${width}px` : '';
 }
 
 /** What each `bg-clip-*` and `bg-origin-*` name writes. */
@@ -1217,7 +1217,7 @@ const LEADING_NAMES: ReadonlySet<string> = new Set(['tight', 'snug', 'normal', '
  * @returns The line height, as Tailwind writes it, or `''` for none.
  */
 function leadingValue(leading: string): string {
-    if (NUMBER_TEXT.test(leading)) return `calc(var(--spacing) * ${leading})`;
+    if (QUARTER_STEP.test(leading)) return `calc(var(--spacing) * ${leading})`;
     if (delimited(leading)) return delimitedValue(leading);
     if (leading === 'none') return '1';
     return LEADING_NAMES.has(leading) ? `var(--leading-${leading})` : '';
@@ -1228,22 +1228,9 @@ function leadingValue(leading: string): string {
  * @param utility
  */
 function resolveLeadingDeclaration(utility: string): string | null {
-    if (!utility.startsWith('leading-')) return null;
-    const value = utility.slice(8);
-    const named: Record<string, string> = {
-        none: '1',
-        tight: '1.25',
-        snug: '1.375',
-        normal: '1.5',
-        relaxed: '1.625',
-        loose: '2',
-    };
-    if (own(named, value) !== undefined) return `line-height: ${named[value]}`;
-    const arbitrary = arbitraryDeclaration('line-height', value);
-    if (arbitrary !== null) return arbitrary;
-    return Number.isNaN(Number.parseFloat(value))
-        ? null
-        : `line-height: calc(var(--spacing) * ${value})`;
+    return utility.startsWith('leading-')
+        ? declare('line-height', leadingValue(utility.slice(8)))
+        : null;
 }
 
 /**
@@ -1305,7 +1292,7 @@ function resolveShadowDeclaration(utility: string): string | null {
  */
 function resolveBareWidthDeclaration(utility: string): string | null {
     const [, prefix, value = ''] = /^(decoration|stroke)-(.+)$/.exec(utility) ?? [];
-    const integer = /^\d+$/.test(value);
+    const integer = WHOLE_NUMBER.test(value);
     if (prefix === 'decoration' && (integer || value === 'auto' || value === 'from-font')) {
         return `text-decoration-thickness: ${value}${integer ? 'px' : ''}`;
     }
@@ -1319,7 +1306,7 @@ function resolveBareWidthDeclaration(utility: string): string | null {
 function resolveOutlineDeclaration(utility: string): string | null {
     if (!utility.startsWith('outline-')) return null;
     const value = utility.slice(8);
-    return /^\d+$/.test(value) ? `outline-width: ${value}px` : null;
+    return WHOLE_NUMBER.test(value) ? `outline-width: ${value}px` : null;
 }
 
 /**
@@ -1330,7 +1317,7 @@ function resolveRingDeclaration(utility: string): string | null {
     if (utility === 'ring') return '--tw-ring-shadow: 0 0 0 3px var(--tw-ring-color, #3b82f680)';
     if (!utility.startsWith('ring-')) return null;
     const value = utility.slice(5);
-    return /^\d+$/.test(value)
+    return WHOLE_NUMBER.test(value)
         ? `--tw-ring-shadow: 0 0 0 ${value}px var(--tw-ring-color, #3b82f680)`
         : null;
 }
@@ -1340,22 +1327,58 @@ function resolveRingDeclaration(utility: string): string | null {
  * @param utility
  */
 function resolveFlexOrderDeclaration(utility: string): string | null {
-    if (utility.startsWith('grow-')) return `flex-grow: ${plainValue(utility.slice(5))}`;
-    if (utility.startsWith('shrink-')) return `flex-shrink: ${plainValue(utility.slice(7))}`;
+    if (utility.startsWith('grow-')) return numberDeclaration('flex-grow', utility.slice(5));
+    if (utility.startsWith('shrink-')) return numberDeclaration('flex-shrink', utility.slice(7));
     if (utility.startsWith('order-')) {
         const value = utility.slice(6);
         if (value === 'first') return 'order: -9999';
         if (value === 'last') return 'order: 9999';
-        return value === 'none' ? 'order: 0' : `order: ${plainValue(value)}`;
+        return value === 'none' ? 'order: 0' : numberDeclaration('order', value);
     }
     if (!utility.startsWith('columns-')) return null;
     const value = utility.slice(8);
     const arbitrary = arbitraryDeclaration('columns', value);
     if (arbitrary !== null) return arbitrary;
-    // A number and `auto` as written; any other name is a container size.
-    return /^(?:\d+|auto)$/.test(value)
+    // A whole number and `auto` as written; any other name is a container size.
+    return WHOLE_NUMBER.test(value) || value === 'auto'
         ? `columns: ${value}`
         : `columns: var(--container-${value})`;
+}
+
+/**
+ * A grid span's count: a bracket or a variable decoded, a bare value only as
+ * a whole number, as {@link numberDeclaration} reads one. `col-span-1.5` has
+ * no CSS on any Tailwind 4; `col-span-[1.5]` is the spelling (ADR 0042).
+ *
+ * @param value - The class's value.
+ * @returns The CSS value, or undefined for a value Tailwind writes none for.
+ */
+function wholeOrDelimited(value: string): string | undefined {
+    if (delimited(value)) return delimitedValue(value);
+    return WHOLE_NUMBER.test(value) ? value : undefined;
+}
+
+/**
+ * A number utility's declaration: a bracket or a variable decoded, a bare
+ * value only when Tailwind reads it (`step`), with the unit Tailwind adds.
+ * `grow-2.5` and `p-1.3` have no CSS on any Tailwind 4 (ADR 0042).
+ *
+ * @param property - The property.
+ * @param value - The class's value.
+ * @param step - The bare numbers Tailwind reads: whole by default.
+ * @param unit - Written after a bare number: `%`, `deg`, `ms`.
+ * @returns The declaration, `''` for a delimited value with no CSS, or null.
+ */
+function numberDeclaration(
+    property: string,
+    value: string,
+    step = WHOLE_NUMBER,
+    unit = '',
+): string | null {
+    return (
+        arbitraryDeclaration(property, value) ??
+        (step.test(value) ? `${property}: ${value}${unit}` : null)
+    );
 }
 
 /**
@@ -1387,7 +1410,9 @@ function resolveGridTemplate(value: string, axis: 'columns' | 'rows'): string | 
     if (value === 'none' || value === 'subgrid') return `grid-template-${axis}: ${value}`;
     const arbitrary = arbitraryDeclaration(`grid-template-${axis}`, value);
     if (arbitrary !== null) return arbitrary;
-    return /^\d+$/.test(value) ? `grid-template-${axis}: repeat(${value}, minmax(0, 1fr))` : null;
+    return WHOLE_NUMBER.test(value)
+        ? `grid-template-${axis}: repeat(${value}, minmax(0, 1fr))`
+        : null;
 }
 
 /**
@@ -1395,10 +1420,10 @@ function resolveGridTemplate(value: string, axis: 'columns' | 'rows'): string | 
  * @param value
  * @param axis
  */
-function resolveGridSpan(value: string, axis: 'column' | 'row'): string {
+function resolveGridSpan(value: string, axis: 'column' | 'row'): string | null {
     if (value === 'full') return `grid-${axis}: 1 / -1`;
-    const span = plainValue(value);
-    return `grid-${axis}: span ${span} / span ${span}`;
+    const span = wholeOrDelimited(value);
+    return span === undefined ? null : `grid-${axis}: span ${span} / span ${span}`;
 }
 
 /**
@@ -1417,9 +1442,7 @@ function resolveTransformDeclaration(utility: string): string | null {
     if (kind === 'scale') return scaleDeclarations(axis, value);
     if (!utility.startsWith('rotate-')) return null;
     const rotate = utility.slice(7);
-    return NUMBER_TEXT.test(rotate)
-        ? `rotate: ${rotate}deg`
-        : arbitraryDeclaration('rotate', rotate);
+    return numberDeclaration('rotate', rotate, WHOLE_NUMBER, 'deg');
 }
 
 /**
@@ -1430,7 +1453,9 @@ function resolveTransformDeclaration(utility: string): string | null {
  */
 function scaleDeclarations(axis: string | undefined, value: string): string | null {
     if (axis === undefined && delimited(value)) return arbitraryDeclaration('scale', value);
-    const scale = /^\d+$/.test(value) ? `${value}%` : delimited(value) && delimitedValue(value);
+    const scale = WHOLE_NUMBER.test(value)
+        ? `${value}%`
+        : delimited(value) && delimitedValue(value);
     if (!scale) return '';
     return (axis === undefined ? ['x', 'y', 'z'] : [axis])
         .map(name => `--tw-scale-${name}: ${scale}`)
@@ -1467,9 +1492,7 @@ function resolveTransitionDeclaration(utility: string): string | null {
  * @param kind
  */
 function resolveTimedTransition(value: string, kind: 'duration' | 'delay'): string | null {
-    return NUMBER_TEXT.test(value)
-        ? `transition-${kind}: ${value}ms`
-        : arbitraryDeclaration(`transition-${kind}`, value);
+    return numberDeclaration(`transition-${kind}`, value, WHOLE_NUMBER, 'ms');
 }
 
 /**
@@ -1521,7 +1544,8 @@ function colorDeclaration(utility: string, prefix: string, value: string): strin
     const color = slashOpacitySplit(value)?.[0] ?? value;
     // Digits name no colour (`bg-2`), nor does a gradient (`bg-linear-45`),
     // which this writes no rule for.
-    if (/^\d+$/.test(color) || (prefix === 'bg' && isBackgroundGradientString(color))) return null;
+    if (WHOLE_NUMBER.test(color) || (prefix === 'bg' && isBackgroundGradientString(color)))
+        return null;
     if (delimited(color)) {
         // A bracket another property of the prefix reads (`bg-[12px]/50`,
         // `bg-(image:--x)/50`) is not the colour, whatever its slash says.
@@ -1558,7 +1582,7 @@ function resolveSpacingDeclaration(utility: string): string | null {
  * @returns The CSS value, or `''` for none.
  */
 function offsetValue(prefix: string, value: string): string {
-    if (/^\d+$/.test(value)) return `${value}px`;
+    if (WHOLE_NUMBER.test(value)) return `${value}px`;
     if (delimited(value)) return delimitedValue(value);
     return value === 'auto' && prefix === 'underline-offset' ? value : '';
 }
