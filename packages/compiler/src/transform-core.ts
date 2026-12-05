@@ -1401,7 +1401,7 @@ function isGridTrackList(value: string): boolean {
  * Whether the first `[` of a value closes at its last `]`, so the two are one
  * pair around the whole value: `true` for `[[a]_1fr]`, `false` for
  * `[a]_1fr_[b]`, and `undefined` when the brackets do not balance (`[[a]`),
- * which no grid template is. Mirrors `outer_bracket_pair`.
+ * which no grid template or gradient direction is. Mirrors `outer_bracket_pair`.
  *
  * @param value - The value as written.
  * @returns Whether the outer pair wraps the whole value, if the brackets balance.

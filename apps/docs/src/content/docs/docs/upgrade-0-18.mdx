@@ -1359,7 +1359,7 @@ every class an `sz` prop emitted, and print each one it serves no CSS for:
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
   `break-bogus` produces no CSS: this project's Tailwind serves no such utility.
-  help: fix the sz key or value: a unitless number off Tailwind's scale goes in brackets (`weight: '[450]'`), a length, percent or angle takes its unit (`toPos: '12.5%'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+  help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class
 ```
@@ -2055,7 +2055,7 @@ each one as [`dead-class`](#the-build-names-sz-classes-that-produce-no-css):
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
   `pbs-4` produces no CSS: this project's Tailwind serves no such utility.
-  help: fix the sz key or value: a unitless number off Tailwind's scale goes in brackets (`weight: '[450]'`), a length, percent or angle takes its unit (`toPos: '12.5%'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+  help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class
 ```

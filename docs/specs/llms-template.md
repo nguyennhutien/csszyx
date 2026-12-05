@@ -86,8 +86,8 @@ font-variant-numeric groups (`numOrdinal`, `numSlashedZero`), default-or-value
 // → className="w-[333px] top-[-1px] bg-[#316ff6]"
 // Note: compiler auto-wraps in [] — no need to add them yourself
 
-// A number is never wrapped. Off Tailwind's scale, a unitless number takes brackets;
-// a length, percent or angle takes its unit instead.
+// A number is never wrapped. Off Tailwind's scale, a plain number (weight, flex factor,
+// line-height ratio) takes brackets; a length, percent, angle or time takes its unit.
 <div sz={{ grow: "[2.5]", weight: "[450]", p: "1.4rem", toPos: "12.5%" }} />
 // → className="grow-[2.5] font-[450] p-[1.4rem] to-[12.5%]"
 ```

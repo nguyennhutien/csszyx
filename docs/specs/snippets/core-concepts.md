@@ -82,10 +82,10 @@ value position — `p`, `bg`, `m`, `w`, `text`, …, not just font-size):
 - **A number is the exception.** The compiler never wraps one, and a string
   that spells a number is that number: `{ grow: 2.5 }` -> `grow-2.5`,
   `{ opacity: '.5' }` -> `opacity-0.5`, the class you would write in Tailwind.
-  Off Tailwind's scale, a unitless value takes brackets you write:
+  Off Tailwind's scale, a property that takes a plain number gets brackets you write:
   `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`;
-  a length, percent or angle takes its unit: `{ p: '1.4rem' }`,
-  `{ toPos: '12.5%' }`, `dir: '2.5deg'`.
+  a length, percent, angle or time takes its unit: `{ p: '1.4rem' }`,
+  `{ toPos: '12.5%' }`, `{ duration: '150ms' }`.
 
 **Global Parsing Rule**: The compiler **MUST normalize whitespace** in arbitrary variant _keys_ before generation.
 

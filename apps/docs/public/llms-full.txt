@@ -86,8 +86,8 @@ font-variant-numeric groups (`numOrdinal`, `numSlashedZero`), default-or-value
 // → className="w-[333px] top-[-1px] bg-[#316ff6]"
 // Note: compiler auto-wraps in [] — no need to add them yourself
 
-// A number is never wrapped. Off Tailwind's scale, a unitless number takes brackets;
-// a length, percent or angle takes its unit instead.
+// A number is never wrapped. Off Tailwind's scale, a plain number (weight, flex factor,
+// line-height ratio) takes brackets; a length, percent, angle or time takes its unit.
 <div sz={{ grow: "[2.5]", weight: "[450]", p: "1.4rem", toPos: "12.5%" }} />
 // → className="grow-[2.5] font-[450] p-[1.4rem] to-[12.5%]"
 ```
@@ -382,10 +382,10 @@ value position — `p`, `bg`, `m`, `w`, `text`, …, not just font-size):
 - **A number is the exception.** The compiler never wraps one, and a string
   that spells a number is that number: `{ grow: 2.5 }` -> `grow-2.5`,
   `{ opacity: '.5' }` -> `opacity-0.5`, the class you would write in Tailwind.
-  Off Tailwind's scale, a unitless value takes brackets you write:
+  Off Tailwind's scale, a property that takes a plain number gets brackets you write:
   `{ grow: '[2.5]' }` -> `grow-[2.5]`, `{ weight: '[450]' }` -> `font-[450]`;
-  a length, percent or angle takes its unit: `{ p: '1.4rem' }`,
-  `{ toPos: '12.5%' }`, `dir: '2.5deg'`.
+  a length, percent, angle or time takes its unit: `{ p: '1.4rem' }`,
+  `{ toPos: '12.5%' }`, `{ duration: '150ms' }`.
 
 **Global Parsing Rule**: The compiler **MUST normalize whitespace** in arbitrary variant _keys_ before generation.
 

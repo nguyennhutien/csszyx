@@ -4412,7 +4412,7 @@ fn gradient_arbitrary(value: &str) -> String {
 /// Whether the first `[` of a value closes at its last `]`, so the two are one
 /// pair around the whole value: `Some(true)` for `[[a]_1fr]`, `Some(false)`
 /// for `[a]_1fr_[b]`, and `None` when the brackets do not balance (`[[a]`),
-/// which no grid template is. Mirrors `outerBracketPair` in
+/// which no grid template or gradient direction is. Mirrors `outerBracketPair` in
 /// `transform-core.ts`.
 fn outer_bracket_pair(value: &str) -> Option<bool> {
     let last = value.rfind(']');
