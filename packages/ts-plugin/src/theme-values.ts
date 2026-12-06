@@ -280,15 +280,22 @@ function addModuleBlock(
     return true;
 }
 
+/**
+ * Code-unit order, as every other csszyx list: one order on every machine.
+ * Written here because this package bundles no other csszyx code. It sorts
+ * the values of a Set, so two of them are never equal.
+ *
+ * @param left - Left value.
+ * @param right - Right value.
+ * @returns -1 or 1, as `Array.prototype.sort` reads it.
+ */
+const byCodeUnit = (left: string, right: string): number => (left < right ? -1 : 1);
+
 /** Freeze the accumulator into the immutable snapshot callers receive.
  * @param theme - Filled accumulator.
  * @returns Sorted, frozen snapshot.
  */
 function freezeTheme(theme: MutableTheme): ThemeSnapshot {
-    // By code unit, as every other csszyx list: one order on every machine.
-    // Written here because this package bundles no other csszyx code. The
-    // values come from a Set, so two of them are never equal.
-    const byCodeUnit = (left: string, right: string): number => (left < right ? -1 : 1);
     const freeze = (values: Set<string>): readonly string[] =>
         Object.freeze([...values].sort(byCodeUnit));
     return Object.freeze(byPart(part => freeze(theme[part])));
