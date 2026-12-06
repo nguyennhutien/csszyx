@@ -42,6 +42,11 @@ Tailwind class names map to camelCase sz prop keys:
 Most keys take a runtime value. `sz={{ p: pad }}` compiles to
 `p-(--_sz-p)` plus a `style` custom property, and Tailwind serves that class.
 
+A raw CSS string in a runtime value reaches that custom property as written,
+with no class in between to decode it. Write it as a stylesheet would: an `_`
+stays an `_`, and `calc()` needs the spaces around `+` and `-`
+(`'calc(100% - 2rem)'`, not `'calc(100%_-_2rem)'` or `'calc(100%-2rem)'`).
+
 A minority cannot, because Tailwind has no utility for them that reads a CSS
 variable. Passing one a variable used to produce a class that either styled the
 **wrong property** or matched nothing at all — silently. csszyx now drops it and
