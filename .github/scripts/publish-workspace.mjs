@@ -84,9 +84,13 @@ export function sortPackagesByWorkspaceDependencies(packages) {
         sorted.push(pkg);
     }
 
-    for (const pkg of [...packages].sort((left, right) =>
-        left.name.localeCompare(right.name),
-    )) {
+    // Code-unit order, one on every machine. Written out rather than imported:
+    // the publish job loads nothing from the workspace's TypeScript sources.
+    const nameOrder = (left, right) => {
+        if (left.name < right.name) return -1;
+        return left.name > right.name ? 1 : 0;
+    };
+    for (const pkg of [...packages].sort(nameOrder)) {
         visit(pkg, []);
     }
     return sorted;

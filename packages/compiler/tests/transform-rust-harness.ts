@@ -18,6 +18,7 @@ import type {
     SourceTransformResult,
     TransformSourceCodeOptions,
 } from '../src/index.js';
+import { compareStrings } from '../src/sort.js';
 
 /**
  * Side-by-side native vs wasm comparison for one source.
@@ -204,5 +205,5 @@ function sortedMapEntries(
 ): [string, CssVariableMangleValue][] {
     return [...map.entries()]
         .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value] as const)
-        .sort(([a], [b]) => a.localeCompare(b));
+        .sort(([a], [b]) => compareStrings(a, b));
 }

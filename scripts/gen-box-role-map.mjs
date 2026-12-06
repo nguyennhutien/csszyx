@@ -24,6 +24,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compareStrings } from '../packages/compiler/src/sort.js';
 import {
     BOOLEAN_SHORTHANDS,
     KNOWN_SPECIAL_PROPERTIES,
@@ -1026,10 +1027,10 @@ function render({ prefixes, tokens, keyRoles }) {
     // Longest-prefix-match must win, so emit prefixes sorted by length desc
     // (ties alphabetical) — the runtime can then take the first match.
     const prefixEntries = [...prefixes.entries()].sort(
-        (a, b) => b[0].length - a[0].length || a[0].localeCompare(b[0]),
+        (a, b) => b[0].length - a[0].length || compareStrings(a[0], b[0]),
     );
-    const tokenEntries = [...tokens.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    const keyEntries = [...keyRoles.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const tokenEntries = [...tokens.entries()].sort((a, b) => compareStrings(a[0], b[0]));
+    const keyEntries = [...keyRoles.entries()].sort((a, b) => compareStrings(a[0], b[0]));
     const entry = ([k, v]) => {
         const fields = [
             `role: ${JSON.stringify(v.role)}`,

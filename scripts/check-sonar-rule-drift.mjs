@@ -36,6 +36,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { compareStrings } from '../packages/compiler/src/sort.ts';
 
 /** The organisation and project this repository reports to. */
 const SONAR_HOST = 'https://sonarcloud.io';
@@ -288,7 +289,7 @@ export function bucketRules(sonarRules, localByRspec, enabled, foreignByRspec = 
             covered.push({ ...rule, local });
         } else availableOff.push({ ...rule, local });
     }
-    const byKey = (left, right) => left.key.localeCompare(right.key);
+    const byKey = (left, right) => compareStrings(left.key, right.key);
     return {
         covered: covered.sort(byKey),
         availableOff: availableOff.sort(byKey),
@@ -452,7 +453,7 @@ export function profileRuleList(buckets, foreignByRspec = FOREIGN_RULES) {
             // MAIN, TEST or ALL: which of Sonar's two file sets the rule reads.
             scope: rule.scope ?? 'ALL',
         }))
-        .sort((left, right) => left.key.localeCompare(right.key));
+        .sort((left, right) => compareStrings(left.key, right.key));
 }
 
 /** Sonar's language prefix on a rule key, by the profile files' language. */

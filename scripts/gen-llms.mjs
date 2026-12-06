@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compareStrings } from '../packages/compiler/src/sort.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,7 +36,7 @@ async function generate() {
         .sort((a, b) => {
             if (a === 'core-concepts.md') return -1;
             if (b === 'core-concepts.md') return 1;
-            return a.localeCompare(b);
+            return compareStrings(a, b);
         });
 
     let fullSnippetsContent = '## Full Snippets Reference\n\n';

@@ -1,4 +1,5 @@
 import { bench, describe } from 'vitest';
+import { sortStrings } from '../../compiler/src/sort.js';
 import { compute_mangle_checksum, init } from '../pkg-parser/csszyx_core.js';
 
 /**
@@ -7,7 +8,7 @@ import { compute_mangle_checksum, init } from '../pkg-parser/csszyx_core.js';
  * This simulates the sorting, string joining, and hashing overhead.
  */
 function computeChecksumPureJS(map: Record<string, string>): string {
-    const sortedKeys = Object.keys(map).sort((a, b) => a.localeCompare(b));
+    const sortedKeys = sortStrings(Object.keys(map));
     const result = sortedKeys.map(key => `${key}:${map[key]}|`).join('');
 
     return hashString(result);
