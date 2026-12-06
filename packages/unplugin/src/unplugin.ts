@@ -5,7 +5,6 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import {
     type CssVariableMangleValue,
-    compareStrings,
     diagnosticPath,
     HTML_CLASS_SPACE,
     type SourceTransformResult,
@@ -25,6 +24,7 @@ import {
 } from '@csszyx/compiler/engine';
 import type { CsszyxError } from '@csszyx/compiler/errors';
 import {
+    compareStrings,
     diagnosticFileOf,
     type ParserMode,
     resolveParserMode,

@@ -108,7 +108,7 @@ export {
     type TokenMetadata,
     validateSzRecover,
 } from './recovery.js';
-export { compareStrings, sortStrings } from './sort.js';
+export { sortStrings } from './sort.js';
 /**
  * The form `unserved-variant` names an ARIA state in, for the build and
  * `csszyx check`, which ask the project's Tailwind whether it is served.

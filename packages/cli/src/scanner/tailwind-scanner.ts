@@ -30,7 +30,8 @@ import { pathToFileURL } from 'node:url';
 // A static import here would load Tailwind when the chunk loads, before any
 // guard could run, and the 12 MB it pulls in would land in every install of
 // the CLI for the one command that uses it.
-import { compareStrings, sortStrings } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler';
+import { compareStrings } from '@csszyx/compiler/internal';
 import type { Config } from 'tailwindcss';
 import { registryError } from '../utils/registry-words.js';
 import { resolveTailwindV3, tailwindLoaderFor } from './tailwind-availability.js';
