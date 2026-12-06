@@ -121,8 +121,10 @@ fn rewrite_ternary_classes(
 /// looks up the whole word after `var(`. Each name is looked up once, in the
 /// text as written, so an alias that is also an original is not renamed again.
 ///
-/// Cost: one pass, `O(n log m)` for a class of `n` bytes and `m` aliases. The
-/// worst case is a class made only of names, each one lookup. Total on any
+/// Cost: one pass with `O(n log m)` lookups for a class of `n` bytes and `m`
+/// aliases. Each rename also checks `variable_map` for the pair, linear in the
+/// names this file has renamed so far. The worst case is a class made only of
+/// names. Total on any
 /// text: bytes outside ASCII and a backslash escape belong to the name they
 /// stand in, and a run of dashes with no name is left as it is. Runs on the
 /// native and wasm lanes alike; the runtime has no alias table.
