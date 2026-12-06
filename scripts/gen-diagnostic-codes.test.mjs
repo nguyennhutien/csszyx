@@ -197,6 +197,31 @@ test('a console line prints in production for all forms, none, or the forms it l
     );
 });
 
+test('a production line that prints fewer args names args it has', () => {
+    const runtime = (production, productionArgs) =>
+        entry({
+            surfaces: { runtime: { production, productionArgs, host: 'node' } },
+            position: 'none',
+            forms: ['a', 'b'],
+            args: { form: { type: ['enum', 'a', 'b'] }, key: { type: 'string' } },
+        });
+    assert.deepEqual(validateRegistry(registryOf([runtime(true, ['key'])])), []);
+    assert.match(
+        validateRegistry(registryOf([runtime(true, ['value'])])).join('\n'),
+        /prints arg value in production, which is not one of its args/,
+    );
+    for (const [production, args] of [
+        [false, ['key']],
+        [true, []],
+        [true, 'key'],
+    ]) {
+        assert.match(
+            validateRegistry(registryOf([runtime(production, args)])).join('\n'),
+            /productionArgs lists the args a production line prints/,
+        );
+    }
+});
+
 test('a console line printed as an error says so; nothing else is a sink', () => {
     const runtime = console =>
         entry({

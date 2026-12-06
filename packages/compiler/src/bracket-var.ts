@@ -4,8 +4,8 @@
  * `__szFactorVar`, `__szColorVar`) as the static lowering reads the same
  * literal (`bracketSpelling` in `transform-core.ts`): one pair around the
  * value is the class `key-[…]`, whose CSS value is the text inside; a shape
- * that lowering writes nothing for is no value, named `bracketed-value` in
- * development as that lowering names it.
+ * that lowering writes nothing for is no value, named `bracketed-value` as
+ * that lowering names it, in production too.
  *
  * The text inside is written as given: Tailwind's decoding of a class value
  * (`_` as a space, spaces around a math operator) is not done here.
@@ -38,7 +38,7 @@ const named = new Set<string>();
  * @param key - The sz key it arrived on, for the report.
  * @returns `null` for a value that is no bracket spelling, which the helper
  *   reads as before; the CSS value inside one pair; or `undefined` for a
- *   shape the static lowering writes nothing for, reported in development.
+ *   shape the static lowering writes nothing for, reported.
  */
 export function bracketVar(v: string, key: string): string | undefined | null {
     // A modifier (`[#f00]/50`) or an important mark (`[3px]!`) is no spelling
@@ -53,28 +53,47 @@ export function bracketVar(v: string, key: string): string | undefined | null {
  * Name a bracket that writes nothing, once per key and value, with the form
  * the static lowering gives it: `unwrap` with the value without its brackets
  * (and without a hint; a `!` lead moves to the end), or `escape` for a shape
- * with no one pair around it. Development only, as ADR 0011 keeps a message
- * in production only when the registry marks it so.
+ * with no one pair around it. Production prints the code, the key and the
+ * value: the build never sees a runtime value, so this line is all that names
+ * the missing style (ADR 0011), as `dynamic-unresolvable` in `spacing-var.ts`.
+ * The form and what to write stay out of it, since working them out ships
+ * +100 gzip bytes more per helper (`pnpm check:package-size`, 2026-12-06).
  *
  * @param v - The runtime string.
  * @param key - The sz key it arrived on.
  */
 function nameDropped(v: string, key: string): void {
-    if (process.env.NODE_ENV !== 'production' && !named.has(`${key}:${v}`)) {
-        named.add(`${key}:${v}`);
-        let unwrap = /^\(--[^()]*\)$/.test(v) && v.slice(1, -1);
-        const pair = /^([-!]?)\[([^[\]]+)\]$/.exec(v);
-        if (pair) {
-            const [, lead, inner] = pair as unknown as [string, string, string];
-            // A `-` lead stays in front; a `!` lead goes after the value.
-            unwrap = lead.replace('!', '') + inner.replace(TYPE_HINT, '') + lead.replace('-', '');
-        }
-        const args = {
-            form: unwrap ? 'unwrap' : 'escape',
-            key,
-            value: v,
-            inner: unwrap || v,
-        } as const;
-        szReport({ diagnostic: BRACKETED_VALUE, args });
+    if (named.has(`${key}:${v}`)) return;
+    named.add(`${key}:${v}`);
+    if (process.env.NODE_ENV !== 'production') {
+        reportDropped(v, key);
+    } else {
+        console.warn(
+            `[csszyx] bracketed-value: ${JSON.stringify({ key, value: v })} https://csszyx.com/e/bracketed-value`,
+        );
     }
+}
+
+/**
+ * The development report of {@link nameDropped}, with its form and what to
+ * write; a function of its own so a production bundle drops it whole.
+ *
+ * @param v - The runtime string.
+ * @param key - The sz key it arrived on.
+ */
+function reportDropped(v: string, key: string): void {
+    let unwrap = /^\(--[^()]*\)$/.test(v) && v.slice(1, -1);
+    const pair = /^([-!]?)\[([^[\]]+)\]$/.exec(v);
+    if (pair) {
+        const [, lead, inner] = pair as unknown as [string, string, string];
+        // A `-` lead stays in front; a `!` lead goes after the value.
+        unwrap = lead.replace('!', '') + inner.replace(TYPE_HINT, '') + lead.replace('-', '');
+    }
+    const args = {
+        form: unwrap ? 'unwrap' : 'escape',
+        key,
+        value: v,
+        inner: unwrap || v,
+    } as const;
+    szReport({ diagnostic: BRACKETED_VALUE, args });
 }

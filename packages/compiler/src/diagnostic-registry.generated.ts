@@ -459,7 +459,7 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
         "position": "site",
         "args": "form key value inner",
         "text": {
-            "unwrap": "`{key}: '{value}'` wraps its value in brackets or parentheses, which csszyx writes itself, so nothing is emitted for it.",
+            "unwrap": "`{key}: '{value}'` puts its value in brackets or parentheses that `sz` does not take here, so nothing is emitted for it.",
             "escape": "`{key}: '{value}'` has brackets that do not wrap its value as one pair, so nothing is emitted for it.",
             "type-hint": "`{key}: '{value}'` names a type in its brackets that `{key}: '{inner}'` does not write, so nothing is emitted for it."
         },

@@ -199,6 +199,24 @@ describe('the /e/<code> pages', () => {
         expect(before).not.toContain('<code>ordinal</code>');
     });
 
+    it('show one production line with the args it names, when it leaves out the form', () => {
+        // A runtime helper prints `bracketed-value` with its key and value
+        // only (TASK-13.174), so the page shows that line once, not a line
+        // per form with args the browser never prints.
+        const html = renderDiagnosticPage(generated('bracketed-value'));
+        expect(html.split('A production browser bundle prints this')).toHaveLength(2);
+        expect(html).toContain(
+            '<p>The values this diagnostic names. A production browser bundle prints <code>key</code> and <code>value</code> as JSON in place of the sentence.</p>',
+        );
+        expect(html).toContain(
+            '<pre><code>[csszyx] bracketed-value: {&quot;key&quot;:&quot;&lt;key&gt;&quot;,&quot;value&quot;:&quot;&lt;value&gt;&quot;} https://csszyx.com/e/bracketed-value</code></pre>',
+        );
+        expect(html).toContain(
+            '<p>A production browser bundle prints this in place of any form above, for a value it read at runtime; the form whose shape matches <code>&lt;value&gt;</code> says what to write.</p>',
+        );
+        expect(html).not.toContain('&quot;inner&quot;');
+    });
+
     it('build a production line from each arg’s type, and name a thrown one', () => {
         const thrown: DiagnosticEntry = {
             ...entry,

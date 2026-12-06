@@ -27,6 +27,8 @@ export interface SzDiagnosticSpec {
         readonly check?: { readonly group: string };
         readonly runtime?: {
             readonly production: boolean | readonly string[];
+            /** The args a production line prints, when it prints fewer than all. */
+            readonly productionArgs?: readonly string[];
             /** Where the line prints: a browser bundle, Node, or both. */
             readonly host: 'browser' | 'node' | 'both';
             /** `error` when the line prints through `console.error`; absent, `console.warn`. */
@@ -1242,11 +1244,15 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
     },
     {
         "id": "bracketed-value",
-        "summary": "A value wrapped in the brackets or parentheses csszyx writes itself.",
+        "summary": "A value in brackets or parentheses that `sz` does not take for it.",
         "surfaces": {
             "engine": {},
             "runtime": {
-                "production": false,
+                "production": true,
+                "productionArgs": [
+                    "key",
+                    "value"
+                ],
                 "host": "browser"
             }
         },
@@ -1276,7 +1282,7 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             }
         },
         "text": {
-            "unwrap": "`{key}: '{value}'` wraps its value in brackets or parentheses, which csszyx writes itself, so nothing is emitted for it.",
+            "unwrap": "`{key}: '{value}'` puts its value in brackets or parentheses that `sz` does not take here, so nothing is emitted for it.",
             "escape": "`{key}: '{value}'` has brackets that do not wrap its value as one pair, so nothing is emitted for it.",
             "type-hint": "`{key}: '{value}'` names a type in its brackets that `{key}: '{inner}'` does not write, so nothing is emitted for it."
         },

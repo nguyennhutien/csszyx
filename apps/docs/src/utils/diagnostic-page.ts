@@ -24,6 +24,23 @@ export interface DiagnosticArg {
     joiner?: string;
 }
 
+/**
+ * The sentence above the args table: which of them a production line prints.
+ *
+ * @param entry - The id.
+ * @param shipped - Which ADR 0031 behaviours to describe.
+ * @returns The HTML paragraph.
+ */
+function argsIntro(entry: DiagnosticEntry, shipped: Shipped): string {
+    const runtime = entry.surfaces.runtime;
+    if (!shipped.compactProduction || !runtime?.production) return '<p>The values this diagnostic names.</p>';
+    if (runtime.productionArgs === undefined) {
+        return '<p>The values this diagnostic names. A production browser bundle prints them as JSON in place of the sentence.</p>';
+    }
+    const names = runtime.productionArgs.map(name => `<code>${escapeHtml(name)}</code>`).join(' and ');
+    return `<p>The values this diagnostic names. A production browser bundle prints ${names} as JSON in place of the sentence.</p>`;
+}
+
 /** A message part: one template, or one per variant. */
 export type DiagnosticTemplate = string | Record<string, string>;
 
@@ -34,7 +51,8 @@ export interface DiagnosticEntry {
     surfaces: {
         engine?: Record<string, never>;
         check?: { group: string };
-        runtime?: { production: boolean | string[]; host?: string };
+        /** `productionArgs`: the args a production line prints, when not all. */
+        runtime?: { production: boolean | string[]; productionArgs?: string[]; host?: string };
         error?: { classes?: string[]; production?: boolean; host?: string };
     };
     defaults?: { recommended: string; atomic: string };
@@ -270,9 +288,7 @@ export function renderDiagnosticPage(entry: DiagnosticEntry, options: PageOption
     if (args.length > 0) {
         parts.push(
             '<h2>Arguments</h2>',
-            shipped.compactProduction && entry.surfaces.runtime?.production
-                ? '<p>The values this diagnostic names. A production browser bundle prints them as JSON in place of the sentence.</p>'
-                : '<p>The values this diagnostic names.</p>',
+            argsIntro(entry, shipped),
             `<table><thead><tr><th>Name</th><th>Type</th><th></th></tr></thead><tbody>${args
                 .map(
                     ([name, arg]) =>

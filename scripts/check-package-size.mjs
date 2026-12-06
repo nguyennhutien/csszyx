@@ -410,11 +410,16 @@ export const SIZE_BUDGETS = [
             './errors': 650,
             './keyword-families': 1_000,
             './bool-class': 650,
-            './color-var': 550,
+            // Raised from 550 on 2026-12-06, measured 544 (405 before): a
+            // dropped runtime bracket prints one `bracketed-value` line in
+            // production too, as `dynamic-unresolvable` (ADR 0011, TASK-13.174).
+            './color-var': 650,
             // Measured 2026-11-24: 526. Raised to 2,100 on 2026-11-27, measured
             // 1,829: `inferDataType`, which only `dynamic()` loads.
             './color-modifier': 2_100,
-            './spacing-var': 1_000,
+            // Raised from 1,000 on 2026-12-06, measured 997 (905 before): the
+            // production `bracketed-value` line (see `./color-var`).
+            './spacing-var': 1_100,
         },
         // The capability rows (with the category map) have to be laid out
         // before the key and closed-enum tables' chunk, in both lanes: with

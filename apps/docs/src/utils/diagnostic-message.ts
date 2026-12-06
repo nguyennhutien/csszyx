@@ -132,7 +132,8 @@ function exampleValue(name: string, arg: DiagnosticArg): string {
 }
 
 /**
- * The line a production bundle prints for one variant, every value as `<name>`.
+ * The line a production bundle prints for one variant, every value as `<name>`:
+ * every arg, or the registry's `productionArgs` where it prints fewer.
  *
  * @param entry - The id.
  * @param variant - The variant, when the words vary.
@@ -140,7 +141,9 @@ function exampleValue(name: string, arg: DiagnosticArg): string {
  */
 function compactLine(entry: DiagnosticEntry, variant: string | undefined): string {
     const variantArg = entry.variesBy ?? 'form';
-    const fields = Object.entries(entry.args ?? {}).map(
+    const printed = entry.surfaces.runtime?.productionArgs;
+    const args = Object.entries(entry.args ?? {}).filter(([name]) => printed?.includes(name) ?? true);
+    const fields = args.map(
         ([name, arg]) =>
             `${JSON.stringify(name)}:${
                 name === variantArg && variant !== undefined ? JSON.stringify(variant) : exampleValue(name, arg)
@@ -198,6 +201,9 @@ export function messageParts(entry: DiagnosticEntry, shipped: Shipped, data: Mes
     const variants = variantsOf(entry);
     const parts = ['<h2>Message</h2>', '<p>A name in angle brackets is a value the message fills in.</p>'];
     const used = new Set<string>();
+    // A production line without the variant arg is one line for every variant.
+    const shared =
+        variants.length > 0 && entry.surfaces.runtime?.productionArgs?.includes(variantArg) === false;
     for (const variant of variants.length === 0 ? [undefined] : variants) {
         if (variant !== undefined) parts.push(`<h3><code>${escapeHtml(variant)}</code></h3>`);
         const lines = FIELDS.flatMap(field => {
@@ -211,7 +217,7 @@ export function messageParts(entry: DiagnosticEntry, shipped: Shipped, data: Mes
         lines.push(`  docs: ${URL_BASE}${escapeHtml(entry.id)}`);
         parts.push(`<pre><code>${lines.join('\n')}</code></pre>`);
         const verb = compactVerb(entry, variant);
-        if (!shipped.compactProduction || verb === undefined) continue;
+        if (shared || !shipped.compactProduction || verb === undefined) continue;
         const rows = (data.lookups[entry.id] ?? []).filter(
             row => variant === undefined || row.args[variantArg] === variant,
         );
@@ -226,6 +232,12 @@ export function messageParts(entry: DiagnosticEntry, shipped: Shipped, data: Mes
             `<pre><code>${escapeHtml(compactLine(entry, variant))}</code></pre>`,
         );
         if (rows.length > 0) parts.push(rowsTable(entry, rows, placeholder));
+    }
+    if (shared && shipped.compactProduction) {
+        parts.push(
+            `<p>A production browser bundle prints this in place of any form above, for a value it read at runtime; the form whose shape matches <code>&lt;value&gt;</code> says what to write.</p>`,
+            `<pre><code>${escapeHtml(compactLine(entry, undefined))}</code></pre>`,
+        );
     }
     const computed = [...used].filter(name => data.computed[name] !== undefined);
     if (computed.length > 0) {

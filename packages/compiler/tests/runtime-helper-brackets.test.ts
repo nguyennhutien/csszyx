@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __szColorVar } from '../src/color-var.js';
 import { __szFactorVar, __szSpacingVar, __szUnitVar } from '../src/spacing-var.js';
 import { transform as runtimeTransform } from '../src/transform-core.js';
-import { runtimeMessage } from './engine-message.js';
+import { productionMessage, runtimeMessage } from './engine-message.js';
 import { captureWarnings, ENGINES } from './engine-parity-harness.js';
 
 afterEach(() => {
@@ -125,7 +125,7 @@ describe('the value inside the brackets is the CSS value, as written', () => {
         expect(run.lines).toEqual([
             runtimeMessage(
                 'bracketed-value',
-                "`m: '[length:5px]'` wraps its value in brackets or parentheses, which csszyx writes itself, so nothing is emitted for it.",
+                "`m: '[length:5px]'` puts its value in brackets or parentheses that `sz` does not take here, so nothing is emitted for it.",
                 "help: write `m: '5px'`.",
             ),
         ]);
@@ -143,7 +143,7 @@ describe('the value inside the brackets is the CSS value, as written', () => {
             ['-5px', '5px!'].map(inner =>
                 runtimeMessage(
                     'bracketed-value',
-                    `\`m: '${inner.startsWith('-') ? '-[length:5px]' : '![length:5px]'}'\` wraps its value in brackets or parentheses, which csszyx writes itself, so nothing is emitted for it.`,
+                    `\`m: '${inner.startsWith('-') ? '-[length:5px]' : '![length:5px]'}'\` puts its value in brackets or parentheses that \`sz\` does not take here, so nothing is emitted for it.`,
                     `help: write \`m: '${inner}'\`.`,
                 ),
             ),
@@ -159,12 +159,21 @@ describe('the value inside the brackets is the CSS value, as written', () => {
         expect(run.lines).toHaveLength(1);
     });
 
-    it('prints nothing in production, where the static lowering prints nothing either', () => {
+    it('prints its code, key and value in production, once, where the property is still missing', () => {
+        // The build never sees a runtime value, so this line is the only one
+        // that names the dropped style (ADR 0011), as `dynamic-unresolvable`.
         vi.stubEnv('NODE_ENV', 'production');
         try {
-            const run = printed(() => __szSpacingVar('[[9px]]', 'gap'));
-            expect(run.result).toBeUndefined();
-            expect(run.lines).toEqual([]);
+            const run = printed(() => [
+                __szSpacingVar('[[9px]]', 'gap'),
+                __szSpacingVar('[[9px]]', 'gap'),
+                __szColorVar('[--brandprod]', 'bg'),
+            ]);
+            expect(run.result).toEqual([undefined, undefined, undefined]);
+            expect(run.lines).toEqual([
+                productionMessage('bracketed-value', { key: 'gap', value: '[[9px]]' }),
+                productionMessage('bracketed-value', { key: 'bg', value: '[--brandprod]' }),
+            ]);
         } finally {
             vi.unstubAllEnvs();
         }
