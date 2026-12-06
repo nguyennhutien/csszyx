@@ -136,9 +136,13 @@ fn rewrite_class_name(
     let mut rewritten: Option<String> = None;
     let mut copied = 0;
     let mut at = 0;
-    while at < bytes.len() {
+    loop {
         let end = name_run_end(bytes, at);
         if end == at {
+            // Not a name byte, or the end of the class.
+            if at == bytes.len() {
+                break;
+            }
             at += 1;
             continue;
         }
