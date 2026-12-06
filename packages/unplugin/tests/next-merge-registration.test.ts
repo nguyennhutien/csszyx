@@ -73,6 +73,33 @@ export const value = szcn('p-4', ${nested});`;
         expect(shard.mergeLiterals).toEqual(['card', 'p-2', 'p-4']);
     });
 
+    it('lists sources in the snapshot by code unit of their path', () => {
+        // A collator puts `src/alpha.tsx` before `src/Zeta.tsx`.
+        const root = tailwindProject('csszyx-next-order-', {
+            'src/alpha.tsx': 'a',
+            'src/Zeta.tsx': 'z',
+        });
+        const paths = resolveNextSafelistStatePaths(root);
+        mkdirSync(paths.shardsDir, { recursive: true });
+        for (const name of ['src/alpha.tsx', 'src/Zeta.tsx']) {
+            writeNextSafelistShard(
+                paths.shardsDir,
+                { sourcePath: join(root, name), sourceHash: name, classes: ['p-4'] },
+                { retryDelayMs: 0 },
+            );
+        }
+
+        materializeNextSafelist(paths, { retryDelayMs: 0 });
+
+        const snapshot = JSON.parse(readFileSync(paths.snapshotPath, 'utf8')) as {
+            sources: Array<[string, string[]]>;
+        };
+        expect(snapshot.sources.map(([sourcePath]) => sourcePath)).toEqual([
+            join(root, 'src/Zeta.tsx'),
+            join(root, 'src/alpha.tsx'),
+        ]);
+    });
+
     it('is aggregated across shards when the safelist materializes', () => {
         const root = tailwindProject('csszyx-next-census-', {
             'src/a.tsx': 'a',

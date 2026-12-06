@@ -27,6 +27,15 @@ describe('comparePathDepth', () => {
         expect(comparePathDepth('/p/a.css', '/p/b.css')).toBeLessThan(0);
     });
 
+    it('orders names at one depth by code unit, and ties only the same path', () => {
+        // A collator puts `base.css` before `Theme.css`, and calls a name with
+        // a soft hyphen equal to the name without it.
+        expect(comparePathDepth('/p/Theme.css', '/p/base.css')).toBeLessThan(0);
+        expect(comparePathDepth('/p/base.css', '/p/Theme.css')).toBeGreaterThan(0);
+        expect(comparePathDepth('/p/a.css', '/p/a\u00ad.css')).toBeLessThan(0);
+        expect(comparePathDepth('/p/a.css', '/p/a.css')).toBe(0);
+    });
+
     it('counts depth from the posix separator, whatever the platform uses', () => {
         // The entry finder hands `/` over on Windows too, so a comparator that consults
         // `path.sep` measures every path as depth 1 there and stops ordering.

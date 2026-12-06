@@ -31,6 +31,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { compareStrings, sortStrings } from '@csszyx/compiler';
 import { type CompiledSources, type ScanSource, scanSourcesOf } from './candidate-scanner.js';
 import {
     type CollisionDesignSystem,
@@ -572,7 +573,7 @@ export async function findTailwindCssEntry(cwd: string): Promise<string | null> 
  */
 export function comparePathDepth(a: string, b: string): number {
     const depth = a.split('/').length - b.split('/').length;
-    return depth === 0 ? a.localeCompare(b) : depth;
+    return depth === 0 ? compareStrings(a, b) : depth;
 }
 
 /**
@@ -1040,10 +1041,7 @@ export async function createEmittedClassOracle(
             return design.candidatesToCss([...classes]);
         },
         candidates() {
-            // Distinct by construction, so the comparator never sees a tie.
-            return [...new Set([...design.getClassList()].map(entry => entry[0]))].sort((a, b) =>
-                a < b ? -1 : 1,
-            );
+            return sortStrings(new Set([...design.getClassList()].map(entry => entry[0])));
         },
         findBrokenOpacity(classes) {
             const asked = classes.filter(token => token.includes('/') && !isMarker(token));

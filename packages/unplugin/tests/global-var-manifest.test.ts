@@ -87,6 +87,20 @@ describe('extractGlobalVarAliasesForManifest', () => {
         );
     });
 
+    it('writes the alias map in code-unit order of the original names', () => {
+        // A collator puts `--accent` before `--Brand`.
+        const map = { '--accent': '---gy', '--Brand': '---gz', '--a_b': '---gx' };
+
+        expect(Object.keys(extractGlobalVarAliasesForManifest(map))).toEqual([
+            '--Brand',
+            '--a_b',
+            '--accent',
+        ]);
+        expect(createGlobalVarMapAssetSource(map)).toBe(
+            '{"format":1,"aliases":{"--Brand":"---gz","--a_b":"---gx","--accent":"---gy"}}',
+        );
+    });
+
     it('normalizes compiler aliases for transform cache identity', () => {
         expect(
             normalizeGlobalVarAliasesForCache({

@@ -1,6 +1,6 @@
 /* eslint-disable jsdoc/require-param-description, jsdoc/require-returns */
 import { createHash } from 'node:crypto';
-import { sortStrings } from './sort.js';
+import { compareStrings, sortStrings } from './sort.js';
 
 /** JSON-compatible value used for cache identity material. */
 export type JsonLike =
@@ -73,7 +73,7 @@ export function stableStringify(value: JsonLike): string {
     if (typeof value === 'object') {
         const entries = Object.entries(value)
             .filter((entry): entry is [string, JsonLike] => entry[1] !== undefined)
-            .sort(([left], [right]) => left.localeCompare(right));
+            .sort(([left], [right]) => compareStrings(left, right));
         return `{${entries
             .map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`)
             .join(',')}}`;

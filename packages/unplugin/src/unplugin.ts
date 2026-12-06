@@ -5,6 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import {
     type CssVariableMangleValue,
+    compareStrings,
     diagnosticPath,
     HTML_CLASS_SPACE,
     type SourceTransformResult,
@@ -1841,7 +1842,7 @@ function buildGlobalVarSourceFiles(
     state: Pick<PluginState, 'globalVarSourceFilesByFile'>,
 ): GlobalVarCodeSource[] {
     return [...state.globalVarSourceFilesByFile.entries()]
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => compareStrings(left, right))
         .map(([filePath, code]) => ({ filePath, code }));
 }
 
@@ -1895,7 +1896,7 @@ function collectRollupGlobalVarCssAssets(
                 /\.css(?:$|\?)/.test(chunk.fileName) &&
                 (typeof chunk.source === 'string' || chunk.source instanceof Uint8Array),
         )
-        .sort((left, right) => left.fileName.localeCompare(right.fileName))
+        .sort((left, right) => compareStrings(left.fileName, right.fileName))
         .map(asset => ({
             fileName: asset.fileName,
             source: asset.source,
@@ -1923,7 +1924,7 @@ function collectConfiguredGlobalVarCssSources(
     }
     return expandFilePatterns(rootDir, scanCss)
         .filter(file => file.endsWith('.css'))
-        .sort((left, right) => left.localeCompare(right))
+        .sort(compareStrings)
         .flatMap(file => {
             try {
                 const snapshot = readStableTextFileSnapshotSync(file);
@@ -2009,7 +2010,7 @@ function collectWebpackGlobalVarCssAssets(
             }
             return [{ fileName, source }];
         })
-        .sort((left, right) => left.fileName.localeCompare(right.fileName))
+        .sort((left, right) => compareStrings(left.fileName, right.fileName))
         .map(({ fileName, source }) => ({ fileName, source }));
 }
 
@@ -2097,11 +2098,11 @@ export function assertGlobalVarPlanMatchesEarlyAliases(
     expectedEntries: ReadonlyArray<readonly [string, string]>,
 ): void {
     const actualEntries = [...result.plan.aliases.entries()].sort(([left], [right]) =>
-        left.localeCompare(right),
+        compareStrings(left, right),
     );
     const expected = expectedEntries
         .map(([original, alias]) => [original, alias])
-        .sort(([left], [right]) => left.localeCompare(right));
+        .sort(([left], [right]) => compareStrings(left, right));
     const expectedJson = JSON.stringify(expected);
     const actualJson = JSON.stringify(actualEntries);
     if (expectedJson !== actualJson) {
@@ -2150,7 +2151,7 @@ export function extractGlobalVarAliasesForManifest(
 ): Record<string, string> {
     const aliases: Record<string, string> = {};
     for (const [original, value] of Object.entries(varMangleMap).sort(([left], [right]) =>
-        left.localeCompare(right),
+        compareStrings(left, right),
     )) {
         const values = Array.isArray(value) ? value : [value];
         const alias = values.find(candidate => candidate.startsWith(aliasPrefix));
@@ -2164,7 +2165,7 @@ export function extractGlobalVarAliasesForManifest(
         }
     }
     return Object.fromEntries(
-        Object.entries(aliases).sort(([left], [right]) => left.localeCompare(right)),
+        Object.entries(aliases).sort(([left], [right]) => compareStrings(left, right)),
     );
 }
 

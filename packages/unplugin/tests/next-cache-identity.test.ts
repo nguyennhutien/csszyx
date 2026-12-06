@@ -12,6 +12,17 @@ describe('Next cache identity', () => {
         ).toBe(stableStringify({ a: { x: ['p-4', null], y: true }, b: 2 }));
     });
 
+    it('orders keys by code unit, so the text is one on every machine', () => {
+        // A collator puts `a` before `B`, and calls the two accented keys equal,
+        // which leaves their order to the order they were inserted in.
+        const composed = 'caf\u00e9';
+        const decomposed = 'cafe\u0301';
+        const text = stableStringify({ a: 1, B: 2, _c: 3, [composed]: 4, [decomposed]: 5 });
+
+        expect(text).toBe(`{"B":2,"_c":3,"a":1,"${decomposed}":5,"${composed}":4}`);
+        expect(stableStringify({ [decomposed]: 5, [composed]: 4, _c: 3, B: 2, a: 1 })).toBe(text);
+    });
+
     it('normalizes unsupported runtime values like JSON.stringify does in objects', () => {
         expect(stableStringify(undefined as never)).toBe('null');
         expect(stableStringify({ omitted: undefined, kept: null })).toBe('{"kept":null}');

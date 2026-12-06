@@ -11,7 +11,7 @@ import { diagnosticMessage } from './diagnostic-message.js';
 import { projectRelative } from './path-case.js';
 import { renderSafelistFile } from './safelist-format.js';
 import { removeLegacySafelists, SAFELIST_FILE } from './safelist-source.js';
-import { sortStrings } from './sort.js';
+import { compareStrings, sortStrings } from './sort.js';
 
 export type { AtomicWriteOptions } from './atomic-write.js';
 // Re-exported so this lane's callers keep one import while the primitive
@@ -322,7 +322,7 @@ export function materializeNextSafelist(
 
     const records = [...recordsBySource.values()]
         .map(({ data }) => data)
-        .sort((left, right) => left.sourcePath.localeCompare(right.sourcePath));
+        .sort((left, right) => compareStrings(left.sourcePath, right.sourcePath));
     const sortedSources = records.map(
         data => [data.sourcePath, sortStrings(new Set(data.classes))] as const,
     );

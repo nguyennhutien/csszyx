@@ -224,6 +224,13 @@ describe('tailwind-scanner helpers', () => {
     it('extracts spacing and screen keys', () => {
         expect(extractSpacingKeys({ '1': '0.25rem', px: '1px' })).toEqual(['1', 'px']);
         expect(extractScreenKeys({ sm: '640px', md: '768px' })).toEqual(['sm', 'md']);
+        // Numbers first, in numeric order; names after, by code unit (a
+        // collator puts `gutter` before `Wide`), and no two keys tie.
+        expect(
+            extractSpacingKeys({ gutter: '1rem', Wide: '4rem', '10': '2.5rem', '2': '0.5rem' }),
+        ).toEqual(['2', '10', 'Wide', 'gutter']);
+        expect(extractSpacingKeys({ '1.00': 'a', '1.0': 'b' })).toEqual(['1.0', '1.00']);
+        expect(extractSpacingKeys({ '1.0': 'b', '1.00': 'a' })).toEqual(['1.0', '1.00']);
     });
 });
 

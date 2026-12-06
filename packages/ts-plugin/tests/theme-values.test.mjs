@@ -63,6 +63,22 @@ test('reads only the nearest generated theme declaration and maps every category
     assert.deepStrictEqual(themeValuesForProperty(snapshot, 'display'), []);
 });
 
+test('lists theme values by code unit, the same on every machine', () => {
+    // A collator follows the locale: Danish puts `aa` after `z`, Lithuanian
+    // puts `y` between `i` and `j`. Run with `LC_ALL=da_DK.UTF-8` to see it.
+    const theme = source(
+        '/repo/.csszyx/theme.d.ts',
+        declaration({ colors: "'z' | 'aa' | 'j' | 'y' | 'i' | 'a-b' | 'a1'" }),
+    );
+    const snapshot = themeSnapshotForProgram({
+        tsMod: ts,
+        program: program(theme),
+        projectRoot: '/repo',
+    });
+
+    assert.deepStrictEqual(snapshot.colors, ['a-b', 'a1', 'aa', 'i', 'j', 'y', 'z']);
+});
+
 test('reads a declaration that augments `csszyx`, as a pnpm project gets', () => {
     const file = source(
         '/repo/.csszyx/theme.d.ts',
