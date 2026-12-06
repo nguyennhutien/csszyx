@@ -2196,31 +2196,6 @@ export function createGlobalVarMapAssetSource(
 }
 
 /**
- * Normalizes compiler global-var aliases for transform-cache identity.
- *
- * @param aliases Compiler option value.
- * @returns Stable original-to-alias entries.
- */
-export function normalizeGlobalVarAliasesForCache(
-    aliases: TransformSourceCodeOptions['globalVarAliases'],
-): Array<[string, string]> {
-    if (!aliases) {
-        return [];
-    }
-    let entries: Iterable<[string, string]>;
-    if (aliases instanceof Map) entries = aliases.entries();
-    else if (Array.isArray(aliases)) entries = aliases;
-    else entries = Object.entries(aliases);
-    const normalized = new Map<string, string>();
-    for (const [original, alias] of entries) {
-        if (original.startsWith('--') && alias.startsWith('--')) {
-            normalized.set(original, alias);
-        }
-    }
-    return [...normalized].sort(([left], [right]) => left.localeCompare(right));
-}
-
-/**
  * Builds the early alias table used by source transforms before CSS assets
  * exist. Only explicit tokens are safe here; prefix discovery still requires
  * CSS scanning in the output hook.
@@ -4847,7 +4822,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             astBudget: compilerOptions.astBudget,
             mangleVars: compilerOptions.mangleVars,
             mangleVarHoistMaxDepth: compilerOptions.mangleVarHoistMaxDepth,
-            globalVarAliases: normalizeGlobalVarAliasesForCache(compilerOptions.globalVarAliases),
+            globalVarAliases: compilerOptions.globalVarAliases,
             // A transform made under one Tailwind prefix emits classes a build
             // under another does not serve.
             classPrefix: compilerOptions.classPrefix,

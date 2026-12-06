@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { normalizeGlobalVarAliasesForCache } from '../src/transform-cache.js';
 import {
     createGlobalVarMapAssetSource,
     extractGlobalVarAliasesForManifest,
-    normalizeGlobalVarAliasesForCache,
 } from '../src/unplugin.js';
 
 describe('extractGlobalVarAliasesForManifest', () => {
