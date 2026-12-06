@@ -113,17 +113,7 @@ export function __szSpacingVar(v: unknown, key: string): string | undefined {
     if (fraction) {
         return `calc(${fraction[1]} / ${fraction[2]} * 100%)`;
     }
-    if (v === 'screen') {
-        if (VIEWPORT_WIDTH_KEYS.has(key)) {
-            return '100vw';
-        }
-        if (VIEWPORT_HEIGHT_KEYS.has(key)) {
-            return '100vh';
-        }
-        // `screen` is meaningless off the sizing axes — the static class
-        // (`p-screen`) generates nothing either. Omit for parity.
-        return undefined;
-    }
+    if (v === 'screen') return screenSize(key);
     const named = own(NAMED_SIZE_TOKENS, v);
     if (named !== undefined) {
         return named;
@@ -132,6 +122,24 @@ export function __szSpacingVar(v: unknown, key: string): string | undefined {
     // and keywords ('max-content', 'inherit') pass through verbatim — the
     // static path would have bracketed the same literal into w-[…].
     return v;
+}
+
+/**
+ * The viewport size `screen` names on a key's axis.
+ *
+ * @param key - The sz key.
+ * @returns `100vw` on a width key, `100vh` on a height key, or undefined off
+ *   the sizing axes, where the static class (`p-screen`) generates nothing
+ *   either.
+ */
+function screenSize(key: string): string | undefined {
+    if (VIEWPORT_WIDTH_KEYS.has(key)) {
+        return '100vw';
+    }
+    if (VIEWPORT_HEIGHT_KEYS.has(key)) {
+        return '100vh';
+    }
+    return undefined;
 }
 
 /**
