@@ -125,7 +125,7 @@ describe('the value inside the brackets is the CSS value, as written', () => {
         expect(run.lines).toEqual([
             runtimeMessage(
                 'bracketed-value',
-                "`m: '[length:5px]'` writes in brackets or parentheses a value its class takes without them, so nothing is emitted for it.",
+                "`m: '[length:5px]'` puts its value in brackets or parentheses that `sz` does not take here, so nothing is emitted for it.",
                 "help: write `m: '5px'`.",
             ),
         ]);
@@ -143,7 +143,7 @@ describe('the value inside the brackets is the CSS value, as written', () => {
             ['-5px', '5px!'].map(inner =>
                 runtimeMessage(
                     'bracketed-value',
-                    `\`m: '${inner.startsWith('-') ? '-[length:5px]' : '![length:5px]'}'\` writes in brackets or parentheses a value its class takes without them, so nothing is emitted for it.`,
+                    `\`m: '${inner.startsWith('-') ? '-[length:5px]' : '![length:5px]'}'\` puts its value in brackets or parentheses that \`sz\` does not take here, so nothing is emitted for it.`,
                     `help: write \`m: '${inner}'\`.`,
                 ),
             ),

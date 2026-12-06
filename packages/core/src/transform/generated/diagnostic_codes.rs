@@ -77,7 +77,7 @@ pub enum DiagnosticCode {
     AstBudget,
     /// A CSS variable mangleVars could not hoist to a component.
     MangleVarsHoistSkipped,
-    /// A value in brackets or parentheses that its class takes without them.
+    /// A value in brackets or parentheses that `sz` does not take for it.
     BracketedValue,
     /// A shadow size held in a variable, which `op` may not reach.
     VariableShadowOpacity,
@@ -1164,7 +1164,7 @@ pub mod issue {
         )
     }
 
-    /// `bracketed-value` (`unwrap`): A value in brackets or parentheses that its class takes without them.
+    /// `bracketed-value` (`unwrap`): A value in brackets or parentheses that `sz` does not take for it.
     #[must_use]
     #[inline]
     pub fn bracketed_value_unwrap(key: &str, value: &str, inner: &str) -> (DiagnosticCode, Args) {
@@ -1178,7 +1178,7 @@ pub mod issue {
         )
     }
 
-    /// `bracketed-value` (`escape`): A value in brackets or parentheses that its class takes without them.
+    /// `bracketed-value` (`escape`): A value in brackets or parentheses that `sz` does not take for it.
     #[must_use]
     #[inline]
     pub fn bracketed_value_escape(key: &str, value: &str, inner: &str) -> (DiagnosticCode, Args) {
@@ -1192,7 +1192,7 @@ pub mod issue {
         )
     }
 
-    /// `bracketed-value` (`type-hint`): A value in brackets or parentheses that its class takes without them.
+    /// `bracketed-value` (`type-hint`): A value in brackets or parentheses that `sz` does not take for it.
     #[must_use]
     #[inline]
     pub fn bracketed_value_type_hint(

@@ -38,7 +38,7 @@ which you search for.
    `migrateSource`, the engine calls, `csszyxTurbopack` and the
    `@csszyx/unplugin` entry, and writes to the exported tables and defaults.
 5. Run `npx @csszyx/cli check`. It lists the keys `--keys-only` could not reach,
-   [values in brackets](#a-value-in-the-brackets-csszyx-writes-is-reported),
+   [values in brackets](#a-value-in-brackets),
    class names cut off by a spread, and Tailwind entries that set different
    prefixes, and it exits 1 while any remain. It no longer fails on
    `class-precedence` or `duplicate-sz`; if your CI relied on that,
@@ -106,7 +106,7 @@ which you search for.
 | [Spellings every v4 serves](#some-classes-take-the-spelling-every-tailwind-v4-serves) | `start-4` where 0.17 wrote `inset-s-4` | your snapshots | nothing |
 | [A variable on a width key](#a-css-variable-goes-to-the-property-its-key-names) | `border-(length:--w)` where 0.17 wrote `border-(--w)`, a colour | your snapshots, how the page looks | you, if the variable holds a colour |
 | [`op` is a percent](#a-colour-objects-op-is-a-percent) | `op: 0.05` is 0.05%, where 0.17 wrote 5%; `[csszyx] opacity-value:` | the build, dev runtime | you |
-| [A value in brackets](#a-value-in-the-brackets-csszyx-writes-is-reported) | `[csszyx] bracketed-value:` on `{ animate: '(--spin)' }`, `[csszyx] redundant-bracket:` on `{ w: '[100px]' }` | the build, dev runtime, `csszyx check` | you |
+| [A value in brackets](#a-value-in-brackets) | `[csszyx] bracketed-value:` on `{ animate: '(--spin)' }`, `[csszyx] redundant-bracket:` on `{ w: '[100px]' }` | the build, the runtime (production too), `csszyx check` | you |
 | [A number as Tailwind writes it](#a-number-is-written-as-tailwind-writes-it) | `scale: '1'` is 1%; `opacity: '.5'` is 0.5%; `weight: 700` emits `font-700` | `dead-class`; nothing for `scale: '1'`, `leading: '1.5'`: [search](#a-number-is-written-as-tailwind-writes-it) | you: write `'[…]'` |
 | [A value with a space](#a-value-with-a-space-in-it-is-one-class) | `brightness-[calc(1px_+_2px)]` where 0.17 wrote two classes | your snapshots | nothing |
 | [One spelling on both lanes](#the-build-and-the-runtime-write-one-spelling) | `text-fade` where the runtime wrote `text-[fade]` | your snapshots | nothing |
@@ -1747,10 +1747,10 @@ decimal that is not a quarter step.
 **The edit.** Write the percent: `op: 0.05` → `op: 5`.
 `rules['opacity-value']` sets the level.
 
-## A value in the brackets csszyx writes is reported
+## A value in brackets
 
-csszyx brackets an arbitrary value itself, so the value without brackets is
-the spelling to write. 0.17 took the brackets off; 0.18.0 emitted nothing for
+csszyx brackets an arbitrary value itself, so 0.18.0 read the value without
+brackets as the one spelling. 0.17 took the brackets off; 0.18.0 emitted nothing for
 a bracketed value and said so. From 0.18.1 `'[…]'` is a second spelling of the
 arbitrary class, and it writes the class the key writes for the value without
 brackets: `w: '[100px]'` writes `w-[100px]`, and `bgSize: '[10px]'` writes
@@ -1813,7 +1813,10 @@ spelling, and the help points to `css: { … }` or `className` instead.
 `redundant-bracket` fails the run only where `rules['redundant-bracket']` sets
 it to `error`. A development build lists both; a production build counts
 `redundant-bracket` under `recommended` instead of listing it. Neither fails
-the build. `csszyx migrate` does not rewrite these values.
+the build. A runtime value (`sz={{ w: x }}`) in one of these shapes is dropped
+and reported in the browser, in a production bundle too, as one
+`[csszyx] bracketed-value:` line with its key and value. `csszyx migrate` does
+not rewrite these values.
 
 ## A number is written as Tailwind writes it
 

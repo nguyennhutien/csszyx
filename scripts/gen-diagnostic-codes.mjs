@@ -266,6 +266,19 @@ function validateEntry(entry, groups, problems, computed = new Map(), browserFil
             }
         }
     }
+    const printed = entry.surfaces?.runtime?.productionArgs;
+    if (printed !== undefined) {
+        if (production === false || !Array.isArray(printed) || printed.length === 0) {
+            problems.push(`${at}: productionArgs lists the args a production line prints`);
+        }
+        for (const name of Array.isArray(printed) ? printed : []) {
+            if (entry.args?.[name] === undefined) {
+                problems.push(
+                    `${at}: prints arg ${name} in production, which is not one of its args`,
+                );
+            }
+        }
+    }
     // `szReport` prints through `console.warn` unless the line is an error.
     const sink = entry.surfaces?.runtime?.console;
     if (sink !== undefined && sink !== 'error') {
@@ -1151,6 +1164,8 @@ export interface SzDiagnosticSpec {
         readonly check?: { readonly group: string };
         readonly runtime?: {
             readonly production: boolean | readonly string[];
+            /** The args a production line prints, when it prints fewer than all. */
+            readonly productionArgs?: readonly string[];
             /** Where the line prints: a browser bundle, Node, or both. */
             readonly host: 'browser' | 'node' | 'both';
             /** \`error\` when the line prints through \`console.error\`; absent, \`console.warn\`. */

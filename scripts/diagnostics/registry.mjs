@@ -1002,11 +1002,16 @@ export const DIAGNOSTICS = [
     },
     {
         id: 'bracketed-value',
-        summary: 'A value in brackets or parentheses that its class takes without them.',
+        summary: 'A value in brackets or parentheses that `sz` does not take for it.',
         // Production on the runtime: a CSS-variable helper drops the value
         // there and the build never saw it, so the line is all that names the
-        // missing style (ADR 0011), as `dynamic-unresolvable`.
-        surfaces: { engine: {}, runtime: { production: true, host: 'browser' } },
+        // missing style (ADR 0011), as `dynamic-unresolvable`. It names the
+        // key and the value only: working out the form and `inner` ships ~100
+        // gzip bytes more per helper.
+        surfaces: {
+            engine: {},
+            runtime: { production: true, productionArgs: ['key', 'value'], host: 'browser' },
+        },
         position: 'site',
         // Nothing is written for either form. `unwrap`: a shape the brackets
         // cannot carry — a sign or `!` before them, a variable (`(--x)`,
@@ -1031,7 +1036,7 @@ export const DIAGNOSTICS = [
             inner: STRING,
         },
         text: {
-            unwrap: "`{key}: '{value}'` writes in brackets or parentheses a value its class takes without them, so nothing is emitted for it.",
+            unwrap: "`{key}: '{value}'` puts its value in brackets or parentheses that `sz` does not take here, so nothing is emitted for it.",
             escape: "`{key}: '{value}'` has brackets that do not wrap its value as one pair, so nothing is emitted for it.",
             'type-hint':
                 "`{key}: '{value}'` names a type in its brackets that `{key}: '{inner}'` does not write, so nothing is emitted for it.",
