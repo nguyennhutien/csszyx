@@ -10,7 +10,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { sortStrings } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 import {
     createDiagnosticLimiter,
     diagnosticPolicyInputsCurrent,

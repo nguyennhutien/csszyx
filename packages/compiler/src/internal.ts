@@ -27,7 +27,7 @@ export {
     type ResolveParserModeResult,
     resolveParserMode,
 } from './parser-mode.js';
-export { compareStrings } from './sort.js';
+export { compareStrings, sortStrings } from './sort.js';
 export { transformRustBatchUnrendered, transformRustUnrendered } from './transform-rust.js';
 export { transformSourceUnrendered } from './transform-select.js';
 export { transformWasmUnrendered } from './transform-wasm.js';

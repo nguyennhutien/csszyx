@@ -12,7 +12,7 @@
  * @module
  */
 
-import { sortStrings } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 import { readTextFiles } from '@csszyx/tailwind-oracle';
 import { cssOpaqueEnd } from '@csszyx/tailwind-oracle/css-comments';
 import fg from 'fast-glob';

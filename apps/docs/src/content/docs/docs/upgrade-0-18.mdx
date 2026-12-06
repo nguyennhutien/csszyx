@@ -2044,7 +2044,7 @@ page as public, generated or internal. Entries such as `@csszyx/compiler/report`
 `@csszyx/compiler/errors` and `@csszyx/unplugin/diagnostics` connect csszyx's
 own packages, which pin one another to the same version; they are internal and
 can change in any release. On a public entry, a name its types mark
-`@internal`, such as `sortStrings` or `findCachedTransform`, is internal too.
+`@internal`, such as `findCachedTransform`, is internal too.
 
 **You are affected** when your code imports an entry the page lists as internal
 or generated, or a name marked `@internal`.

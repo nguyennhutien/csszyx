@@ -9,7 +9,6 @@ import {
     HTML_CLASS_SPACE,
     type SourceTransformResult,
     type SzDiagnosticArgs,
-    sortStrings,
     type TokenData,
     type TransformSourceCodeOptions,
 } from '@csszyx/compiler';
@@ -28,6 +27,7 @@ import {
     diagnosticFileOf,
     type ParserMode,
     resolveParserMode,
+    sortStrings,
     transformRustBatchUnrendered,
     transformRustUnrendered,
     transformWasmUnrendered,

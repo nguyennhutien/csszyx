@@ -16,7 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { KNOWN_VARIANTS, PROPERTY_MAP, SPECIAL_VARIANTS, sortStrings } from '@csszyx/compiler';
+import { KNOWN_VARIANTS, PROPERTY_MAP, SPECIAL_VARIANTS } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 
 /**
  * Resolve `llms-full.txt` by walking up from this module. A fixed `../../..`

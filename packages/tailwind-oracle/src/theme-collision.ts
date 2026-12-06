@@ -24,7 +24,7 @@
  *
  * @module
  */
-import { sortStrings } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 
 import type { ThemeNamespace } from './sibling-keyword.js';
 

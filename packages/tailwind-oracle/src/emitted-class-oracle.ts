@@ -31,8 +31,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sortStrings } from '@csszyx/compiler';
-import { compareStrings } from '@csszyx/compiler/internal';
+import { compareStrings, sortStrings } from '@csszyx/compiler/internal';
 import { type CompiledSources, type ScanSource, scanSourcesOf } from './candidate-scanner.js';
 import {
     type CollisionDesignSystem,

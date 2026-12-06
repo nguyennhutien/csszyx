@@ -1,8 +1,6 @@
 /**
- * The string order csszyx sorts build output by, from the compiler: the one
- * copy. `compareStrings` is on the entry the csszyx packages share with one
- * another; `sortStrings` is where it has always been.
+ * The string order csszyx sorts build output by: one copy, in the compiler, on
+ * the entry the csszyx packages share with one another.
  */
 
-export { sortStrings } from '@csszyx/compiler';
-export { compareStrings } from '@csszyx/compiler/internal';
+export { compareStrings, sortStrings } from '@csszyx/compiler/internal';
