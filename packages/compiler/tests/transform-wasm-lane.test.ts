@@ -136,6 +136,58 @@ describe('transform-wasm lane', () => {
         expect(wasm).toEqual(native);
     });
 
+    it.runIf(nativeReady)(
+        'renames a conditional arm by its whole custom-property name on both lanes',
+        () => {
+            expect(lane, MISSING).not.toBeNull();
+            // `--brand` sorts before `--brand-dark` and is the start of it.
+            const { wasm, native } = bothLanes(
+                "export const M = ({ c }) => <div sz={c ? { bg: 'var(--brand-dark)' } : { bg: 'var(--brand)' }} />;",
+                { globalVarAliases: { '--brand': '--g0', '--brand-dark': '--g1' } },
+            );
+            expect(wasm).toEqual(native);
+            const code = JSON.stringify(wasm);
+            expect(code).toContain('bg-[var(--g1)]');
+            expect(code).toContain('bg-[var(--g0)]');
+            expect(code).not.toContain('--g0-dark');
+        },
+    );
+
+    it.runIf(nativeReady)(
+        'renames only whole names: not inside a url, not twice, and inside a fallback',
+        () => {
+            expect(lane, MISSING).not.toBeNull();
+            const cases = [
+                {
+                    source: "export const M = ({ c }) => <div sz={c ? { bg: 'url(/a--brand.png)' } : { bg: 'var(--brand)' }} />;",
+                    aliases: { '--brand': '--g0' },
+                    present: ['bg-[url(/a--brand.png)]', 'bg-[var(--g0)]'],
+                    absent: ['a--g0'],
+                },
+                {
+                    // An alias that is also an original is not renamed again.
+                    source: "export const M = ({ c }) => <div sz={c ? { bg: 'var(--a)' } : { bg: 'var(--b)' }} />;",
+                    aliases: { '--a': '--b', '--b': '--c' },
+                    present: ['bg-[var(--b)]', 'bg-[var(--c)]'],
+                    absent: [],
+                },
+                {
+                    source: "export const M = ({ c }) => <div sz={c ? { bg: 'var(--brand,var(--brand-dark))' } : { p: 4 }} />;",
+                    aliases: { '--brand': '--g0', '--brand-dark': '--g1' },
+                    present: ['bg-[var(--g0,var(--g1))]'],
+                    absent: ['--g0-dark'],
+                },
+            ];
+            for (const { source, aliases, present, absent } of cases) {
+                const { wasm, native } = bothLanes(source, { globalVarAliases: aliases });
+                expect(wasm).toEqual(native);
+                const code = JSON.stringify(wasm);
+                for (const name of present) expect(code, source).toContain(name);
+                for (const name of absent) expect(code, source).not.toContain(name);
+            }
+        },
+    );
+
     it.runIf(nativeReady)('matches the native lane when the AST budget trips', () => {
         expect(lane, MISSING).not.toBeNull();
         const big =
