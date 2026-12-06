@@ -112,17 +112,69 @@ fn rewrite_ternary_classes(
     }
 }
 
+/// Renames every whole custom-property name in `class_name` that has an alias.
+///
+/// A name is a maximal run of name characters that starts with `--`, so a
+/// longer name is never renamed through a shorter one it starts with
+/// (`--brand` in `--brand-dark`), nor a name inside another word
+/// (`a--brand.png`). That is how the stylesheet side reads a name too: it
+/// looks up the whole word after `var(`. Each name is looked up once, in the
+/// text as written, so an alias that is also an original is not renamed again.
+///
+/// Cost: one pass, `O(n log m)` for a class of `n` bytes and `m` aliases. The
+/// worst case is a class made only of names, each one lookup. Total on any
+/// text: bytes outside ASCII and a backslash escape belong to the name they
+/// stand in, and a run of dashes with no name is left as it is. Runs on the
+/// native and wasm lanes alike; the runtime has no alias table.
 fn rewrite_class_name(
     class_name: &mut String,
     aliases: &BTreeMap<String, String>,
     variable_map: &mut Vec<CssVariableMapEntry>,
 ) {
-    for (original, alias) in aliases {
-        if class_name.contains(original) {
-            *class_name = class_name.replace(original, alias);
+    let bytes = class_name.as_bytes();
+    let mut rewritten: Option<String> = None;
+    let mut copied = 0;
+    let mut at = 0;
+    while at < bytes.len() {
+        let end = name_run_end(bytes, at);
+        if end == at {
+            at += 1;
+            continue;
+        }
+        let run = &class_name[at..end];
+        if let Some((original, alias)) = run
+            .starts_with("--")
+            .then(|| aliases.get_key_value(run))
+            .flatten()
+        {
+            let out = rewritten.get_or_insert_with(|| String::with_capacity(class_name.len()));
+            out.push_str(&class_name[copied..at]);
+            out.push_str(alias);
+            copied = end;
             push_variable_map(variable_map, original.clone(), alias.clone());
         }
+        at = end;
     }
+    if let Some(mut out) = rewritten {
+        out.push_str(&class_name[copied..]);
+        *class_name = out;
+    }
+}
+
+/// Where the run of custom-property name bytes that starts at `at` ends:
+/// ASCII letters, digits, `_`, `-`, every byte outside ASCII, and a backslash
+/// with the byte after it, if there is one.
+fn name_run_end(bytes: &[u8], mut at: usize) -> usize {
+    while let Some(&byte) = bytes.get(at) {
+        if byte == b'\\' {
+            at = (at + 2).min(bytes.len());
+        } else if byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || !byte.is_ascii() {
+            at += 1;
+        } else {
+            break;
+        }
+    }
+    at
 }
 
 fn push_variable_map(
@@ -141,11 +193,195 @@ fn push_variable_map(
 
 #[cfg(test)]
 mod tests {
-    use super::apply_global_var_aliases;
+    use std::collections::BTreeMap;
+
+    use super::{apply_global_var_aliases, rewrite_class_name};
     use crate::transform::{
         parser::parse_source_shell, GlobalVarAliasEntry, SourceIr, StaticSzObject,
         StaticSzProperty, StaticSzValue, SzAttributeIr, TextSpan, TransformFile,
     };
+
+    /// `rewrite_class_name` on one class, as `(class after, names recorded)`.
+    fn rewritten(class_name: &str, aliases: &[(&str, &str)]) -> (String, Vec<String>) {
+        let aliases: BTreeMap<String, String> = aliases
+            .iter()
+            .map(|(original, alias)| ((*original).to_owned(), (*alias).to_owned()))
+            .collect();
+        let mut class_name = class_name.to_owned();
+        let mut variable_map = Vec::new();
+        rewrite_class_name(&mut class_name, &aliases, &mut variable_map);
+        let recorded = variable_map
+            .into_iter()
+            .map(|entry| format!("{}={}", entry.original, entry.mangled))
+            .collect();
+        (class_name, recorded)
+    }
+
+    /// A name that starts with an aliased name is a different property.
+    ///
+    /// `--brand` sorts before `--brand-dark`, so replacing by substring renamed
+    /// the front of the longer name and left `var(--g0-dark)`, a property no
+    /// stylesheet defines, in a build that reported nothing.
+    #[test]
+    fn a_name_inside_a_longer_name_is_not_renamed() {
+        let aliases = [("--brand", "--g0"), ("--brand-dark", "--g1")];
+
+        assert_eq!(
+            rewritten("bg-[var(--brand-dark)]", &aliases),
+            (
+                "bg-[var(--g1)]".to_owned(),
+                vec!["--brand-dark=--g1".to_owned()]
+            )
+        );
+        assert_eq!(
+            rewritten("bg-[var(--brand)]", &aliases),
+            ("bg-[var(--g0)]".to_owned(), vec!["--brand=--g0".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_longer_name_with_no_alias_keeps_its_spelling() {
+        for class_name in [
+            "bg-[var(--brand-dark)]",
+            "bg-[var(--brand_2)]",
+            "bg-[var(--brand2)]",
+            "bg-[var(--brand\u{e9})]",
+            "bg-[var(--brand\\:x)]",
+            "bg-[url(/img/a--brand.png)]",
+            "bg-[var(--x--brand)]",
+        ] {
+            assert_eq!(
+                rewritten(class_name, &[("--brand", "--g0")]),
+                (class_name.to_owned(), Vec::new()),
+                "{class_name}"
+            );
+        }
+    }
+
+    /// An alias is the final name: it is not looked up again as an original.
+    #[test]
+    fn an_alias_that_is_also_an_original_is_not_renamed_twice() {
+        let aliases = [("--a", "--b"), ("--b", "--c")];
+
+        assert_eq!(
+            rewritten("bg-[var(--a)]", &aliases),
+            ("bg-[var(--b)]".to_owned(), vec!["--a=--b".to_owned()])
+        );
+        assert_eq!(
+            rewritten("[--a:var(--b)]", &aliases),
+            (
+                "[--b:var(--c)]".to_owned(),
+                vec!["--a=--b".to_owned(), "--b=--c".to_owned()]
+            )
+        );
+    }
+
+    #[test]
+    fn every_occurrence_in_one_class_is_renamed_and_recorded_once() {
+        assert_eq!(
+            rewritten(
+                "bg-[color-mix(in_srgb,var(--brand),var(--brand)_50%)]",
+                &[("--brand", "--g0")]
+            ),
+            (
+                "bg-[color-mix(in_srgb,var(--g0),var(--g0)_50%)]".to_owned(),
+                vec!["--brand=--g0".to_owned()]
+            )
+        );
+        assert_eq!(
+            rewritten("hover:text-(--brand)", &[("--brand", "--g0")]).0,
+            "hover:text-(--g0)"
+        );
+    }
+
+    /// Total on any class text: dashes with no name, a name at either end, a
+    /// trailing escape, and text outside ASCII all come back whole.
+    #[test]
+    fn text_that_holds_no_whole_aliased_name_comes_back_unchanged() {
+        for class_name in [
+            "",
+            "-",
+            "--",
+            "---",
+            "p-4",
+            "--brand\\",
+            "\\--brand",
+            "\u{1F600}--brandy",
+            "bg-[var(--)]",
+        ] {
+            assert_eq!(
+                rewritten(class_name, &[("--brand", "--g0")]).0,
+                class_name,
+                "{class_name:?}"
+            );
+        }
+        assert_eq!(rewritten("--brand", &[("--brand", "--g0")]).0, "--g0");
+        assert_eq!(
+            rewritten("\u{1F600}(--brand)\u{e9}", &[("--brand", "--g0")]).0,
+            "\u{1F600}(--g0)\u{e9}"
+        );
+    }
+
+    /// Scale: one pass over the class, whatever the alias count. 20,000
+    /// references against 5,000 aliases, each a prefix of the next, are each
+    /// renamed to their own alias.
+    #[test]
+    fn many_names_that_prefix_each_other_each_take_their_own_alias() {
+        let names: Vec<String> = (0..5_000)
+            .map(|n| format!("--t{}{n}", "x".repeat(n % 50 + 1)))
+            .collect();
+        let aliases: BTreeMap<String, String> = names
+            .iter()
+            .enumerate()
+            .map(|(n, name)| (name.clone(), format!("--g{n}_")))
+            .collect();
+        let references: Vec<&String> = (0..20_000).map(|n| &names[n % names.len()]).collect();
+        let join = |spell: &dyn Fn(&String) -> String| {
+            references
+                .iter()
+                .map(|name| spell(name))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let mut class_name = join(&|name| format!("var({name})"));
+        let expected = join(&|name| format!("var({})", aliases[name]));
+        let mut variable_map = Vec::new();
+
+        rewrite_class_name(&mut class_name, &aliases, &mut variable_map);
+
+        assert_eq!(class_name, expected);
+        assert_eq!(variable_map.len(), names.len());
+    }
+
+    /// The same shape through the parser: a conditional `sz` lowers each arm
+    /// to a class before the aliases are applied.
+    #[test]
+    fn a_conditional_arm_takes_the_alias_of_its_whole_name() {
+        let source = "const A=({c})=><div sz={c?{bg:'var(--brand-dark)'}:{bg:'var(--brand)'}}/>;";
+        let ir = parse_source_shell(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source: source.to_string(),
+        })
+        .ir;
+
+        let result = apply_global_var_aliases(
+            &ir,
+            &[
+                GlobalVarAliasEntry {
+                    original: "--brand".to_string(),
+                    alias: "--g0".to_string(),
+                },
+                GlobalVarAliasEntry {
+                    original: "--brand-dark".to_string(),
+                    alias: "--g1".to_string(),
+                },
+            ],
+        );
+
+        let ternary = &result.ir.sz_attributes[0].ternaries[0];
+        assert_eq!(ternary.consequent_classes, ["bg-[var(--g1)]"]);
+        assert_eq!(ternary.alternate_classes, ["bg-[var(--g0)]"]);
+    }
 
     #[test]
     fn returns_the_original_ir_when_no_valid_aliases_exist() {

@@ -119,6 +119,31 @@ describe('vite global variable aliases', () => {
         }
     });
 
+    it('renames a conditional class by its whole token when one token starts another', async () => {
+        const root = createFixture({
+            app: 'const App = ({ on = true }: { on?: boolean }) => <div className="card" sz={on ? { bg: "var(--brand-dark)" } : { bg: "var(--brand)" }}>token</div>;',
+            css: ':root{--brand:red;--brand-dark:blue}.card{color:var(--brand);border-color:var(--brand-dark)}',
+        });
+
+        await runVite(root, { tokens: ['--brand', '--brand-dark'] });
+
+        const manifest = readJson(join(root, 'dist/csszyx-manifest.json')) as {
+            mangleMap?: Record<string, string>;
+            globalVarAliases?: Record<string, string>;
+        };
+        const short = manifest.globalVarAliases?.['--brand'];
+        const long = manifest.globalVarAliases?.['--brand-dark'];
+        expect(short).toMatch(/^--/);
+        expect(long).toMatch(/^--/);
+        // Every class the build served reads a property the stylesheet defines.
+        expect(Object.keys(manifest.mangleMap ?? {}).filter(name => name.includes('var('))).toEqual(
+            expect.arrayContaining([`bg-[var(${short})]`, `bg-[var(${long})]`]),
+        );
+        expect(
+            Object.keys(manifest.mangleMap ?? {}).filter(name => name.includes(`${short}-dark`)),
+        ).toEqual([]);
+    });
+
     it('keeps JS source maps when global variable aliases rewrite source transforms', async () => {
         const root = createFixture();
 
@@ -161,7 +186,7 @@ function isChromiumInstalled(): boolean {
     }
 }
 
-function createFixture(): string {
+function createFixture(files: { app?: string; css?: string } = {}): string {
     // realpath the temp root so the path handed to vite matches the realpath
     // vite's build-html plugin resolves internally. On macOS os.tmpdir() is a
     // /var -> /private/var symlink; without this the emitted index.html name is
@@ -187,21 +212,26 @@ function createFixture(): string {
         [
             "import './style.css';",
             "import { createRoot } from 'react-dom/client';",
-            'const App = () => <div data-testid="global-card" className="card" sz={{ bg: "--brand-primary" }}>token</div>;',
+            files.app ??
+                'const App = () => <div data-testid="global-card" className="card" sz={{ bg: "--brand-primary" }}>token</div>;',
             "createRoot(document.getElementById('root')!).render(<App />);",
         ].join('\n'),
     );
     writeFileSync(
         join(src, 'style.css'),
-        [
-            ':root{--brand-primary:red;--brand-secondary:blue}',
-            '.card{color:var(--brand-primary);border-color:var(--brand-secondary);border-style:solid;border-width:1px}',
-        ].join(''),
+        files.css ??
+            [
+                ':root{--brand-primary:red;--brand-secondary:blue}',
+                '.card{color:var(--brand-primary);border-color:var(--brand-secondary);border-style:solid;border-width:1px}',
+            ].join(''),
     );
     return root;
 }
 
-async function runVite(root: string, options: { sourcemap?: boolean } = {}): Promise<void> {
+async function runVite(
+    root: string,
+    options: { sourcemap?: boolean; tokens?: string[] } = {},
+): Promise<void> {
     await viteBuild({
         root,
         logLevel: 'silent',
@@ -238,7 +268,7 @@ async function runVite(root: string, options: { sourcemap?: boolean } = {}): Pro
                     mangleDebugGlobal: true,
                     mangleGlobalVars: {
                         enabled: true,
-                        tokens: ['--brand-primary', '--brand-secondary'],
+                        tokens: options.tokens ?? ['--brand-primary', '--brand-secondary'],
                     },
                 },
             }) as PluginOption[]),

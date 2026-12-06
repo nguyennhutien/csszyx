@@ -136,6 +136,23 @@ describe('transform-wasm lane', () => {
         expect(wasm).toEqual(native);
     });
 
+    it.runIf(nativeReady)(
+        'renames a conditional arm by its whole custom-property name on both lanes',
+        () => {
+            expect(lane, MISSING).not.toBeNull();
+            // `--brand` sorts before `--brand-dark` and is the start of it.
+            const { wasm, native } = bothLanes(
+                "export const M = ({ c }) => <div sz={c ? { bg: 'var(--brand-dark)' } : { bg: 'var(--brand)' }} />;",
+                { globalVarAliases: { '--brand': '--g0', '--brand-dark': '--g1' } },
+            );
+            expect(wasm).toEqual(native);
+            const code = JSON.stringify(wasm);
+            expect(code).toContain('bg-[var(--g1)]');
+            expect(code).toContain('bg-[var(--g0)]');
+            expect(code).not.toContain('--g0-dark');
+        },
+    );
+
     it.runIf(nativeReady)('matches the native lane when the AST budget trips', () => {
         expect(lane, MISSING).not.toBeNull();
         const big =
