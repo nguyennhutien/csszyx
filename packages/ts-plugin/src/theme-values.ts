@@ -286,11 +286,9 @@ function addModuleBlock(
  */
 function freezeTheme(theme: MutableTheme): ThemeSnapshot {
     // By code unit, as every other csszyx list: one order on every machine.
-    // Written here because this package bundles no other csszyx code.
-    const byCodeUnit = (left: string, right: string): number => {
-        if (left < right) return -1;
-        return left > right ? 1 : 0;
-    };
+    // Written here because this package bundles no other csszyx code. The
+    // values come from a Set, so two of them are never equal.
+    const byCodeUnit = (left: string, right: string): number => (left < right ? -1 : 1);
     const freeze = (values: Set<string>): readonly string[] =>
         Object.freeze([...values].sort(byCodeUnit));
     return Object.freeze(byPart(part => freeze(theme[part])));
