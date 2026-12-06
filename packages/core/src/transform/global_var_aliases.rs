@@ -124,10 +124,9 @@ fn rewrite_ternary_classes(
 /// Cost: one pass with `O(n log m)` lookups for a class of `n` bytes and `m`
 /// aliases. Each rename also checks `variable_map` for the pair, linear in the
 /// names this file has renamed so far. The worst case is a class made only of
-/// names. Total on any
-/// text: bytes outside ASCII and a backslash escape belong to the name they
-/// stand in, and a run of dashes with no name is left as it is. Runs on the
-/// native and wasm lanes alike; the runtime has no alias table.
+/// names. Total on any text: bytes outside ASCII and a backslash escape belong
+/// to the name they stand in, and a run of dashes with no name is left as it
+/// is. Runs on the native and wasm lanes alike; the runtime has no alias table.
 fn rewrite_class_name(
     class_name: &mut String,
     aliases: &BTreeMap<String, String>,
@@ -324,9 +323,9 @@ mod tests {
         );
     }
 
-    /// Scale: one pass over the class, whatever the alias count. 20,000
-    /// references against 5,000 aliases, each a prefix of the next, are each
-    /// renamed to their own alias.
+    /// Scale: 20,000 references to 5,000 aliased names that share long
+    /// prefixes, some the start of another (`--tx50` and `--tx500`), each take
+    /// their own alias.
     #[test]
     fn many_names_that_prefix_each_other_each_take_their_own_alias() {
         let names: Vec<String> = (0..5_000)
