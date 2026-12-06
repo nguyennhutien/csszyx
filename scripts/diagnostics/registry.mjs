@@ -1002,8 +1002,11 @@ export const DIAGNOSTICS = [
     },
     {
         id: 'bracketed-value',
-        summary: 'A value wrapped in the brackets or parentheses csszyx writes itself.',
-        surfaces: { engine: {}, runtime: { production: false, host: 'browser' } },
+        summary: 'A value in brackets or parentheses that its class takes without them.',
+        // Production on the runtime: a CSS-variable helper drops the value
+        // there and the build never saw it, so the line is all that names the
+        // missing style (ADR 0011), as `dynamic-unresolvable`.
+        surfaces: { engine: {}, runtime: { production: true, host: 'browser' } },
         position: 'site',
         // Nothing is written for either form. `unwrap`: a shape the brackets
         // cannot carry — a sign or `!` before them, a variable (`(--x)`,
@@ -1028,7 +1031,7 @@ export const DIAGNOSTICS = [
             inner: STRING,
         },
         text: {
-            unwrap: "`{key}: '{value}'` wraps its value in brackets or parentheses, which csszyx writes itself, so nothing is emitted for it.",
+            unwrap: "`{key}: '{value}'` writes in brackets or parentheses a value its class takes without them, so nothing is emitted for it.",
             escape: "`{key}: '{value}'` has brackets that do not wrap its value as one pair, so nothing is emitted for it.",
             'type-hint':
                 "`{key}: '{value}'` names a type in its brackets that `{key}: '{inner}'` does not write, so nothing is emitted for it.",

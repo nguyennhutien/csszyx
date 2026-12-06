@@ -483,7 +483,7 @@ function __szColorVar(value: string, key?: string): string | undefined
 | `'--my-var'` | `var(--my-var)` |
 | `'white'` | `var(--color-white)` |
 | `'[#abc]'` | `'#abc'` (the value inside one pair of brackets, as `bg: '[#abc]'` writes `bg-[#abc]`) |
-| `'[[#abc]]'`, `'[]'` | `undefined`, reported as `bracketed-value` in development |
+| `'[[#abc]]'`, `'[]'` | `undefined`, reported as `bracketed-value`, in production too as its code, key and value |
 
 `key` is the sz key the value is for; the compiler passes it, and it only names
 the key in a report. It defaults to `'color'`.

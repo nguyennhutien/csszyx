@@ -1066,11 +1066,11 @@
     },
     {
       "id": "bracketed-value",
-      "summary": "A value wrapped in the brackets or parentheses csszyx writes itself.",
+      "summary": "A value in brackets or parentheses that its class takes without them.",
       "surfaces": {
         "engine": {},
         "runtime": {
-          "production": false,
+          "production": true,
           "host": "browser"
         }
       },
@@ -1091,7 +1091,7 @@
         }
       },
       "text": {
-        "unwrap": "`{key}: '{value}'` wraps its value in brackets or parentheses, which csszyx writes itself, so nothing is emitted for it.",
+        "unwrap": "`{key}: '{value}'` writes in brackets or parentheses a value its class takes without them, so nothing is emitted for it.",
         "escape": "`{key}: '{value}'` has brackets that do not wrap its value as one pair, so nothing is emitted for it.",
         "type-hint": "`{key}: '{value}'` names a type in its brackets that `{key}: '{inner}'` does not write, so nothing is emitted for it."
       },
