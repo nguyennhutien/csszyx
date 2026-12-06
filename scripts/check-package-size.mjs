@@ -1362,8 +1362,12 @@ export const SIZE_BUDGETS = [
         // that loads it statically, for no start-up time Node could measure.
         // 24,750 on 2026-11-16, measured 24,686: the shared lexer ends a line
         // comment at every line terminator and reads a `/*` that never closes
-        // as JSX text.
-        maxGzipBytes: 24_750,
+        // as JSX text. 24,850 on 2026-12-06, measured 24,795 (was 24,720):
+        // the string order is the compiler's one copy, imported from
+        // `@csszyx/compiler/internal` by two chunks here instead of written
+        // into one, and every keyed sort calls `compareStrings`. The entry
+        // loaded that compiler entry before. Node-side only.
+        maxGzipBytes: 24_850,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
