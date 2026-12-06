@@ -7903,25 +7903,6 @@
     "runtime": "aspect-(--my-ratio)"
   },
   {
-    "sz": "{\"aspect\":\"4/2.5\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "aspect",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "4/2.5"
-          }
-        }
-      ]
-    },
-    "runtime": "aspect-[4/2.5]"
-  },
-  {
     "sz": "{\"aspect\":\"4/3\"}",
     "ir": {
       "properties": [
@@ -7939,6 +7920,25 @@
       ]
     },
     "runtime": "aspect-4/3"
+  },
+  {
+    "sz": "{\"aspect\":\"4/2.5\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "aspect",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/2.5"
+          }
+        }
+      ]
+    },
+    "runtime": "aspect-[4/2.5]"
   },
   {
     "sz": "{\"aspect\":\"auto\"}",
@@ -8283,25 +8283,6 @@
     "runtime": "backdrop-brightness-(--c)"
   },
   {
-    "sz": "{\"backdropBrightness\":\"[1.25]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropBrightness",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.25]"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-brightness-[1.25]"
-  },
-  {
     "sz": "{\"backdropBrightness\":0}",
     "ir": {
       "properties": [
@@ -8319,6 +8300,25 @@
       ]
     },
     "runtime": "backdrop-brightness-0"
+  },
+  {
+    "sz": "{\"backdropBrightness\":\"[1.25]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropBrightness",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.25]"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-brightness-[1.25]"
   },
   {
     "sz": "{\"backdropContrast\":\"--c\"}",
@@ -8340,25 +8340,6 @@
     "runtime": "backdrop-contrast-(--c)"
   },
   {
-    "sz": "{\"backdropContrast\":\"[1.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropContrast",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-contrast-[1.5]"
-  },
-  {
     "sz": "{\"backdropContrast\":0}",
     "ir": {
       "properties": [
@@ -8376,6 +8357,25 @@
       ]
     },
     "runtime": "backdrop-contrast-0"
+  },
+  {
+    "sz": "{\"backdropContrast\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropContrast",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-contrast-[1.5]"
   },
   {
     "sz": "{\"backdropFilter\":\"--c\"}",
@@ -8473,25 +8473,6 @@
     "runtime": "backdrop-grayscale-(--c)"
   },
   {
-    "sz": "{\"backdropGrayscale\":\"50%\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropGrayscale",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "50%"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-grayscale-[50%]"
-  },
-  {
     "sz": "{\"backdropGrayscale\":0}",
     "ir": {
       "properties": [
@@ -8509,6 +8490,25 @@
       ]
     },
     "runtime": "backdrop-grayscale-0"
+  },
+  {
+    "sz": "{\"backdropGrayscale\":\"50%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropGrayscale",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "50%"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-grayscale-[50%]"
   },
   {
     "sz": "{\"backdropHueRotate\":-15}",
@@ -8549,25 +8549,6 @@
     "runtime": "backdrop-hue-rotate-(--c)"
   },
   {
-    "sz": "{\"backdropHueRotate\":\"90deg\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropHueRotate",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "90deg"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-hue-rotate-[90deg]"
-  },
-  {
     "sz": "{\"backdropHueRotate\":0}",
     "ir": {
       "properties": [
@@ -8585,6 +8566,25 @@
       ]
     },
     "runtime": "backdrop-hue-rotate-0"
+  },
+  {
+    "sz": "{\"backdropHueRotate\":\"90deg\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropHueRotate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "90deg"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-hue-rotate-[90deg]"
   },
   {
     "sz": "{\"backdropInvert\":true}",
@@ -8625,25 +8625,6 @@
     "runtime": "backdrop-invert-(--c)"
   },
   {
-    "sz": "{\"backdropInvert\":\"25%\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropInvert",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "25%"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-invert-[25%]"
-  },
-  {
     "sz": "{\"backdropInvert\":0}",
     "ir": {
       "properties": [
@@ -8661,6 +8642,25 @@
       ]
     },
     "runtime": "backdrop-invert-0"
+  },
+  {
+    "sz": "{\"backdropInvert\":\"25%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropInvert",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "25%"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-invert-[25%]"
   },
   {
     "sz": "{\"backdropOpacity\":\"--c\"}",
@@ -8682,25 +8682,6 @@
     "runtime": "backdrop-opacity-(--c)"
   },
   {
-    "sz": "{\"backdropOpacity\":\"75%\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropOpacity",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "75%"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-opacity-[75%]"
-  },
-  {
     "sz": "{\"backdropOpacity\":0}",
     "ir": {
       "properties": [
@@ -8718,6 +8699,25 @@
       ]
     },
     "runtime": "backdrop-opacity-0"
+  },
+  {
+    "sz": "{\"backdropOpacity\":\"75%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropOpacity",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "75%"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-opacity-[75%]"
   },
   {
     "sz": "{\"backdropSaturate\":\"--c\"}",
@@ -8739,25 +8739,6 @@
     "runtime": "backdrop-saturate-(--c)"
   },
   {
-    "sz": "{\"backdropSaturate\":\"[1.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropSaturate",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-saturate-[1.5]"
-  },
-  {
     "sz": "{\"backdropSaturate\":0}",
     "ir": {
       "properties": [
@@ -8775,6 +8756,25 @@
       ]
     },
     "runtime": "backdrop-saturate-0"
+  },
+  {
+    "sz": "{\"backdropSaturate\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropSaturate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-saturate-[1.5]"
   },
   {
     "sz": "{\"backdropSepia\":true}",
@@ -8815,25 +8815,6 @@
     "runtime": "backdrop-sepia-(--c)"
   },
   {
-    "sz": "{\"backdropSepia\":\"50%\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "backdropSepia",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "50%"
-          }
-        }
-      ]
-    },
-    "runtime": "backdrop-sepia-[50%]"
-  },
-  {
     "sz": "{\"backdropSepia\":0}",
     "ir": {
       "properties": [
@@ -8851,6 +8832,25 @@
       ]
     },
     "runtime": "backdrop-sepia-0"
+  },
+  {
+    "sz": "{\"backdropSepia\":\"50%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropSepia",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "50%"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-sepia-[50%]"
   },
   {
     "sz": "{\"backface\":\"hidden\"}",
@@ -9309,50 +9309,6 @@
     "runtime": "bg-[#333]"
   },
   {
-    "sz": "{\"bg\":{\"color\":\"black\",\"op\":7.3}}",
-    "ir": {
-      "properties": [
-        {
-          "key": "bg",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "object",
-            "value": {
-              "properties": [
-                {
-                  "key": "color",
-                  "span": {
-                    "start": 0,
-                    "end": 0
-                  },
-                  "value": {
-                    "kind": "string",
-                    "value": "black"
-                  }
-                },
-                {
-                  "key": "op",
-                  "span": {
-                    "start": 0,
-                    "end": 0
-                  },
-                  "value": {
-                    "kind": "number",
-                    "value": 7.3
-                  }
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    "runtime": "bg-black/[7.3%]"
-  },
-  {
     "sz": "{\"bg\":{\"color\":\"black\",\"op\":75.5}}",
     "ir": {
       "properties": [
@@ -9395,6 +9351,50 @@
       ]
     },
     "runtime": "bg-black/75.5"
+  },
+  {
+    "sz": "{\"bg\":{\"color\":\"black\",\"op\":7.3}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "bg",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "color",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "black"
+                  }
+                },
+                {
+                  "key": "op",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 7.3
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "bg-black/[7.3%]"
   },
   {
     "sz": "{\"bg\":\"blue-500\"}",
@@ -10749,25 +10749,6 @@
     "runtime": "block-(--bs)"
   },
   {
-    "sz": "{\"blockSize\":\"27px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "blockSize",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "27px"
-          }
-        }
-      ]
-    },
-    "runtime": "block-[27px]"
-  },
-  {
     "sz": "{\"blockSize\":4}",
     "ir": {
       "properties": [
@@ -10785,6 +10766,25 @@
       ]
     },
     "runtime": "block-4"
+  },
+  {
+    "sz": "{\"blockSize\":\"27px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "blockSize",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "27px"
+          }
+        }
+      ]
+    },
+    "runtime": "block-[27px]"
   },
   {
     "sz": "{\"blockSize\":\"auto\"}",
@@ -10939,25 +10939,6 @@
     "runtime": "blur-(--c)"
   },
   {
-    "sz": "{\"blur\":\"4px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "blur",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "4px"
-          }
-        }
-      ]
-    },
-    "runtime": "blur-[4px]"
-  },
-  {
     "sz": "{\"blur\":\"3xl\"}",
     "ir": {
       "properties": [
@@ -10975,6 +10956,25 @@
       ]
     },
     "runtime": "blur-3xl"
+  },
+  {
+    "sz": "{\"blur\":\"4px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "blur",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4px"
+          }
+        }
+      ]
+    },
+    "runtime": "blur-[4px]"
   },
   {
     "sz": "{\"blur\":\"none\"}",
@@ -11053,25 +11053,6 @@
     "runtime": "border-(length:--w)"
   },
   {
-    "sz": "{\"border\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "border",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "border-[3px]"
-  },
-  {
     "sz": "{\"border\":0}",
     "ir": {
       "properties": [
@@ -11089,6 +11070,25 @@
       ]
     },
     "runtime": "border-0"
+  },
+  {
+    "sz": "{\"border\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "border",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "border-[3px]"
   },
   {
     "sz": "{\"borderB\":2}",
@@ -11424,25 +11424,6 @@
       ]
     },
     "runtime": "border-spacing-(--s)"
-  },
-  {
-    "sz": "{\"borderSpacing\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "borderSpacing",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "border-spacing-[3px]"
   },
   {
     "sz": "{\"borderSpacing\":0}",
@@ -12091,6 +12072,25 @@
     "runtime": "border-spacing-96"
   },
   {
+    "sz": "{\"borderSpacing\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "borderSpacing",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "border-spacing-[3px]"
+  },
+  {
     "sz": "{\"borderSpacing\":\"px\"}",
     "ir": {
       "properties": [
@@ -12338,25 +12338,6 @@
     "runtime": "bottom-(--offset)"
   },
   {
-    "sz": "{\"bottom\":\"-1px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "bottom",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "-1px"
-          }
-        }
-      ]
-    },
-    "runtime": "bottom-[-1px]"
-  },
-  {
     "sz": "{\"bottom\":4}",
     "ir": {
       "properties": [
@@ -12374,6 +12355,25 @@
       ]
     },
     "runtime": "bottom-4"
+  },
+  {
+    "sz": "{\"bottom\":\"-1px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "bottom",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "-1px"
+          }
+        }
+      ]
+    },
+    "runtime": "bottom-[-1px]"
   },
   {
     "sz": "{\"box\":\"border\"}",
@@ -12851,25 +12851,6 @@
     "runtime": "brightness-(--c)"
   },
   {
-    "sz": "{\"brightness\":\"[1.25]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "brightness",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.25]"
-          }
-        }
-      ]
-    },
-    "runtime": "brightness-[1.25]"
-  },
-  {
     "sz": "{\"brightness\":0}",
     "ir": {
       "properties": [
@@ -12906,6 +12887,25 @@
       ]
     },
     "runtime": "brightness-200"
+  },
+  {
+    "sz": "{\"brightness\":\"[1.25]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "brightness",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.25]"
+          }
+        }
+      ]
+    },
+    "runtime": "brightness-[1.25]"
   },
   {
     "sz": "{\"caption\":\"bottom\"}",
@@ -13136,25 +13136,6 @@
     "runtime": "col-(--col)"
   },
   {
-    "sz": "{\"col\":\"calc(100/5)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "col",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "calc(100/5)"
-          }
-        }
-      ]
-    },
-    "runtime": "col-[calc(100/5)]"
-  },
-  {
     "sz": "{\"col\":4}",
     "ir": {
       "properties": [
@@ -13172,6 +13153,25 @@
       ]
     },
     "runtime": "col-4"
+  },
+  {
+    "sz": "{\"col\":\"calc(100/5)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "col",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "calc(100/5)"
+          }
+        }
+      ]
+    },
+    "runtime": "col-[calc(100/5)]"
   },
   {
     "sz": "{\"col\":\"auto\"}",
@@ -13231,25 +13231,6 @@
     "runtime": "col-end-(--col-end)"
   },
   {
-    "sz": "{\"colEnd\":\"calc(100/5)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "colEnd",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "calc(100/5)"
-          }
-        }
-      ]
-    },
-    "runtime": "col-end-[calc(100/5)]"
-  },
-  {
     "sz": "{\"colEnd\":4}",
     "ir": {
       "properties": [
@@ -13267,6 +13248,25 @@
       ]
     },
     "runtime": "col-end-4"
+  },
+  {
+    "sz": "{\"colEnd\":\"calc(100/5)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "colEnd",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "calc(100/5)"
+          }
+        }
+      ]
+    },
+    "runtime": "col-end-[calc(100/5)]"
   },
   {
     "sz": "{\"colEnd\":\"auto\"}",
@@ -13307,25 +13307,6 @@
     "runtime": "col-span-(--col-span)"
   },
   {
-    "sz": "{\"colSpan\":\"50px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "colSpan",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "50px"
-          }
-        }
-      ]
-    },
-    "runtime": "col-span-[50px]"
-  },
-  {
     "sz": "{\"colSpan\":4}",
     "ir": {
       "properties": [
@@ -13343,6 +13324,25 @@
       ]
     },
     "runtime": "col-span-4"
+  },
+  {
+    "sz": "{\"colSpan\":\"50px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "colSpan",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "50px"
+          }
+        }
+      ]
+    },
+    "runtime": "col-span-[50px]"
   },
   {
     "sz": "{\"colSpan\":\"full\"}",
@@ -13402,25 +13402,6 @@
     "runtime": "col-start-(--col-start)"
   },
   {
-    "sz": "{\"colStart\":\"calc(100/5)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "colStart",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "calc(100/5)"
-          }
-        }
-      ]
-    },
-    "runtime": "col-start-[calc(100/5)]"
-  },
-  {
     "sz": "{\"colStart\":4}",
     "ir": {
       "properties": [
@@ -13438,6 +13419,25 @@
       ]
     },
     "runtime": "col-start-4"
+  },
+  {
+    "sz": "{\"colStart\":\"calc(100/5)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "colStart",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "calc(100/5)"
+          }
+        }
+      ]
+    },
+    "runtime": "col-start-[calc(100/5)]"
   },
   {
     "sz": "{\"colStart\":\"auto\"}",
@@ -13522,25 +13522,6 @@
     "runtime": "text-(--c)/50"
   },
   {
-    "sz": "{\"color\":\"--alpha(var(--brand) / 50%)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "color",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "--alpha(var(--brand) / 50%)"
-          }
-        }
-      ]
-    },
-    "runtime": "text-[--alpha(var(--brand)_/_50%)]"
-  },
-  {
     "sz": "{\"color\":\"#50d71e\"}",
     "ir": {
       "properties": [
@@ -13558,6 +13539,25 @@
       ]
     },
     "runtime": "text-[#50d71e]"
+  },
+  {
+    "sz": "{\"color\":\"--alpha(var(--brand) / 50%)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "color",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "--alpha(var(--brand) / 50%)"
+          }
+        }
+      ]
+    },
+    "runtime": "text-[--alpha(var(--brand)_/_50%)]"
   },
   {
     "sz": "{\"color\":{\"color\":\"blue-500\",\"op\":50}}",
@@ -13743,25 +13743,6 @@
     "runtime": "columns-(--width)"
   },
   {
-    "sz": "{\"columns\":\"14rem\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "columns",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "14rem"
-          }
-        }
-      ]
-    },
-    "runtime": "columns-[14rem]"
-  },
-  {
     "sz": "{\"columns\":\"2xl\"}",
     "ir": {
       "properties": [
@@ -13931,6 +13912,25 @@
       ]
     },
     "runtime": "columns-7xl"
+  },
+  {
+    "sz": "{\"columns\":\"14rem\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "columns",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "14rem"
+          }
+        }
+      ]
+    },
+    "runtime": "columns-[14rem]"
   },
   {
     "sz": "{\"columns\":\"auto\"}",
@@ -14237,25 +14237,6 @@
     "runtime": "contrast-(--c)"
   },
   {
-    "sz": "{\"contrast\":\"[1.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "contrast",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "contrast-[1.5]"
-  },
-  {
     "sz": "{\"contrast\":0}",
     "ir": {
       "properties": [
@@ -14292,6 +14273,25 @@
       ]
     },
     "runtime": "contrast-200"
+  },
+  {
+    "sz": "{\"contrast\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "contrast",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "contrast-[1.5]"
   },
   {
     "sz": "{\"cursor\":\"--c\"}",
@@ -15142,25 +15142,6 @@
     "runtime": "drop-shadow-(--c)"
   },
   {
-    "sz": "{\"dropShadow\":\"0 25px 25px rgb(0 0 0/0.15)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "dropShadow",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "0 25px 25px rgb(0 0 0/0.15)"
-          }
-        }
-      ]
-    },
-    "runtime": "drop-shadow-[0_25px_25px_rgb(0_0_0/0.15)]"
-  },
-  {
     "sz": "{\"dropShadow\":\"2xl\"}",
     "ir": {
       "properties": [
@@ -15178,6 +15159,25 @@
       ]
     },
     "runtime": "drop-shadow-2xl"
+  },
+  {
+    "sz": "{\"dropShadow\":\"0 25px 25px rgb(0 0 0/0.15)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "dropShadow",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "0 25px 25px rgb(0 0 0/0.15)"
+          }
+        }
+      ]
+    },
+    "runtime": "drop-shadow-[0_25px_25px_rgb(0_0_0/0.15)]"
   },
   {
     "sz": "{\"dropShadow\":\"none\"}",
@@ -15718,6 +15718,25 @@
     "runtime": "flex-(--flex)"
   },
   {
+    "sz": "{\"flex\":4}",
+    "ir": {
+      "properties": [
+        {
+          "key": "flex",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 4
+          }
+        }
+      ]
+    },
+    "runtime": "flex-4"
+  },
+  {
     "sz": "{\"flex\":\"2 2 0%\"}",
     "ir": {
       "properties": [
@@ -15754,25 +15773,6 @@
       ]
     },
     "runtime": "flex-[3.5]"
-  },
-  {
-    "sz": "{\"flex\":4}",
-    "ir": {
-      "properties": [
-        {
-          "key": "flex",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "number",
-            "value": 4
-          }
-        }
-      ]
-    },
-    "runtime": "flex-4"
   },
   {
     "sz": "{\"flex\":\"initial\"}",
@@ -16383,6 +16383,25 @@
     "runtime": "from-(length:--from-pos)"
   },
   {
+    "sz": "{\"fromPos\":4}",
+    "ir": {
+      "properties": [
+        {
+          "key": "fromPos",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 4
+          }
+        }
+      ]
+    },
+    "runtime": "from-4%"
+  },
+  {
     "sz": "{\"fromPos\":\"-4%\"}",
     "ir": {
       "properties": [
@@ -16421,25 +16440,6 @@
     "runtime": "from-[300px]"
   },
   {
-    "sz": "{\"fromPos\":4}",
-    "ir": {
-      "properties": [
-        {
-          "key": "fromPos",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "number",
-            "value": 4
-          }
-        }
-      ]
-    },
-    "runtime": "from-4%"
-  },
-  {
     "sz": "{\"gap\":\"--gap\"}",
     "ir": {
       "properties": [
@@ -16457,25 +16457,6 @@
       ]
     },
     "runtime": "gap-(--gap)"
-  },
-  {
-    "sz": "{\"gap\":\"24px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "gap",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "24px"
-          }
-        }
-      ]
-    },
-    "runtime": "gap-[24px]"
   },
   {
     "sz": "{\"gap\":4}",
@@ -16497,6 +16478,25 @@
     "runtime": "gap-4"
   },
   {
+    "sz": "{\"gap\":\"24px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "gap",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "24px"
+          }
+        }
+      ]
+    },
+    "runtime": "gap-[24px]"
+  },
+  {
     "sz": "{\"gapX\":\"--gap-x\"}",
     "ir": {
       "properties": [
@@ -16514,25 +16514,6 @@
       ]
     },
     "runtime": "gap-x-(--gap-x)"
-  },
-  {
-    "sz": "{\"gapX\":\"24px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "gapX",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "24px"
-          }
-        }
-      ]
-    },
-    "runtime": "gap-x-[24px]"
   },
   {
     "sz": "{\"gapX\":4}",
@@ -16554,6 +16535,25 @@
     "runtime": "gap-x-4"
   },
   {
+    "sz": "{\"gapX\":\"24px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "gapX",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "24px"
+          }
+        }
+      ]
+    },
+    "runtime": "gap-x-[24px]"
+  },
+  {
     "sz": "{\"gapY\":\"--gap-y\"}",
     "ir": {
       "properties": [
@@ -16571,25 +16571,6 @@
       ]
     },
     "runtime": "gap-y-(--gap-y)"
-  },
-  {
-    "sz": "{\"gapY\":\"24px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "gapY",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "24px"
-          }
-        }
-      ]
-    },
-    "runtime": "gap-y-[24px]"
   },
   {
     "sz": "{\"gapY\":4}",
@@ -16611,6 +16592,25 @@
     "runtime": "gap-y-4"
   },
   {
+    "sz": "{\"gapY\":\"24px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "gapY",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "24px"
+          }
+        }
+      ]
+    },
+    "runtime": "gap-y-[24px]"
+  },
+  {
     "sz": "{\"grayscale\":\"--c\"}",
     "ir": {
       "properties": [
@@ -16628,25 +16628,6 @@
       ]
     },
     "runtime": "grayscale-(--c)"
-  },
-  {
-    "sz": "{\"grayscale\":\"50%\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "grayscale",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "50%"
-          }
-        }
-      ]
-    },
-    "runtime": "grayscale-[50%]"
   },
   {
     "sz": "{\"grayscale\":0}",
@@ -16687,6 +16668,25 @@
     "runtime": "grayscale-100"
   },
   {
+    "sz": "{\"grayscale\":\"50%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "grayscale",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "50%"
+          }
+        }
+      ]
+    },
+    "runtime": "grayscale-[50%]"
+  },
+  {
     "sz": "{\"gridCols\":\"--grid-cols\"}",
     "ir": {
       "properties": [
@@ -16706,7 +16706,7 @@
     "runtime": "grid-cols-(--grid-cols)"
   },
   {
-    "sz": "{\"gridCols\":\"[a] 1fr [b]\"}",
+    "sz": "{\"gridCols\":4}",
     "ir": {
       "properties": [
         {
@@ -16716,13 +16716,13 @@
             "end": 0
           },
           "value": {
-            "kind": "string",
-            "value": "[a] 1fr [b]"
+            "kind": "number",
+            "value": 4
           }
         }
       ]
     },
-    "runtime": "grid-cols-[[a]_1fr_[b]]"
+    "runtime": "grid-cols-4"
   },
   {
     "sz": "{\"gridCols\":\"1fr 2fr\"}",
@@ -16744,7 +16744,7 @@
     "runtime": "grid-cols-[1fr_2fr]"
   },
   {
-    "sz": "{\"gridCols\":4}",
+    "sz": "{\"gridCols\":\"[a] 1fr [b]\"}",
     "ir": {
       "properties": [
         {
@@ -16754,13 +16754,13 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 4
+            "kind": "string",
+            "value": "[a] 1fr [b]"
           }
         }
       ]
     },
-    "runtime": "grid-cols-4"
+    "runtime": "grid-cols-[[a]_1fr_[b]]"
   },
   {
     "sz": "{\"gridCols\":\"subgrid\"}",
@@ -16896,7 +16896,7 @@
     "runtime": "grid-rows-(--grid-rows)"
   },
   {
-    "sz": "{\"gridRows\":\"[a] auto\"}",
+    "sz": "{\"gridRows\":4}",
     "ir": {
       "properties": [
         {
@@ -16906,13 +16906,13 @@
             "end": 0
           },
           "value": {
-            "kind": "string",
-            "value": "[a] auto"
+            "kind": "number",
+            "value": 4
           }
         }
       ]
     },
-    "runtime": "grid-rows-[[a]_auto]"
+    "runtime": "grid-rows-4"
   },
   {
     "sz": "{\"gridRows\":\"1fr 2fr\"}",
@@ -16953,7 +16953,7 @@
     "runtime": "grid-rows-[200px]"
   },
   {
-    "sz": "{\"gridRows\":4}",
+    "sz": "{\"gridRows\":\"[a] auto\"}",
     "ir": {
       "properties": [
         {
@@ -16963,13 +16963,13 @@
             "end": 0
           },
           "value": {
-            "kind": "number",
-            "value": 4
+            "kind": "string",
+            "value": "[a] auto"
           }
         }
       ]
     },
-    "runtime": "grid-rows-4"
+    "runtime": "grid-rows-[[a]_auto]"
   },
   {
     "sz": "{\"gridRows\":\"none\"}",
@@ -17010,25 +17010,6 @@
     "runtime": "grow-(--grow)"
   },
   {
-    "sz": "{\"grow\":\"[2.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "grow",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[2.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "grow-[2.5]"
-  },
-  {
     "sz": "{\"grow\":4}",
     "ir": {
       "properties": [
@@ -17046,6 +17027,25 @@
       ]
     },
     "runtime": "grow-4"
+  },
+  {
+    "sz": "{\"grow\":\"[2.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "grow",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[2.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "grow-[2.5]"
   },
   {
     "sz": "{\"h\":\"--h\"}",
@@ -17067,25 +17067,6 @@
     "runtime": "h-(--h)"
   },
   {
-    "sz": "{\"h\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "h",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "h-[3px]"
-  },
-  {
     "sz": "{\"h\":4}",
     "ir": {
       "properties": [
@@ -17103,6 +17084,25 @@
       ]
     },
     "runtime": "h-4"
+  },
+  {
+    "sz": "{\"h\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "h",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "h-[3px]"
   },
   {
     "sz": "{\"h\":\"auto\"}",
@@ -17314,25 +17314,6 @@
     "runtime": "hue-rotate-(--c)"
   },
   {
-    "sz": "{\"hueRotate\":\"90deg\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "hueRotate",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "90deg"
-          }
-        }
-      ]
-    },
-    "runtime": "hue-rotate-[90deg]"
-  },
-  {
     "sz": "{\"hueRotate\":0}",
     "ir": {
       "properties": [
@@ -17369,6 +17350,25 @@
       ]
     },
     "runtime": "hue-rotate-180"
+  },
+  {
+    "sz": "{\"hueRotate\":\"90deg\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "hueRotate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "90deg"
+          }
+        }
+      ]
+    },
+    "runtime": "hue-rotate-[90deg]"
   },
   {
     "sz": "{\"indent\":\"--i\"}",
@@ -17447,25 +17447,6 @@
     "runtime": "inline-(--is)"
   },
   {
-    "sz": "{\"inlineSize\":\"27px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "inlineSize",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "27px"
-          }
-        }
-      ]
-    },
-    "runtime": "inline-[27px]"
-  },
-  {
     "sz": "{\"inlineSize\":4}",
     "ir": {
       "properties": [
@@ -17483,6 +17464,25 @@
       ]
     },
     "runtime": "inline-4"
+  },
+  {
+    "sz": "{\"inlineSize\":\"27px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "inlineSize",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "27px"
+          }
+        }
+      ]
+    },
+    "runtime": "inline-[27px]"
   },
   {
     "sz": "{\"inlineSize\":\"auto\"}",
@@ -17675,25 +17675,6 @@
     "runtime": "inset-(--inset)"
   },
   {
-    "sz": "{\"inset\":\"27px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "inset",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "27px"
-          }
-        }
-      ]
-    },
-    "runtime": "inset-[27px]"
-  },
-  {
     "sz": "{\"inset\":\"1/2\"}",
     "ir": {
       "properties": [
@@ -17730,6 +17711,25 @@
       ]
     },
     "runtime": "inset-4"
+  },
+  {
+    "sz": "{\"inset\":\"27px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "inset",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "27px"
+          }
+        }
+      ]
+    },
+    "runtime": "inset-[27px]"
   },
   {
     "sz": "{\"inset\":\"auto\"}",
@@ -18168,25 +18168,6 @@
     "runtime": "invert-(--c)"
   },
   {
-    "sz": "{\"invert\":\"25%\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "invert",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "25%"
-          }
-        }
-      ]
-    },
-    "runtime": "invert-[25%]"
-  },
-  {
     "sz": "{\"invert\":0}",
     "ir": {
       "properties": [
@@ -18223,6 +18204,25 @@
       ]
     },
     "runtime": "invert-100"
+  },
+  {
+    "sz": "{\"invert\":\"25%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "invert",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "25%"
+          }
+        }
+      ]
+    },
+    "runtime": "invert-[25%]"
   },
   {
     "sz": "{\"isolation\":\"auto\"}",
@@ -18852,6 +18852,25 @@
     "runtime": "leading-(--l)"
   },
   {
+    "sz": "{\"leading\":3}",
+    "ir": {
+      "properties": [
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 3
+          }
+        }
+      ]
+    },
+    "runtime": "leading-3"
+  },
+  {
     "sz": "{\"leading\":\"[1.5]\"}",
     "ir": {
       "properties": [
@@ -18888,25 +18907,6 @@
       ]
     },
     "runtime": "leading-[3rem]"
-  },
-  {
-    "sz": "{\"leading\":3}",
-    "ir": {
-      "properties": [
-        {
-          "key": "leading",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "number",
-            "value": 3
-          }
-        }
-      ]
-    },
-    "runtime": "leading-3"
   },
   {
     "sz": "{\"leading\":\"none\"}",
@@ -18966,25 +18966,6 @@
     "runtime": "left-(--offset)"
   },
   {
-    "sz": "{\"left\":\"-1px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "left",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "-1px"
-          }
-        }
-      ]
-    },
-    "runtime": "left-[-1px]"
-  },
-  {
     "sz": "{\"left\":4}",
     "ir": {
       "properties": [
@@ -19002,6 +18983,25 @@
       ]
     },
     "runtime": "left-4"
+  },
+  {
+    "sz": "{\"left\":\"-1px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "left",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "-1px"
+          }
+        }
+      ]
+    },
+    "runtime": "left-[-1px]"
   },
   {
     "sz": "{\"lineClamp\":\"--c\"}",
@@ -19289,25 +19289,6 @@
     "runtime": "m-(--m)"
   },
   {
-    "sz": "{\"m\":\"5px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "m",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "5px"
-          }
-        }
-      ]
-    },
-    "runtime": "m-[5px]"
-  },
-  {
     "sz": "{\"m\":4}",
     "ir": {
       "properties": [
@@ -19325,6 +19306,25 @@
       ]
     },
     "runtime": "m-4"
+  },
+  {
+    "sz": "{\"m\":\"5px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "m",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "5px"
+          }
+        }
+      ]
+    },
+    "runtime": "m-[5px]"
   },
   {
     "sz": "{\"m\":\"px\"}",
@@ -20470,25 +20470,6 @@
     "runtime": "max-h-(--h)"
   },
   {
-    "sz": "{\"maxH\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "maxH",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "max-h-[3px]"
-  },
-  {
     "sz": "{\"maxH\":4}",
     "ir": {
       "properties": [
@@ -20506,6 +20487,25 @@
       ]
     },
     "runtime": "max-h-4"
+  },
+  {
+    "sz": "{\"maxH\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maxH",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "max-h-[3px]"
   },
   {
     "sz": "{\"maxH\":\"dvh\"}",
@@ -20717,25 +20717,6 @@
     "runtime": "max-w-(--w)"
   },
   {
-    "sz": "{\"maxW\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "maxW",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "max-w-[3px]"
-  },
-  {
     "sz": "{\"maxW\":\"2xl\"}",
     "ir": {
       "properties": [
@@ -20867,6 +20848,25 @@
       ]
     },
     "runtime": "max-w-7xl"
+  },
+  {
+    "sz": "{\"maxW\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maxW",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "max-w-[3px]"
   },
   {
     "sz": "{\"maxW\":\"fit\"}",
@@ -21287,25 +21287,6 @@
     "runtime": "min-h-(--h)"
   },
   {
-    "sz": "{\"minH\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "minH",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "min-h-[3px]"
-  },
-  {
     "sz": "{\"minH\":4}",
     "ir": {
       "properties": [
@@ -21323,6 +21304,25 @@
       ]
     },
     "runtime": "min-h-4"
+  },
+  {
+    "sz": "{\"minH\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "minH",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "min-h-[3px]"
   },
   {
     "sz": "{\"minH\":\"dvh\"}",
@@ -22674,25 +22674,6 @@
     "runtime": "order-(--order)"
   },
   {
-    "sz": "{\"order\":\"calc(100/5)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "order",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "calc(100/5)"
-          }
-        }
-      ]
-    },
-    "runtime": "order-[calc(100/5)]"
-  },
-  {
     "sz": "{\"order\":4}",
     "ir": {
       "properties": [
@@ -22710,6 +22691,25 @@
       ]
     },
     "runtime": "order-4"
+  },
+  {
+    "sz": "{\"order\":\"calc(100/5)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "order",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "calc(100/5)"
+          }
+        }
+      ]
+    },
+    "runtime": "order-[calc(100/5)]"
   },
   {
     "sz": "{\"order\":\"first\"}",
@@ -22940,25 +22940,6 @@
     "runtime": "outline-offset-(--o)"
   },
   {
-    "sz": "{\"outlineOffset\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "outlineOffset",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "outline-offset-[3px]"
-  },
-  {
     "sz": "{\"outlineOffset\":0}",
     "ir": {
       "properties": [
@@ -22976,6 +22957,25 @@
       ]
     },
     "runtime": "outline-offset-0"
+  },
+  {
+    "sz": "{\"outlineOffset\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "outlineOffset",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "outline-offset-[3px]"
   },
   {
     "sz": "{\"outlineStyle\":\"dashed\"}",
@@ -23548,6 +23548,25 @@
     "runtime": "p-(--p)"
   },
   {
+    "sz": "{\"p\":6}",
+    "ir": {
+      "properties": [
+        {
+          "key": "p",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 6
+          }
+        }
+      ]
+    },
+    "runtime": "p-6"
+  },
+  {
     "sz": "{\"p\":\"5px\"}",
     "ir": {
       "properties": [
@@ -23584,25 +23603,6 @@
       ]
     },
     "runtime": "p-[var(--my-pad)]"
-  },
-  {
-    "sz": "{\"p\":6}",
-    "ir": {
-      "properties": [
-        {
-          "key": "p",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "number",
-            "value": 6
-          }
-        }
-      ]
-    },
-    "runtime": "p-6"
   },
   {
     "sz": "{\"p\":\"px\"}",
@@ -24593,25 +24593,6 @@
     "runtime": "right-(--offset)"
   },
   {
-    "sz": "{\"right\":\"-1px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "right",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "-1px"
-          }
-        }
-      ]
-    },
-    "runtime": "right-[-1px]"
-  },
-  {
     "sz": "{\"right\":4}",
     "ir": {
       "properties": [
@@ -24629,6 +24610,25 @@
       ]
     },
     "runtime": "right-4"
+  },
+  {
+    "sz": "{\"right\":\"-1px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "right",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "-1px"
+          }
+        }
+      ]
+    },
+    "runtime": "right-[-1px]"
   },
   {
     "sz": "{\"ring\":\"none\"}",
@@ -24686,25 +24686,6 @@
       ]
     },
     "runtime": "rotate-(--r)"
-  },
-  {
-    "sz": "{\"rotate\":\"1.2rad\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "rotate",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "1.2rad"
-          }
-        }
-      ]
-    },
-    "runtime": "rotate-[1.2rad]"
   },
   {
     "sz": "{\"rotate\":0}",
@@ -24857,6 +24838,25 @@
       ]
     },
     "runtime": "rotate-90"
+  },
+  {
+    "sz": "{\"rotate\":\"1.2rad\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "rotate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "1.2rad"
+          }
+        }
+      ]
+    },
+    "runtime": "rotate-[1.2rad]"
   },
   {
     "sz": "{\"rotateX\":45}",
@@ -25239,25 +25239,6 @@
     "runtime": "row-(--row)"
   },
   {
-    "sz": "{\"row\":\"calc(100/5)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "row",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "calc(100/5)"
-          }
-        }
-      ]
-    },
-    "runtime": "row-[calc(100/5)]"
-  },
-  {
     "sz": "{\"row\":4}",
     "ir": {
       "properties": [
@@ -25275,6 +25256,25 @@
       ]
     },
     "runtime": "row-4"
+  },
+  {
+    "sz": "{\"row\":\"calc(100/5)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "row",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "calc(100/5)"
+          }
+        }
+      ]
+    },
+    "runtime": "row-[calc(100/5)]"
   },
   {
     "sz": "{\"row\":\"auto\"}",
@@ -25334,25 +25334,6 @@
     "runtime": "row-end-(--row-end)"
   },
   {
-    "sz": "{\"rowEnd\":\"calc(100/5)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "rowEnd",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "calc(100/5)"
-          }
-        }
-      ]
-    },
-    "runtime": "row-end-[calc(100/5)]"
-  },
-  {
     "sz": "{\"rowEnd\":4}",
     "ir": {
       "properties": [
@@ -25370,6 +25351,25 @@
       ]
     },
     "runtime": "row-end-4"
+  },
+  {
+    "sz": "{\"rowEnd\":\"calc(100/5)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "rowEnd",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "calc(100/5)"
+          }
+        }
+      ]
+    },
+    "runtime": "row-end-[calc(100/5)]"
   },
   {
     "sz": "{\"rowEnd\":\"auto\"}",
@@ -25410,25 +25410,6 @@
     "runtime": "row-span-(--row-span)"
   },
   {
-    "sz": "{\"rowSpan\":\"50px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "rowSpan",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "50px"
-          }
-        }
-      ]
-    },
-    "runtime": "row-span-[50px]"
-  },
-  {
     "sz": "{\"rowSpan\":4}",
     "ir": {
       "properties": [
@@ -25446,6 +25427,25 @@
       ]
     },
     "runtime": "row-span-4"
+  },
+  {
+    "sz": "{\"rowSpan\":\"50px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "rowSpan",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "50px"
+          }
+        }
+      ]
+    },
+    "runtime": "row-span-[50px]"
   },
   {
     "sz": "{\"rowSpan\":\"full\"}",
@@ -25505,25 +25505,6 @@
     "runtime": "row-start-(--row-start)"
   },
   {
-    "sz": "{\"rowStart\":\"calc(100/5)\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "rowStart",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "calc(100/5)"
-          }
-        }
-      ]
-    },
-    "runtime": "row-start-[calc(100/5)]"
-  },
-  {
     "sz": "{\"rowStart\":4}",
     "ir": {
       "properties": [
@@ -25541,6 +25522,25 @@
       ]
     },
     "runtime": "row-start-4"
+  },
+  {
+    "sz": "{\"rowStart\":\"calc(100/5)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "rowStart",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "calc(100/5)"
+          }
+        }
+      ]
+    },
+    "runtime": "row-start-[calc(100/5)]"
   },
   {
     "sz": "{\"rowStart\":\"auto\"}",
@@ -25581,25 +25581,6 @@
     "runtime": "saturate-(--c)"
   },
   {
-    "sz": "{\"saturate\":\"[1.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "saturate",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "saturate-[1.5]"
-  },
-  {
     "sz": "{\"saturate\":0}",
     "ir": {
       "properties": [
@@ -25638,6 +25619,25 @@
     "runtime": "saturate-200"
   },
   {
+    "sz": "{\"saturate\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "saturate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "saturate-[1.5]"
+  },
+  {
     "sz": "{\"scale\":\"--s\"}",
     "ir": {
       "properties": [
@@ -25655,25 +25655,6 @@
       ]
     },
     "runtime": "scale-(--s)"
-  },
-  {
-    "sz": "{\"scale\":\"[1.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "scale",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "scale-[1.5]"
   },
   {
     "sz": "{\"scale\":0}",
@@ -25883,6 +25864,25 @@
       ]
     },
     "runtime": "scale-95"
+  },
+  {
+    "sz": "{\"scale\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "scale",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "scale-[1.5]"
   },
   {
     "sz": "{\"scaleX\":50}",
@@ -26111,25 +26111,6 @@
       ]
     },
     "runtime": "scroll-m-(--m)"
-  },
-  {
-    "sz": "{\"scrollM\":\"5px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "scrollM",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "5px"
-          }
-        }
-      ]
-    },
-    "runtime": "scroll-m-[5px]"
   },
   {
     "sz": "{\"scrollM\":0}",
@@ -26778,6 +26759,25 @@
     "runtime": "scroll-m-96"
   },
   {
+    "sz": "{\"scrollM\":\"5px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "scrollM",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "5px"
+          }
+        }
+      ]
+    },
+    "runtime": "scroll-m-[5px]"
+  },
+  {
     "sz": "{\"scrollM\":\"px\"}",
     "ir": {
       "properties": [
@@ -26871,25 +26871,6 @@
       ]
     },
     "runtime": "scroll-p-(--p)"
-  },
-  {
-    "sz": "{\"scrollP\":\"5px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "scrollP",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "5px"
-          }
-        }
-      ]
-    },
-    "runtime": "scroll-p-[5px]"
   },
   {
     "sz": "{\"scrollP\":0}",
@@ -27538,6 +27519,25 @@
     "runtime": "scroll-p-96"
   },
   {
+    "sz": "{\"scrollP\":\"5px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "scrollP",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "5px"
+          }
+        }
+      ]
+    },
+    "runtime": "scroll-p-[5px]"
+  },
+  {
     "sz": "{\"scrollP\":\"px\"}",
     "ir": {
       "properties": [
@@ -27994,25 +27994,6 @@
     "runtime": "sepia-(--c)"
   },
   {
-    "sz": "{\"sepia\":\"50%\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "sepia",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "50%"
-          }
-        }
-      ]
-    },
-    "runtime": "sepia-[50%]"
-  },
-  {
     "sz": "{\"sepia\":0}",
     "ir": {
       "properties": [
@@ -28049,6 +28030,25 @@
       ]
     },
     "runtime": "sepia-100"
+  },
+  {
+    "sz": "{\"sepia\":\"50%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "sepia",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "50%"
+          }
+        }
+      ]
+    },
+    "runtime": "sepia-[50%]"
   },
   {
     "sz": "{\"shadow\":\"--s\"}",
@@ -28436,25 +28436,6 @@
     "runtime": "shrink-(--shrink)"
   },
   {
-    "sz": "{\"shrink\":\"[2.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "shrink",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[2.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "shrink-[2.5]"
-  },
-  {
     "sz": "{\"shrink\":4}",
     "ir": {
       "properties": [
@@ -28472,6 +28453,25 @@
       ]
     },
     "runtime": "shrink-4"
+  },
+  {
+    "sz": "{\"shrink\":\"[2.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "shrink",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[2.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "shrink-[2.5]"
   },
   {
     "sz": "{\"size\":\"--s\"}",
@@ -28493,25 +28493,6 @@
     "runtime": "size-(--s)"
   },
   {
-    "sz": "{\"size\":\"3px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "size",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "3px"
-          }
-        }
-      ]
-    },
-    "runtime": "size-[3px]"
-  },
-  {
     "sz": "{\"size\":4}",
     "ir": {
       "properties": [
@@ -28529,6 +28510,25 @@
       ]
     },
     "runtime": "size-4"
+  },
+  {
+    "sz": "{\"size\":\"3px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "size",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3px"
+          }
+        }
+      ]
+    },
+    "runtime": "size-[3px]"
   },
   {
     "sz": "{\"size\":\"fit\"}",
@@ -28624,25 +28624,6 @@
       ]
     },
     "runtime": "size-px"
-  },
-  {
-    "sz": "{\"skewX\":\"5deg\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "skewX",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "5deg"
-          }
-        }
-      ]
-    },
-    "runtime": "skew-x-[5deg]"
   },
   {
     "sz": "{\"skewX\":0}",
@@ -28757,6 +28738,25 @@
       ]
     },
     "runtime": "skew-x-6"
+  },
+  {
+    "sz": "{\"skewX\":\"5deg\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "skewX",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "5deg"
+          }
+        }
+      ]
+    },
+    "runtime": "skew-x-[5deg]"
   },
   {
     "sz": "{\"skewY\":0}",
@@ -29139,25 +29139,6 @@
     "runtime": "space-x-(--space)"
   },
   {
-    "sz": "{\"spaceX\":\"5px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "spaceX",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "5px"
-          }
-        }
-      ]
-    },
-    "runtime": "space-x-[5px]"
-  },
-  {
     "sz": "{\"spaceX\":4}",
     "ir": {
       "properties": [
@@ -29175,6 +29156,25 @@
       ]
     },
     "runtime": "space-x-4"
+  },
+  {
+    "sz": "{\"spaceX\":\"5px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "spaceX",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "5px"
+          }
+        }
+      ]
+    },
+    "runtime": "space-x-[5px]"
   },
   {
     "sz": "{\"spaceX\":\"px\"}",
@@ -29443,6 +29443,25 @@
     "runtime": "stroke-(length:--w)"
   },
   {
+    "sz": "{\"strokeWidth\":4}",
+    "ir": {
+      "properties": [
+        {
+          "key": "strokeWidth",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 4
+          }
+        }
+      ]
+    },
+    "runtime": "stroke-4"
+  },
+  {
     "sz": "{\"strokeWidth\":\"[0.5]\"}",
     "ir": {
       "properties": [
@@ -29479,25 +29498,6 @@
       ]
     },
     "runtime": "stroke-[0.5rem]"
-  },
-  {
-    "sz": "{\"strokeWidth\":4}",
-    "ir": {
-      "properties": [
-        {
-          "key": "strokeWidth",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "number",
-            "value": 4
-          }
-        }
-      ]
-    },
-    "runtime": "stroke-4"
   },
   {
     "sz": "{\"tabSize\":\"--t\"}",
@@ -29886,25 +29886,6 @@
     "runtime": "to-(length:--to-pos)"
   },
   {
-    "sz": "{\"toPos\":\"300px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "toPos",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "300px"
-          }
-        }
-      ]
-    },
-    "runtime": "to-[300px]"
-  },
-  {
     "sz": "{\"toPos\":4}",
     "ir": {
       "properties": [
@@ -29922,6 +29903,25 @@
       ]
     },
     "runtime": "to-4%"
+  },
+  {
+    "sz": "{\"toPos\":\"300px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "toPos",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "300px"
+          }
+        }
+      ]
+    },
+    "runtime": "to-[300px]"
   },
   {
     "sz": "{\"top\":-4}",
@@ -30570,25 +30570,6 @@
     "runtime": "via-(length:--via-pos)"
   },
   {
-    "sz": "{\"viaPos\":\"300px\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "viaPos",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "300px"
-          }
-        }
-      ]
-    },
-    "runtime": "via-[300px]"
-  },
-  {
     "sz": "{\"viaPos\":4}",
     "ir": {
       "properties": [
@@ -30606,6 +30587,25 @@
       ]
     },
     "runtime": "via-4%"
+  },
+  {
+    "sz": "{\"viaPos\":\"300px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "viaPos",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "300px"
+          }
+        }
+      ]
+    },
+    "runtime": "via-[300px]"
   },
   {
     "sz": "{\"w\":\"--spacing-4\"}",
