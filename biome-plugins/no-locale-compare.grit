@@ -4,6 +4,9 @@
 // `compareStrings` in packages/compiler/src/sort.ts.
 or {
     `$obj.localeCompare`,
+    `$obj?.localeCompare`,
+    `$obj["localeCompare"]`,
+    `$obj['localeCompare']`,
     `Intl.Collator`
 } as $match where {
     register_diagnostic(
