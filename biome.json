@@ -1,5 +1,6 @@
 {
     "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+    "plugins": ["./biome-plugins/no-locale-compare.grit"],
     "vcs": {
         "enabled": true,
         "clientKind": "git",

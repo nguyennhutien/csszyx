@@ -461,6 +461,20 @@ jobs:
       - name: Check migrate Rust tables are current
         run: pnpm gen:migrate-tables:check
 
+      # The same generators under another locale. Node reads LC_ALL for its
+      # default collation without the libc locale installed; Lithuanian sorts
+      # `y` between `i` and `j`. Each generator sorts with `compareStrings`, so
+      # the files come out byte-identical. A sort that asks the locale makes
+      # these report "stale" here while the steps above pass.
+      - name: Check generated files are the same under another locale
+        env:
+          LC_ALL: lt_LT.UTF-8
+        run: |
+          pnpm gen:key-tests:check
+          pnpm gen:box-role:check
+          pnpm gen:llms:check
+          pnpm gen:migrate-tables:check
+
       # The golden of what migrate WRITES, one probe class per prefix the
       # compiler can emit. The reverse-map check above only proves the table is
       # freshly derived; this one makes a change to the sz output a visible diff

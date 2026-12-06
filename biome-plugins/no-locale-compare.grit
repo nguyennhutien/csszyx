@@ -1,0 +1,14 @@
+// Build output, cache keys and generated files are sorted the same on every
+// machine. `localeCompare` and `Intl.Collator` follow the machine's locale and
+// ICU data, and answer 0 for strings that differ. The comparator to use is
+// `compareStrings` in packages/compiler/src/sort.ts.
+or {
+    `$obj.localeCompare`,
+    `Intl.Collator`
+} as $match where {
+    register_diagnostic(
+        span = $match,
+        message = "Sort with `compareStrings` (packages/compiler/src/sort.ts): a collator orders by the machine's locale, so output differs between machines.",
+        severity = "error"
+    )
+}
