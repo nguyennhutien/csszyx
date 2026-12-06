@@ -879,6 +879,7 @@ import { __szColorVar } from "csszyx/lite";
 // Usage: __szColorVar('--ds-primary') → 'var(--ds-primary)'
 //        __szColorVar('blue-500')      → 'var(--color-blue-500)'
 //        __szColorVar('#ff0000')       → '#ff0000'
+//        __szColorVar('[#abc]')        → '#abc'  (the value inside one pair of brackets)
 ```
 
 ## Nested Element Routing — splitBox + class toolkit

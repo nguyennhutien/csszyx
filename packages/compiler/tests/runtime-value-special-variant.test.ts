@@ -55,7 +55,7 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         const run = captureWarnings(engine, source, '/p/App.tsx');
 
         expect(run.result.code).toContain(`className="${staticPrefix(chain)}bg-(${variable})"`);
-        expect(run.result.code).toContain(`"${variable}": __szColorVar(c)`);
+        expect(run.result.code).toContain(`"${variable}": __szColorVar(c, "bg")`);
     });
 
     // The table above takes its oracle from the static lowering; these pin
@@ -108,7 +108,7 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         const variable = expected.slice(expected.indexOf('(') + 1, -1);
 
         expect(code).toContain(`className="${expected}"`);
-        expect(code).toContain(`"${variable}": __szColorVar(c)`);
+        expect(code).toContain(`"${variable}": __szColorVar(c, "bg")`);
         expect(variable).toMatch(/^--[\p{L}\p{N}_-]+$/u);
     });
 
@@ -148,8 +148,8 @@ describe.each(ENGINES)('a runtime value under a composing variant (%s)', (_name,
         const source = `export const A = ({ a, b }) => <div sz={{ ${keys} }} />;`;
         const code = captureWarnings(engine, source, '/p/App.tsx').result.code;
 
-        expect(code).toContain(`"${first}": __szColorVar(a)`);
-        expect(code).toContain(`"${second}": __szColorVar(b)`);
+        expect(code).toContain(`"${first}": __szColorVar(a, "bg")`);
+        expect(code).toContain(`"${second}": __szColorVar(b, "bg")`);
     });
 
     // Two spellings of one class read one variable: the class is the same.

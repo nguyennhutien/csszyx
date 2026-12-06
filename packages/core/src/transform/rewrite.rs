@@ -999,7 +999,11 @@ fn dynamic_style_value_source(source: &str, prop: &DynamicCssVarIr) -> String {
                 js_string_literal(&prop.key)
             )
         }
-        DynamicCssVarCategory::Color => format!("{}({expression})", local("__szColorVar")),
+        DynamicCssVarCategory::Color => format!(
+            "{}({expression}, {})",
+            local("__szColorVar"),
+            js_string_literal(&prop.key)
+        ),
         DynamicCssVarCategory::Angle => {
             format!(
                 "{}({expression}, \"deg\", {})",
@@ -1700,7 +1704,7 @@ mod tests {
 
         assert_eq!(
             rewritten,
-            "const A = ({ v }) => <div className=\"z-(--_sz-z) w-(--_sz-w) bg-(--_sz-bg) p-(--_sz-p)\" style={{\"--_sz-z\": v, \"--_sz-w\": __szSpacingVar(v, \"w\"), \"--_sz-bg\": __szColorVar(v), \"--_sz-p\": __szSpacingVar(v, \"p\")}} />;"
+            "const A = ({ v }) => <div className=\"z-(--_sz-z) w-(--_sz-w) bg-(--_sz-bg) p-(--_sz-p)\" style={{\"--_sz-z\": v, \"--_sz-w\": __szSpacingVar(v, \"w\"), \"--_sz-bg\": __szColorVar(v, \"bg\"), \"--_sz-p\": __szSpacingVar(v, \"p\")}} />;"
         );
     }
 
@@ -2261,7 +2265,7 @@ mod tests {
         let source = "const App = ({ color, angle, milliseconds, value, factor }) => <div sz={{ bg: color, rotate: angle, duration: milliseconds, opacity: factor, grow: value }} />;";
         let rewritten = rewrite(source).expect("rewritten");
 
-        assert!(rewritten.contains("\"--_sz-bg\": __szColorVar(color)"));
+        assert!(rewritten.contains("\"--_sz-bg\": __szColorVar(color, \"bg\")"));
         assert!(rewritten.contains("\"--_sz-rotate\": __szUnitVar(angle, \"deg\", \"rotate\")"));
         assert!(rewritten
             .contains("\"--_sz-duration\": __szUnitVar(milliseconds, \"ms\", \"duration\")"));
