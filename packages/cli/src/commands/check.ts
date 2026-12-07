@@ -1359,6 +1359,7 @@ interface EngineDown {
  * @param files - Absolute paths to scan.
  * @param cwd - Project root, for relative reporting.
  * @param lowering - How each file is lowered.
+ * @param modules - Provider modules read earlier in the run.
  * @returns The diagnostics and the class origins found, or the engine's
  *          error when it cannot run.
  */
@@ -1366,6 +1367,7 @@ async function collectSzDiagnostics(
     files: string[],
     cwd: string,
     lowering: Lowering,
+    modules: ProviderModuleCache,
 ): Promise<SzDiagnostics | EngineDown> {
     const issues: SzIssue[] = [];
     // One origin per class is enough to point at: the report answers "where did
@@ -1377,8 +1379,6 @@ async function collectSzDiagnostics(
     const unchecked: SzDiagnostics['unchecked'] = [];
     const underscoreSites: UnderscoreSite[] = [];
     const unfollowed: UnfollowedImport[] = [];
-    // Each provider module is read once for the run: no file changes during it.
-    const modules: ProviderModuleCache = new Map();
 
     // Read ahead, then lowered in the order given: the first file to produce a
     // class is the origin reported for it.
@@ -1689,6 +1689,7 @@ function isEngineDown(error: unknown): boolean {
  * @param files - The files to lower.
  * @param cwd - Project root.
  * @param lowering - How each file is lowered.
+ * @param modules - Provider modules read earlier in the run.
  * @returns The diagnostics, or null when the engine cannot run.
  */
 async function collectSzDiagnosticsOrStop(
@@ -1696,8 +1697,9 @@ async function collectSzDiagnosticsOrStop(
     files: string[],
     cwd: string,
     lowering: Lowering,
+    modules: ProviderModuleCache,
 ): Promise<SzDiagnostics | null> {
-    const lowered = await collectSzDiagnostics(files, cwd, lowering);
+    const lowered = await collectSzDiagnostics(files, cwd, lowering, modules);
     if (!('engineDown' in lowered)) return lowered;
     out.runWarn(lowered.engineDown);
     out.runWarn(
@@ -2404,10 +2406,16 @@ async function lowerWithProjectPrefix(
     disagreement: string[] | null;
 } | null> {
     const { importedStaticSz, known } = project;
-    const unprefixed = await collectSzDiagnosticsOrStop(out, files, cwd, {
-        classPrefix: null,
-        importedStaticSz,
-    });
+    // Each provider module is read once for the run: no file changes during
+    // it, and what a module exports does not depend on the prefix.
+    const modules: ProviderModuleCache = new Map();
+    const unprefixed = await collectSzDiagnosticsOrStop(
+        out,
+        files,
+        cwd,
+        { classPrefix: null, importedStaticSz },
+        modules,
+    );
     if (!unprefixed) return null;
     const opened = known ?? (await openOraclesWhenAsked(cwd, unprefixed));
     const { prefix, disagreement } = agreedPrefix(
@@ -2417,10 +2425,13 @@ async function lowerWithProjectPrefix(
     const lowered =
         prefix === null
             ? unprefixed
-            : await collectSzDiagnosticsOrStop(out, files, cwd, {
-                  classPrefix: prefix,
-                  importedStaticSz,
-              });
+            : await collectSzDiagnosticsOrStop(
+                  out,
+                  files,
+                  cwd,
+                  { classPrefix: prefix, importedStaticSz },
+                  modules,
+              );
     return lowered && { lowered, opened, disagreement };
 }
 
