@@ -98,7 +98,7 @@ export const SZ_FALLBACK_MATRIX: Readonly<Record<SzFallbackKind, SzFallbackTempl
     import: {
         reason: 'imported binding `{detail}` could not be read at build time',
         suggestion:
-            'export it as a `const` with a static object literal; a star re-export, a computed value or `build.importedStaticSz: false` keeps it at runtime; for variant-based styling use `szv()`, for runtime values `dynamic()`.',
+            'export it as a `const` with a static object literal; a star re-export, a computed value or `importedStaticSz: false` in `csszyx.config` keeps it at runtime; for variant-based styling use `szv()`, for runtime values `dynamic()`.',
     },
     // A string the value needs holds an unpaired UTF-16 surrogate. CSS is
     // UTF-8 and cannot hold one, so no rule can match that class in any mode;

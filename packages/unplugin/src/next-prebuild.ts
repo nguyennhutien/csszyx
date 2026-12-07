@@ -21,6 +21,9 @@ import { resolveNextClassPrefix } from './next-stylesheet-facts.js';
 import { projectRelative } from './path-case.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
 
+// `csszyx next prebuild`/`watch` and `csszyx check` take `importedStaticSz`
+// from `csszyx.config` over their own flag, as every lane does.
+export { importedStaticSzConflictMessage, projectImportedStaticSz } from './imported-static-sz.js';
 // The CLI records the stylesheet facts before it calls the prebuild, through the
 // same entry it already imports the prebuild from.
 export {

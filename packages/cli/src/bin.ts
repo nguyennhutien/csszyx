@@ -22,8 +22,8 @@
 import { readFileSync } from 'node:fs';
 
 import cac, { type Command } from 'cac';
-
 import { splitGlobList } from './glob-list.js';
+import { givenImportedStaticSz } from './imported-static-sz-flag.js';
 
 /**
  * Normalize a repeatable CLI option to its array representation.
@@ -132,7 +132,7 @@ async function runNextPrebuildCommand(
         cacheDir: options.cacheDir,
         pattern,
         extraIgnore: splitGlobList(options.ignore),
-        importedStaticSz: options.importedStaticSz,
+        importedStaticSz: givenImportedStaticSz(options.importedStaticSz, process.argv),
         tailwindStylesheet: splitList(options.tailwindStylesheet),
         json: options.json,
     });
@@ -153,7 +153,7 @@ async function runNextWatchCommand(
         cacheDir: options.cacheDir,
         pattern,
         extraIgnore: splitGlobList(options.ignore),
-        importedStaticSz: options.importedStaticSz,
+        importedStaticSz: givenImportedStaticSz(options.importedStaticSz, process.argv),
         tailwindStylesheet: splitList(options.tailwindStylesheet),
         debounceMs: options.debounceMs,
     });
@@ -353,7 +353,7 @@ const NEXT_SAFELIST_OPTIONS: ReadonlyArray<readonly [flag: string, description: 
     ],
     [
         '--no-imported-static-sz',
-        'Leave imported sz objects to the runtime; set importedStaticSz: false in csszyxTurbopack to match',
+        'Leave imported sz objects to the runtime; importedStaticSz in csszyx.config sets it for every lane and wins over this flag',
     ],
 ];
 

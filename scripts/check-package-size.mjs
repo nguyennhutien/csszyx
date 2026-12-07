@@ -1329,7 +1329,9 @@ export const SIZE_BUDGETS = [
         // headroom.
         // 130,750 on 2026-11-29, measured 130,459: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
         // 131,700 on 2026-11-30, measured 131,397: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
-        maxGzipBytes: 131_700,
+        // 132,450 on 2026-12-07, measured 132,132 (131,538 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
+        // Measured 132,346 on 2026-12-07, after the review fixes on the same branch: the plugin shares the state-file writer with the Next commands. Node-side only.
+        maxGzipBytes: 132_450,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1378,7 +1380,8 @@ export const SIZE_BUDGETS = [
         // `path-normalization.ts` into the chunk this entry shares. The
         // fragment lookup sits in `url-fragment.ts`, which only the main
         // entry loads (126 bytes less here than beside the other helpers).
-        maxGzipBytes: 25_050,
+        // 25,450 on 2026-12-07, measured 25,137 (24,977 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
+        maxGzipBytes: 25_450,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
@@ -1395,7 +1398,9 @@ export const SIZE_BUDGETS = [
         // 86,300 on 2026-11-29, measured 86,020: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 86,650 on 2026-11-29, measured 86,376: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
         // 87,400 on 2026-11-30, measured 87,088: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
-        maxGzipBytes: 87_400,
+        // 87,850 on 2026-12-07, measured 87,533 (87,063 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
+        // 88,300 on 2026-12-07, measured 88,004 (87,799 before): the loader reads `importedStaticSz` from a state file of its own, so a change of level does not re-run every module that reads a provider, and says a conflict again only when the value changes. Node-side only.
+        maxGzipBytes: 88_300,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1416,7 +1421,8 @@ export const SIZE_BUDGETS = [
         // 75,950 on 2026-11-29, measured 75,662: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 76,300 on 2026-11-29, measured 76,010: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
         // 77,050 on 2026-11-30, measured 76,750: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
-        maxGzipBytes: 77_050,
+        // 77,450 on 2026-12-07, measured 77,141 (76,721 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
+        maxGzipBytes: 77_450,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1449,7 +1455,8 @@ export const SIZE_BUDGETS = [
         // 67,400 on 2026-11-29, measured 67,116: the build reads the variant table off the project's Tailwind and hands it to `dynamic()` on every lane (ADR 0039).
         // 67,750 on 2026-11-29, measured 67,473: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
         // 68,500 on 2026-11-30, measured 68,184: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
-        maxGzipBytes: 68_500,
+        // 68,800 on 2026-12-07, measured 68,506 (68,351 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
+        maxGzipBytes: 68_800,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
@@ -1567,7 +1574,10 @@ export const SIZE_BUDGETS = [
         // fixes and the `dev-warnings` line without a number.
         // 34,000 on 2026-12-05, measured 33,954: the `dead-class` and
         // `unsigned-value` help name the bracket or unit to write (ADR 0042).
-        maxGzipBytes: 34_000,
+        // 34,050 on 2026-12-07, measured 34,008: `config-field-invalid` says a
+        // non-boolean `importedStaticSz` leaves each plugin's own setting, and
+        // the `import` help names `csszyx.config` (ADR 0043).
+        maxGzipBytes: 34_050,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

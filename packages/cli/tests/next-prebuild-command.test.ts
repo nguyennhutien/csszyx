@@ -240,30 +240,36 @@ describe('csszyx next-prebuild command', () => {
         }, 60_000);
     });
 
-    it('still succeeds, and says so, when the diagnostic policy cannot be written', async () => {
-        const root = tailwindApp('@import "tailwindcss";\n');
-        // A directory where the file goes: the write fails, the prebuild does not.
-        mkdirSync(join(root, '.csszyx/diagnostic-policy.json'), { recursive: true });
-        const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        try {
-            expect(
-                await nextPrebuild({
-                    root,
-                    cwd: root,
-                    mode: 'development',
-                    parserMode: 'wasm',
-                    json: true,
-                }),
-            ).toBe(0);
-            expect(warnSpy.mock.calls.flat().join('\n')).toContain(
-                'could not write .csszyx/diagnostic-policy.json',
-            );
-        } finally {
-            logSpy.mockRestore();
-            warnSpy.mockRestore();
-        }
-    }, 60_000);
+    it.each(['diagnostic-policy.json', 'imported-static-sz.json'])(
+        'still succeeds, and names %s, when it cannot be written',
+        async file => {
+            const root = tailwindApp('@import "tailwindcss";\n');
+            // A directory where the file goes: the write fails, the prebuild does not.
+            mkdirSync(join(root, '.csszyx', file), { recursive: true });
+            const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+            const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            try {
+                expect(
+                    await nextPrebuild({
+                        root,
+                        cwd: root,
+                        mode: 'development',
+                        parserMode: 'wasm',
+                        json: true,
+                    }),
+                ).toBe(0);
+                const warned = warnSpy.mock.calls.flat().join('\n');
+                expect(warned).toContain(`could not write .csszyx/${file}: EISDIR`);
+                expect(warned).toContain(
+                    'may use another `importedStaticSz` than the one the safelist was written with',
+                );
+            } finally {
+                logSpy.mockRestore();
+                warnSpy.mockRestore();
+            }
+        },
+        60_000,
+    );
 
     it('names the variant table, not the merge table, when only it cannot be written (TASK-13.82)', async () => {
         const root = tailwindApp('@import "tailwindcss";\n');
@@ -515,4 +521,79 @@ describe('csszyx next-prebuild command', () => {
             logSpy.mockRestore();
         }
     });
+});
+
+describe('importedStaticSz in csszyx.config on `next prebuild`', () => {
+    /**
+     * An app whose page imports a style object, with a config setting the key.
+     *
+     * @param importedStaticSz - The value the config sets.
+     * @returns The root.
+     */
+    function appImporting(importedStaticSz: boolean): string {
+        const root = tailwindApp('@import "tailwindcss";\n');
+        writeFileSync(join(root, 'app/styles.ts'), 'export const cardSz = { p: 7 };\n');
+        writeFileSync(
+            join(root, 'app/page.tsx'),
+            "import { cardSz } from './styles';\nexport default () => <div sz={cardSz} />;\n",
+        );
+        writeFileSync(
+            join(root, 'csszyx.config.mjs'),
+            `export default { importedStaticSz: ${importedStaticSz} };\n`,
+        );
+        return root;
+    }
+
+    /**
+     * Run the prebuild and read the safelist it wrote.
+     *
+     * @param root - The app root.
+     * @param flag - The command's own flag, when the case writes one.
+     * @returns The safelisted classes and what the run warned.
+     */
+    async function prebuild(
+        root: string,
+        flag?: boolean,
+    ): Promise<{ classes: string[]; warned: string }> {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            const code = await nextPrebuild({
+                root,
+                cwd: root,
+                mode: 'development',
+                parserMode: 'wasm',
+                json: true,
+                ...(flag === undefined ? {} : { importedStaticSz: flag }),
+            });
+            expect(code).toBe(0);
+            const summary = JSON.parse(log.mock.calls.flat().join('\n')) as {
+                safelistOutputPath: string;
+            };
+            return {
+                classes: readFileSync(summary.safelistOutputPath, 'utf8').split('\n'),
+                warned: warn.mock.calls.flat().map(String).join('\n'),
+            };
+        } finally {
+            log.mockRestore();
+            warn.mockRestore();
+        }
+    }
+
+    it('leaves the imported object out of the safelist when the config turns it off', async () => {
+        const { classes, warned } = await prebuild(appImporting(false));
+        expect(classes).not.toContain('p-7');
+        expect(warned).not.toContain('importedStaticSz');
+    }, 60_000);
+
+    it('takes the config over the flag, and says the two disagree', async () => {
+        const { classes, warned } = await prebuild(appImporting(false), true);
+        expect(classes).not.toContain('p-7');
+        expect(warned).toContain('`importedStaticSz` is `false` in csszyx.config and `true` in');
+    }, 60_000);
+
+    it('safelists the imported object when the config leaves it on', async () => {
+        const { classes } = await prebuild(appImporting(true));
+        expect(classes).toContain('p-7');
+    }, 60_000);
 });

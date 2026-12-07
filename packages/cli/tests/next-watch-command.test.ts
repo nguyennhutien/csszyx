@@ -726,3 +726,83 @@ describe('csszyx next-watch command', () => {
         });
     });
 });
+
+describe('importedStaticSz in csszyx.config under `next watch`', () => {
+    it('says when its flag disagrees with the config', async () => {
+        const root = realpathSync.native(tempRoot());
+        linkTailwind(root);
+        mkdirSync(join(root, 'app'), { recursive: true });
+        writeFileSync(join(root, 'app/globals.css'), '@import "tailwindcss";\n');
+        writeFileSync(join(root, 'src/App.tsx'), 'export const App = () => <div sz={{ p: 4 }} />;');
+        writeFileSync(
+            join(root, 'csszyx.config.mjs'),
+            'export default { importedStaticSz: false };\n',
+        );
+        const said = captureWarnings();
+        const session = await startNextWatch(
+            {
+                root,
+                cwd: root,
+                parserMode: 'wasm',
+                debounceMs: 10,
+                silent: true,
+                importedStaticSz: true,
+            },
+            { watch: recordingWatch([]) },
+        );
+        try {
+            expect(said.join('\n')).toContain(
+                '`importedStaticSz` is `false` in csszyx.config and `true` in `--imported-static-sz`',
+            );
+        } finally {
+            await session.close();
+            vi.restoreAllMocks();
+        }
+    }, 60_000);
+
+    it('says when an edit changes it, and what happens next', async () => {
+        const root = realpathSync.native(tempRoot());
+        linkTailwind(root);
+        mkdirSync(join(root, 'app'), { recursive: true });
+        writeFileSync(join(root, 'app/globals.css'), '@import "tailwindcss";\n');
+        writeFileSync(join(root, 'src/App.tsx'), 'export const App = () => <div sz={{ p: 4 }} />;');
+        const config = join(root, 'csszyx.config.mjs');
+        writeFileSync(config, 'export default { importedStaticSz: false };\n');
+        const said = captureWarnings();
+        const events: string[] = [];
+        const session = await startNextWatch(
+            { root, cwd: root, parserMode: 'wasm', debounceMs: 10, silent: true },
+            { watch: recordingWatch(events) },
+        );
+        const notices = (): number =>
+            said.filter(line => line.includes('`importedStaticSz` is now')).length;
+        try {
+            expect(notices()).toBe(0);
+            writeFileSync(
+                config,
+                "export default { importedStaticSz: false, diagnostics: { preset: 'atomic' } };\n",
+            );
+            const state = join(root, '.csszyx/diagnostic-policy.json');
+            await waitFor(() => readFileSync(state, 'utf8').includes('"preset":"atomic"'), {
+                describe: () => said.join('\n'),
+            });
+            // An edit that leaves the value as it was says nothing.
+            expect(notices()).toBe(0);
+
+            writeFileSync(config, 'export default { importedStaticSz: true };\n');
+            await waitFor(() => notices() === 1, { describe: () => said.join('\n') });
+            expect(said.join('\n')).toContain(
+                '`importedStaticSz` is now `true` in csszyx.config; the Turbopack loader compiles imported sz objects from its next run, and the safelist follows.',
+            );
+
+            writeFileSync(config, 'export default { importedStaticSz: false };\n');
+            await waitFor(() => notices() === 2, { describe: () => said.join('\n') });
+            expect(said.join('\n')).toContain(
+                'note: the classes they safelisted stay, as unused rules, until `csszyx next watch` restarts.',
+            );
+        } finally {
+            await session.close();
+            vi.restoreAllMocks();
+        }
+    }, 60_000);
+});

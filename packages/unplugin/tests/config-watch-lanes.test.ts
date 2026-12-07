@@ -11,7 +11,7 @@
  * Each case drives the real bundler's real watcher; what counts is what
  * reached the console.
  */
-import { utimesSync, writeFileSync } from 'node:fs';
+import { readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import * as esbuild from 'esbuild';
@@ -20,6 +20,7 @@ import { build as viteBuild } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import webpack from 'webpack';
 
+import { SAFELIST_FILE } from '../src/safelist-source.js';
 import { esbuildPlugin, rollupPlugin, vitePlugin, webpackPlugin } from '../src/unplugin.js';
 import { removeTailwindProjects, tailwindProject } from './tailwind-project.js';
 
@@ -290,4 +291,109 @@ describe.each(Object.keys(LANES))('a %s watch session', lane => {
         },
         60_000,
     );
+});
+
+/**
+ * Build a project under `vite build --watch`, then edit `csszyx.config` to
+ * flip `importedStaticSz` and touch the importer until a rebuild shows it.
+ *
+ * @param from - The setting the first build reads.
+ * @param rebuilt - Whether an output already reflects the flipped setting.
+ * @returns Every output the watcher wrote, in order, and the safelist after
+ *          the last one: what a `source(none)` stylesheet reads, which only a
+ *          new prescan changes.
+ */
+async function watchThroughImportedStaticSz(
+    from: boolean,
+    rebuilt: (output: string) => boolean,
+): Promise<{ outputs: string[]; safelist: string[] }> {
+    const root = tailwindProject('csszyx-config-watch-imported-', {
+        'package.json': '{ "name": "app", "type": "module" }\n',
+        'src/index.css': '@import "tailwindcss";\n',
+        'src/styles.ts': 'export const cardSz = { p: 7 };\n',
+        'src/index.tsx':
+            "import { cardSz } from './styles';\nexport const App = () => <div sz={cardSz} />;\n",
+        'csszyx.config.mjs': `export default { importedStaticSz: ${from} };\n`,
+    });
+    const settled = new Date(Date.now() - 60 * 60 * 1000);
+    for (const file of ['src/index.css', 'src/styles.ts', 'src/index.tsx', 'csszyx.config.mjs']) {
+        utimesSync(join(root, file), settled, settled);
+    }
+    consoleLines();
+    const outputs: string[] = [];
+    const watcher = (await viteBuild({
+        root,
+        configFile: false,
+        logLevel: 'silent',
+        plugins: [vitePlugin(PLUGIN_OPTIONS)],
+        esbuild: { jsx: 'transform', jsxFactory: 'h', jsxFragment: 'F' },
+        build: {
+            watch: {},
+            outDir: join(root, 'dist'),
+            minify: false,
+            lib: { entry: join(root, 'src/index.tsx'), formats: ['es'], fileName: 'index' },
+            rollupOptions: {
+                external: id => id === 'csszyx' || id.startsWith('@csszyx/'),
+            },
+        },
+    })) as import('rollup').RollupWatcher;
+    await new Promise<void>(resolve => {
+        let again: NodeJS.Timeout | undefined;
+        const guard = setTimeout(() => finish(), 20_000);
+        const finish = (): void => {
+            clearInterval(again);
+            clearTimeout(guard);
+            resolve();
+        };
+        watcher.on('event', event => {
+            if (event.code !== 'BUNDLE_END') return;
+            void event.result.close();
+            outputs.push(readFileSync(join(root, 'dist/index.js'), 'utf8'));
+            if (outputs.length === 1) {
+                writeFileSync(
+                    join(root, 'csszyx.config.mjs'),
+                    `export default { importedStaticSz: ${!from} };\n`,
+                );
+                // The importer is clean, so the config is not among its
+                // dependencies; an edit to it is what rebuilds it.
+                const touch = (): void =>
+                    writeFileSync(
+                        join(root, 'src/index.tsx'),
+                        `import { cardSz } from './styles';\nexport const App = () => <div sz={cardSz} />;\n// ${Date.now()}\n`,
+                    );
+                touch();
+                again = setInterval(touch, 1_000);
+                return;
+            }
+            if (rebuilt(outputs.at(-1) ?? '')) finish();
+        });
+    });
+    await watcher.close();
+    const safelist = readFileSync(join(root, SAFELIST_FILE), 'utf8').split(/\s+/);
+    return { outputs, safelist };
+}
+
+describe('vite build --watch and importedStaticSz', () => {
+    it('reads the project again when an edit turns the setting off', async () => {
+        const { outputs, safelist } = await watchThroughImportedStaticSz(true, output =>
+            output.includes('_sz('),
+        );
+
+        expect(outputs[0]).toContain('p-7');
+        expect(outputs.at(-1)).toContain('_sz(');
+        expect(outputs.at(-1)).not.toContain('p-7');
+        expect(safelist).not.toContain('p-7');
+    }, 60_000);
+
+    it('reads the project again when an edit turns the setting on', async () => {
+        const { outputs, safelist } = await watchThroughImportedStaticSz(false, output =>
+            output.includes('p-7'),
+        );
+
+        expect(outputs[0]).toContain('_sz(');
+        expect(outputs[0]).not.toContain('p-7');
+        expect(outputs.at(-1)).toContain('p-7');
+        expect(outputs.at(-1)).not.toContain('_sz(');
+        expect(safelist).toContain('p-7');
+    }, 60_000);
 });

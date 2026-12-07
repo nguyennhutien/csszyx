@@ -111,7 +111,8 @@ scans them to generate CSS.
 ## `csszyx.config`
 
 `csszyx.config.ts` (or `.mts`, `.js`, `.mjs`) at the project root sets the level
-of each kind of finding. Plugin options in a bundler config reach only that
+of each kind of finding, and [`importedStaticSz`](#imported-static-sz-objects-importedstaticsz).
+Plugin options in a bundler config reach only that
 bundler, so `csszyx check` could never see them; this file is read by every
 bundler plugin, by `csszyx check`, and by `csszyx next prebuild` and
 `csszyx next watch`, which hand it to the Turbopack loader.
@@ -127,6 +128,7 @@ export default defineConfig({
     allow: { classes: ['my-later-class'], tokens: ['brand'] },
     overrides: [{ files: ['src/legacy/**'], rules: { 'class-precedence': 'off' } }],
   },
+  importedStaticSz: true, // the default
 });
 ```
 
@@ -135,6 +137,7 @@ export default defineConfig({
 | `preset` | The starting levels. `recommended` (the default) makes every finding an `error`, a value csszyx drops such as a gradient layer on `mask` (`moved-value`) included, except notes about a choice the author made or output that is still complete — `class-precedence`, `duplicate-sz`, `has-nested-state`, `merge-covered-key`, `merge-covered-class`, `fallback-nudge`, `mangle-vars-hoist-skipped`, `redundant-bracket` and `variable-shadow-opacity` are `info`, and `merge-classifier-unavailable` is `warn`. `slash-opacity-string` and `color-slash-opacity` stay `error` although the class is written: a hex, a colour function or a variable with a slash opacity writes a value no browser takes, which the dead-class check cannot see. `atomic` raises the notes to `warn`, for an app reviewing every site where csszyx changed what was written. |
 | `rules` | A level per id: `off`, `info`, `warn` or `error`. An id is a pass of `csszyx check` (`sz-diagnostic`, `dead-class`, `broken-opacity`, `sibling-keyword`, `theme-collision`, `merge-covered-key`, `merge-covered-class`) or a kind (`unknown-key`, `class-precedence`, `prefix-disagreement` and the rest of the [kinds `check --json` reports](/docs/reference/warnings/#running-it-as-a-git-hook)). A pass id sets every kind under it; a kind id beats its pass. |
 | `allow` | Names to leave out of every report: `classes` that produce no CSS on purpose (as `check --allow`), theme `tokens` that shadow a utility on purpose (as `check --allow-token`). A filter on the report only — the class is still emitted. |
+| `importedStaticSz` | Top level, beside `diagnostics`. Whether a static sz object imported from another module is compiled into its importers; on unless set. Every bundler lane, `csszyx next prebuild`/`watch` and `csszyx check` read it here, and it wins over the plugin option of the same name; when the two disagree the build says so. See [below](#imported-static-sz-objects-importedstaticsz). |
 | `overrides` | Levels for some files, applied after `rules` and in order. `files` takes globs relative to the project root: `./src/**` reads as `src/**`, `.` as the whole project, a backslash as `/`, and a plain path such as `src/legacy` covers that path and everything under it. An absolute glob (`/src`, `C:/app`) or one with a `..` segment can match no file, so it is reported like an unknown id. |
 
 Precedence is preset, then `rules`, then each matching `overrides` entry.
@@ -566,13 +569,23 @@ interface BuildConfig {
 | `astBudgetLimit` | `50000`                | Max AST nodes per file before the transform gives up on it — guards against pathologically large generated files. A file past the cap is left unrewritten, contributes no classes to the safelist, and is warned about by every parser engine (the native `rust` engine included). The safelist prescan runs with a 10× cap by default so real page files keep their CSS; setting this applies your value to both lanes. Raise (e.g. `100_000`) when a warning names a legitimate file, or exclude generated files via top-level `exclude`.               |
 | `parser`         | `'rust'`               | Source parser for JSX/TSX sz transforms and for the `sz` values of Vue and Svelte templates. Default uses the native Rust engine through the matching optional `@csszyx/core-*` platform package; when that binary is absent and the choice was only inherited, the build degrades to `'wasm'` — the same engine compiled to WebAssembly, shipped inside `@csszyx/core`, identical output. An explicit value always fails loudly instead of degrading. Set `'wasm'` to pin the WebAssembly build (useful where native addons cannot load at all). The former `'oxc'`/`'babel'` TypeScript lanes were removed; a config still naming them is ignored like an invalid env value and the build runs on the default. |
 | `scanCss`        | `undefined`            | CSS files to scan for `@theme` blocks. Literal paths and simple globs are supported.                                                                                                                                                                                                                                                                                       |
-| `importedStaticSz` | `true`               | Compile a static sz object a component imports from another module. On by default; set `false` to leave those imports to the runtime — see below.                                                                                                                                                                                                                           |
+| `importedStaticSz` | `true`               | Compile a static sz object a component imports from another module. On by default; set `false` to leave those imports to the runtime — see below. Prefer setting it in `csszyx.config`, which `csszyx check` and every lane read and which wins over this option.                                                                                                       |
 | `mergeCoveredClasses` | `true`            | Drop a class a later one on the same element fully covers: a later `sz` key over an earlier one (`{ pb: 2, p: 4 }` → `p-4`) and a static `sz` over a static class name (`className="pb-2" sz={{ p: 4 }}` → `p-4`). Only Tailwind's own utilities take part. Set `false` when the stylesheet is read wrong for a project; static output then keeps every class, as before 0.18. On Turbopack, pass it to `csszyxTurbopack`. |
 
 #### Imported Static sz Objects (`importedStaticSz`)
 
 On by default. The prescan records exported static sz objects and every
-importer compiles them as if the literal were written locally:
+importer compiles them as if the literal were written locally. Set it in
+`csszyx.config`, where every bundler lane, the Next commands and `csszyx check`
+read one value; `build.importedStaticSz` in a plugin's options still works, and
+`csszyx.config` wins when both are set. `csszyx check` reads only
+`csszyx.config`, so a project that turns it off in a plugin's options alone gets
+a check that still lowers imported objects:
+
+```ts
+// csszyx.config.ts
+export default defineConfig({ importedStaticSz: false });
+```
 
 ```ts
 // card.styles.ts
@@ -601,8 +614,9 @@ already uncompensated — see the
 [shared-style-object contract](/docs/reusing-styles/). Treat a shared sz object
 as declared once and never written to, whichever way this setting is set.
 
-**What it covers:** a direct `sz={binding}` from a named import, including a
-renamed one (`import { cardSz as card }`), a namespace member (`import * as S`,
+**What it covers:** an imported object wherever a local one compiles — the
+whole `sz={binding}`, a spread (`sz={{ ...cardSz, mt: 2 }}`), a ternary branch
+and an array element — from a named import, including a renamed one (`import { cardSz as card }`), a namespace member (`import * as S`,
 then `sz={S.cardSz}`), and a default import when the module writes the literal
 in the default slot (`export default { … }`). The value must be an object
 literal **in the module the importer names**, and it qualifies exactly when the
@@ -627,11 +641,15 @@ the second, so both are consulted. An alias csszyx cannot express as a literal
 prefix (a RegExp `find`, or a `paths` pattern with text after the `*`) is
 skipped, and its importers keep the runtime path.
 
-**On the Next.js Turbopack lane** the option lives on the loader, because the
-plugin never runs there. Every lane defaults to on, so a project that wants it
-needs no wiring at all. Turning it OFF has to be done in every place — the
-loader emits the class and the prebuild is what safelists it, so one without
-the other ships a class name with no rule behind it:
+**On the Next.js Turbopack lane** the plugin never runs. Every lane defaults to
+on, so a project that wants it needs no wiring at all. To turn it off, set
+`importedStaticSz: false` in `csszyx.config`: `csszyx next prebuild` and
+`csszyx next watch` read it and hand it to the loader, so all three agree. A
+running watch hands a changed value to the loader at once, and the classes the
+loader then compiles reach the safelist; after turning it off, the classes the
+imports had safelisted stay, as unused rules, until the watch restarts. Without `csszyx.config`, the option has to be set in every place —
+the loader emits the class and the prebuild is what safelists it, so one
+without the other ships a class name with no rule behind it:
 
 ```js
 // next.config.mjs
@@ -653,8 +671,9 @@ the flag maintains a second identity beside the loader's. Set it on **every**
 csszyx loader rule too, if you declare more than one.
 
 **What still falls back** — and keeps reporting that it did: `export *`,
-package specifiers, absolute specifiers, and any nested position such as
-`sz={[cardSz, …]}` or `sz={{ ...cardSz }}`.
+package specifiers, absolute specifiers, and a name bound again where the `sz`
+reads it (a parameter `({ cardSz })`, a catch clause), which is that binding
+rather than the import.
 
 ### File Filters
 

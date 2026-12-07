@@ -117,6 +117,59 @@ describe('an import `check` could not follow', () => {
         expect(notes).toContain('tsconfig `paths`');
     });
 
+    it('names only the import the unread object came from', async () => {
+        const cwd = projectWith({
+            'src/tokens.ts': 'export const card = makeCard();\n',
+            'src/A.tsx': `export { first } from '~ui/first';\nimport { readFileSync } from 'fs';\nimport { env } from '#app/env';\nimport { icon } from 'virtual:icons';\nimport { other } from '~ui/other';\nimport { card } from './tokens';\nexport { card as again } from '~ui/again';\n${USES_CARD}`,
+        });
+        const { notes, findings } = await runNotes(cwd);
+        expect(findings).toEqual(['src/A.tsx fallback-missing-css undefined']);
+        for (const specifier of [
+            'fs',
+            '#app/env',
+            'virtual:icons',
+            '~ui/other',
+            '~ui/first',
+            '~ui/again',
+        ]) {
+            expect(notes).not.toContain(`\`${specifier}\``);
+        }
+    });
+
+    it('reads a clause whose binding names contain `import`', async () => {
+        const cwd = projectWith({
+            'src/A.tsx': `import { card, importantCard } from '~ui/tokens';\n${USES_CARD}`,
+        });
+        const { notes } = await runNotes(cwd);
+        expect(notes).toContain('`~ui/tokens`');
+    });
+
+    it('does not give a later re-export the clause of an import, in a file without semicolons', async () => {
+        const cwd = projectWith({
+            'src/A.tsx': `import { card } from '~ui/tokens'\nexport { other } from '~ui/other'\n${USES_CARD}`,
+        });
+        const { notes } = await runNotes(cwd);
+        expect(notes).toContain('`~ui/tokens`');
+        expect(notes).not.toContain('`~ui/other`');
+    });
+
+    it('finds no clause for a `from` with only a name before it that starts with `import`', async () => {
+        const cwd = projectWith({
+            'src/A.tsx': `importsReady()\nexport { other } from '~ui/other'\nimport { card } from '~ui/tokens'\n${USES_CARD}`,
+        });
+        const { notes } = await runNotes(cwd);
+        expect(notes).toContain('`~ui/tokens`');
+        expect(notes).not.toContain('`~ui/other`');
+    });
+
+    it('leaves a builtin, a subpath import and a scheme out even when the binding comes from one', async () => {
+        const cwd = projectWith({
+            'src/A.tsx': `import { card } from '#app/tokens';\n${USES_CARD}`,
+        });
+        const { notes } = await runNotes(cwd);
+        expect(notes).not.toContain('#app/tokens');
+    });
+
     it('says nothing about a package import', async () => {
         const cwd = projectWith({
             'node_modules/@acme/ui/package.json': '{"name":"@acme/ui"}',
@@ -135,6 +188,16 @@ describe('an import `check` could not follow', () => {
         });
         const { notes } = await runNotes(cwd);
         expect(notes).not.toContain('~ui/helpers');
+    });
+
+    it('says nothing for a value an `szr` call could not read, which is not an `sz` import', async () => {
+        const cwd = projectWith({
+            'src/A.tsx':
+                "import { szr } from 'csszyx';\nimport { make } from '~ui/config';\nconst cfg = make();\nexport const a = szr(cfg);\n",
+        });
+        const { notes, findings } = await runNotes(cwd);
+        expect(findings).toEqual(['src/A.tsx fallback-missing-css undefined']);
+        expect(notes).not.toContain('~ui/config');
     });
 });
 
@@ -179,5 +242,17 @@ describe('the positions and names the engine reads an import in', () => {
         expect(findings).toContain('src/variants.ts off-scale-value p');
         expect(findings).toContain('src/variants.ts closed-enum-value truncate');
         expect(findings.filter(line => line.includes('fallback'))).toEqual([]);
+    });
+});
+
+describe('importedStaticSz in csszyx.config on `check`', () => {
+    it('reads an imported object as the runtime does when the config turns it off', async () => {
+        const cwd = projectWith({
+            'package.json': '{"type":"module"}',
+            'csszyx.config.js': 'export default { importedStaticSz: false };\n',
+            'src/tokens.ts': TOKENS,
+            'src/A.tsx': `import { card } from './tokens';\n${USES_CARD}`,
+        });
+        expect(await szFindings(cwd)).toEqual(['src/A.tsx fallback-missing-css undefined']);
     });
 });

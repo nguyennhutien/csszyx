@@ -56,7 +56,7 @@ const SHARED: ReadonlyArray<readonly [string, string]> = [
     ],
     [
         '--no-imported-static-sz',
-        'Leave imported sz objects to the runtime; set importedStaticSz: false in csszyxTurbopack to match (default: true)',
+        'Leave imported sz objects to the runtime; importedStaticSz in csszyx.config sets it for every lane and wins over this flag (default: true)',
     ],
 ];
 

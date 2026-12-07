@@ -20,10 +20,14 @@ import {
     DIAGNOSTIC_POLICY_READ_FORMAT,
     DIAGNOSTIC_POLICY_STATE_FILE,
     diagnosticPolicyFromState,
+    diagnosticPolicyStatePath,
     findCsszyxConfigFile,
+    IMPORTED_STATIC_SZ_STATE_FILE,
+    importedStaticSzStatePath,
     isLegacyInitTemplate,
     loadDiagnosticPolicy,
     readDiagnosticPolicyState,
+    readImportedStaticSzState,
     writeDiagnosticPolicyState,
 } from '../src/csszyx-config-file.js';
 import { createDiagnosticPolicy, DIAGNOSTIC_POLICY_FORMAT } from '../src/diagnostic-policy.js';
@@ -652,6 +656,15 @@ describe('the policy state file the Turbopack loader reads', () => {
         expect(readDiagnosticPolicyState(root).levelOf({ rule: 'dead-class' })).toBe('warn');
     });
 
+    it('names the file it could not write, which a read of a directory does not', () => {
+        const root = project({});
+        fs.mkdirSync(importedStaticSzStatePath(root), { recursive: true });
+
+        expect(() => writeDiagnosticPolicyState(root, createDiagnosticPolicy())).toThrow(
+            expect.objectContaining({ code: 'EISDIR', path: importedStaticSzStatePath(root) }),
+        );
+    });
+
     it('answers the defaults for a missing, unreadable or other-format file', () => {
         const root = project({});
         expect(readDiagnosticPolicyState(root).levelOf({ rule: 'dead-class' })).toBe('error');
@@ -698,5 +711,75 @@ describe('the policy state file the Turbopack loader reads', () => {
                 '  note: until then csszyx loads the config file itself, in a child process, or applies the `recommended` levels when the project has none.\n' +
                 '  docs: https://csszyx.com/e/policy-state-format-skew',
         ]);
+    });
+});
+
+describe('importedStaticSz through the file and the state', () => {
+    it('loads the key from the file into the policy', async () => {
+        const root = project({
+            'package.json': JSON.stringify({ type: 'module' }),
+            'csszyx.config.js': 'export default { importedStaticSz: false };\n',
+        });
+        const loaded = await loadDiagnosticPolicy(root);
+        expect(loaded.problems).toEqual([]);
+        expect(loaded.policy.options).toEqual({ importedStaticSz: false });
+    });
+
+    it('reads the key back from a state file of its own', () => {
+        const root = project({});
+        expect(readImportedStaticSzState(root)).toBeUndefined();
+        writeDiagnosticPolicyState(
+            root,
+            createDiagnosticPolicy(undefined, { importedStaticSz: false }),
+            [],
+        );
+        expect(readImportedStaticSzState(root)).toBe(false);
+        expect(fs.existsSync(path.join(root, '.csszyx', IMPORTED_STATIC_SZ_STATE_FILE))).toBe(true);
+        // The levels file holds no copy, so the two cannot disagree.
+        expect(fs.readFileSync(diagnosticPolicyStatePath(root), 'utf8')).not.toContain(
+            'importedStaticSz',
+        );
+    });
+
+    it('leaves the key file alone when only the levels change', () => {
+        // The Turbopack loader declares the key file for every module that
+        // reads a provider; rewriting it for a level would re-run them all.
+        const root = project({});
+        const write = (preset: 'recommended' | 'atomic', importedStaticSz: boolean): void => {
+            writeDiagnosticPolicyState(
+                root,
+                createDiagnosticPolicy({ preset }, { importedStaticSz }),
+                [],
+            );
+        };
+        write('recommended', false);
+        const before = new Date(Date.now() - 60_000);
+        fs.utimesSync(importedStaticSzStatePath(root), before, before);
+
+        write('atomic', false);
+        expect(fs.statSync(importedStaticSzStatePath(root)).mtimeMs).toBe(before.getTime());
+
+        write('atomic', true);
+        expect(readImportedStaticSzState(root)).toBe(true);
+    });
+
+    it('reads an unset key from a key file of another format or an unreadable one', () => {
+        const root = project({});
+        fs.mkdirSync(path.join(root, '.csszyx'));
+        fs.writeFileSync(
+            importedStaticSzStatePath(root),
+            '{"format":99,"importedStaticSz":false}\n',
+        );
+        expect(readImportedStaticSzState(root)).toBeUndefined();
+        fs.writeFileSync(importedStaticSzStatePath(root), 'not json');
+        expect(readImportedStaticSzState(root)).toBeUndefined();
+        fs.writeFileSync(importedStaticSzStatePath(root), '{"format":1,"importedStaticSz":"no"}\n');
+        expect(readImportedStaticSzState(root)).toBeUndefined();
+    });
+
+    it('reads a state file written before the key as unset', () => {
+        const state = createDiagnosticPolicy().toJSON();
+        const { options: _options, ...older } = state;
+        expect(diagnosticPolicyFromState(older).options).toEqual({});
     });
 });

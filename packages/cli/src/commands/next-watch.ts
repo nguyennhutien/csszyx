@@ -36,7 +36,12 @@ import { withPosixSeparators } from '../utils/posix-path.js';
 import { registryError, registryMessage } from '../utils/registry-words.js';
 import { colors, icons } from '../utils/terminal-ui.js';
 import { type NextFileWatcher, watchRecursively } from './native-recursive-watcher.js';
-import { nextDeadClassLines, writeNextDiagnosticPolicy } from './next-diagnostic-policy.js';
+import {
+    importedStaticSzEditMessage,
+    nextDeadClassLines,
+    nextImportedStaticSz,
+    writeNextDiagnosticPolicy,
+} from './next-diagnostic-policy.js';
 import { tryWriteMergeRegistration } from './next-merge-registration.js';
 import { nextParserMode } from './next-options.js';
 import {
@@ -323,6 +328,11 @@ export async function startNextWatch(
     // again (see `refreshDiagnosticPolicy`).
     let diagnostics = await writeNextDiagnosticPolicy(root);
     for (const warning of diagnostics.warnings) printWatcherNotice(warning);
+    // The startup shards are written with it; after an edit the loader
+    // writes the shards, with the value the edit set.
+    const importedStaticSz = nextImportedStaticSz(diagnostics.policy, options.importedStaticSz);
+    let lastImportedStaticSz = importedStaticSz.value;
+    if (importedStaticSz.conflict !== null) printWatcherNotice(importedStaticSz.conflict);
     // Kept for the session: a dead class is said once, not after every cycle.
     const deadClassLimiter = createDiagnosticLimiter();
 
@@ -334,7 +344,7 @@ export async function startNextWatch(
         parserMode,
         safelistOutputFile: options.outputFile,
         cacheDir: options.cacheDir,
-        importedStaticSz: options.importedStaticSz,
+        importedStaticSz: importedStaticSz.value,
         tailwindStylesheet: options.tailwindStylesheet && [...options.tailwindStylesheet],
         config: { mangleVars: false },
     });
@@ -435,8 +445,9 @@ export async function startNextWatch(
                 );
             });
     };
-    // A config edit: the loader reads the levels again from the file this
-    // rewrites, and every dead class is said again at its new level. Asked
+    // A config edit: the loader reads the levels and `importedStaticSz` again
+    // from the files this rewrites, and every dead class is said again at its
+    // new level, and a changed `importedStaticSz` is said. Asked
     // by an event and by the sweep alike, so the step itself checks: a step
     // queued behind one that already read the edit has nothing to do.
     const refreshDiagnosticPolicy = (): void => {
@@ -444,6 +455,11 @@ export async function startNextWatch(
             if (diagnosticPolicyInputsCurrent(root, diagnostics.inputs)) return;
             diagnostics = await writeNextDiagnosticPolicy(root);
             for (const warning of diagnostics.warnings) printWatcherNotice(warning);
+            const edited = nextImportedStaticSz(diagnostics.policy, options.importedStaticSz);
+            if (edited.value !== lastImportedStaticSz) {
+                lastImportedStaticSz = edited.value;
+                printWatcherNotice(importedStaticSzEditMessage(edited.value));
+            }
             deadClassLimiter.reset();
             writeRegistration();
         });

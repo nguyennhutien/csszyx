@@ -186,7 +186,7 @@
                     "detail": "s",
                     "path": ""
                 },
-                "text": "[csszyx] fallback-missing-css: src/freeze.tsx:2:33\n  `sz` falls back to the runtime: imported binding `s` could not be read at build time.\n  help: export it as a `const` with a static object literal; a star re-export, a computed value or `build.importedStaticSz: false` keeps it at runtime; for variant-based styling use `szv()`, for runtime values `dynamic()`.\n  note: its classes were not collected, so they produce no CSS unless another source names them.\n  docs: https://csszyx.com/e/fallback-missing-css"
+                "text": "[csszyx] fallback-missing-css: src/freeze.tsx:2:33\n  `sz` falls back to the runtime: imported binding `s` could not be read at build time.\n  help: export it as a `const` with a static object literal; a star re-export, a computed value or `importedStaticSz: false` in `csszyx.config` keeps it at runtime; for variant-based styling use `szv()`, for runtime values `dynamic()`.\n  note: its classes were not collected, so they produce no CSS unless another source names them.\n  docs: https://csszyx.com/e/fallback-missing-css"
             }
         ]
     },

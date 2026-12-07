@@ -29,8 +29,8 @@ declared with either `const` or `let`.
 The examples above declare the object in the file that uses it. Move it to its
 own module and a named import — relative or through a project alias — still
 compiles exactly like the local declaration, because
-[`build.importedStaticSz`](/docs/reference/config/#imported-static-sz-objects-importedstaticsz)
-is on by default.
+[`importedStaticSz`](/docs/reference/config/#imported-static-sz-objects-importedstaticsz)
+in `csszyx.config` is on by default.
 
 A namespace import (`import * as S`), a default export written as a literal, and
 a **barrel** re-exporting a name it does not declare all compile the same way.
@@ -256,9 +256,14 @@ read a member of one, as a local literal can.
 
 An imported object compiles wherever a local one does: as the whole `sz`, in a
 spread (`sz={{ ...card, mt: 2 }}`), in a ternary branch, and as an array element.
-A name the file binds again anywhere (a parameter `({ card })`, an inner `let
-card`, a write `card = …`) is never read as its import, so that `sz` stays at
-runtime with the value the code actually holds.
+Where the file binds the name again and that binding is the one the `sz`
+reads (a parameter `({ card })`, a `const card` in the same block, a catch
+clause), the `sz` reads that binding, not the import, and stays at runtime with
+the value the code actually holds. A binding of the same name that the `sz`
+cannot see, such as another component's prop or a callback's parameter, leaves
+the import compiling. A write to the import itself, `card = …` where no other
+`card` is in scope, stops it everywhere in the file; a write to a local of the
+same name changes only that local.
 
 A re-export is read as a **link** rather than a value and followed to the module
 that declares it, so importing through a barrel compiles exactly like importing
@@ -271,8 +276,9 @@ rather than a literal. And a call is not a value the compiler can read at all. A
 runtime fallback here is **missing output** — the classes were never collected
 anywhere, so the CSS does not exist. The build reports it by name.
 
-Reading imported objects is [`build.importedStaticSz`](/docs/reference/config/#imported-static-sz-objects-importedstaticsz),
-which is on by default; turning it off makes every row above a runtime fallback.
+Reading imported objects is [`importedStaticSz`](/docs/reference/config/#imported-static-sz-objects-importedstaticsz)
+in `csszyx.config`, which is on by default; turning it off makes every row above
+a runtime fallback.
 
 ## Component Variant Libraries
 

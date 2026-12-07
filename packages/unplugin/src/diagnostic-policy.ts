@@ -63,7 +63,6 @@ import {
     type SzTypedDiagnostic,
 } from '@csszyx/compiler';
 import type {
-    CsszyxFileConfig,
     SzDiagnosticLevel,
     SzDiagnosticOverride,
     SzDiagnosticPassId,
@@ -190,10 +189,23 @@ export interface NormalizedDiagnosticsConfig {
     }>;
 }
 
+/**
+ * The keys of `csszyx.config` beside `diagnostics` that decide output, which
+ * `csszyx check` and every lane read from the one file (ADR 0043). Each is
+ * absent when the file does not set it, so a lane can tell "unset" from the
+ * default and fall back to its own option.
+ */
+export interface CsszyxProjectOptions {
+    /** Whether a plain exported sz object is compiled into its importers. */
+    importedStaticSz?: boolean;
+}
+
 /** What the state file holds. */
 export interface DiagnosticPolicyState {
     format: typeof DIAGNOSTIC_POLICY_FORMAT;
     config: NormalizedDiagnosticsConfig;
+    /** Absent from a file written before csszyx.config held any. */
+    options?: CsszyxProjectOptions;
 }
 
 /** The resolved policy for one project. */
@@ -204,6 +216,8 @@ export interface DiagnosticPolicy {
     allowsClass(name: string): boolean;
     /** Whether `allow.tokens` names this theme token. */
     allowsToken(name: string): boolean;
+    /** The keys beside `diagnostics` the file set. */
+    readonly options: CsszyxProjectOptions;
     /** The config the policy was built from, for the state file. */
     toJSON(): DiagnosticPolicyState;
 }
@@ -252,9 +266,13 @@ function layerLevel(
  * override; matchers are compiled once here.
  *
  * @param config - The `diagnostics` section, already validated; omitted for the defaults.
+ * @param options - The keys beside it, already validated.
  * @returns The policy.
  */
-export function createDiagnosticPolicy(config?: SzDiagnosticsConfig): DiagnosticPolicy {
+export function createDiagnosticPolicy(
+    config?: SzDiagnosticsConfig,
+    options: CsszyxProjectOptions = {},
+): DiagnosticPolicy {
     const normalized = normalize(config);
     const overrides = normalized.overrides.map(override => ({
         matchers: override.files.map(glob => new Minimatch(glob, { dot: true })),
@@ -276,7 +294,8 @@ export function createDiagnosticPolicy(config?: SzDiagnosticsConfig): Diagnostic
         },
         allowsClass: name => classes.has(name),
         allowsToken: name => tokens.has(name),
-        toJSON: () => ({ format: DIAGNOSTIC_POLICY_FORMAT, config: normalized }),
+        options,
+        toJSON: () => ({ format: DIAGNOSTIC_POLICY_FORMAT, config: normalized, options }),
     };
 }
 
@@ -299,6 +318,8 @@ export interface DiagnosticConfigProblem {
 export interface ReadFileConfig {
     /** The usable part, with every problem entry dropped. */
     config: NormalizedDiagnosticsConfig;
+    /** The keys beside `diagnostics`, each only when set and valid. */
+    options: CsszyxProjectOptions;
     problems: DiagnosticConfigProblem[];
 }
 
@@ -602,7 +623,7 @@ function readOverrides(
 }
 
 /** The keys this file is read for. */
-const TOP_LEVEL_KEYS = ['diagnostics'] as const;
+const TOP_LEVEL_KEYS = ['diagnostics', 'importedStaticSz'] as const;
 
 /**
  * The problem with a top-level key the file is not read for.
@@ -664,7 +685,7 @@ function topLevelKeyProblem(key: string, hasDiagnostics: boolean): DiagnosticCon
  */
 export function readCsszyxFileConfig(value: unknown): ReadFileConfig {
     const problems: DiagnosticConfigProblem[] = [];
-    if (value === undefined) return { config: normalize(), problems };
+    if (value === undefined) return { config: normalize(), options: {}, problems };
     if (!isRecord(value)) {
         problems.push({
             severity: 'error',
@@ -675,15 +696,54 @@ export function readCsszyxFileConfig(value: unknown): ReadFileConfig {
             }),
             fileIgnored: true,
         });
-        return { config: normalize(), problems };
+        return { config: normalize(), options: {}, problems };
     }
-    const hasDiagnostics = value.diagnostics !== undefined;
+    const readsAKey = TOP_LEVEL_KEYS.some(key => value[key] !== undefined);
     for (const key of Object.keys(value)) {
-        if (key === 'diagnostics') continue;
-        problems.push(topLevelKeyProblem(key, hasDiagnostics));
+        if ((TOP_LEVEL_KEYS as readonly string[]).includes(key)) continue;
+        problems.push(topLevelKeyProblem(key, readsAKey));
     }
-    const section = (value as CsszyxFileConfig).diagnostics as unknown;
-    if (section === undefined) return { config: normalize(), problems };
+    const options = readProjectOptions(value, problems);
+    return { config: readDiagnosticsSection(value.diagnostics, problems), options, problems };
+}
+
+/**
+ * The keys beside `diagnostics`, each kept only when it has its type.
+ *
+ * @param value - The default export.
+ * @param problems - Appended to.
+ * @returns The keys set.
+ */
+function readProjectOptions(
+    value: Record<string, unknown>,
+    problems: DiagnosticConfigProblem[],
+): CsszyxProjectOptions {
+    const { importedStaticSz } = value;
+    if (importedStaticSz === undefined) return {};
+    if (typeof importedStaticSz === 'boolean') return { importedStaticSz };
+    problems.push({
+        severity: 'error',
+        path: 'importedStaticSz',
+        message: configProblemMessage('config-field-invalid', {
+            field: 'importedStaticSz',
+            expected: 'boolean',
+        }),
+    });
+    return {};
+}
+
+/**
+ * The `diagnostics` section, with every problem entry dropped.
+ *
+ * @param section - The section as written.
+ * @param problems - Appended to.
+ * @returns The normalized section.
+ */
+function readDiagnosticsSection(
+    section: unknown,
+    problems: DiagnosticConfigProblem[],
+): NormalizedDiagnosticsConfig {
+    if (section === undefined) return normalize();
     if (!isRecord(section)) {
         problems.push({
             severity: 'error',
@@ -694,7 +754,7 @@ export function readCsszyxFileConfig(value: unknown): ReadFileConfig {
             }),
             fileIgnored: true,
         });
-        return { config: normalize(), problems };
+        return normalize();
     }
     for (const key of Object.keys(section)) {
         if (DIAGNOSTICS_KEYS.has(key)) continue;
@@ -721,7 +781,7 @@ export function readCsszyxFileConfig(value: unknown): ReadFileConfig {
     config.rules = readRules(section.rules, 'diagnostics.rules', problems);
     config.allow = readAllow(section.allow, problems);
     config.overrides = readOverrides(section.overrides, problems);
-    return { config: normalize(config), problems };
+    return normalize(config);
 }
 
 /**

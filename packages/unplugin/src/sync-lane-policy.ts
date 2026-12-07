@@ -224,9 +224,14 @@ function childFailure(
  * @param root - The project root.
  * @param found - The config file.
  * @param lane - The lane, for the line a failure prints.
- * @returns The policy; the state file's, or the defaults, when the child fails.
+ * @returns The policy, and whether it is the config's: the state file's, or
+ *          the defaults, when the child fails.
  */
-function loadInChild(root: string, found: FoundConfigFile, lane: string): DiagnosticPolicy {
+function loadInChild(
+    root: string,
+    found: FoundConfigFile,
+    lane: string,
+): { policy: DiagnosticPolicy; fromConfig: boolean } {
     const configName = path.basename(found.file);
     const { timeout, args } = childArguments(root);
     const result = spawnSync(process.execPath, args, {
@@ -242,11 +247,11 @@ function loadInChild(root: string, found: FoundConfigFile, lane: string): Diagno
         if (result.error !== undefined || result.status === 0) {
             console.warn(configNotReadMessage(lane, configName, failure));
         }
-        return readDiagnosticPolicyState(root);
+        return { policy: readDiagnosticPolicyState(root), fromConfig: false };
     }
     const { problems, state } = loaded as LoadedConfig;
     if (problems.length > 0) console.warn(diagnosticConfigProblemsMessage(configName, problems));
-    return diagnosticPolicyFromState(state);
+    return { policy: diagnosticPolicyFromState(state), fromConfig: true };
 }
 
 /**
@@ -380,6 +385,13 @@ export interface SyncLanePolicy {
     policy: DiagnosticPolicy;
     /** Ask {@link diagnosticPolicyInputsCurrent} of these before reusing it. */
     inputs: DiagnosticPolicyInput[];
+    /**
+     * Whether the policy is the config as it is now, read because the state
+     * file no longer describes it, or the defaults of a project that has no
+     * config. Its options then hold what the config sets, which the state
+     * files a Next command writes may not hold yet.
+     */
+    fromConfig: boolean;
 }
 
 /**
@@ -391,7 +403,8 @@ export interface SyncLanePolicy {
  * @param options.loadWithoutState - Whether a project with a config and no
  *        state file has its config loaded (jest) or reports at the built-in
  *        levels (the Turbopack loader).
- * @returns The policy, and what it was resolved from.
+ * @returns The policy, what it was resolved from, and whether it is the
+ *          config as it is now.
  */
 export function syncLaneDiagnosticPolicy(
     root: string,
@@ -400,13 +413,15 @@ export function syncLaneDiagnosticPolicy(
     const state = readStateFile(root);
     if (state !== null) {
         const current = currentInputs(root, state);
-        if (current !== null) return { policy: diagnosticPolicyFromState(state), inputs: current };
+        if (current !== null) {
+            return { policy: diagnosticPolicyFromState(state), inputs: current, fromConfig: false };
+        }
     }
     const found = findCsszyxConfigFile(root);
     if (found === null || (state === null && !options.loadWithoutState)) {
-        return { policy: createDiagnosticPolicy(), inputs: [] };
+        return { policy: createDiagnosticPolicy(), inputs: [], fromConfig: found === null };
     }
     // Taken before the load, so an edit made while it runs reads as a change.
     const inputs = diagnosticPolicyInputs(root);
-    return { policy: loadInChild(root, found, options.lane), inputs };
+    return { ...loadInChild(root, found, options.lane), inputs };
 }

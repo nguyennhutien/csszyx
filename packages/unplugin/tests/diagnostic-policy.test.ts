@@ -616,3 +616,56 @@ describe('diagnosticConfigProblemsMessage', () => {
         );
     });
 });
+
+/**
+ * `importedStaticSz` is the first key csszyx.config reads beside
+ * `diagnostics` (ADR 0043): every lane and `csszyx check` take it from the
+ * same file, so it travels with the policy into the state file the sync lanes
+ * read.
+ */
+describe('importedStaticSz in csszyx.config', () => {
+    it('reads the key on its own, with no diagnostics section', () => {
+        const read = readCsszyxFileConfig({ importedStaticSz: false });
+        expect(read.problems).toEqual([]);
+        expect(read.options).toEqual({ importedStaticSz: false });
+    });
+
+    it('leaves the key unset when the file does not set it', () => {
+        expect(readCsszyxFileConfig({ diagnostics: {} }).options).toEqual({});
+        expect(readCsszyxFileConfig(undefined).options).toEqual({});
+    });
+
+    it('refuses a value that is not a boolean, and keeps the default', () => {
+        const read = readCsszyxFileConfig({ importedStaticSz: 'no' });
+        expect(read.options).toEqual({});
+        expect(read.problems).toEqual([
+            {
+                severity: 'error',
+                path: 'importedStaticSz',
+                message: renderSzDiagnosticBody(
+                    {
+                        code: 'config-field-invalid',
+                        args: { field: 'importedStaticSz', expected: 'boolean' },
+                    },
+                    SZ_DIAGNOSTIC_COMPUTED_VALUES,
+                ),
+            },
+        ]);
+    });
+
+    it('names a misspelling of it', () => {
+        const [problem] = readCsszyxFileConfig({ importedStaticSZ: false }).problems;
+        expect(problem?.message).toContain('`importedStaticSz`');
+    });
+
+    it('carries the key through the state a sync lane reads', () => {
+        const policy = createDiagnosticPolicy(undefined, { importedStaticSz: false });
+        expect(policy.options).toEqual({ importedStaticSz: false });
+        expect(policy.toJSON()).toEqual({
+            format: DIAGNOSTIC_POLICY_FORMAT,
+            config: createDiagnosticPolicy().toJSON().config,
+            options: { importedStaticSz: false },
+        });
+        expect(createDiagnosticPolicy().options).toEqual({});
+    });
+});
