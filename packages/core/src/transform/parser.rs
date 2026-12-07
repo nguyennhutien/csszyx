@@ -4291,6 +4291,9 @@ fn candidate_classes_from_array_expression(
             ArrayExpressionElement::Identifier(identifier) => {
                 static_object_from_identifier(identifier, ctx).map(|(object, _, _)| object)
             }
+            ArrayExpressionElement::StaticMemberExpression(member) => {
+                static_object_from_member(member, ctx)
+            }
             ArrayExpressionElement::LogicalExpression(logical) if logical.operator.is_and() => {
                 static_object_candidate_from_expression(&logical.right, ctx)
             }
@@ -4641,10 +4644,10 @@ fn static_object_from_jsx_expression(
         // than an object is refused, so a number or a string cannot be
         // stringified into a class list.
         JSXExpression::StaticMemberExpression(member) => {
-            let StaticSzValue::Object(object) = static_value_from_member(member, ctx)? else {
-                return None;
-            };
-            let object = placed_where_named(&object, text_span(member.span));
+            let object = placed_where_named(
+                &static_object_from_member(member, ctx)?,
+                text_span(member.span),
+            );
             let rewrites_empty_class = object.is_empty();
             Some((object, text_span(member.span), rewrites_empty_class))
         }
@@ -6007,6 +6010,7 @@ fn array_element_static_object(
             },
             NamedObject::Imported(object) => Some(object),
         },
+        Expression::StaticMemberExpression(member) => static_object_from_member(member, ctx),
         _ => None,
     }
 }
@@ -6170,6 +6174,21 @@ fn static_value_from_member(
             .rev()
             .find(|property| property.key == member.property.name.as_str())
             .map(|property| property.value),
+        _ => None,
+    }
+}
+
+/// The sz object a member read resolves to, wherever an object may stand: the
+/// whole attribute or an array element. A read that lands on anything other
+/// than an object is refused, so a number or a string cannot be stringified
+/// into a class list.
+#[inline(never)]
+fn static_object_from_member(
+    member: &oxc_ast::ast::StaticMemberExpression<'_>,
+    ctx: ResolveContext<'_>,
+) -> Option<StaticSzObject> {
+    match static_value_from_member(member, ctx)? {
+        StaticSzValue::Object(object) => Some(object),
         _ => None,
     }
 }

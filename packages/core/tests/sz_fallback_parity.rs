@@ -223,3 +223,18 @@ fn fallback_golden_szr_as_sz_value() {
         assert_eq!(got, want, "{source}");
     }
 }
+
+/// An array a spread keeps at runtime still safelists what its elements read:
+/// a member read off a same-file map is collected like an identifier is.
+#[test]
+fn an_array_left_at_runtime_collects_an_element_read_off_a_map() {
+    let result = run(
+        "const theme = { card: { p: 4 } };\nexport const A = ({ rest }) => <div sz={[theme.card, ...rest]} />;",
+    );
+    assert!(
+        result.code.contains("_sz([theme.card, ...rest])"),
+        "{}",
+        result.code
+    );
+    assert_eq!(result.classes, ["p-4"]);
+}

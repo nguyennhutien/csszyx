@@ -272,6 +272,48 @@ describe('an imported map read from inside an sz object', () => {
     }
 });
 
+describe('an sz array element read off a map', () => {
+    // A member read placed in an array went to `_szPart` with no class
+    // collected and no warning, so under `source(none)` its CSS was missing
+    // while the same read as the whole `sz` folded.
+    const cases = {
+        'a local map':
+            'const theme = { card: { p: 4 } };\nexport const A = () => <div sz={[theme.card, { m: 2 }]} />;',
+        'a namespace import':
+            "import * as S from './styles';\nexport const A = () => <div sz={[S.cardSz, { m: 2 }]} />;",
+    };
+    for (const [name, engine] of ENGINES) {
+        for (const [shape, tsx] of Object.entries(cases)) {
+            it(`${name} collects the classes of an element read off ${shape}`, () => {
+                const result = engine(tsx, {
+                    filename: '/p/Card.tsx',
+                    crossModuleSzObjects: REGISTRY,
+                });
+                expect([...(result.classes ?? [])]).toContain('p-4');
+                expect(result.code ?? '').not.toContain('_szPart(');
+            });
+        }
+
+        it(`${name} safelists the element of an array a spread keeps at runtime`, () => {
+            const result = engine(
+                'const theme = { card: { p: 4 } };\nexport const A = ({ rest }) => <div sz={[theme.card, ...rest]} />;',
+                { filename: '/p/Card.tsx' },
+            );
+            expect(result.code ?? '').toContain('_sz([theme.card, ...rest])');
+            expect([...(result.classes ?? [])]).toEqual(['p-4']);
+        });
+
+        it(`${name} keeps the runtime path for a key the map lacks`, () => {
+            const result = engine(
+                'const theme = { card: { p: 4 } };\nexport const A = ({ on }) => <div sz={[theme.missing, { m: 2 }]} />;',
+                { filename: '/p/Card.tsx' },
+            );
+            expect(result.code ?? '').toContain('theme.missing');
+            expect([...(result.classes ?? [])]).not.toContain('p-4');
+        });
+    }
+});
+
 describe('a namespace import, which is read through rather than applied', () => {
     for (const [name, engine] of ENGINES) {
         it(`${name} resolves one style read off the namespace`, () => {
