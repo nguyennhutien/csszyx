@@ -254,6 +254,12 @@ read a member of one, as a local literal can.
 | `export * from './base'` | `import { x } from './styles'` | Runtime fallback |
 | `export const x = getStyles()` | `import { x } from './styles'` | Runtime fallback |
 
+An imported object compiles wherever a local one does: as the whole `sz`, in a
+spread (`sz={{ ...card, mt: 2 }}`), in a ternary branch, and as an array element.
+A name the file binds again anywhere (a parameter `({ card })`, an inner `let
+card`, a write `card = …`) is never read as its import, so that `sz` stays at
+runtime with the value the code actually holds.
+
 A re-export is read as a **link** rather than a value and followed to the module
 that declares it, so importing through a barrel compiles exactly like importing
 the provider directly — including a chain of barrels, up to eight modules deep.

@@ -838,8 +838,8 @@ This works as long as:
 When either condition isn't met, the compiler falls back gracefully (see below).
 
 :::caution[Graceful fallback — but classes skip Tailwind]
-Spreads that can't be fully resolved at build time — imported variables,
-function calls, or multiple conditional spreads — fall back to `_sz()` at
+Spreads that can't be fully resolved at build time — an import the build
+cannot read, function calls, or multiple conditional spreads — fall back to `_sz()` at
 runtime. The element still renders correct class names, but **those classes
 never reach the Tailwind safelist**, so no CSS is generated for them unless
 the same classes also appear statically elsewhere. In development, the

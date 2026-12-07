@@ -16,7 +16,7 @@
 use std::borrow::Cow;
 
 use oxc_ast::ast::{
-    ArrayExpressionElement, Expression, ObjectPropertyKind, Program, PropertyKey, TemplateLiteral,
+    ArrayExpressionElement, Expression, ObjectPropertyKind, PropertyKey, TemplateLiteral,
 };
 use oxc_span::GetSpan;
 use oxc_str::JSStr;
@@ -28,12 +28,10 @@ use super::scope::DeclaratorScope;
 /// [`JSStr::display`] writes it: for a diagnostic, never for output.
 pub fn lone_surrogate_string<'p>(
     expression: &'p Expression<'p>,
-    scope: &DeclaratorScope,
-    program: &'p Program<'p>,
+    scope: &DeclaratorScope<'p>,
 ) -> Option<String> {
     Scan {
         scope,
-        program,
         followed: Vec::new(),
     }
     .expression(expression)
@@ -53,8 +51,7 @@ pub fn scan_text(value: JSStr<'_>) -> Cow<'_, str> {
 }
 
 struct Scan<'s, 'p> {
-    scope: &'s DeclaratorScope,
-    program: &'p Program<'p>,
+    scope: &'s DeclaratorScope<'p>,
     /// Initializers and selected properties already read, by span: a binding
     /// that names itself, directly or through another, ends the walk.
     followed: Vec<(u32, u32)>,
@@ -103,14 +100,14 @@ impl<'p> Scan<'_, 'p> {
                 .find_map(|argument| self.expression(argument)),
             // The read takes one property; its siblings are never compiled.
             Expression::StaticMemberExpression(member) => {
-                match self.scope.selected_property_before(member, self.program) {
+                match self.scope.selected_property_before(member) {
                     Some(value) => self.follow(value),
                     None => self.expression(&member.object),
                 }
             }
             Expression::Identifier(identifier) => self
                 .scope
-                .resolve_initializer_before(&identifier.name, identifier.span.start, self.program)
+                .resolve_initializer_before(&identifier.name, identifier.span.start)
                 .and_then(|initializer| self.follow(initializer)),
             _ => None,
         }
@@ -146,7 +143,7 @@ impl<'p> Scan<'_, 'p> {
             return false;
         };
         self.scope
-            .resolve_initializer_before(&callee.name, callee.span.start, self.program)
+            .resolve_initializer_before(&callee.name, callee.span.start)
             .is_some_and(|initializer| {
                 matches!(
                     initializer.get_inner_expression(),
@@ -191,7 +188,7 @@ mod tests {
         };
         let VariableDeclaration { declarations, .. } = &**declaration;
         let initializer = declarations[0].init.as_ref().expect("an initializer");
-        lone_surrogate_string(initializer, &scope, &parsed.program).is_some()
+        lone_surrogate_string(initializer, &scope).is_some()
     }
 
     #[test]

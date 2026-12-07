@@ -892,8 +892,12 @@ export const SIZE_BUDGETS = [
         // angle, gradient-stop and mask-stop paths (-810 B against the arms).
         // Raised to 613,950 on 2026-12-03, measured 613,882 (+199): a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
         // Raised to 614,150 on 2026-12-04, measured 614,094 (613,882 on `main`, same container): a radial `bgImg` direction number is written bare and a numeric-string `op` is its number (TASK-13.143, 13.145).
+        // Raised to 614,300 on 2026-12-07, measured 614,212 (613,029 on `main`, same container, node gzip level 9): an imported sz object lowers in a spread, a ternary branch and an array element, and a name the file binds again is not read as its import (TASK-13.30); the bound-name insert is out of line, which saved 1,470 B against inlining it.
+        // Measured 614,276 on 2026-12-07 with the name guard read by scope (a binding withdraws the import only where it is visible, a closer binding withdraws an outer declarator, every rebinding write counts): the scope stack is two saved fields and the visitors are out of line, 2,331 B less than a stack with inlined visitors.
+        // Lowered to 610,800 on 2026-12-07, measured 610,731 (614,276 before, same container): a declarator keeps a pointer to its initializer instead of a visitor walking the program for it on every lookup, and the bindings are indexed by name; the scope also opens on a switch, a static block and a class expression, skips TS types, and gives each write to the binding it reaches.
+        // Raised to 610,950 on 2026-12-07, measured 610,898 (+167): a scope ends before its end offset, a namespace body holds its own declarations, a write through a TS wrapper counts, and each write is matched to its binding in one pass over the bindings. A sorted list with a binary search would be linear in declarators too, at 1.8 KB more for `sort_unstable`.
         // Raised to 615,170 on 2026-12-08, measured 614,866 on CI (612,935 on `main`, +1,931): the `serde_json` release that patches RUSTSEC-2026-0649 and 0650.
-        maxGzipBytes: 615_170,
+        maxGzipBytes: 610_950,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor

@@ -6,10 +6,10 @@ use oxc_allocator::Allocator;
 use oxc_ast::{
     ast::{
         Argument, ArrayExpression, ArrayExpressionElement, CallExpression, ConditionalExpression,
-        Expression, ImportDeclaration, ImportDeclarationSpecifier, JSXAttribute, JSXAttributeItem,
-        JSXAttributeName, JSXAttributeValue, JSXElement, JSXElementName, JSXExpression,
-        JSXFragment, JSXMemberExpression, JSXMemberExpressionObject, JSXOpeningElement,
-        JSXSpreadAttribute, LogicalExpression, ObjectExpression, ObjectProperty,
+        Expression, IdentifierReference, ImportDeclaration, ImportDeclarationSpecifier,
+        JSXAttribute, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXElement,
+        JSXElementName, JSXExpression, JSXFragment, JSXMemberExpression, JSXMemberExpressionObject,
+        JSXOpeningElement, JSXSpreadAttribute, LogicalExpression, ObjectExpression, ObjectProperty,
         ObjectPropertyKind, Program, PropertyKey, Statement, StringLiteral, TSTypeQuery,
         TSTypeQueryExprName, TemplateLiteral, UnaryOperator, VariableDeclaration,
     },
@@ -265,7 +265,7 @@ struct CsszyxIrVisitor<'source, 'ir, 'p> {
     /// Top-level declarator scope used to resolve `sz={NAME}` references
     /// to their initializer expression. Stored by reference so its
     /// underlying allocator outlives the visitor.
-    scope: &'p super::scope::DeclaratorScope,
+    scope: &'p super::scope::DeclaratorScope<'p>,
     /// Backing program used together with `scope` to look up identifier
     /// initializer expressions during static lowering.
     program: &'p oxc_ast::ast::Program<'p>,
@@ -721,7 +721,7 @@ fn safe_style_spread_object(object: &ObjectExpression<'_>) -> Option<SafeStyleSp
 /// each helper learning the scope module directly.
 #[derive(Clone, Copy)]
 struct ResolveContext<'p> {
-    scope: &'p super::scope::DeclaratorScope,
+    scope: &'p super::scope::DeclaratorScope<'p>,
     program: &'p oxc_ast::ast::Program<'p>,
     /// Static sz objects this file imported, by LOCAL binding name.
     imported_sz_objects: &'p [(String, StaticSzObject)],
@@ -883,7 +883,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                 // can spell it, and trying them would record state for it.
                 if let Some((expression, detail)) =
                     container.expression.as_expression().and_then(|expression| {
-                        lone_surrogate_string(expression, ctx.scope, ctx.program)
+                        lone_surrogate_string(expression, ctx.scope)
                             .map(|detail| (expression, detail))
                     })
                 {
@@ -1063,8 +1063,11 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                     // it stands for the conditional: the nudge would say the
                     // classes were collected best-effort, never true of that key.
                     if self.ir.deferred_variant_keys.len() == deferred_before {
-                        runtime_fallback_diagnostic =
-                            classify_runtime_fallback(&container.expression, self.imported_names);
+                        runtime_fallback_diagnostic = classify_runtime_fallback(
+                            &container.expression,
+                            self.imported_names,
+                            self.scope,
+                        );
                     }
                     (
                         StaticSzObject::empty(),
@@ -1366,8 +1369,11 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                     // finalize.
                     if callee.name == "szr" {
                         if let Some(expression) = argument.as_expression() {
-                            let (kind, detail) =
-                                classify_expression_fallback(expression, self.imported_names);
+                            let (kind, detail) = classify_expression_fallback(
+                                expression,
+                                self.imported_names,
+                                self.scope,
+                            );
                             self.pending_szr_fallbacks.push(PendingSzrFallback {
                                 call_span: text_span(call.span()),
                                 fallback: super::SiteFallbackIr {
@@ -1852,8 +1858,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
     ) -> bool {
         let ctx = self.resolve_context();
         let Some((expression, detail)) = argument.as_expression().and_then(|expression| {
-            lone_surrogate_string(expression, ctx.scope, ctx.program)
-                .map(|detail| (expression, detail))
+            lone_surrogate_string(expression, ctx.scope).map(|detail| (expression, detail))
         }) else {
             return false;
         };
@@ -1884,7 +1889,8 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
         let Some(expression) = argument.as_expression() else {
             return;
         };
-        let (kind, detail) = classify_expression_fallback(expression, self.imported_names);
+        let (kind, detail) =
+            classify_expression_fallback(expression, self.imported_names, self.scope);
         self.ir.site_fallbacks.push(super::SiteFallbackIr {
             site,
             kind,
@@ -1976,11 +1982,7 @@ fn collect_szv_catalog_classes(
         Some(Expression::Identifier(identifier)) => {
             match ctx
                 .scope
-                .resolve_const_initializer_before(
-                    &identifier.name,
-                    identifier.span.start,
-                    ctx.program,
-                )
+                .resolve_const_initializer_before(&identifier.name, identifier.span.start)
                 .map(unwrap_expression)?
             {
                 Expression::ObjectExpression(object) => object,
@@ -2094,11 +2096,9 @@ fn resolve_catalog_object_expression<'a>(
             if seen.iter().any(|name| name == identifier.name.as_str()) {
                 return None;
             }
-            let init = ctx.scope.resolve_const_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            )?;
+            let init = ctx
+                .scope
+                .resolve_const_initializer_before(&identifier.name, identifier.span.start)?;
             seen.push(identifier.name.to_string());
             let resolved = resolve_catalog_object_expression(init, ctx, seen);
             seen.pop();
@@ -2249,11 +2249,10 @@ fn lenient_catalog_values<'a>(
             {
                 return Vec::new();
             }
-            let Some(init) = ctx.scope.resolve_const_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            ) else {
+            let Some(init) = ctx
+                .scope
+                .resolve_const_initializer_before(&identifier.name, identifier.span.start)
+            else {
                 return Vec::new();
             };
             let memo_key = init.span().start;
@@ -2317,11 +2316,10 @@ fn lenient_catalog_object_candidates<'a>(
             if seen.iter().any(|name| name == identifier.name.as_str()) {
                 return Vec::new();
             }
-            let Some(init) = ctx.scope.resolve_const_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            ) else {
+            let Some(init) = ctx
+                .scope
+                .resolve_const_initializer_before(&identifier.name, identifier.span.start)
+            else {
                 return Vec::new();
             };
             let memo_key = init.span().start;
@@ -2471,11 +2469,9 @@ fn static_ternary_from_jsx_expression(
         }
         JSXExpression::LogicalExpression(logical) => static_ternary_from_logical(logical, ctx),
         JSXExpression::Identifier(identifier) => {
-            let initializer = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            )?;
+            let initializer = ctx
+                .scope
+                .resolve_initializer_before(&identifier.name, identifier.span.start)?;
             let (ternary, _) = static_ternary_from_expression(initializer, ctx)?;
             Some((ternary, text_span(identifier.span)))
         }
@@ -3101,10 +3097,11 @@ fn split_class_tokens(value: &str) -> Vec<String> {
 fn classify_runtime_fallback(
     expression: &JSXExpression<'_>,
     imported: &HashSet<String>,
+    scope: &super::scope::DeclaratorScope<'_>,
 ) -> Option<super::RuntimeFallbackDiagnosticIr> {
     use super::RuntimeFallbackDiagnosticIr;
 
-    let (kind, detail) = classify_expression_fallback(expression.as_expression()?, imported);
+    let (kind, detail) = classify_expression_fallback(expression.as_expression()?, imported, scope);
     // `path` stays empty until the post-walk pass finds the callee among the
     // refused szv factories — see
     // `name_disqualified_szv_factories_in_attributes`.
@@ -3421,7 +3418,7 @@ pub(super) enum ExportedStaticValue {
 pub(super) fn exported_static_value<'p>(
     init: &'p Expression<'p>,
     is_const: bool,
-    scope: &'p super::scope::DeclaratorScope,
+    scope: &'p super::scope::DeclaratorScope<'p>,
     program: &'p Program<'p>,
 ) -> Option<ExportedStaticValue> {
     if let Some(read) = read_szv_factory(init) {
@@ -3665,7 +3662,14 @@ fn collect_imported_names(program: &Program<'_>) -> HashSet<String> {
 /// namespace import counts while `props.sz` does not. Parentheses are already
 /// gone by the time this is asked: the caller unwraps them so that its own
 /// position reporting matches Babel's, which has no such node.
-fn imported_root_name(expression: &Expression<'_>, imported: &HashSet<String>) -> Option<String> {
+///
+/// A root the file binds again where it is read is that binding, not the
+/// import, so it is classified by its own shape.
+fn imported_root_name(
+    expression: &Expression<'_>,
+    imported: &HashSet<String>,
+    scope: &super::scope::DeclaratorScope<'_>,
+) -> Option<String> {
     let mut current = expression;
     loop {
         current = match current {
@@ -3673,7 +3677,9 @@ fn imported_root_name(expression: &Expression<'_>, imported: &HashSet<String>) -
             Expression::ComputedMemberExpression(member) => &member.object,
             Expression::Identifier(identifier) => {
                 let name = identifier.name.as_str();
-                return imported.contains(name).then(|| name.to_string());
+                return (imported.contains(name)
+                    && scope.reads_only_the_import(name, identifier.span.start))
+                .then(|| name.to_string());
             }
             _ => return None,
         };
@@ -3684,6 +3690,7 @@ fn imported_root_name(expression: &Expression<'_>, imported: &HashSet<String>) -
 fn classify_expression_fallback(
     expression: &Expression<'_>,
     imported: &HashSet<String>,
+    scope: &super::scope::DeclaratorScope<'_>,
 ) -> (super::RuntimeFallbackKindIr, String) {
     use super::RuntimeFallbackKindIr;
 
@@ -3692,7 +3699,7 @@ fn classify_expression_fallback(
         expression = &inner.expression;
     }
 
-    if let Some(name) = imported_root_name(expression, imported) {
+    if let Some(name) = imported_root_name(expression, imported, scope) {
         // An import names a module-level value this build tried to read and
         // could not, so nothing collected its classes. Everything below is
         // usually a prop the caller supplies, collected where it is written.
@@ -3900,7 +3907,7 @@ fn candidate_classes_from_jsx_expression(
         }
         JSXExpression::Identifier(identifier) => ctx
             .scope
-            .resolve_initializer_before(&identifier.name, identifier.span.start, ctx.program)
+            .resolve_initializer_before(&identifier.name, identifier.span.start)
             .map_or_else(Vec::new, |initializer| {
                 candidate_classes_from_expression(initializer, ctx, &[])
             }),
@@ -3956,11 +3963,10 @@ fn collect_readable_string_classes(
             collect_readable_string_classes(&logical.right, ctx, followed, classes);
         }
         Expression::Identifier(identifier) => {
-            if let Some(initializer) = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            ) {
+            if let Some(initializer) = ctx
+                .scope
+                .resolve_initializer_before(&identifier.name, identifier.span.start)
+            {
                 let at = initializer.span().start;
                 if !followed.contains(&at) {
                     followed.push(at);
@@ -4021,7 +4027,7 @@ fn candidate_classes_from_expression(
         }
         Expression::Identifier(identifier) => ctx
             .scope
-            .resolve_initializer_before(&identifier.name, identifier.span.start, ctx.program)
+            .resolve_initializer_before(&identifier.name, identifier.span.start)
             .map_or_else(Vec::new, under),
         Expression::ConditionalExpression(conditional) => {
             let mut classes = under(&conditional.consequent);
@@ -4283,14 +4289,7 @@ fn candidate_classes_from_array_expression(
                 static_object_from_object_expression(object, ctx)
             }
             ArrayExpressionElement::Identifier(identifier) => {
-                let initializer = ctx.scope.resolve_initializer_before(
-                    &identifier.name,
-                    identifier.span.start,
-                    ctx.program,
-                );
-                initializer.and_then(|expr| {
-                    static_object_from_expression(expr, ctx).map(|(object, _, _)| object)
-                })
+                static_object_from_identifier(identifier, ctx).map(|(object, _, _)| object)
             }
             ArrayExpressionElement::LogicalExpression(logical) if logical.operator.is_and() => {
                 static_object_candidate_from_expression(&logical.right, ctx)
@@ -4314,12 +4313,7 @@ fn static_object_candidate_from_expression(
     match expression {
         Expression::ObjectExpression(object) => static_object_from_object_expression(object, ctx),
         Expression::Identifier(identifier) => {
-            let initializer = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            )?;
-            static_object_from_expression(initializer, ctx).map(|(object, _, _)| object)
+            static_object_from_identifier(identifier, ctx).map(|(object, _, _)| object)
         }
         Expression::ParenthesizedExpression(value) => {
             static_object_candidate_from_expression(&value.expression, ctx)
@@ -4487,8 +4481,11 @@ fn imported_namespace_object(
     };
     if ctx
         .scope
-        .resolve_initializer_before(&identifier.name, identifier.span.start, ctx.program)
+        .resolve_initializer_before(&identifier.name, identifier.span.start)
         .is_some()
+        || !ctx
+            .scope
+            .reads_only_the_import(&identifier.name, identifier.span.start)
     {
         return None;
     }
@@ -4508,6 +4505,65 @@ fn imported_sz_object<'a>(
         .iter()
         .find(|(local, _)| local == name)
         .map(|(_, object)| object)
+}
+
+/// The static object an identifier names in an sz object position.
+///
+/// One answer for every position an object can stand in (the attribute, a
+/// spread, a ternary branch, an array element), because the threshold for an
+/// imported object is the local one (ADR 0014). A same-file declaration is
+/// asked first and its answer is final, even when it is not static, so an
+/// import of the same name never stands in for a value the code reads from
+/// elsewhere. Without one, the import the bundler's registry carried answers,
+/// placed where this file names it, unless the file binds or writes the name
+/// anywhere else ([`super::scope::DeclaratorScope::reads_only_the_import`]).
+fn object_named_by<'p>(
+    identifier: &IdentifierReference<'_>,
+    ctx: ResolveContext<'p>,
+) -> Option<NamedObject<'p>> {
+    if let Some(initializer) = ctx
+        .scope
+        .resolve_initializer_before(&identifier.name, identifier.span.start)
+    {
+        return Some(NamedObject::Local(initializer));
+    }
+    if !ctx
+        .scope
+        .reads_only_the_import(&identifier.name, identifier.span.start)
+    {
+        return None;
+    }
+    let object = imported_sz_object(ctx.imported_sz_objects, &identifier.name)?;
+    Some(NamedObject::Imported(placed_where_named(
+        object,
+        text_span(identifier.span),
+    )))
+}
+
+/// What [`object_named_by`] found: the same-file initializer, for the caller
+/// to read as its position reads one, or the imported object itself.
+///
+/// An enum rather than a pair of closures: each position reads a local
+/// initializer its own way, and a generic helper was compiled once per
+/// position (474 gzip bytes of wasm more than this).
+enum NamedObject<'p> {
+    Local(&'p Expression<'p>),
+    Imported(StaticSzObject),
+}
+
+/// The object an identifier names where an expression stands for a whole sz
+/// object, with the span the attribute rewrites and whether it is empty.
+fn static_object_from_identifier(
+    identifier: &IdentifierReference<'_>,
+    ctx: ResolveContext<'_>,
+) -> Option<(StaticSzObject, TextSpan, bool)> {
+    match object_named_by(identifier, ctx)? {
+        NamedObject::Local(initializer) => static_object_from_expression(initializer, ctx),
+        NamedObject::Imported(object) => {
+            let rewrites_empty_class = object.is_empty();
+            Some((object, text_span(identifier.span), rewrites_empty_class))
+        }
+    }
 }
 
 /// An object from the bundler's registry, placed where this file names it.
@@ -4575,23 +4631,7 @@ fn static_object_from_jsx_expression(
         // what the rewrite phase replaces; identifier resolution is a
         // semantic enhancement, not a span change.
         JSXExpression::Identifier(identifier) => {
-            // The same-file binding is asked first, so a local declaration of
-            // the name wins over an import of it without the two needing to be
-            // ordered by hand — a local const is what the code refers to.
-            if let Some(initializer) = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            ) {
-                let (object, _, rewrites_empty_class) =
-                    static_object_from_expression(initializer, ctx)?;
-                return Some((object, text_span(identifier.span), rewrites_empty_class));
-            }
-            let object = placed_where_named(
-                imported_sz_object(ctx.imported_sz_objects, &identifier.name)?,
-                text_span(identifier.span),
-            );
-            let rewrites_empty_class = object.is_empty();
+            let (object, _, rewrites_empty_class) = static_object_from_identifier(identifier, ctx)?;
             Some((object, text_span(identifier.span), rewrites_empty_class))
         }
         // `sz={S.cardSz}` — one style read off a map, whether that map is a
@@ -4641,14 +4681,7 @@ fn static_object_from_expression(
         // resolves to another identifier, or a wrapped binding via
         // `as const`). Look up the declarator + recurse with the same
         // context so deep chains stay constant-time per lookup.
-        Expression::Identifier(identifier) => {
-            let initializer = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            )?;
-            static_object_from_expression(initializer, ctx)
-        }
+        Expression::Identifier(identifier) => static_object_from_identifier(identifier, ctx),
         _ => None,
     }
 }
@@ -4660,12 +4693,7 @@ fn static_object_from_argument(
     match argument {
         Argument::ObjectExpression(object) => static_object_from_object_expression(object, ctx),
         Argument::Identifier(identifier) => {
-            let initializer = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            )?;
-            static_object_from_expression(initializer, ctx).map(|(object, _, _)| object)
+            static_object_from_identifier(identifier, ctx).map(|(object, _, _)| object)
         }
         Argument::ParenthesizedExpression(value) => {
             static_object_from_expression(&value.expression, ctx).map(|(object, _, _)| object)
@@ -5948,18 +5976,14 @@ fn static_object_from_spread_argument(
         Expression::TSNonNullExpression(value) => {
             static_object_from_spread_argument(&value.expression, ctx)
         }
-        // Identifier-backed spread (`{ ...BASE }`) — resolve via scope and
-        // recurse. Returns None when the binding cannot be resolved to a
-        // static object so callers fall back to the unsupported-sz path
-        // rather than emitting partial output.
-        Expression::Identifier(identifier) => {
-            let initializer = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            )?;
-            static_object_from_spread_argument(initializer, ctx)
-        }
+        // Identifier-backed spread (`{ ...BASE }`), local or imported.
+        // Returns None when the binding cannot be resolved to a static object
+        // so callers fall back to the unsupported-sz path rather than
+        // emitting partial output.
+        Expression::Identifier(identifier) => match object_named_by(identifier, ctx)? {
+            NamedObject::Local(initializer) => static_object_from_spread_argument(initializer, ctx),
+            NamedObject::Imported(object) => Some(object),
+        },
         _ => None,
     }
 }
@@ -5974,19 +5998,15 @@ fn array_element_static_object(
 ) -> Option<StaticSzObject> {
     match unwrap_expression(expression) {
         Expression::ObjectExpression(object) => static_object_from_object_expression(object, ctx),
-        Expression::Identifier(identifier) => {
-            let initializer = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            )?;
-            match unwrap_expression(initializer) {
+        Expression::Identifier(identifier) => match object_named_by(identifier, ctx)? {
+            NamedObject::Local(initializer) => match unwrap_expression(initializer) {
                 Expression::ObjectExpression(object) => {
                     static_object_from_object_expression(object, ctx)
                 }
                 _ => None,
-            }
-        }
+            },
+            NamedObject::Imported(object) => Some(object),
+        },
         _ => None,
     }
 }
@@ -6092,16 +6112,21 @@ fn static_value_from_expression(
         // attribute path already keeps, applied on the route that reaches these
         // names through a property value instead.
         Expression::Identifier(identifier) => {
-            if let Some(initializer) = ctx.scope.resolve_initializer_before(
-                &identifier.name,
-                identifier.span.start,
-                ctx.program,
-            ) {
+            if let Some(initializer) = ctx
+                .scope
+                .resolve_initializer_before(&identifier.name, identifier.span.start)
+            {
                 return static_value_from_expression(initializer, ctx);
             }
             // The bundler already narrowed the registry to this file's local
             // binding names, so an import resolves with one lookup and the
             // member arm below reads through it exactly as it reads a local map.
+            if !ctx
+                .scope
+                .reads_only_the_import(&identifier.name, identifier.span.start)
+            {
+                return None;
+            }
             imported_sz_object(ctx.imported_sz_objects, &identifier.name)
                 .map(|object| StaticSzValue::Object(object.clone()))
         }
@@ -6159,11 +6184,8 @@ fn static_value_beside_lone_surrogate(
     member: &oxc_ast::ast::StaticMemberExpression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<StaticSzValue> {
-    lone_surrogate_string(&member.object, ctx.scope, ctx.program)?;
-    static_value_from_expression(
-        ctx.scope.selected_property_before(member, ctx.program)?,
-        ctx,
-    )
+    lone_surrogate_string(&member.object, ctx.scope)?;
+    static_value_from_expression(ctx.scope.selected_property_before(member)?, ctx)
 }
 
 fn is_skippable_static_value(expression: &Expression<'_>) -> bool {
@@ -6829,6 +6851,51 @@ export const cls = szr(localCard({ pad: 'sm' }));";
         let attribute = &parsed.ir.sz_attributes[0];
         assert_eq!(attribute.dynamic_css_vars.len(), 1);
         assert!(attribute.object.properties.is_empty());
+    }
+
+    #[test]
+    fn parser_lowers_an_imported_sz_object_in_a_spread_and_an_array_element() {
+        // The threshold for an import is the local one: each position that
+        // folds a same-file object folds the imported one too.
+        let registry = vec![(
+            "./styles".into(),
+            vec![("cardSz".into(), cross_module_card())],
+        )];
+        for body in [
+            "export const A = () => <div sz={{ ...cardSz, m: 2 }} />;",
+            "export const A = () => <div sz={[cardSz, { m: 2 }]} />;",
+        ] {
+            let source = format!("import {{ cardSz }} from './styles';\n{body}");
+            let parsed = parse_with_sz_objects(&source, &registry);
+            assert!(!parsed.ir.sz_attributes[0].runtime_fallback, "{body}");
+            assert_eq!(
+                lower_source_ir_classes(&parsed.ir).classes,
+                vec!["p-4".to_string(), "m-2".to_string()],
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn parser_does_not_read_an_import_through_a_name_the_file_binds_again() {
+        let registry = vec![(
+            "./styles".into(),
+            vec![("cardSz".into(), cross_module_card())],
+        )];
+        for body in [
+            "export const A = ({ cardSz }) => <div sz={cardSz} />;",
+            "export const A = ({ cardSz }) => <div sz={{ ...cardSz, m: 2 }} />;",
+            "export const A = ({ cardSz }) => <div sz={[cardSz, { m: 2 }]} />;",
+        ] {
+            let source = format!("import {{ cardSz }} from './styles';\n{body}");
+            let parsed = parse_with_sz_objects(&source, &registry);
+            assert!(
+                !lower_source_ir_classes(&parsed.ir)
+                    .classes
+                    .contains(&"p-4".to_string()),
+                "{body}"
+            );
+        }
     }
 
     #[test]
