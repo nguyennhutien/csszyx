@@ -6820,12 +6820,17 @@ export const cls = szr(localCard({ pad: 'sm' }));";
         // declines — and the namespace must NOT answer behind it. What the code
         // reads is the local binding, whatever it happens to hold, and the
         // module of the same name is not it.
-        let source = "import * as T from './tokens';\nexport const A = ({ runtime }) => { const T = runtime; return <div sz={{ z: T.LAYER.modal }} />; };";
-
-        let parsed = parse_with_sz_objects(source, &token_registry());
-        let attribute = &parsed.ir.sz_attributes[0];
-        assert_eq!(attribute.dynamic_css_vars.len(), 1);
-        assert!(attribute.object.properties.is_empty());
+        // A parameter has no initializer to resolve, and shadows all the same.
+        for body in [
+            "export const A = ({ runtime }) => { const T = runtime; return <div sz={{ z: T.LAYER.modal }} />; };",
+            "export const A = (T) => <div sz={{ z: T.LAYER.modal }} />;",
+        ] {
+            let source = format!("import * as T from './tokens';\n{body}");
+            let parsed = parse_with_sz_objects(&source, &token_registry());
+            let attribute = &parsed.ir.sz_attributes[0];
+            assert_eq!(attribute.dynamic_css_vars.len(), 1, "{body}");
+            assert!(attribute.object.properties.is_empty(), "{body}");
+        }
     }
 
     #[test]

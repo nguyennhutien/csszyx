@@ -1236,11 +1236,16 @@ mod tests {
     #[test]
     fn a_namespace_holds_its_own_declarations() {
         let source = "import { a } from './styles';\n\
-            namespace N { const a = { p: 1 }; var b = 2; }\n\
+            namespace N { const a = { p: 1 }; var b = 2; const B = () => a /*inner*/; }\n\
             const A = () => a /*read*/;";
         let (scope, _) = build_scope(source);
 
         assert!(scope.reads_only_the_import("a", offset_of(source, "a /*read*/")));
+        // Inside, its own `a` is the one read.
+        assert!(!scope.reads_only_the_import("a", offset_of(source, "a /*inner*/")));
+        assert!(scope
+            .resolve_initializer_before("a", offset_of(source, "a /*inner*/"))
+            .is_some());
     }
 
     #[test]
