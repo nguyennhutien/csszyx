@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import { sortStrings } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 
 import { createGitignoreQuery } from './project-walk.js';
 

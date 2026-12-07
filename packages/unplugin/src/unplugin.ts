@@ -9,7 +9,6 @@ import {
     HTML_CLASS_SPACE,
     type SourceTransformResult,
     type SzDiagnosticArgs,
-    sortStrings,
     type TokenData,
     type TransformSourceCodeOptions,
 } from '@csszyx/compiler';
@@ -24,9 +23,11 @@ import {
 } from '@csszyx/compiler/engine';
 import type { CsszyxError } from '@csszyx/compiler/errors';
 import {
+    compareStrings,
     diagnosticFileOf,
     type ParserMode,
     resolveParserMode,
+    sortStrings,
     transformRustBatchUnrendered,
     transformRustUnrendered,
     transformWasmUnrendered,
@@ -1841,7 +1842,7 @@ function buildGlobalVarSourceFiles(
     state: Pick<PluginState, 'globalVarSourceFilesByFile'>,
 ): GlobalVarCodeSource[] {
     return [...state.globalVarSourceFilesByFile.entries()]
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => compareStrings(left, right))
         .map(([filePath, code]) => ({ filePath, code }));
 }
 
@@ -1895,7 +1896,7 @@ function collectRollupGlobalVarCssAssets(
                 /\.css(?:$|\?)/.test(chunk.fileName) &&
                 (typeof chunk.source === 'string' || chunk.source instanceof Uint8Array),
         )
-        .sort((left, right) => left.fileName.localeCompare(right.fileName))
+        .sort((left, right) => compareStrings(left.fileName, right.fileName))
         .map(asset => ({
             fileName: asset.fileName,
             source: asset.source,
@@ -1923,7 +1924,7 @@ function collectConfiguredGlobalVarCssSources(
     }
     return expandFilePatterns(rootDir, scanCss)
         .filter(file => file.endsWith('.css'))
-        .sort((left, right) => left.localeCompare(right))
+        .sort(compareStrings)
         .flatMap(file => {
             try {
                 const snapshot = readStableTextFileSnapshotSync(file);
@@ -2009,7 +2010,7 @@ function collectWebpackGlobalVarCssAssets(
             }
             return [{ fileName, source }];
         })
-        .sort((left, right) => left.fileName.localeCompare(right.fileName))
+        .sort((left, right) => compareStrings(left.fileName, right.fileName))
         .map(({ fileName, source }) => ({ fileName, source }));
 }
 
@@ -2097,11 +2098,11 @@ export function assertGlobalVarPlanMatchesEarlyAliases(
     expectedEntries: ReadonlyArray<readonly [string, string]>,
 ): void {
     const actualEntries = [...result.plan.aliases.entries()].sort(([left], [right]) =>
-        left.localeCompare(right),
+        compareStrings(left, right),
     );
     const expected = expectedEntries
         .map(([original, alias]) => [original, alias])
-        .sort(([left], [right]) => left.localeCompare(right));
+        .sort(([left], [right]) => compareStrings(left, right));
     const expectedJson = JSON.stringify(expected);
     const actualJson = JSON.stringify(actualEntries);
     if (expectedJson !== actualJson) {
@@ -2150,7 +2151,7 @@ export function extractGlobalVarAliasesForManifest(
 ): Record<string, string> {
     const aliases: Record<string, string> = {};
     for (const [original, value] of Object.entries(varMangleMap).sort(([left], [right]) =>
-        left.localeCompare(right),
+        compareStrings(left, right),
     )) {
         const values = Array.isArray(value) ? value : [value];
         const alias = values.find(candidate => candidate.startsWith(aliasPrefix));
@@ -2164,7 +2165,7 @@ export function extractGlobalVarAliasesForManifest(
         }
     }
     return Object.fromEntries(
-        Object.entries(aliases).sort(([left], [right]) => left.localeCompare(right)),
+        Object.entries(aliases).sort(([left], [right]) => compareStrings(left, right)),
     );
 }
 
@@ -2193,31 +2194,6 @@ export function createGlobalVarMapAssetSource(
     return Object.keys(aliases).length > 0
         ? JSON.stringify({ format: GLOBAL_VAR_MAP_FORMAT, aliases })
         : null;
-}
-
-/**
- * Normalizes compiler global-var aliases for transform-cache identity.
- *
- * @param aliases Compiler option value.
- * @returns Stable original-to-alias entries.
- */
-export function normalizeGlobalVarAliasesForCache(
-    aliases: TransformSourceCodeOptions['globalVarAliases'],
-): Array<[string, string]> {
-    if (!aliases) {
-        return [];
-    }
-    let entries: Iterable<[string, string]>;
-    if (aliases instanceof Map) entries = aliases.entries();
-    else if (Array.isArray(aliases)) entries = aliases;
-    else entries = Object.entries(aliases);
-    const normalized = new Map<string, string>();
-    for (const [original, alias] of entries) {
-        if (original.startsWith('--') && alias.startsWith('--')) {
-            normalized.set(original, alias);
-        }
-    }
-    return [...normalized].sort(([left], [right]) => left.localeCompare(right));
 }
 
 /**
@@ -4847,7 +4823,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             astBudget: compilerOptions.astBudget,
             mangleVars: compilerOptions.mangleVars,
             mangleVarHoistMaxDepth: compilerOptions.mangleVarHoistMaxDepth,
-            globalVarAliases: normalizeGlobalVarAliasesForCache(compilerOptions.globalVarAliases),
+            globalVarAliases: compilerOptions.globalVarAliases,
             // A transform made under one Tailwind prefix emits classes a build
             // under another does not serve.
             classPrefix: compilerOptions.classPrefix,

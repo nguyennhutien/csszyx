@@ -1,5 +1,6 @@
 {
     "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+    "plugins": ["./biome-plugins/no-locale-compare.grit"],
     "vcs": {
         "enabled": true,
         "clientKind": "git",
@@ -11,6 +12,8 @@
             "packages/**/*.tsx",
             "packages/**/*.js",
             "packages/**/*.jsx",
+            "packages/**/*.mjs",
+            ".github/scripts/**/*.mjs",
             "packages/**/*.css",
             "apps/**/*.css",
             "playground/**/*.css",
@@ -241,6 +244,18 @@
                     "suspicious": {
                         "noConsole": "off"
                     }
+                }
+            }
+        },
+        {
+            "includes": ["packages/**/*.mjs", ".github/scripts/**/*.mjs"],
+            "formatter": { "enabled": false },
+            "assist": { "enabled": false },
+            "linter": {
+                "rules": {
+                    "recommended": false,
+                    "style": { "useTemplate": "off" },
+                    "suspicious": { "noUndeclaredEnvVars": "off" }
                 }
             }
         }

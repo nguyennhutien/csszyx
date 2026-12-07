@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { normalizeGlobalVarAliasesForCache } from '../src/transform-cache.js';
 import {
     createGlobalVarMapAssetSource,
     extractGlobalVarAliasesForManifest,
-    normalizeGlobalVarAliasesForCache,
 } from '../src/unplugin.js';
 
 describe('extractGlobalVarAliasesForManifest', () => {
@@ -84,6 +84,20 @@ describe('extractGlobalVarAliasesForManifest', () => {
 
         expect(createGlobalVarMapAssetSource({ '--z-token': '---gy' }, '---g', validation)).toBe(
             '{"format":1,"aliases":{"--brand-primary":"---gz","--z-token":"---gy"}}',
+        );
+    });
+
+    it('writes the alias map in code-unit order of the original names', () => {
+        // A collator puts `--accent` before `--Brand`.
+        const map = { '--accent': '---gy', '--Brand': '---gz', '--a_b': '---gx' };
+
+        expect(Object.keys(extractGlobalVarAliasesForManifest(map))).toEqual([
+            '--Brand',
+            '--a_b',
+            '--accent',
+        ]);
+        expect(createGlobalVarMapAssetSource(map)).toBe(
+            '{"format":1,"aliases":{"--Brand":"---gz","--a_b":"---gx","--accent":"---gy"}}',
         );
     });
 

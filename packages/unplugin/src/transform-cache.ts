@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
     type CssVariableMangleValue,
+    type GlobalVarAliasTableInput,
     restoreEngineSpans,
     type SourceTransformResult,
     type StoredEngineSpans,
@@ -12,6 +13,7 @@ import {
 import { diagnosticFileOf } from '@csszyx/compiler/internal';
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
 import { sha256Of } from './content-digest.js';
+import { compareStrings } from './sort.js';
 
 // 12: transform results carry `szPartArgsProvable` — a schema-11 entry would
 // resurrect it as `undefined`, and the injection would then route a file's
@@ -145,7 +147,7 @@ export interface TransformCacheKeyInput {
     /** Maximum cascade depth for component-tier CSS variable hoisting. */
     mangleVarHoistMaxDepth?: number;
     /** Exact global custom-property alias table used by compiler rewrites. */
-    globalVarAliases?: ReadonlyArray<readonly [string, string]>;
+    globalVarAliases?: GlobalVarAliasTableInput | ReadonlyArray<readonly [string, string]>;
     /** Serialized cross-module registry entries fed to this file, if any. */
     crossModuleStatics?: string;
     /** Serialized cross-module sz objects fed to this file, if any. */
@@ -194,7 +196,7 @@ export function resolveTransformCacheDir(rootDir: string, cacheDir?: string): st
  */
 export function createTransformCacheKey(input: TransformCacheKeyInput): TransformCacheKey {
     const inputSha256 = sha256Of(input.source).hex;
-    const globalVarAliases = normalizeGlobalVarAliasEntries(input.globalVarAliases);
+    const globalVarAliases = normalizeGlobalVarAliasesForCache(input.globalVarAliases);
     const keyMaterial = [
         `schema=${CACHE_SCHEMA_VERSION}`,
         `plugin=${input.pluginVersion}`,
@@ -240,7 +242,7 @@ export function readTransformCache(
     // same source. Falling back to fresh derivation keeps the function
     // safe to use standalone.
     const { key, inputSha256 } = precomputedKey ?? createTransformCacheKey(input);
-    const globalVarAliases = normalizeGlobalVarAliasEntries(input.globalVarAliases);
+    const globalVarAliases = normalizeGlobalVarAliasesForCache(input.globalVarAliases);
     const file = cacheEntryPath(cacheRoot, key);
     let entry: TransformCacheEntry;
     try {
@@ -293,7 +295,7 @@ export function writeTransformCache(
     // cache-miss-then-write does not pay for two sha256 passes over the
     // same source.
     const { key, inputSha256 } = precomputedKey ?? createTransformCacheKey(input);
-    const globalVarAliases = normalizeGlobalVarAliasEntries(input.globalVarAliases);
+    const globalVarAliases = normalizeGlobalVarAliasesForCache(input.globalVarAliases);
     const file = cacheEntryPath(cacheRoot, key);
     const dir = path.dirname(file);
     const tmp = path.join(dir, `.tmp-${process.pid}-${Date.now()}-${randomUUID()}.json`);
@@ -557,26 +559,38 @@ export function restoreCachedSpans(
 }
 
 /**
- * Sort and dedupe alias pairs so cache identity is stable across Map/object
- * insertion order differences.
+ * The alias table as the cache identifies it: the pairs the engine applies
+ * (both names start with `--`), the last alias of a repeated name, in
+ * code-unit order of the original name.
  *
- * @param aliases Original-to-alias custom-property pairs.
- * @returns Stable alias entries for cache keys and entries.
+ * One table for every order and form (`Map`, object, pairs) the option
+ * arrives in, on every machine: a cache key built from it does not change
+ * with insertion order or with the locale. `O(n log n)` for `n` pairs.
+ *
+ * @param aliases The compiler option, or stored cache-entry pairs.
+ * @returns Stable original-to-alias pairs.
  */
-function normalizeGlobalVarAliasEntries(
+export function normalizeGlobalVarAliasesForCache(
     aliases: TransformCacheKeyInput['globalVarAliases'],
 ): Array<[string, string]> {
-    if (!aliases || aliases.length === 0) {
+    if (!aliases) {
         return [];
     }
-
+    let entries: Iterable<readonly [unknown, unknown]>;
+    if (aliases instanceof Map || Array.isArray(aliases)) entries = aliases;
+    else entries = Object.entries(aliases);
     const normalized = new Map<string, string>();
-    for (const [original, alias] of aliases) {
-        if (typeof original === 'string' && typeof alias === 'string') {
+    for (const [original, alias] of entries) {
+        if (
+            typeof original === 'string' &&
+            typeof alias === 'string' &&
+            original.startsWith('--') &&
+            alias.startsWith('--')
+        ) {
             normalized.set(original, alias);
         }
     }
-    return [...normalized].sort(([left], [right]) => left.localeCompare(right));
+    return [...normalized].sort(([left], [right]) => compareStrings(left, right));
 }
 
 /**

@@ -18,12 +18,14 @@ import {
 } from '@csszyx/compiler/internal';
 import { loadCandidateScanner } from '@csszyx/tailwind-oracle';
 import { afterEach, describe, expect, it } from 'vitest';
+import { shuffled } from '../../core/tests/helpers/string-order.js';
 import { emittedClassSites } from '../src/dead-class.js';
 import {
     type CacheableTransformResult,
     createTransformCacheKey,
     evictMemoryCacheToBudget,
     evictOldTransformCacheEntries,
+    normalizeGlobalVarAliasesForCache,
     readTransformCache,
     resolveTransformCacheDir,
     type TransformCacheKeyInput,
@@ -137,6 +139,53 @@ describe('transform cache', () => {
             expect(readTransformCache(root, request)).toBeNull();
         },
     );
+
+    it('gives one alias table for every order and form the pairs arrive in', () => {
+        // A collator answers 0 for the first two (composed and decomposed
+        // accent) and puts `--accent` before `--Brand`.
+        const pairs: Array<[string, string]> = [
+            ['--caf\u00e9', '--g0'],
+            ['--cafe\u0301', '--g1'],
+            ['--accent', '--g2'],
+            ['--Brand', '--g3'],
+            ['--a_b', '--g4'],
+            ['--a-b', '--g5'],
+        ];
+        const expected = [
+            ['--Brand', '--g3'],
+            ['--a-b', '--g5'],
+            ['--a_b', '--g4'],
+            ['--accent', '--g2'],
+            ['--cafe\u0301', '--g1'],
+            ['--caf\u00e9', '--g0'],
+        ];
+
+        expect(normalizeGlobalVarAliasesForCache(pairs)).toEqual(expected);
+        for (const seed of [1, 2, 3, 4, 5]) {
+            const reordered = shuffled(pairs, seed);
+            expect(normalizeGlobalVarAliasesForCache(reordered)).toEqual(expected);
+            expect(normalizeGlobalVarAliasesForCache(new Map(reordered))).toEqual(expected);
+            expect(normalizeGlobalVarAliasesForCache(Object.fromEntries(reordered))).toEqual(
+                expected,
+            );
+            expect(createTransformCacheKey(input({ globalVarAliases: reordered }))).toEqual(
+                createTransformCacheKey(input({ globalVarAliases: pairs })),
+            );
+        }
+        expect(normalizeGlobalVarAliasesForCache(undefined)).toEqual([]);
+    });
+
+    it('leaves a pair the compiler does not apply out of the cache key', () => {
+        // The engine applies an alias only when both names start with `--`.
+        const ignored: Array<[string, string]> = [
+            ['nope', '--bad'],
+            ['--bad', 'g3'],
+        ];
+        expect(normalizeGlobalVarAliasesForCache(ignored)).toEqual([]);
+        expect(createTransformCacheKey(input({ globalVarAliases: ignored }))).toEqual(
+            createTransformCacheKey(input({ globalVarAliases: [] })),
+        );
+    });
 
     it('discards non-string alias pairs when deriving a cache key', () => {
         const malformed = [

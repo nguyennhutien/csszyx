@@ -26,11 +26,11 @@ import {
     type SzDiagnosticId,
     type SzDiagnosticIssue,
     type SzTypedDiagnostic,
-    sortStrings,
     szDiagnosticPositionOf,
 } from '@csszyx/compiler';
 import { transformSource } from '@csszyx/compiler/engine';
 import { isCsszyxError } from '@csszyx/compiler/errors';
+import { sortStrings } from '@csszyx/compiler/internal';
 import {
     createEmittedClassOracle,
     DEPENDENCY_OUTPUT_DIRS,

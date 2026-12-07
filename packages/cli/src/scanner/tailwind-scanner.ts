@@ -30,7 +30,7 @@ import { pathToFileURL } from 'node:url';
 // A static import here would load Tailwind when the chunk loads, before any
 // guard could run, and the 12 MB it pulls in would land in every install of
 // the CLI for the one command that uses it.
-import { sortStrings } from '@csszyx/compiler';
+import { compareStrings, sortStrings } from '@csszyx/compiler/internal';
 import type { Config } from 'tailwindcss';
 import { registryError } from '../utils/registry-words.js';
 import { resolveTailwindV3, tailwindLoaderFor } from './tailwind-availability.js';
@@ -207,7 +207,8 @@ export function extractSpacingKeys(spacing: Record<string, string>): string[] {
         const bNum = Number.parseFloat(b);
 
         if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) {
-            return aNum - bNum;
+            // Equal numbers (`1.0`, `1.00`) and two infinities fall to the name.
+            return aNum - bNum || compareStrings(a, b);
         }
         if (!Number.isNaN(aNum)) {
             return -1;
@@ -215,7 +216,7 @@ export function extractSpacingKeys(spacing: Record<string, string>): string[] {
         if (!Number.isNaN(bNum)) {
             return 1;
         }
-        return a.localeCompare(b);
+        return compareStrings(a, b);
     });
 }
 

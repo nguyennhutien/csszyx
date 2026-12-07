@@ -8,6 +8,7 @@ import type { MergeSignatureTable } from '@csszyx/runtime';
 import postcss, { type AtRule, type Declaration, type Node, type Rule } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
 import { LONGHANDS } from './longhand-table.generated.js';
+import { compareStrings } from './sort.js';
 
 export type { MergeSignatureTable } from '@csszyx/runtime';
 
@@ -281,17 +282,6 @@ function prune(
  */
 function expandCssProperty(property: string): readonly string[] {
     return LONGHANDS.get(property) ?? [property];
-}
-
-/**
- * Locale-independent string ordering for deterministic artifacts.
- *
- * @param left - Left string.
- * @param right - Right string.
- * @returns Negative or positive in UTF-16 code-unit order; callers sort unique sets.
- */
-function compareStrings(left: string, right: string): number {
-    return left < right ? -1 : 1;
 }
 
 /**

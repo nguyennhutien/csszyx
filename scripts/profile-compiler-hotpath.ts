@@ -16,6 +16,7 @@ import { type Dirent, existsSync, readdirSync, readFileSync, statSync } from 'no
 import { join, relative, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { compareStrings } from '../packages/compiler/src/sort.js';
 import {
     PROPERTY_MAP,
     type SzObject,
@@ -516,7 +517,7 @@ function stringifySzObject(value: unknown): string {
     }
     if (value && typeof value === 'object') {
         const entries = Object.entries(value as Record<string, unknown>)
-            .sort(([a], [b]) => a.localeCompare(b))
+            .sort(([a], [b]) => compareStrings(a, b))
             .map(([key, child]) => `${JSON.stringify(key)}: ${stringifySzObject(child)}`);
         return `{ ${entries.join(', ')} }`;
     }

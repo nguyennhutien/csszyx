@@ -13,6 +13,7 @@
  * lives in class-parser.ts.
  */
 
+import { compareStrings } from '../sort.js';
 import { NEGATIVE_ALLOWED as COMPILER_NEGATIVE_ALLOWED } from '../transform-core.js';
 import { REVERSE_PROPERTY_MAP } from './generated/reverse-property-map.js';
 
@@ -307,8 +308,8 @@ export const SORTED_PREFIXES: string[] = Object.keys(REVERSE_PROPERTY_MAP).sort(
     if (b.length !== a.length) {
         return b.length - a.length;
     }
-    // Alphabetical for same length
-    return a.localeCompare(b);
+    // By code unit for the same length: one list on every machine
+    return compareStrings(a, b);
 });
 
 // ============================================================================

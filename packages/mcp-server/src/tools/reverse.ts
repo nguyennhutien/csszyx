@@ -20,7 +20,8 @@
  */
 
 import { classNameToSzObject, type ProjectAnswers, projectAnswers } from '@csszyx/cli';
-import { CLASS_LIST_SPACE, HTML_CLASS_SPACE, sortStrings, transform } from '@csszyx/compiler';
+import { CLASS_LIST_SPACE, HTML_CLASS_SPACE, transform } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 import { z } from 'zod';
 
 import { projectNote } from './project-note.js';

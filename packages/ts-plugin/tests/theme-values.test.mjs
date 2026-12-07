@@ -1,5 +1,7 @@
 import assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import test from 'node:test';
 
 const require = createRequire(import.meta.url);
@@ -61,6 +63,34 @@ test('reads only the nearest generated theme declaration and maps every category
     assert.deepStrictEqual(themeValuesForProperty(snapshot, 'rounded'), ['panel']);
     assert.deepStrictEqual(themeValuesForProperty(snapshot, 'shadow'), ['float']);
     assert.deepStrictEqual(themeValuesForProperty(snapshot, 'display'), []);
+});
+
+test('lists theme values by code unit, the same on every machine', () => {
+    // A collator follows the locale of the process: Danish puts `aa` after
+    // `z`, Lithuanian puts `y` between `i` and `j`. The default locale is set
+    // when a process starts, so each locale gets a process of its own.
+    const colors = "'z' | 'aa' | 'j' | 'y' | 'i' | 'a-b' | 'a1'";
+    const probe = `
+        const ts = require('typescript');
+        const { themeSnapshotForProgram } = require('./dist/theme-values.js');
+        const file = ts.createSourceFile('/repo/.csszyx/theme.d.ts', ${JSON.stringify(
+            declaration({ colors }),
+        )}, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+        const snapshot = themeSnapshotForProgram({
+            tsMod: ts,
+            program: { getSourceFile: name => (name === file.fileName ? file : undefined) },
+            projectRoot: '/repo',
+        });
+        process.stdout.write(JSON.stringify(snapshot.colors));
+    `;
+    for (const locale of ['en_US.UTF-8', 'da_DK.UTF-8', 'lt_LT.UTF-8']) {
+        const out = execFileSync(process.execPath, ['-e', probe], {
+            cwd: path.resolve(import.meta.dirname, '..'),
+            env: { ...process.env, LC_ALL: locale },
+            encoding: 'utf8',
+        });
+        assert.deepStrictEqual(JSON.parse(out), ['a-b', 'a1', 'aa', 'i', 'j', 'y', 'z'], locale);
+    }
 });
 
 test('reads a declaration that augments `csszyx`, as a pnpm project gets', () => {

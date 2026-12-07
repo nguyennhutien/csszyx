@@ -19,7 +19,7 @@
  * @module
  */
 
-import { sortStrings } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 import { classify, normalizeBase, stripVariant } from '@csszyx/runtime/split';
 
 /**

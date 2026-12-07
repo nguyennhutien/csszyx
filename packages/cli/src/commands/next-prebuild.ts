@@ -10,7 +10,7 @@
 
 import path from 'node:path';
 
-import { sortStrings } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 import { createDiagnosticLimiter } from '@csszyx/unplugin/diagnostics';
 import { prepareNextStylesheetFacts, runNextPrebuild } from '@csszyx/unplugin/next-prebuild';
 import fg from 'fast-glob';

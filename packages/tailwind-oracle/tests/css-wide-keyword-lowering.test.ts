@@ -18,7 +18,7 @@
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
-
+import { compareStrings, sortStrings } from '../../compiler/src/sort.js';
 import {
     SZ_CAP_CSS_WIDE_BRACKET,
     SZ_CAPABILITIES,
@@ -84,7 +84,7 @@ describe('a CSS-wide keyword on a key whose arbitrary form is its own property',
             .filter(([key]) => !bracketed(key))
             .filter(([key]) => lower(key, 'unset').includes('[unset]'))
             .map(([key]) => key);
-        expect([...others].sort((a, b) => a.localeCompare(b))).toEqual(
+        expect(sortStrings(others)).toEqual(
             [
                 'content',
                 'brightness',
@@ -93,7 +93,7 @@ describe('a CSS-wide keyword on a key whose arbitrary form is its own property',
                 'backdropBrightness',
                 'backdropContrast',
                 'backdropSaturate',
-            ].sort((a, b) => a.localeCompare(b)),
+            ].sort(compareStrings),
         );
     });
 });

@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { compareStrings } from '../../compiler/src/sort.js';
 
 import { loadCandidateScanner } from '../src/candidate-scanner.js';
 import { createGitignoreQuery, type GitignoreMode, walkProject } from '../src/project-walk.js';
@@ -298,7 +299,7 @@ function walkAgainstQuery(root: string): Array<[string, boolean, boolean]> {
     walkProject(root, { skipDirs: new Set(), gitignore: 'mark' }, file => {
         pairs.push([file.path.slice(root.length + 1), file.gitignored, query(file.path)]);
     });
-    return pairs.sort(([a], [b]) => a.localeCompare(b));
+    return pairs.sort(([a], [b]) => compareStrings(a, b));
 }
 
 describe('a nested .gitignore re-including a folder an outer one ignores', () => {

@@ -14,6 +14,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compareStrings } from '../packages/compiler/src/sort.js';
 
 import {
     getNativePackageName,
@@ -204,7 +205,7 @@ function collectFiles(roots: string[]): ObservedFile[] {
             });
         }
     }
-    files.sort((a, b) => a.filename.localeCompare(b.filename));
+    files.sort((a, b) => compareStrings(a.filename, b.filename));
     return files;
 }
 

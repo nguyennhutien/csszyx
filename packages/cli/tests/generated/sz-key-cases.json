@@ -4,6 +4,14 @@
     "reverseSkippedCount": 28,
     "drifted": [
         {
+            "key": "basis",
+            "sz": {
+                "basis": "2.5/4"
+            },
+            "documented": "basis-[2.5/4]",
+            "emitted": "basis-2.5/4"
+        },
+        {
             "key": "b",
             "sz": {
                 "b": {
@@ -12,14 +20,6 @@
             },
             "documented": "mask-b-from-20%",
             "emitted": "b:from-[20%]"
-        },
-        {
-            "key": "basis",
-            "sz": {
-                "basis": "2.5/4"
-            },
-            "documented": "basis-[2.5/4]",
-            "emitted": "basis-2.5/4"
         },
         {
             "key": "flex",
@@ -328,15 +328,15 @@
                 },
                 {
                     "sz": {
-                        "aspect": "4/2.5"
-                    },
-                    "class": "aspect-[4/2.5]"
-                },
-                {
-                    "sz": {
                         "aspect": "4/3"
                     },
                     "class": "aspect-4/3"
+                },
+                {
+                    "sz": {
+                        "aspect": "4/2.5"
+                    },
+                    "class": "aspect-[4/2.5]"
                 },
                 {
                     "sz": {
@@ -506,15 +506,15 @@
                 },
                 {
                     "sz": {
-                        "backdropBrightness": "[1.25]"
-                    },
-                    "class": "backdrop-brightness-[1.25]"
-                },
-                {
-                    "sz": {
                         "backdropBrightness": 0
                     },
                     "class": "backdrop-brightness-0"
+                },
+                {
+                    "sz": {
+                        "backdropBrightness": "[1.25]"
+                    },
+                    "class": "backdrop-brightness-[1.25]"
                 }
             ],
             "reverse": [
@@ -533,15 +533,15 @@
                 },
                 {
                     "sz": {
-                        "backdropContrast": "[1.5]"
-                    },
-                    "class": "backdrop-contrast-[1.5]"
-                },
-                {
-                    "sz": {
                         "backdropContrast": 0
                     },
                     "class": "backdrop-contrast-0"
+                },
+                {
+                    "sz": {
+                        "backdropContrast": "[1.5]"
+                    },
+                    "class": "backdrop-contrast-[1.5]"
                 }
             ],
             "reverse": [
@@ -593,15 +593,15 @@
                 },
                 {
                     "sz": {
-                        "backdropGrayscale": "50%"
-                    },
-                    "class": "backdrop-grayscale-[50%]"
-                },
-                {
-                    "sz": {
                         "backdropGrayscale": 0
                     },
                     "class": "backdrop-grayscale-0"
+                },
+                {
+                    "sz": {
+                        "backdropGrayscale": "50%"
+                    },
+                    "class": "backdrop-grayscale-[50%]"
                 }
             ],
             "reverse": [
@@ -627,15 +627,15 @@
                 },
                 {
                     "sz": {
-                        "backdropHueRotate": "90deg"
-                    },
-                    "class": "backdrop-hue-rotate-[90deg]"
-                },
-                {
-                    "sz": {
                         "backdropHueRotate": 0
                     },
                     "class": "backdrop-hue-rotate-0"
+                },
+                {
+                    "sz": {
+                        "backdropHueRotate": "90deg"
+                    },
+                    "class": "backdrop-hue-rotate-[90deg]"
                 }
             ],
             "reverse": [
@@ -661,15 +661,15 @@
                 },
                 {
                     "sz": {
-                        "backdropInvert": "25%"
-                    },
-                    "class": "backdrop-invert-[25%]"
-                },
-                {
-                    "sz": {
                         "backdropInvert": 0
                     },
                     "class": "backdrop-invert-0"
+                },
+                {
+                    "sz": {
+                        "backdropInvert": "25%"
+                    },
+                    "class": "backdrop-invert-[25%]"
                 }
             ],
             "reverse": [
@@ -689,15 +689,15 @@
                 },
                 {
                     "sz": {
-                        "backdropOpacity": "75%"
-                    },
-                    "class": "backdrop-opacity-[75%]"
-                },
-                {
-                    "sz": {
                         "backdropOpacity": 0
                     },
                     "class": "backdrop-opacity-0"
+                },
+                {
+                    "sz": {
+                        "backdropOpacity": "75%"
+                    },
+                    "class": "backdrop-opacity-[75%]"
                 }
             ],
             "reverse": [
@@ -716,15 +716,15 @@
                 },
                 {
                     "sz": {
-                        "backdropSaturate": "[1.5]"
-                    },
-                    "class": "backdrop-saturate-[1.5]"
-                },
-                {
-                    "sz": {
                         "backdropSaturate": 0
                     },
                     "class": "backdrop-saturate-0"
+                },
+                {
+                    "sz": {
+                        "backdropSaturate": "[1.5]"
+                    },
+                    "class": "backdrop-saturate-[1.5]"
                 }
             ],
             "reverse": [
@@ -749,15 +749,15 @@
                 },
                 {
                     "sz": {
-                        "backdropSepia": "50%"
-                    },
-                    "class": "backdrop-sepia-[50%]"
-                },
-                {
-                    "sz": {
                         "backdropSepia": 0
                     },
                     "class": "backdrop-sepia-0"
+                },
+                {
+                    "sz": {
+                        "backdropSepia": "50%"
+                    },
+                    "class": "backdrop-sepia-[50%]"
                 }
             ],
             "reverse": [
@@ -794,12 +794,6 @@
                         "basis": "--basis"
                     },
                     "class": "basis-(--basis)"
-                },
-                {
-                    "sz": {
-                        "basis": "14.28%"
-                    },
-                    "class": "basis-[14.28%]"
                 },
                 {
                     "sz": {
@@ -866,6 +860,12 @@
                         "basis": "7xl"
                     },
                     "class": "basis-7xl"
+                },
+                {
+                    "sz": {
+                        "basis": "14.28%"
+                    },
+                    "class": "basis-[14.28%]"
                 },
                 {
                     "sz": {
@@ -983,19 +983,19 @@
                     "sz": {
                         "bg": {
                             "color": "black",
-                            "op": 7.3
+                            "op": 75.5
                         }
                     },
-                    "class": "bg-black/[7.3%]"
+                    "class": "bg-black/75.5"
                 },
                 {
                     "sz": {
                         "bg": {
                             "color": "black",
-                            "op": 75.5
+                            "op": 7.3
                         }
                     },
-                    "class": "bg-black/75.5"
+                    "class": "bg-black/[7.3%]"
                 },
                 {
                     "sz": {
@@ -1537,15 +1537,15 @@
                 },
                 {
                     "sz": {
-                        "blockSize": "27px"
-                    },
-                    "class": "block-[27px]"
-                },
-                {
-                    "sz": {
                         "blockSize": 4
                     },
                     "class": "block-4"
+                },
+                {
+                    "sz": {
+                        "blockSize": "27px"
+                    },
+                    "class": "block-[27px]"
                 },
                 {
                     "sz": {
@@ -1612,15 +1612,15 @@
                 },
                 {
                     "sz": {
-                        "blur": "4px"
-                    },
-                    "class": "blur-[4px]"
-                },
-                {
-                    "sz": {
                         "blur": "3xl"
                     },
                     "class": "blur-3xl"
+                },
+                {
+                    "sz": {
+                        "blur": "4px"
+                    },
+                    "class": "blur-[4px]"
                 },
                 {
                     "sz": {
@@ -1667,12 +1667,6 @@
                 },
                 {
                     "sz": {
-                        "border": "3px"
-                    },
-                    "class": "border-[3px]"
-                },
-                {
-                    "sz": {
                         "border": 0
                     },
                     "class": "border-0"
@@ -1682,6 +1676,12 @@
                         "border": 2
                     },
                     "class": "border-2"
+                },
+                {
+                    "sz": {
+                        "border": "3px"
+                    },
+                    "class": "border-[3px]"
                 }
             ],
             "reverse": [
@@ -1859,12 +1859,6 @@
                         "borderSpacing": "--s"
                     },
                     "class": "border-spacing-(--s)"
-                },
-                {
-                    "sz": {
-                        "borderSpacing": "3px"
-                    },
-                    "class": "border-spacing-[3px]"
                 },
                 {
                     "sz": {
@@ -2072,6 +2066,12 @@
                 },
                 {
                     "sz": {
+                        "borderSpacing": "3px"
+                    },
+                    "class": "border-spacing-[3px]"
+                },
+                {
+                    "sz": {
                         "borderSpacing": "px"
                     },
                     "class": "border-spacing-px"
@@ -2246,15 +2246,15 @@
                 },
                 {
                     "sz": {
-                        "bottom": "-1px"
-                    },
-                    "class": "bottom-[-1px]"
-                },
-                {
-                    "sz": {
                         "bottom": 4
                     },
                     "class": "bottom-4"
+                },
+                {
+                    "sz": {
+                        "bottom": "-1px"
+                    },
+                    "class": "bottom-[-1px]"
                 }
             ],
             "reverse": [
@@ -2480,12 +2480,6 @@
                 },
                 {
                     "sz": {
-                        "brightness": "[1.25]"
-                    },
-                    "class": "brightness-[1.25]"
-                },
-                {
-                    "sz": {
                         "brightness": 0
                     },
                     "class": "brightness-0"
@@ -2495,6 +2489,12 @@
                         "brightness": 200
                     },
                     "class": "brightness-200"
+                },
+                {
+                    "sz": {
+                        "brightness": "[1.25]"
+                    },
+                    "class": "brightness-[1.25]"
                 }
             ],
             "reverse": [
@@ -2615,15 +2615,15 @@
                 },
                 {
                     "sz": {
-                        "col": "calc(100/5)"
-                    },
-                    "class": "col-[calc(100/5)]"
-                },
-                {
-                    "sz": {
                         "col": 4
                     },
                     "class": "col-4"
+                },
+                {
+                    "sz": {
+                        "col": "calc(100/5)"
+                    },
+                    "class": "col-[calc(100/5)]"
                 },
                 {
                     "sz": {
@@ -2656,15 +2656,15 @@
                 },
                 {
                     "sz": {
-                        "colEnd": "calc(100/5)"
-                    },
-                    "class": "col-end-[calc(100/5)]"
-                },
-                {
-                    "sz": {
                         "colEnd": 4
                     },
                     "class": "col-end-4"
+                },
+                {
+                    "sz": {
+                        "colEnd": "calc(100/5)"
+                    },
+                    "class": "col-end-[calc(100/5)]"
                 },
                 {
                     "sz": {
@@ -2691,15 +2691,15 @@
                 },
                 {
                     "sz": {
-                        "colSpan": "50px"
-                    },
-                    "class": "col-span-[50px]"
-                },
-                {
-                    "sz": {
                         "colSpan": 4
                     },
                     "class": "col-span-4"
+                },
+                {
+                    "sz": {
+                        "colSpan": "50px"
+                    },
+                    "class": "col-span-[50px]"
                 },
                 {
                     "sz": {
@@ -2731,15 +2731,15 @@
                 },
                 {
                     "sz": {
-                        "colStart": "calc(100/5)"
-                    },
-                    "class": "col-start-[calc(100/5)]"
-                },
-                {
-                    "sz": {
                         "colStart": 4
                     },
                     "class": "col-start-4"
+                },
+                {
+                    "sz": {
+                        "colStart": "calc(100/5)"
+                    },
+                    "class": "col-start-[calc(100/5)]"
                 },
                 {
                     "sz": {
@@ -2775,15 +2775,15 @@
                 },
                 {
                     "sz": {
-                        "color": "--alpha(var(--brand) / 50%)"
-                    },
-                    "class": "text-[--alpha(var(--brand)_/_50%)]"
-                },
-                {
-                    "sz": {
                         "color": "#50d71e"
                     },
                     "class": "text-[#50d71e]"
+                },
+                {
+                    "sz": {
+                        "color": "--alpha(var(--brand) / 50%)"
+                    },
+                    "class": "text-[--alpha(var(--brand)_/_50%)]"
                 },
                 {
                     "sz": {
@@ -2855,12 +2855,6 @@
                 },
                 {
                     "sz": {
-                        "columns": "14rem"
-                    },
-                    "class": "columns-[14rem]"
-                },
-                {
-                    "sz": {
                         "columns": "2xl"
                     },
                     "class": "columns-2xl"
@@ -2912,6 +2906,12 @@
                         "columns": "7xl"
                     },
                     "class": "columns-7xl"
+                },
+                {
+                    "sz": {
+                        "columns": "14rem"
+                    },
+                    "class": "columns-[14rem]"
                 },
                 {
                     "sz": {
@@ -3085,12 +3085,6 @@
                 },
                 {
                     "sz": {
-                        "contrast": "[1.5]"
-                    },
-                    "class": "contrast-[1.5]"
-                },
-                {
-                    "sz": {
                         "contrast": 0
                     },
                     "class": "contrast-0"
@@ -3100,6 +3094,12 @@
                         "contrast": 200
                     },
                     "class": "contrast-200"
+                },
+                {
+                    "sz": {
+                        "contrast": "[1.5]"
+                    },
+                    "class": "contrast-[1.5]"
                 }
             ],
             "reverse": [
@@ -3597,15 +3597,15 @@
                 },
                 {
                     "sz": {
-                        "dropShadow": "0 25px 25px rgb(0 0 0/0.15)"
-                    },
-                    "class": "drop-shadow-[0_25px_25px_rgb(0_0_0/0.15)]"
-                },
-                {
-                    "sz": {
                         "dropShadow": "2xl"
                     },
                     "class": "drop-shadow-2xl"
+                },
+                {
+                    "sz": {
+                        "dropShadow": "0 25px 25px rgb(0 0 0/0.15)"
+                    },
+                    "class": "drop-shadow-[0_25px_25px_rgb(0_0_0/0.15)]"
                 },
                 {
                     "sz": {
@@ -3865,18 +3865,6 @@
                 },
                 {
                     "sz": {
-                        "flex": "2 2 0%"
-                    },
-                    "class": "flex-[2_2_0%]"
-                },
-                {
-                    "sz": {
-                        "flex": "[3.5]"
-                    },
-                    "class": "flex-[3.5]"
-                },
-                {
-                    "sz": {
                         "flex": "1/2"
                     },
                     "class": "flex-1/2"
@@ -3886,6 +3874,18 @@
                         "flex": 4
                     },
                     "class": "flex-4"
+                },
+                {
+                    "sz": {
+                        "flex": "2 2 0%"
+                    },
+                    "class": "flex-[2_2_0%]"
+                },
+                {
+                    "sz": {
+                        "flex": "[3.5]"
+                    },
+                    "class": "flex-[3.5]"
                 },
                 {
                     "sz": {
@@ -4220,6 +4220,12 @@
                 },
                 {
                     "sz": {
+                        "fromPos": 4
+                    },
+                    "class": "from-4%"
+                },
+                {
+                    "sz": {
                         "fromPos": "-4%"
                     },
                     "class": "from-[-4%]"
@@ -4229,12 +4235,6 @@
                         "fromPos": "300px"
                     },
                     "class": "from-[300px]"
-                },
-                {
-                    "sz": {
-                        "fromPos": 4
-                    },
-                    "class": "from-4%"
                 }
             ],
             "reverse": [
@@ -4254,15 +4254,15 @@
                 },
                 {
                     "sz": {
-                        "gap": "24px"
-                    },
-                    "class": "gap-[24px]"
-                },
-                {
-                    "sz": {
                         "gap": 4
                     },
                     "class": "gap-4"
+                },
+                {
+                    "sz": {
+                        "gap": "24px"
+                    },
+                    "class": "gap-[24px]"
                 }
             ],
             "reverse": [
@@ -4281,15 +4281,15 @@
                 },
                 {
                     "sz": {
-                        "gapX": "24px"
-                    },
-                    "class": "gap-x-[24px]"
-                },
-                {
-                    "sz": {
                         "gapX": 4
                     },
                     "class": "gap-x-4"
+                },
+                {
+                    "sz": {
+                        "gapX": "24px"
+                    },
+                    "class": "gap-x-[24px]"
                 }
             ],
             "reverse": [
@@ -4308,15 +4308,15 @@
                 },
                 {
                     "sz": {
-                        "gapY": "24px"
-                    },
-                    "class": "gap-y-[24px]"
-                },
-                {
-                    "sz": {
                         "gapY": 4
                     },
                     "class": "gap-y-4"
+                },
+                {
+                    "sz": {
+                        "gapY": "24px"
+                    },
+                    "class": "gap-y-[24px]"
                 }
             ],
             "reverse": [
@@ -4341,12 +4341,6 @@
                 },
                 {
                     "sz": {
-                        "grayscale": "50%"
-                    },
-                    "class": "grayscale-[50%]"
-                },
-                {
-                    "sz": {
                         "grayscale": 0
                     },
                     "class": "grayscale-0"
@@ -4356,6 +4350,12 @@
                         "grayscale": 100
                     },
                     "class": "grayscale-100"
+                },
+                {
+                    "sz": {
+                        "grayscale": "50%"
+                    },
+                    "class": "grayscale-[50%]"
                 }
             ],
             "reverse": [
@@ -4376,9 +4376,9 @@
                 },
                 {
                     "sz": {
-                        "gridCols": "[a] 1fr [b]"
+                        "gridCols": 4
                     },
-                    "class": "grid-cols-[[a]_1fr_[b]]"
+                    "class": "grid-cols-4"
                 },
                 {
                     "sz": {
@@ -4394,9 +4394,9 @@
                 },
                 {
                     "sz": {
-                        "gridCols": 4
+                        "gridCols": "[a] 1fr [b]"
                     },
-                    "class": "grid-cols-4"
+                    "class": "grid-cols-[[a]_1fr_[b]]"
                 },
                 {
                     "sz": {
@@ -4472,9 +4472,9 @@
                 },
                 {
                     "sz": {
-                        "gridRows": "[a] auto"
+                        "gridRows": 4
                     },
-                    "class": "grid-rows-[[a]_auto]"
+                    "class": "grid-rows-4"
                 },
                 {
                     "sz": {
@@ -4490,9 +4490,9 @@
                 },
                 {
                     "sz": {
-                        "gridRows": 4
+                        "gridRows": "[a] auto"
                     },
-                    "class": "grid-rows-4"
+                    "class": "grid-rows-[[a]_auto]"
                 },
                 {
                     "sz": {
@@ -4533,15 +4533,15 @@
                 },
                 {
                     "sz": {
-                        "grow": "[2.5]"
-                    },
-                    "class": "grow-[2.5]"
-                },
-                {
-                    "sz": {
                         "grow": 4
                     },
                     "class": "grow-4"
+                },
+                {
+                    "sz": {
+                        "grow": "[2.5]"
+                    },
+                    "class": "grow-[2.5]"
                 }
             ],
             "reverse": [
@@ -4561,15 +4561,15 @@
                 },
                 {
                     "sz": {
-                        "h": "3px"
-                    },
-                    "class": "h-[3px]"
-                },
-                {
-                    "sz": {
                         "h": 4
                     },
                     "class": "h-4"
+                },
+                {
+                    "sz": {
+                        "h": "3px"
+                    },
+                    "class": "h-[3px]"
                 },
                 {
                     "sz": {
@@ -4664,12 +4664,6 @@
                 },
                 {
                     "sz": {
-                        "hueRotate": "90deg"
-                    },
-                    "class": "hue-rotate-[90deg]"
-                },
-                {
-                    "sz": {
                         "hueRotate": 0
                     },
                     "class": "hue-rotate-0"
@@ -4679,6 +4673,12 @@
                         "hueRotate": 180
                     },
                     "class": "hue-rotate-180"
+                },
+                {
+                    "sz": {
+                        "hueRotate": "90deg"
+                    },
+                    "class": "hue-rotate-[90deg]"
                 }
             ],
             "reverse": [
@@ -4707,15 +4707,15 @@
                 },
                 {
                     "sz": {
-                        "indent": "50%"
-                    },
-                    "class": "indent-[50%]"
-                },
-                {
-                    "sz": {
                         "indent": 4
                     },
                     "class": "indent-4"
+                },
+                {
+                    "sz": {
+                        "indent": "50%"
+                    },
+                    "class": "indent-[50%]"
                 },
                 {
                     "sz": {
@@ -4741,15 +4741,15 @@
                 },
                 {
                     "sz": {
-                        "inlineSize": "27px"
-                    },
-                    "class": "inline-[27px]"
-                },
-                {
-                    "sz": {
                         "inlineSize": 4
                     },
                     "class": "inline-4"
+                },
+                {
+                    "sz": {
+                        "inlineSize": "27px"
+                    },
+                    "class": "inline-[27px]"
                 },
                 {
                     "sz": {
@@ -4827,12 +4827,6 @@
                 },
                 {
                     "sz": {
-                        "inset": "27px"
-                    },
-                    "class": "inset-[27px]"
-                },
-                {
-                    "sz": {
                         "inset": "1/2"
                     },
                     "class": "inset-1/2"
@@ -4842,6 +4836,12 @@
                         "inset": 4
                     },
                     "class": "inset-4"
+                },
+                {
+                    "sz": {
+                        "inset": "27px"
+                    },
+                    "class": "inset-[27px]"
                 },
                 {
                     "sz": {
@@ -5059,12 +5059,6 @@
                 },
                 {
                     "sz": {
-                        "invert": "25%"
-                    },
-                    "class": "invert-[25%]"
-                },
-                {
-                    "sz": {
                         "invert": 0
                     },
                     "class": "invert-0"
@@ -5074,6 +5068,12 @@
                         "invert": 100
                     },
                     "class": "invert-100"
+                },
+                {
+                    "sz": {
+                        "invert": "25%"
+                    },
+                    "class": "invert-[25%]"
                 }
             ],
             "reverse": [
@@ -5369,6 +5369,12 @@
                 },
                 {
                     "sz": {
+                        "leading": 3
+                    },
+                    "class": "leading-3"
+                },
+                {
+                    "sz": {
                         "leading": "[1.5]"
                     },
                     "class": "leading-[1.5]"
@@ -5378,12 +5384,6 @@
                         "leading": "3rem"
                     },
                     "class": "leading-[3rem]"
-                },
-                {
-                    "sz": {
-                        "leading": 3
-                    },
-                    "class": "leading-3"
                 },
                 {
                     "sz": {
@@ -5428,15 +5428,15 @@
                 },
                 {
                     "sz": {
-                        "left": "-1px"
-                    },
-                    "class": "left-[-1px]"
-                },
-                {
-                    "sz": {
                         "left": 4
                     },
                     "class": "left-4"
+                },
+                {
+                    "sz": {
+                        "left": "-1px"
+                    },
+                    "class": "left-[-1px]"
                 }
             ],
             "reverse": [
@@ -5582,15 +5582,15 @@
                 },
                 {
                     "sz": {
-                        "m": "5px"
-                    },
-                    "class": "m-[5px]"
-                },
-                {
-                    "sz": {
                         "m": 4
                     },
                     "class": "m-4"
+                },
+                {
+                    "sz": {
+                        "m": "5px"
+                    },
+                    "class": "m-[5px]"
                 },
                 {
                     "sz": {
@@ -6093,15 +6093,15 @@
                 },
                 {
                     "sz": {
-                        "maxH": "3px"
-                    },
-                    "class": "max-h-[3px]"
-                },
-                {
-                    "sz": {
                         "maxH": 4
                     },
                     "class": "max-h-4"
+                },
+                {
+                    "sz": {
+                        "maxH": "3px"
+                    },
+                    "class": "max-h-[3px]"
                 },
                 {
                     "sz": {
@@ -6196,12 +6196,6 @@
                 },
                 {
                     "sz": {
-                        "maxW": "3px"
-                    },
-                    "class": "max-w-[3px]"
-                },
-                {
-                    "sz": {
                         "maxW": "2xl"
                     },
                     "class": "max-w-2xl"
@@ -6241,6 +6235,12 @@
                         "maxW": "7xl"
                     },
                     "class": "max-w-7xl"
+                },
+                {
+                    "sz": {
+                        "maxW": "3px"
+                    },
+                    "class": "max-w-[3px]"
                 },
                 {
                     "sz": {
@@ -6449,15 +6449,15 @@
                 },
                 {
                     "sz": {
-                        "minH": "3px"
-                    },
-                    "class": "min-h-[3px]"
-                },
-                {
-                    "sz": {
                         "minH": 4
                     },
                     "class": "min-h-4"
+                },
+                {
+                    "sz": {
+                        "minH": "3px"
+                    },
+                    "class": "min-h-[3px]"
                 },
                 {
                     "sz": {
@@ -6552,15 +6552,15 @@
                 },
                 {
                     "sz": {
-                        "minW": "3px"
-                    },
-                    "class": "min-w-[3px]"
-                },
-                {
-                    "sz": {
                         "minW": 4
                     },
                     "class": "min-w-4"
+                },
+                {
+                    "sz": {
+                        "minW": "3px"
+                    },
+                    "class": "min-w-[3px]"
                 },
                 {
                     "sz": {
@@ -7094,15 +7094,15 @@
                 },
                 {
                     "sz": {
-                        "order": "calc(100/5)"
-                    },
-                    "class": "order-[calc(100/5)]"
-                },
-                {
-                    "sz": {
                         "order": 4
                     },
                     "class": "order-4"
+                },
+                {
+                    "sz": {
+                        "order": "calc(100/5)"
+                    },
+                    "class": "order-[calc(100/5)]"
                 },
                 {
                     "sz": {
@@ -7232,15 +7232,15 @@
                 },
                 {
                     "sz": {
-                        "outlineOffset": "3px"
-                    },
-                    "class": "outline-offset-[3px]"
-                },
-                {
-                    "sz": {
                         "outlineOffset": 0
                     },
                     "class": "outline-offset-0"
+                },
+                {
+                    "sz": {
+                        "outlineOffset": "3px"
+                    },
+                    "class": "outline-offset-[3px]"
                 }
             ],
             "reverse": [
@@ -7514,18 +7514,6 @@
                 },
                 {
                     "sz": {
-                        "p": "5px"
-                    },
-                    "class": "p-[5px]"
-                },
-                {
-                    "sz": {
-                        "p": "var(--my-pad)"
-                    },
-                    "class": "p-[var(--my-pad)]"
-                },
-                {
-                    "sz": {
                         "p": 4
                     },
                     "class": "p-4"
@@ -7535,6 +7523,18 @@
                         "p": 6
                     },
                     "class": "p-6"
+                },
+                {
+                    "sz": {
+                        "p": "5px"
+                    },
+                    "class": "p-[5px]"
+                },
+                {
+                    "sz": {
+                        "p": "var(--my-pad)"
+                    },
+                    "class": "p-[var(--my-pad)]"
                 },
                 {
                     "sz": {
@@ -8057,15 +8057,15 @@
                 },
                 {
                     "sz": {
-                        "right": "-1px"
-                    },
-                    "class": "right-[-1px]"
-                },
-                {
-                    "sz": {
                         "right": 4
                     },
                     "class": "right-4"
+                },
+                {
+                    "sz": {
+                        "right": "-1px"
+                    },
+                    "class": "right-[-1px]"
                 }
             ],
             "reverse": [
@@ -8109,12 +8109,6 @@
                         "rotate": "--r"
                     },
                     "class": "rotate-(--r)"
-                },
-                {
-                    "sz": {
-                        "rotate": "1.2rad"
-                    },
-                    "class": "rotate-[1.2rad]"
                 },
                 {
                     "sz": {
@@ -8169,6 +8163,12 @@
                         "rotate": 90
                     },
                     "class": "rotate-90"
+                },
+                {
+                    "sz": {
+                        "rotate": "1.2rad"
+                    },
+                    "class": "rotate-[1.2rad]"
                 }
             ],
             "reverse": [
@@ -8450,15 +8450,15 @@
                 },
                 {
                     "sz": {
-                        "row": "calc(100/5)"
-                    },
-                    "class": "row-[calc(100/5)]"
-                },
-                {
-                    "sz": {
                         "row": 4
                     },
                     "class": "row-4"
+                },
+                {
+                    "sz": {
+                        "row": "calc(100/5)"
+                    },
+                    "class": "row-[calc(100/5)]"
                 },
                 {
                     "sz": {
@@ -8491,15 +8491,15 @@
                 },
                 {
                     "sz": {
-                        "rowEnd": "calc(100/5)"
-                    },
-                    "class": "row-end-[calc(100/5)]"
-                },
-                {
-                    "sz": {
                         "rowEnd": 4
                     },
                     "class": "row-end-4"
+                },
+                {
+                    "sz": {
+                        "rowEnd": "calc(100/5)"
+                    },
+                    "class": "row-end-[calc(100/5)]"
                 },
                 {
                     "sz": {
@@ -8526,15 +8526,15 @@
                 },
                 {
                     "sz": {
-                        "rowSpan": "50px"
-                    },
-                    "class": "row-span-[50px]"
-                },
-                {
-                    "sz": {
                         "rowSpan": 4
                     },
                     "class": "row-span-4"
+                },
+                {
+                    "sz": {
+                        "rowSpan": "50px"
+                    },
+                    "class": "row-span-[50px]"
                 },
                 {
                     "sz": {
@@ -8566,15 +8566,15 @@
                 },
                 {
                     "sz": {
-                        "rowStart": "calc(100/5)"
-                    },
-                    "class": "row-start-[calc(100/5)]"
-                },
-                {
-                    "sz": {
                         "rowStart": 4
                     },
                     "class": "row-start-4"
+                },
+                {
+                    "sz": {
+                        "rowStart": "calc(100/5)"
+                    },
+                    "class": "row-start-[calc(100/5)]"
                 },
                 {
                     "sz": {
@@ -8601,12 +8601,6 @@
                 },
                 {
                     "sz": {
-                        "saturate": "[1.5]"
-                    },
-                    "class": "saturate-[1.5]"
-                },
-                {
-                    "sz": {
                         "saturate": 0
                     },
                     "class": "saturate-0"
@@ -8616,6 +8610,12 @@
                         "saturate": 200
                     },
                     "class": "saturate-200"
+                },
+                {
+                    "sz": {
+                        "saturate": "[1.5]"
+                    },
+                    "class": "saturate-[1.5]"
                 }
             ],
             "reverse": [
@@ -8632,12 +8632,6 @@
                         "scale": "--s"
                     },
                     "class": "scale-(--s)"
-                },
-                {
-                    "sz": {
-                        "scale": "[1.5]"
-                    },
-                    "class": "scale-[1.5]"
                 },
                 {
                     "sz": {
@@ -8710,6 +8704,12 @@
                         "scale": 95
                     },
                     "class": "scale-95"
+                },
+                {
+                    "sz": {
+                        "scale": "[1.5]"
+                    },
+                    "class": "scale-[1.5]"
                 }
             ],
             "reverse": [
@@ -8849,12 +8849,6 @@
                         "scrollM": "--m"
                     },
                     "class": "scroll-m-(--m)"
-                },
-                {
-                    "sz": {
-                        "scrollM": "5px"
-                    },
-                    "class": "scroll-m-[5px]"
                 },
                 {
                     "sz": {
@@ -9062,6 +9056,12 @@
                 },
                 {
                     "sz": {
+                        "scrollM": "5px"
+                    },
+                    "class": "scroll-m-[5px]"
+                },
+                {
+                    "sz": {
                         "scrollM": "px"
                     },
                     "class": "scroll-m-px"
@@ -9154,12 +9154,6 @@
                         "scrollP": "--p"
                     },
                     "class": "scroll-p-(--p)"
-                },
-                {
-                    "sz": {
-                        "scrollP": "5px"
-                    },
-                    "class": "scroll-p-[5px]"
                 },
                 {
                     "sz": {
@@ -9364,6 +9358,12 @@
                         "scrollP": 96
                     },
                     "class": "scroll-p-96"
+                },
+                {
+                    "sz": {
+                        "scrollP": "5px"
+                    },
+                    "class": "scroll-p-[5px]"
                 },
                 {
                     "sz": {
@@ -9637,12 +9637,6 @@
                 },
                 {
                     "sz": {
-                        "sepia": "50%"
-                    },
-                    "class": "sepia-[50%]"
-                },
-                {
-                    "sz": {
                         "sepia": 0
                     },
                     "class": "sepia-0"
@@ -9652,6 +9646,12 @@
                         "sepia": 100
                     },
                     "class": "sepia-100"
+                },
+                {
+                    "sz": {
+                        "sepia": "50%"
+                    },
+                    "class": "sepia-[50%]"
                 }
             ],
             "reverse": [
@@ -9801,15 +9801,15 @@
                 },
                 {
                     "sz": {
-                        "shrink": "[2.5]"
-                    },
-                    "class": "shrink-[2.5]"
-                },
-                {
-                    "sz": {
                         "shrink": 4
                     },
                     "class": "shrink-4"
+                },
+                {
+                    "sz": {
+                        "shrink": "[2.5]"
+                    },
+                    "class": "shrink-[2.5]"
                 }
             ],
             "reverse": [
@@ -9829,15 +9829,15 @@
                 },
                 {
                     "sz": {
-                        "size": "3px"
-                    },
-                    "class": "size-[3px]"
-                },
-                {
-                    "sz": {
                         "size": 4
                     },
                     "class": "size-4"
+                },
+                {
+                    "sz": {
+                        "size": "3px"
+                    },
+                    "class": "size-[3px]"
                 },
                 {
                     "sz": {
@@ -9885,12 +9885,6 @@
             "forward": [
                 {
                     "sz": {
-                        "skewX": "5deg"
-                    },
-                    "class": "skew-x-[5deg]"
-                },
-                {
-                    "sz": {
                         "skewX": 0
                     },
                     "class": "skew-x-0"
@@ -9924,6 +9918,12 @@
                         "skewX": 6
                     },
                     "class": "skew-x-6"
+                },
+                {
+                    "sz": {
+                        "skewX": "5deg"
+                    },
+                    "class": "skew-x-[5deg]"
                 }
             ],
             "reverse": [
@@ -10108,15 +10108,15 @@
                 },
                 {
                     "sz": {
-                        "spaceX": "5px"
-                    },
-                    "class": "space-x-[5px]"
-                },
-                {
-                    "sz": {
                         "spaceX": 4
                     },
                     "class": "space-x-4"
+                },
+                {
+                    "sz": {
+                        "spaceX": "5px"
+                    },
+                    "class": "space-x-[5px]"
                 },
                 {
                     "sz": {
@@ -10263,6 +10263,12 @@
                 },
                 {
                     "sz": {
+                        "strokeWidth": 4
+                    },
+                    "class": "stroke-4"
+                },
+                {
+                    "sz": {
                         "strokeWidth": "[0.5]"
                     },
                     "class": "stroke-[0.5]"
@@ -10272,12 +10278,6 @@
                         "strokeWidth": "0.5rem"
                     },
                     "class": "stroke-[0.5rem]"
-                },
-                {
-                    "sz": {
-                        "strokeWidth": 4
-                    },
-                    "class": "stroke-4"
                 }
             ],
             "reverse": [
@@ -10538,15 +10538,15 @@
                 },
                 {
                     "sz": {
-                        "toPos": "300px"
-                    },
-                    "class": "to-[300px]"
-                },
-                {
-                    "sz": {
                         "toPos": 4
                     },
                     "class": "to-4%"
+                },
+                {
+                    "sz": {
+                        "toPos": "300px"
+                    },
+                    "class": "to-[300px]"
                 }
             ],
             "reverse": [
@@ -10571,15 +10571,15 @@
                 },
                 {
                     "sz": {
-                        "top": "-1px"
-                    },
-                    "class": "top-[-1px]"
-                },
-                {
-                    "sz": {
                         "top": 4
                     },
                     "class": "top-4"
+                },
+                {
+                    "sz": {
+                        "top": "-1px"
+                    },
+                    "class": "top-[-1px]"
                 }
             ],
             "reverse": [
@@ -10831,15 +10831,15 @@
                 },
                 {
                     "sz": {
-                        "translateX": "5px"
-                    },
-                    "class": "translate-x-[5px]"
-                },
-                {
-                    "sz": {
                         "translateX": 4
                     },
                     "class": "translate-x-4"
+                },
+                {
+                    "sz": {
+                        "translateX": "5px"
+                    },
+                    "class": "translate-x-[5px]"
                 },
                 {
                     "sz": {
@@ -10928,15 +10928,15 @@
                 },
                 {
                     "sz": {
-                        "viaPos": "300px"
-                    },
-                    "class": "via-[300px]"
-                },
-                {
-                    "sz": {
                         "viaPos": 4
                     },
                     "class": "via-4%"
+                },
+                {
+                    "sz": {
+                        "viaPos": "300px"
+                    },
+                    "class": "via-[300px]"
                 }
             ],
             "reverse": [
@@ -10988,6 +10988,12 @@
                 },
                 {
                     "sz": {
+                        "w": 4
+                    },
+                    "class": "w-4"
+                },
+                {
+                    "sz": {
                         "w": "27px"
                     },
                     "class": "w-[27px]"
@@ -11003,12 +11009,6 @@
                         "w": "50cqw"
                     },
                     "class": "w-[50cqw]"
-                },
-                {
-                    "sz": {
-                        "w": 4
-                    },
-                    "class": "w-4"
                 },
                 {
                     "sz": {

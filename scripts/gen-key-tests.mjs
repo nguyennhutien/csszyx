@@ -26,6 +26,7 @@ import {
     migrateRustClassName as classNameToSzObject,
     migrateRustParseClass as parseClass,
 } from '../packages/compiler/src/migrate-rust.js';
+import { compareStrings } from '../packages/compiler/src/sort.js';
 import {
     BOOLEAN_SHORTHANDS,
     PROPERTY_MAP,
@@ -404,7 +405,7 @@ function build() {
     const outKeys = {};
     for (const k of Object.keys(keys).sort()) {
         const forward = [...keys[k].forward.values()].sort((a, b) =>
-            a.class.localeCompare(b.class),
+            compareStrings(a.class, b.class),
         );
         const reverse = [...keys[k].reverse].sort();
         outKeys[k] = { forward, reverse };
@@ -430,7 +431,10 @@ function build() {
         // `snippet-drift.test.ts` holds this list to a named, explained set.
         drifted: [...drifts]
             .sort((a, b) =>
-                `${a.key}${JSON.stringify(a.sz)}`.localeCompare(`${b.key}${JSON.stringify(b.sz)}`),
+                compareStrings(
+                    `${a.key}${JSON.stringify(a.sz)}`,
+                    `${b.key}${JSON.stringify(b.sz)}`,
+                ),
             )
             .map(drift => ({
                 key: drift.key,

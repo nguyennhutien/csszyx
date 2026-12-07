@@ -201,9 +201,7 @@ function createNextSourceTransformCacheInput(
         // another does not serve.
         classPrefix: input.compilerOptions?.classPrefix,
         mangleVarHoistMaxDepth: input.compilerOptions?.mangleVarHoistMaxDepth,
-        globalVarAliases: normalizeGlobalVarAliasesForCache(
-            input.compilerOptions?.globalVarAliases,
-        ),
+        globalVarAliases: input.compilerOptions?.globalVarAliases,
         // The registry slice this file was compiled against is part of its
         // identity. Without it an edited provider serves its importers the
         // cached output built from the value it used to have — the one failure
@@ -227,27 +225,4 @@ function createNextSourceTransformCacheInput(
  */
 function normalizeSourceFilename(filename: string): string {
     return normalizePathSeparators(filename);
-}
-
-/**
- *
- * @param aliases
- */
-function normalizeGlobalVarAliasesForCache(
-    aliases: TransformSourceCodeOptions['globalVarAliases'],
-): Array<[string, string]> {
-    if (!aliases) {
-        return [];
-    }
-    let entries: Iterable<[string, string]>;
-    if (aliases instanceof Map) entries = aliases.entries();
-    else if (Array.isArray(aliases)) entries = aliases;
-    else entries = Object.entries(aliases);
-    const normalized = new Map<string, string>();
-    for (const [original, alias] of entries) {
-        if (original.startsWith('--') && alias.startsWith('--')) {
-            normalized.set(original, alias);
-        }
-    }
-    return [...normalized].sort(([left], [right]) => left.localeCompare(right));
 }

@@ -28,6 +28,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compareStrings } from '../packages/compiler/src/sort.ts';
 
 import { loadsOf, packageOf } from './check-package-deps.mjs';
 import { SIZE_BUDGETS } from './check-package-size.mjs';
@@ -92,7 +93,7 @@ export function moduleGraph(dir, entry) {
  * @returns {string | null} `file → specifier`, or null.
  */
 function firstLoad(graph, matches) {
-    for (const [file, loads] of [...graph].sort(([a], [b]) => a.localeCompare(b))) {
+    for (const [file, loads] of [...graph].sort(([a], [b]) => compareStrings(a, b))) {
         const hit = loads.specifiers.find(matches);
         if (hit !== undefined) return `${file} loads \`${hit}\``;
     }

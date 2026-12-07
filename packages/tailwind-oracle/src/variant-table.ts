@@ -20,7 +20,8 @@
  *
  * @module
  */
-import { PROPERTY_MAP, sortStrings } from '@csszyx/compiler';
+import { PROPERTY_MAP } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 
 import { cssOpaqueEnd, stripCssBlockComments } from './css-comments.js';
 

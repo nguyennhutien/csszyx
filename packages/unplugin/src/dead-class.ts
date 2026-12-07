@@ -45,10 +45,10 @@ import {
     type StateVariantForm,
     SZ_DIAGNOSTIC_COMPUTED_VALUES,
     type SzMergeGroup,
-    sortStrings,
     stateVariantForm,
     szMergeGroupKeyStarts,
 } from '@csszyx/compiler';
+import { sortStrings } from '@csszyx/compiler/internal';
 import type { DiagnosticLimiter, LimitedFinding } from './diagnostic-limiter.js';
 import { diagnosticMessage } from './diagnostic-message.js';
 import type { DiagnosticPolicy } from './diagnostic-policy.js';
