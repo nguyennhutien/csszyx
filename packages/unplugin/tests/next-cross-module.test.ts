@@ -228,7 +228,7 @@ describe('resolving one file against the disk', () => {
                 root,
                 importedStaticSz: true,
             }),
-        ).toEqual({ statics: {}, providers: [] });
+        ).toEqual({ statics: {}, providers: [], unaliased: [] });
     });
 
     it('survives a provider it cannot parse', () => {
@@ -256,5 +256,58 @@ describe('resolving one file against the disk', () => {
         });
 
         expect(resolved.providers).toEqual([join(root, 'app/tokens/index.ts')]);
+    });
+});
+
+describe('what one run shares across the files it reads', () => {
+    it('reads a provider once when the run passes one module cache', () => {
+        const root = projectWith({ 'app/styles.ts': SZ_OBJECT });
+        const modules = new Map();
+        const resolve = (page: string) =>
+            resolveNextCrossModule({
+                filename: join(root, page),
+                source: "import { cardSz } from './styles';\n",
+                root,
+                modules,
+            }).statics.szObjects?.['./styles'];
+
+        expect(resolve('app/a.tsx')).toEqual({ cardSz: { p: 7, tracking: 'widest' } });
+        // A second importer in the same run reads the module already parsed:
+        // the edit below is invisible to it, which is what makes the cache
+        // valid only for a run in which nothing changes.
+        writeFileSync(join(root, 'app/styles.ts'), 'export const cardSz = { p: 2 };\n');
+        expect(resolve('app/b.tsx')).toEqual({ cardSz: { p: 7, tracking: 'widest' } });
+    });
+
+    it('reads the disk again for each file without one', () => {
+        const root = projectWith({ 'app/styles.ts': SZ_OBJECT });
+        const resolve = () =>
+            resolveNextCrossModule({
+                filename: join(root, 'app/page.tsx'),
+                source: "import { cardSz } from './styles';\n",
+                root,
+            }).statics.szObjects?.['./styles'];
+
+        resolve();
+        writeFileSync(join(root, 'app/styles.ts'), 'export const cardSz = { p: 2 };\n');
+        expect(resolve()).toEqual({ cardSz: { p: 2 } });
+    });
+});
+
+describe('the specifiers no tsconfig alias matches', () => {
+    it('names a bare specifier and leaves relative and aliased ones out', () => {
+        const root = projectWith({
+            'tsconfig.json': JSON.stringify({
+                compilerOptions: { baseUrl: '.', paths: { '@/*': ['app/*'] } },
+            }),
+            'app/styles.ts': SZ_OBJECT,
+        });
+        const resolved = resolveNextCrossModule({
+            filename: join(root, 'app/page.tsx'),
+            source: "import { a } from './styles';\nimport { b } from '@/styles';\nimport { c } from '~ui/styles';\nimport { useState } from 'react';\n",
+            root,
+        });
+
+        expect(resolved.unaliased).toEqual(['~ui/styles', 'react']);
     });
 });

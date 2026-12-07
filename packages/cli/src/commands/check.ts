@@ -28,7 +28,7 @@ import {
     type SzTypedDiagnostic,
     szDiagnosticPositionOf,
 } from '@csszyx/compiler';
-import { transformSource } from '@csszyx/compiler/engine';
+import { type TransformSourceOptions, transformSource } from '@csszyx/compiler/engine';
 import { isCsszyxError } from '@csszyx/compiler/errors';
 import { sortStrings } from '@csszyx/compiler/internal';
 import {
@@ -73,7 +73,12 @@ import {
     unsignedClass,
     variantDroppedForms,
 } from '@csszyx/unplugin/diagnostics';
-import { createRootIgnoreMatcher } from '@csszyx/unplugin/next-prebuild';
+import {
+    createRootIgnoreMatcher,
+    type ProviderModuleCache,
+    resolveNextCrossModule,
+    withCrossModuleStatics,
+} from '@csszyx/unplugin/next-prebuild';
 import fg from 'fast-glob';
 import {
     type CheckRule,
@@ -1316,6 +1321,14 @@ interface SzDiagnostics {
     unchecked: { file: string; reason: string }[];
     /** Each `_` written in an `sz` value, files in scan order. */
     underscoreSites: UnderscoreSite[];
+    /** Imports no tsconfig alias matched, in files that report an import they could not read. */
+    unfollowed: UnfollowedImport[];
+}
+
+/** An import `check` did not follow, in a file whose imported `sz` it could not read. */
+interface UnfollowedImport {
+    file: string;
+    specifier: string;
 }
 
 /** The engine could not run: its error message, for the run to print. */
@@ -1353,6 +1366,9 @@ async function collectSzDiagnostics(
     const pairsByFile = new Map<string, SzValuePair[]>();
     const unchecked: SzDiagnostics['unchecked'] = [];
     const underscoreSites: UnderscoreSite[] = [];
+    const unfollowed: UnfollowedImport[] = [];
+    // Each provider module is read once for the run: no file changes during it.
+    const modules: ProviderModuleCache = new Map();
 
     // Read ahead, then lowered in the order given: the first file to produce a
     // class is the origin reported for it.
@@ -1368,7 +1384,9 @@ async function collectSzDiagnostics(
         const found = recordFileClasses(source, file, cwd, currentFile, {
             classOrigins,
             underscoreSites,
+            unfollowed,
             classPrefix,
+            modules,
         });
         // Every other file would fail the same way, so the scan ends here.
         if (typeof found === 'object' && 'engineDown' in found) return found;
@@ -1395,7 +1413,7 @@ async function collectSzDiagnostics(
             });
         }
     }
-    return { issues, classOrigins, pairsByFile, unchecked, underscoreSites };
+    return { issues, classOrigins, pairsByFile, unchecked, underscoreSites, unfollowed };
 }
 
 /**
@@ -1413,7 +1431,10 @@ async function collectSzDiagnostics(
  * @param sinks - What the file adds to, and how it is lowered.
  * @param sinks.classOrigins - Origins map, extended in place.
  * @param sinks.underscoreSites - Each `_` written in an `sz` value, appended.
+ * @param sinks.unfollowed - Imports no tsconfig alias matched, appended when
+ *        the file reports an imported binding it could not read.
  * @param sinks.classPrefix - The Tailwind prefix to lower with, or null.
+ * @param sinks.modules - Provider modules already read in this run.
  * @returns The file's compiler diagnostics, the first line of the error the
  *          engine threw on it, or the engine's error when it cannot run.
  */
@@ -1425,25 +1446,98 @@ function recordFileClasses(
     sinks: {
         classOrigins: Map<string, string>;
         underscoreSites: UnderscoreSite[];
+        unfollowed: UnfollowedImport[];
         classPrefix: string | null;
+        modules: ProviderModuleCache;
     },
 ): SzDiagnosticIssue[] | string | EngineDown {
-    const { classOrigins, underscoreSites, classPrefix } = sinks;
+    const { classOrigins, underscoreSites, classPrefix, modules } = sinks;
     try {
-        const result = transformSource(source, { filename: file, rootDir: cwd, classPrefix });
+        // The imported sz objects and szv factories the build hands this file,
+        // so an object the build reads is lowered and checked here too.
+        const { statics, unaliased } = resolveNextCrossModule({
+            filename: file,
+            source,
+            root: cwd,
+            modules,
+        });
+        const options: TransformSourceOptions = { filename: file, rootDir: cwd, classPrefix };
+        const result = transformSource(source, withCrossModuleStatics(options, statics));
+        const issues = result.issues ?? [];
+        if (unaliased.length > 0 && reportsUnreadImport(issues)) {
+            for (const specifier of unaliased) {
+                if (!namesInstalledPackage(specifier, path.dirname(file))) {
+                    sinks.unfollowed.push({ file: relativePath, specifier });
+                }
+            }
+        }
         for (const token of result.classes) {
             if (!classOrigins.has(token)) classOrigins.set(token, relativePath);
         }
         for (const fact of underscoreFactsOf(result)) {
             underscoreSites.push({ ...fact, file: relativePath });
         }
-        return result.issues ?? [];
+        return issues;
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (isEngineDown(error)) return { engineDown: message };
         const end = message.indexOf('\n');
         return end === -1 ? message : message.slice(0, end);
     }
+}
+
+/**
+ * Whether a file reports an imported binding whose `sz` it could not read.
+ *
+ * @param issues - The file's diagnostics.
+ * @returns True for a `fallback-missing-css` on an import.
+ */
+function reportsUnreadImport(issues: readonly SzDiagnosticIssue[]): boolean {
+    return issues.some(
+        issue =>
+            issue.code === 'fallback-missing-css' &&
+            (issue.args as { shape?: string }).shape === 'import',
+    );
+}
+
+/**
+ * Whether a bare specifier names a package installed above `fromDir`.
+ *
+ * Asked only to keep a package import out of the alias note: a specifier no
+ * tsconfig alias matched is either a package or an alias the bundler declares.
+ *
+ * @param specifier - The specifier as written.
+ * @param fromDir - The importing file's folder.
+ * @returns True when a `node_modules` folder above holds the package.
+ */
+function namesInstalledPackage(specifier: string, fromDir: string): boolean {
+    if (specifier.startsWith('node:')) return true;
+    const segments = specifier.split('/');
+    const name = specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
+    for (let dir = fromDir; ; dir = path.dirname(dir)) {
+        if (existsSync(path.join(dir, 'node_modules', name as string))) return true;
+        if (path.dirname(dir) === dir) return false;
+    }
+}
+
+/**
+ * Name the imports `check` did not follow, in files whose imported `sz` it
+ * could not read: `check` reads tsconfig `paths` and no bundler config, so an
+ * alias only `resolve.alias` declares reads here as an import it cannot open,
+ * while the build lowers it.
+ *
+ * @param out - The reporter.
+ * @param unfollowed - The imports, each with its file.
+ */
+function reportUnfollowedImports(out: Reporter, unfollowed: readonly UnfollowedImport[]): void {
+    if (unfollowed.length === 0) return;
+    out.runInfo(
+        '`check` follows the aliases in tsconfig `paths` and reads no bundler config. These imports matched no alias there, so an sz object imported through them was not read:',
+    );
+    for (const { file, specifier } of unfollowed) out.runInfo(`  \`${specifier}\` in ${file}`);
+    out.runInfo(
+        'If one is a bundler alias (`resolve.alias`), add it to tsconfig `paths` and `check` reads it as the build does.',
+    );
 }
 
 /**
@@ -2297,9 +2391,11 @@ export async function check(options: CheckOptions = {}): Promise<void> {
     const scanned = await lowerWithProjectPrefix(out, files, cwd, known);
     if (!scanned) return;
     const { opened, disagreement } = scanned;
-    const { issues, classOrigins, pairsByFile, unchecked, underscoreSites } = scanned.lowered;
+    const { issues, classOrigins, pairsByFile, unchecked, underscoreSites, unfollowed } =
+        scanned.lowered;
 
     reportSelectedIssues(out, issues, files.length, wants, failOn);
+    reportUnfollowedImports(out, unfollowed);
     reportUncheckedFiles(out, unchecked);
 
     // Runs whichever way the key pass went: a canonical key can still lower to

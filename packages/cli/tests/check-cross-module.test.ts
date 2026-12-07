@@ -1,0 +1,183 @@
+/**
+ * `csszyx check` reads an imported sz object the way the build does.
+ *
+ * The build hands each file the static sz objects its imports resolve to, so
+ * `sz={card}` with `card` exported from another module is lowered and its
+ * values are checked. `check` lowered every file with no such registry: it
+ * reported `fallback-missing-css` ("could not be read at build time") for an
+ * object the build reads, and never checked the values inside it.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { check } from '../src/commands/check.js';
+
+const dirs: string[] = [];
+
+function projectWith(files: Record<string, string>): string {
+    const dir = mkdtempSync(join(tmpdir(), 'csszyx-cli-check-xmod-'));
+    dirs.push(dir);
+    for (const [rel, content] of Object.entries(files)) {
+        const full = join(dir, rel);
+        mkdirSync(join(full, '..'), { recursive: true });
+        writeFileSync(full, content);
+    }
+    return dir;
+}
+
+afterEach(() => {
+    for (const dir of dirs.splice(0)) {
+        rmSync(dir, { recursive: true, force: true });
+    }
+    process.exitCode = undefined;
+    vi.restoreAllMocks();
+});
+
+/**
+ * The `kind key` of each sz finding a project reports, by file.
+ *
+ * @param cwd - Project root.
+ * @returns One `file kind key` line per finding.
+ */
+async function szFindings(cwd: string): Promise<string[]> {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await check({ cwd, json: true });
+    const { findings } = JSON.parse(log.mock.calls.flat().join('\n'));
+    return findings
+        .filter((finding: { rule: string }) => finding.rule === 'sz-diagnostic')
+        .map(
+            (finding: { file: string; kind: string; args?: { key?: string } }) =>
+                `${finding.file} ${finding.kind} ${String(finding.args?.key)}`,
+        );
+}
+
+const TOKENS = 'export const card = { p: 1.4, truncate: 2 };\n';
+const USES_CARD = 'export const A = () => <div sz={card} />;';
+
+describe('csszyx check with imported sz objects', () => {
+    it('checks the values of an object imported by a relative path', async () => {
+        const cwd = projectWith({
+            'src/tokens.ts': TOKENS,
+            'src/A.tsx': `import { card } from './tokens';\n${USES_CARD}`,
+        });
+        expect(await szFindings(cwd)).toEqual([
+            'src/A.tsx off-scale-value p',
+            'src/A.tsx closed-enum-value truncate',
+        ]);
+    });
+
+    it('follows a tsconfig path alias and a barrel', async () => {
+        const cwd = projectWith({
+            'tsconfig.json': JSON.stringify({
+                compilerOptions: { baseUrl: '.', paths: { '@/*': ['src/*'] } },
+            }),
+            'src/styles/tokens.ts': TOKENS,
+            'src/styles/index.ts': "export { card } from './tokens';\n",
+            'src/A.tsx': `import { card } from '@/styles';\n${USES_CARD}`,
+        });
+        expect(await szFindings(cwd)).toEqual([
+            'src/A.tsx off-scale-value p',
+            'src/A.tsx closed-enum-value truncate',
+        ]);
+    });
+
+    it('still reports an import the build cannot read', async () => {
+        const cwd = projectWith({
+            'src/tokens.ts': 'export const card = makeCard();\n',
+            'src/A.tsx': `import { card } from './tokens';\n${USES_CARD}`,
+        });
+        expect(await szFindings(cwd)).toEqual(['src/A.tsx fallback-missing-css undefined']);
+    });
+});
+
+/**
+ * Every line `check` writes about the run, which `--json` sends to stderr.
+ *
+ * @param cwd - Project root.
+ * @returns The stderr text and the `file kind key` findings.
+ */
+async function runNotes(cwd: string): Promise<{ notes: string; findings: string[] }> {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const findings = await szFindings(cwd);
+    return { notes: errors.mock.calls.flat().map(String).join('\n'), findings };
+}
+
+describe('an import `check` could not follow', () => {
+    it('names a specifier no tsconfig alias matches, which a bundler alias may map', async () => {
+        const cwd = projectWith({
+            'src/ui/tokens.ts': TOKENS,
+            'src/A.tsx': `import { card } from '~ui/tokens';\n${USES_CARD}`,
+        });
+        const { notes, findings } = await runNotes(cwd);
+        expect(findings).toEqual(['src/A.tsx fallback-missing-css undefined']);
+        expect(notes).toContain('`~ui/tokens`');
+        expect(notes).toContain('src/A.tsx');
+        expect(notes).toContain('tsconfig `paths`');
+    });
+
+    it('says nothing about a package import', async () => {
+        const cwd = projectWith({
+            'node_modules/@acme/ui/package.json': '{"name":"@acme/ui"}',
+            'src/A.tsx': `import { join } from 'node:path';\nimport { card } from '@acme/ui/tokens';\n${USES_CARD}`,
+        });
+        const { notes, findings } = await runNotes(cwd);
+        expect(findings).toEqual(['src/A.tsx fallback-missing-css undefined']);
+        expect(notes).not.toContain('@acme/ui');
+        expect(notes).not.toContain('node:path');
+    });
+
+    it('says nothing when the file reports no import it could not read', async () => {
+        const cwd = projectWith({
+            'src/A.tsx':
+                "import { helper } from '~ui/helpers';\nexport const A = () => <div sz={{ p: 4 }} onClick={helper} />;",
+        });
+        const { notes } = await runNotes(cwd);
+        expect(notes).not.toContain('~ui/helpers');
+    });
+});
+
+describe('the positions and names the engine reads an import in', () => {
+    it('checks an imported object spread into a literal and placed in an array', async () => {
+        const cwd = projectWith({
+            'src/tokens.ts': TOKENS,
+            'src/A.tsx':
+                "import { card } from './tokens';\nexport const A = () => <div sz={{ ...card, m: 2 }} />;\nexport const B = () => <div sz={[card, { m: 2 }]} />;",
+        });
+        expect(await szFindings(cwd)).toEqual([
+            'src/A.tsx off-scale-value p',
+            'src/A.tsx closed-enum-value truncate',
+            'src/A.tsx off-scale-value p',
+            'src/A.tsx closed-enum-value truncate',
+        ]);
+    });
+
+    it('reads a parameter of the same name as the parameter, not as the import', async () => {
+        const cwd = projectWith({
+            'src/tokens.ts': TOKENS,
+            'src/A.tsx':
+                "import { card } from './tokens';\nexport const A = () => <div sz={card} />;\nexport const B = ({ card }) => <div sz={card} />;",
+        });
+        // A's read is the import and is checked once; B's is the prop, so the
+        // import's values are not reported for it and nothing calls it an
+        // import that could not be read.
+        expect(await szFindings(cwd)).toEqual([
+            'src/A.tsx off-scale-value p',
+            'src/A.tsx closed-enum-value truncate',
+        ]);
+    });
+
+    it('checks the config of an imported szv factory', async () => {
+        const cwd = projectWith({
+            'src/variants.ts':
+                "import { szv } from '@csszyx/runtime';\nexport const button = szv({ base: { p: 1.4 }, variants: { size: { sm: { truncate: 2 } } } });\n",
+            'src/A.tsx':
+                "import { button } from './variants';\nexport const A = () => <div sz={button({ size: 'sm' })} />;",
+        });
+        const findings = await szFindings(cwd);
+        expect(findings).toContain('src/variants.ts off-scale-value p');
+        expect(findings).toContain('src/variants.ts closed-enum-value truncate');
+        expect(findings.filter(line => line.includes('fallback'))).toEqual([]);
+    });
+});
