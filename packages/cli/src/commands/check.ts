@@ -76,6 +76,7 @@ import {
 } from '@csszyx/unplugin/diagnostics';
 import {
     createRootIgnoreMatcher,
+    importClauseBefore,
     type ProviderModuleCache,
     projectImportedStaticSz,
     resolveNextCrossModule,
@@ -1550,41 +1551,14 @@ function unreadImportNames(issues: readonly SzDiagnosticIssue[]): Set<string> {
 function specifiersImporting(source: string, names: ReadonlySet<string>): Set<string> {
     const specifiers = new Set<string>();
     for (const match of source.matchAll(/from\s*['"]([^'"]*)['"]/g)) {
-        // The clause is what stands between the statement's `import` and this
-        // `from`. A quote or a `;` in between means the `import` belongs to an
-        // earlier statement, as for an `export … from` re-export, with or
-        // without semicolons.
-        const at = importKeywordBefore(source, match.index);
-        if (at === -1) continue;
-        const clause = source.slice(at + 'import'.length, match.index);
-        if (/[;'"]/.test(clause)) continue;
-        if (clause.split(/[^\p{L}\p{N}_$]+/u).some(name => names.has(name))) {
+        // No clause: this `from` ends a re-export, or a statement with no
+        // `import` of its own.
+        const clause = importClauseBefore(source, match.index);
+        if (clause?.split(/[^\p{L}\p{N}_$]+/u).some(name => names.has(name))) {
             specifiers.add(match[1] as string);
         }
     }
     return specifiers;
-}
-
-/**
- * Where the last `import` keyword before `end` starts: the word on its own,
- * not inside a name such as `importantCard`.
- *
- * @param source - The file's text.
- * @param end - Where to look back from.
- * @returns The offset, or -1 when there is none.
- */
-function importKeywordBefore(source: string, end: number): number {
-    const word = /[\p{L}\p{N}_$]/u;
-    for (let at = source.lastIndexOf('import', end); at !== -1; ) {
-        // `charAt` past either end is '', which is no word character.
-        const before = source.charAt(at - 1);
-        const after = source.charAt(at + 'import'.length);
-        if (!word.test(before) && !word.test(after)) return at;
-        // `lastIndexOf` from -1 would search from 0 again.
-        if (at === 0) return -1;
-        at = source.lastIndexOf('import', at - 1);
-    }
-    return -1;
 }
 
 /**

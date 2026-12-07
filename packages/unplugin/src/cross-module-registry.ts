@@ -407,12 +407,9 @@ export function resolveCrossModuleStaticsFor(
     if (registry.size === 0 || !source.includes('from')) return {};
     const directory = path.dirname(filename);
     const resolved: ResolvedCrossModuleEntries = {};
-    const seen = new Set<string>();
-    for (const specifier of importedSpecifiersIn(source)) {
-        if (seen.has(specifier)) continue;
-        seen.add(specifier);
+    for (const [specifier, names] of importedNamesBySpecifier(source)) {
         const entries = firstRegistryHit(registry, specifier, directory, aliases, forwards);
-        if (entries !== undefined) fileUnderSpecifier(resolved, specifier, entries);
+        if (entries !== undefined) fileUnderSpecifier(resolved, specifier, entries, names);
     }
     return resolved;
 }
@@ -504,13 +501,16 @@ export function recordResolvedEntry(
  * @param resolved - Resolution being built.
  * @param specifier - Specifier as written in the import.
  * @param entries - The module's recorded exports.
+ * @param names - The exports the file's imports read, `undefined` for all.
  */
 function fileUnderSpecifier(
     resolved: ResolvedCrossModuleEntries,
     specifier: string,
     entries: Record<string, CrossModuleRegistryValue>,
+    names: ReadonlySet<string> | undefined,
 ): void {
     for (const [name, recorded] of Object.entries(entries)) {
+        if (names?.has(name) === false) continue;
         recordResolvedEntry(resolved, recorded.kind, specifier, name, recorded.value);
     }
 }
@@ -528,6 +528,127 @@ function fileUnderSpecifier(
 export function importedSpecifiersIn(source: string): string[] {
     if (!source.includes('from')) return [];
     return [...source.matchAll(/from\s*['"]([^'"]*)['"]/g)].map(match => match[1]);
+}
+
+/**
+ * The export names each specifier's imports read, `undefined` for every one.
+ *
+ * A file is handed only these: the engine looks up nothing else, and handing
+ * it whole style modules made lowering grow with files x exports (300 files
+ * importing one name from a 12,000-export module spent 90% of `check` encoding
+ * and decoding exports no file read). Text, like `importedSpecifiersIn`, so a
+ * clause this cannot read for sure — a namespace, a re-export, a comment, a
+ * `from` with no `import` of its own — reads as every export: a wrong answer
+ * then costs time, never a class.
+ *
+ * Cost: one pass per `from`, each looking back to the nearest `import`, so
+ * linear in the source for a file of ordinary imports.
+ *
+ * @param source - Module source text.
+ * @returns Each specifier, in source order, with the names its imports read.
+ */
+export function importedNamesBySpecifier(
+    source: string,
+): Map<string, ReadonlySet<string> | undefined> {
+    const read = new Map<string, Set<string> | undefined>();
+    if (!source.includes('from')) return read;
+    for (const match of source.matchAll(/from\s*['"]([^'"]*)['"]/g)) {
+        const specifier = match[1] as string;
+        const names = clauseNames(importClauseBefore(source, match.index));
+        const known = read.get(specifier);
+        if (!read.has(specifier)) read.set(specifier, names);
+        else if (known !== undefined) {
+            read.set(specifier, names === undefined ? undefined : new Set([...known, ...names]));
+        }
+    }
+    return read;
+}
+
+/**
+ * The text between a statement's `import` and the `from` at `end`, or
+ * `undefined` when that `from` has no `import` of its own: a quote or a `;`
+ * in between means the `import` belongs to an earlier statement.
+ *
+ * @param source - Module source text.
+ * @param end - Where the `from` starts.
+ * @returns The clause.
+ */
+export function importClauseBefore(source: string, end: number): string | undefined {
+    const at = importKeywordBefore(source, end);
+    if (at === -1) return undefined;
+    const clause = source.slice(at + 'import'.length, end);
+    return /[;'"]/.test(clause) ? undefined : clause;
+}
+
+/**
+ * Where the last `import` keyword before `end` starts: the word on its own,
+ * not inside a name such as `importantCard`.
+ *
+ * @param source - Module source text.
+ * @param end - Where to look back from.
+ * @returns The offset, or -1 when there is none.
+ */
+function importKeywordBefore(source: string, end: number): number {
+    for (let at = source.lastIndexOf('import', end); at !== -1; ) {
+        // `charAt` past either end is '', which is no word character.
+        if (!WORD_CHARACTER.test(source.charAt(at - 1))) {
+            if (!WORD_CHARACTER.test(source.charAt(at + 'import'.length))) return at;
+        }
+        // `lastIndexOf` from -1 would search from 0 again.
+        if (at === 0) return -1;
+        at = source.lastIndexOf('import', at - 1);
+    }
+    return -1;
+}
+
+const WORD_CHARACTER = /[\p{L}\p{N}_$]/u;
+const NAME = /^[\p{L}\p{N}_$]+$/u;
+
+/**
+ * The export names one import clause reads, or `undefined` for every export.
+ *
+ * @param clause - Text between `import` and `from`.
+ * @returns The names; `default` for a default binding.
+ */
+function clauseNames(clause: string | undefined): Set<string> | undefined {
+    if (clause === undefined || /[*/]/.test(clause)) return undefined;
+    const open = clause.indexOf('{');
+    const close = clause.indexOf('}');
+    if ((open === -1) !== (close === -1) || (close !== -1 && clause.slice(close + 1).trim())) {
+        return undefined;
+    }
+    const head = (open === -1 ? clause : clause.slice(0, open)).replace(/,/g, ' ').split(/\s/);
+    const words = head.filter(Boolean);
+    // The `type` of `import type X from` and `import type { T } from`; alone
+    // and with no braces, `import type from` names a default binding `type`.
+    if (words[0] === 'type' && (words.length === 2 || open !== -1)) words.shift();
+    if (words.length > 1 || !words.every(word => NAME.test(word))) return undefined;
+    const names = new Set<string>(words.length === 1 ? ['default'] : []);
+    if (open === -1) return names;
+    for (const item of clause.slice(open + 1, close).split(',')) {
+        const name = itemName(item);
+        if (name === undefined) return undefined;
+        if (name !== '') names.add(name);
+    }
+    return names;
+}
+
+/**
+ * The export name one item between braces imports.
+ *
+ * @param item - One comma-separated item, such as `a`, `a as b`, `type T`.
+ * @returns The name, `''` for an empty item, or `undefined` when unreadable.
+ */
+function itemName(item: string): string | undefined {
+    const parts = item.split(/\s/).filter(Boolean);
+    if (parts.length === 0) return '';
+    // `type T` and `type T as U`; `type` and `type as t` import a `type`.
+    if (parts[0] === 'type' && parts.length % 2 === 0) parts.shift();
+    // A string export name (`{ 'a-b' as c }`) never reaches here: the quote
+    // already made the clause unreadable.
+    const [name, as] = parts as [string, string | undefined];
+    const shaped = parts.length === 1 || (parts.length === 3 && as === 'as');
+    return shaped && NAME.test(name) ? name : undefined;
 }
 
 /**

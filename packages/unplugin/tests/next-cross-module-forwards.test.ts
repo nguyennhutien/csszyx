@@ -113,7 +113,8 @@ describe('a barrel on the Turbopack lane', () => {
             'src/index.ts': "export { cardSz } from './styles';\nexport const rowSz = { m: 2 };\n",
         });
 
-        const objects = resolve(root, "import { cardSz } from '../index';\n").statics.szObjects;
+        const objects = resolve(root, "import { cardSz, rowSz } from '../index';\n").statics
+            .szObjects;
 
         expect(objects?.['../index']).toEqual({ cardSz: { p: 7 }, rowSz: { m: 2 } });
     });

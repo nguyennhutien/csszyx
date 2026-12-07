@@ -21,6 +21,10 @@ import { resolveNextClassPrefix } from './next-stylesheet-facts.js';
 import { projectRelative } from './path-case.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
 
+// `csszyx check` lowers each file with the imported sz objects and szv
+// factories the build would hand it, read from disk the way this lane does,
+// and reads an import clause the way the resolver does.
+export { importClauseBefore } from './cross-module-registry.js';
 // `csszyx next prebuild`/`watch` and `csszyx check` take `importedStaticSz`
 // from `csszyx.config` over their own flag, as every lane does.
 export { importedStaticSzConflictMessage, projectImportedStaticSz } from './imported-static-sz.js';
@@ -38,8 +42,6 @@ export {
     type MergeRegistrationInput,
     writeMergeRegistration,
 } from './merge-registration.js';
-// `csszyx check` lowers each file with the imported sz objects and szv
-// factories the build would hand it, read from disk the way this lane does.
 export {
     type ProviderModuleCache,
     resolveNextCrossModule,

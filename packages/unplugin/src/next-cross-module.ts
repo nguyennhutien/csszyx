@@ -33,7 +33,7 @@ import { DEFAULT_IMPORTED_STATIC_SZ } from '@csszyx/types';
 
 import {
     forwardVisitKey,
-    importedSpecifiersIn,
+    importedNamesBySpecifier,
     MAX_FORWARD_HOPS,
     type ResolvedCrossModuleEntries,
     recordResolvedEntry,
@@ -136,15 +136,12 @@ export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossMo
     const statics: ResolvedCrossModuleEntries = {};
     const providers: string[] = [];
     const unaliased: string[] = [];
-    const seen = new Set<string>();
 
     // At least one cache per resolution: a barrel and the file that imports it
     // often name the same provider, and re-reading it per specifier would parse
     // the same module several times for one file.
     const modules = input.modules ?? new Map<string, ProviderModule>();
-    for (const specifier of importedSpecifiersIn(input.source)) {
-        if (seen.has(specifier)) continue;
-        seen.add(specifier);
+    for (const [specifier, names] of importedNamesBySpecifier(input.source)) {
         const bases = specifierBases(specifier, directory, aliases);
         if (bases.length === 0) unaliased.push(specifier);
         for (const base of bases) {
@@ -156,7 +153,7 @@ export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossMo
             // importer too.
             providers.push(provider);
             const walk: ForwardContext = { aliases, modules, providers };
-            recordEntries(statics, specifier, providerExports(provider, walk), input);
+            recordEntries(statics, specifier, providerExports(provider, walk), input, names);
             break;
         }
     }
@@ -299,14 +296,17 @@ function readProviderModule(provider: string, cache: Map<string, ProviderModule>
  * @param specifier - Specifier as written in the import.
  * @param entries - Everything the provider exports.
  * @param input - The resolution's inputs, for the opt-in gate.
+ * @param names - The exports the file's imports read, `undefined` for all.
  */
 function recordEntries(
     statics: ResolvedCrossModuleEntries,
     specifier: string,
     entries: readonly CrossModuleRegistryEntry[],
     input: NextCrossModuleInput,
+    names: ReadonlySet<string> | undefined,
 ): void {
     for (const entry of entries) {
+        if (names?.has(entry.exportName) === false) continue;
         if (entry.kind === 'sz-object' && !resolveImportedStaticSz(input.importedStaticSz)) {
             continue;
         }

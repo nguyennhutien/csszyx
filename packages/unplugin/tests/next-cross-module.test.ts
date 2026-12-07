@@ -120,6 +120,29 @@ describe('resolving one file against the disk', () => {
         expect(resolved.providers).toEqual([join(root, 'app/styles.ts')]);
     });
 
+    it('hands the file only the exports it imports', () => {
+        const root = projectWith({
+            'app/styles.ts': `${SZ_OBJECT}export const otherSz = { m: 2 };\n`,
+        });
+        const named = resolveNextCrossModule({
+            filename: join(root, 'app/page.tsx'),
+            source: "import { cardSz } from './styles';\n",
+            root,
+            importedStaticSz: true,
+        });
+        expect(Object.keys(named.statics.szObjects?.['./styles'] ?? {})).toEqual(['cardSz']);
+        const namespace = resolveNextCrossModule({
+            filename: join(root, 'app/page.tsx'),
+            source: "import * as S from './styles';\n",
+            root,
+            importedStaticSz: true,
+        });
+        expect(Object.keys(namespace.statics.szObjects?.['./styles'] ?? {})).toEqual([
+            'cardSz',
+            'otherSz',
+        ]);
+    });
+
     it('reads a provider named through the tsconfig alias', () => {
         // The alias source Next actually uses: `@/*` lives in tsconfig, and
         // Turbopack never hands the loader a webpack-style alias table.

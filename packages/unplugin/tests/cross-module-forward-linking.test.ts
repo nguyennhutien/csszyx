@@ -132,7 +132,11 @@ describe('a barrel that re-exports a value', () => {
         });
 
         expect(
-            szObjectsFor(built, '/app/src/ui/Card.tsx', "import { cardSz } from '../index';"),
+            szObjectsFor(
+                built,
+                '/app/src/ui/Card.tsx',
+                "import { cardSz, rowSz } from '../index';",
+            ),
         ).toEqual({ '../index': { cardSz: { p: 4 }, rowSz: { m: 2 } } });
     });
 });
