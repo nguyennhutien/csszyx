@@ -6,7 +6,7 @@ import type { CsszyxError } from '@csszyx/compiler/errors';
 import { diagnosticError } from './diagnostic-message.js';
 import { readDirectivePrologue } from './directive-prologue.js';
 import { maskJsComments } from './js-lexer.js';
-import { normalizePathSeparators } from './path-normalization.js';
+import { moduleIdPath, normalizePathSeparators } from './path-normalization.js';
 
 const SERVER_DIRECTIVE_RE = /^['"]use server['"];?$/;
 const CLIENT_DIRECTIVE_RE = /^['"]use client['"];?$/;
@@ -171,7 +171,7 @@ export function createRSCModuleRecord(code: string, id: string): RSCModuleRecord
  */
 export function deleteRSCModuleRecord(records: Map<string, RSCModuleRecord>, id: string): boolean {
     const normalized = normalizeModuleId(id);
-    const clean = normalizePathSeparators(id.split('?')[0] as string);
+    const clean = normalizePathSeparators(moduleIdPath(id));
     const resolved = normalizePathSeparators(path.resolve(clean));
     pruneRSCModulePathCaches(new Set([normalized, resolved, clean]));
 
@@ -251,7 +251,7 @@ const APP_ROUTER_ENTRIES = new Set([
  * @returns true for supported Next App Router route entry filenames
  */
 function isNextAppRouterEntry(id: string): boolean {
-    const clean = normalizePathSeparators(id.split('?')[0] as string);
+    const clean = normalizePathSeparators(moduleIdPath(id));
     if (!clean.includes('/app/') && !clean.startsWith('app/')) return false;
     const basename = clean.split('/').pop() as string;
     const dotIdx = basename.indexOf('.');
@@ -847,7 +847,7 @@ function skipSpaces(line: string, at: number): number {
  * @returns normalized module ID
  */
 function normalizeModuleId(id: string): string {
-    const clean = id.split('?')[0] as string;
+    const clean = moduleIdPath(id);
     const cached = normalizedModuleIdCache.get(clean);
     if (cached) {
         return cached;

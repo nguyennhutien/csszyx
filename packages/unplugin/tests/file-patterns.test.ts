@@ -43,6 +43,14 @@ describe('file pattern helpers', () => {
         expect(normalizeFileId('src\\App.tsx?import')).toBe('src/App.tsx');
     });
 
+    it('keeps a `#` in a directory name, which Vite and webpack pass through verbatim', () => {
+        expect(normalizeFileId('/work/c#d/src/App.tsx?import')).toBe('/work/c#d/src/App.tsx');
+        expect(matchesPattern('/work/c#d/src/legacy/a.tsx', 'src/legacy/**', '/work/c#d')).toBe(
+            true,
+        );
+        expect(matchesPattern('/work/c#d/src/a.tsx', 'src/a.tsx', '/work/c#d')).toBe(true);
+    });
+
     it('matches RegExp filters against relative paths', () => {
         expect(matchesPattern(path.join(root, 'src/generated/icons.tsx'), /generated/, root)).toBe(
             true,

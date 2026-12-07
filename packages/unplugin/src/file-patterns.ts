@@ -5,7 +5,7 @@ import * as path from 'node:path';
 // the Next state modules that read file patterns run without a built one.
 import { DEPENDENCY_OUTPUT_DIRS, walkProject } from '@csszyx/tailwind-oracle/project-walk';
 
-import { normalizePathSeparators } from './path-normalization.js';
+import { moduleIdPath, normalizePathSeparators } from './path-normalization.js';
 import { sortStrings } from './sort.js';
 
 /** File matcher accepted by csszyx plugin include/exclude options. */
@@ -21,10 +21,10 @@ const GLOB_MAGIC_RE = /[*?[\]{}]/;
  * predictable across adapters.
  *
  * @param id - Bundler file id or filesystem path.
- * @returns Normalized path without query/hash suffix.
+ * @returns Normalized path without its query.
  */
 export function normalizeFileId(id: string): string {
-    return normalizePathSeparators(id.split(/[?#]/, 1)[0]);
+    return normalizePathSeparators(moduleIdPath(id));
 }
 
 /**
