@@ -2,13 +2,13 @@
  * The format a module is loaded in, as the prefix registration reads it: the
  * extension first, then the module's own syntax, then the package type.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { moduleFormatOf } from '../src/module-syntax.js';
+import { isModulePackage, moduleFormatOf } from '../src/module-syntax.js';
 
 const roots: string[] = [];
 
@@ -59,5 +59,23 @@ describe('moduleFormatOf', () => {
 
     it('is CommonJS for a module with no path and no module syntax', () => {
         expect(moduleFormatOf(undefined, cjs)).toBe('cjs');
+    });
+
+    it('looks for the package above the file, not above a path its query spells', () => {
+        const parent = mkdtempSync(join(tmpdir(), 'csszyx-module-format-'));
+        roots.push(parent);
+        mkdirSync(join(parent, 'e'));
+        mkdirSync(join(parent, 'c'));
+        writeFileSync(join(parent, 'e', 'package.json'), JSON.stringify({ type: 'module' }));
+        writeFileSync(join(parent, 'c', 'package.json'), JSON.stringify({ type: 'commonjs' }));
+        expect(moduleFormatOf(`${join(parent, 'e', 'x.js')}?from=/../../c/z`, cjs)).toBe('esm');
+    });
+
+    it('reads no package for a virtual module, which has no directory', () => {
+        // A lookup from the working directory would answer `esm`, so the
+        // test fails if one happens.
+        expect(isModulePackage('.')).toBe(true);
+        expect(moduleFormatOf('\0virtual:x.js', cjs)).toBe('cjs');
+        expect(moduleFormatOf('virtual:x.js', cjs)).toBe('cjs');
     });
 });

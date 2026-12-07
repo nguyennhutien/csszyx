@@ -6,6 +6,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { moduleIdPath } from './path-normalization.js';
+
 /**
  * Whether a file is written as an ES module: a line that starts with `import`
  * or `export` as a statement. A CommonJS file (`module.exports = …`) has none.
@@ -41,7 +43,8 @@ export function isModulePackage(dir: string): boolean {
  * The format a module is loaded in, read the way Node and a bundler settle it:
  * the extension first, then whether its parse found an `import` or `export`
  * statement or `import.meta`, then the package type. A module none of them
- * marks as an ES module is CommonJS.
+ * marks as an ES module is CommonJS, and so is one without syntax whose id
+ * is not an absolute path, such as a virtual module.
  *
  * @param file - The module's path, when known.
  * @param moduleSyntax - Whether its parse found ES-module syntax; asked only
@@ -52,9 +55,13 @@ export function moduleFormatOf(
     file: string | undefined,
     moduleSyntax: () => boolean,
 ): 'esm' | 'cjs' {
-    const extension = file === undefined ? '' : path.extname(file.split('?')[0] as string);
+    const clean = file === undefined ? undefined : moduleIdPath(file);
+    const extension = clean === undefined ? '' : path.extname(clean);
     if (extension === '.mjs' || extension === '.mts') return 'esm';
     if (extension === '.cjs' || extension === '.cts') return 'cjs';
     if (moduleSyntax()) return 'esm';
-    return file !== undefined && isModulePackage(path.dirname(file)) ? 'esm' : 'cjs';
+    // A virtual module (`\0x`, `virtual:x`) lives in no directory, so no
+    // package speaks for it; a bundler names every file by its absolute path.
+    if (clean === undefined || !path.isAbsolute(clean)) return 'cjs';
+    return isModulePackage(path.dirname(clean)) ? 'esm' : 'cjs';
 }

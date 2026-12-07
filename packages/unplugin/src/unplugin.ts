@@ -178,7 +178,7 @@ import {
     runtimeHelperGroupsFromUsage,
 } from './next-runtime-injection.js';
 import { projectRelative as relativeToRoot, samePath } from './path-case.js';
-import { normalizePathSeparators } from './path-normalization.js';
+import { moduleIdPath, normalizePathSeparators } from './path-normalization.js';
 import { isReadableProviderFile } from './provider-file.js';
 import {
     assertNoRSCBoundaryViolation,
@@ -289,6 +289,7 @@ import {
     underscoreSpaceFindings,
 } from './underscore-space.js';
 import { unservedAuthoredClasses } from './unserved-classes.js';
+import { withoutUrlFragment } from './url-fragment.js';
 import {
     createVariantTableModule,
     disputedVariantTableWarning,
@@ -2665,6 +2666,24 @@ const STYLESHEET_FILE_EXTENSIONS = [
 ] as const;
 
 /**
+ * Whether a path names a file on disk, for {@link withoutUrlFragment}.
+ *
+ * Any id may reach it, so every failure answers `false`: a virtual id holds a
+ * NUL byte (`ERR_INVALID_ARG_VALUE`) and a long name gives `ENAMETOOLONG`,
+ * where a missing file gives no error at all.
+ *
+ * @param file - The id's path part.
+ * @returns True for a regular file.
+ */
+function isFilePath(file: string): boolean {
+    try {
+        return fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+    } catch {
+        return false;
+    }
+}
+
+/**
  * Whether a bundler id names a script file: an extension at the end of the id,
  * or an extension immediately followed by a `?` query (Vite-style resource
  * queries, including vue-SFC sub-request ids ending in `&lang.ts`).
@@ -3705,7 +3724,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @param result - The transform, merged or not.
      */
     function recordSzClasses(file: string, result: SourceTransformResult): void {
-        const relative = projectRelative(file.split('?')[0] as string);
+        const relative = projectRelative(moduleIdPath(file));
         const first = objectRuleOutputs.get(result) ?? result;
         szClassesByFile.set(relative, szClassSites(relative, result.classes, first));
         // Few values carry an `_`, so their positions are resolved here
@@ -5532,7 +5551,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      */
     function recordGitignoredSz(id: string): void {
         if (prescanScope === null) return;
-        const file = id.split('?', 1)[0] as string;
+        const file = moduleIdPath(id);
         if (!isPrescanned(file)) return;
         if (prescanScope.read.has(normalizePathSeparators(file))) return;
         if (state.gitignoredSzFiles.has(file) || !prescanScope.gitignored(file)) return;
@@ -7492,7 +7511,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         // A stylesheet still pointing at the pre-0.15.0 safelist would scan
         // nothing and lose every csszyx class in silence; stop the build and
         // say what replaced it.
-        const [cssFile] = id.split('?');
+        const cssFile = moduleIdPath(id);
         const legacy = findLegacySourceDirective(code, cssFile);
         if (legacy !== null) {
             throw legacySourceError(projectRelative(cssFile), legacy.target);
@@ -7503,9 +7522,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         // nothing to inject yet is still the entry a later safelist write has
         // to hot-update, and the first write is exactly the one that used to
         // reload the page.
-        // `split` always yields a first element, so an id with no query
-        // answers with the whole id.
-        const [entryFile] = id.split('?');
+        const entryFile = moduleIdPath(id);
         // A component's style block reaches this transform because its id ends
         // in `.css` — `App.vue?vue&type=style&index=0&lang.css` — while the
         // file behind it is the whole component. Recording that file as an
@@ -7546,7 +7563,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         source: string,
         watch?: (file: string) => void,
     ): void {
-        const [file] = id.split('?');
+        const file = moduleIdPath(id);
         const relative = projectRelative(file);
         // Every version, clean ones too: an undo back to a version that had
         // findings must read as an edit, not as the version already said.
@@ -7966,9 +7983,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                 path.join(state.rootDir, '.csszyx'),
             );
             if (groups.file === null) return null;
-            // `split` always yields a first element, so there is nothing to
-            // fall back to: an id with no query answers with the whole id.
-            const [from] = id.split('?');
+            const from = moduleIdPath(id);
             // After any directive prologue: Next rejects a module whose
             // `'use client'` is not its first statement.
             return insertRuntimeImport(transformedCode, sideEffectImport(from, groups.file));
@@ -8063,7 +8078,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             // here it lands in the layer of the module importing it, and
             // `processAssets` fills it in every chunk.
             if (webpackUnservedFile === null) return null;
-            const [from] = id.split('?');
+            const from = moduleIdPath(id);
             const statement = sideEffectImport(from, webpackUnservedFile);
             if (transformedCode.includes(statement)) return null;
             return insertRuntimeImport(transformedCode, statement);
@@ -8091,8 +8106,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         let imported: string | null = null;
         if (activeFramework === 'webpack' || activeFramework === 'esbuild') {
             if (!variantTableFileWritten) return null;
-            const [from] = id.split('?');
-            imported = importVariantTableFile(transformedCode, from as string, state.rootDir);
+            const from = moduleIdPath(id);
+            imported = importVariantTableFile(transformedCode, from, state.rootDir);
         } else if (activeFramework === 'vite' || activeFramework === 'rollup') {
             imported = importVariantTableModule(transformedCode);
         }
@@ -8322,10 +8337,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             /**
              * Filters files for the pre-transform phase — source files plus CSS files.
              * CSS files need special handling to append an @source directive for Tailwind class discovery.
-             * @param id - the file path to check for inclusion
+             * @param resource - the bundler id to check; a request's `#fragment`
+             *        is cut before anything reads it
              * @returns true if the file should be transformed, false otherwise
              */
-            transformInclude(id) {
+            transformInclude(resource) {
+                const id = withoutUrlFragment(resource, isFilePath);
                 // Handle CSS files to point Tailwind at the discovered-class safelist via @source
                 if (shouldProcessCss(id)) {
                     return true;
@@ -8339,7 +8356,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                 // which is the case for a package tree OUTSIDE the project
                 // root. Recording the skip here is the only way that layout can
                 // ever be reported; the prescan walk alone sees nothing.
-                recordPackagesSkipIfSz(id);
+                recordPackagesSkipIfSz(moduleIdPath(id));
                 return false;
             },
 
@@ -8347,10 +8364,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
              * Core transform: detects sz prop, compiles to className, injects runtime, collects classes.
              * For CSS files: appends an @source directive so Tailwind generates CSS for sz-derived classes.
              * @param code - the source code to transform
-             * @param id - the file path of the module being transformed
+             * @param resource - the bundler id of the module being transformed;
+             *        a request's `#fragment` is cut before anything reads it
              * @returns transformed code with source map, or null if no changes were made
              */
-            transform(code, id) {
+            transform(code, resource) {
+                const id = withoutUrlFragment(resource, isFilePath);
                 // Bundlers without the vite/webpack lifecycle hooks (rollup,
                 // esbuild) still announce on the first real transform.
                 announceActiveParser();

@@ -115,3 +115,22 @@ it('leaves a missing package module to the bundler, out of the skipped-file warn
     expect(printed).toContain('packages/ui/Button.ts');
     expect(printed).not.toContain('Missing.ts');
 });
+
+it('reports a package module outside the root that the bundler resolves with a query', async () => {
+    // Outside the root the prescan walk never sees it, so the resolved id is
+    // the only way it can be named.
+    const root = mkdtempSync(join(tmpdir(), 'csszyx-query-root-'));
+    const outer = mkdtempSync(join(tmpdir(), 'csszyx-query-outer-'));
+    roots.push(root, outer);
+    const file = join(outer, 'packages/ui/Button.tsx');
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, SZV_EXPORT);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const plugins = vitePlugin({ build: { parser: 'wasm', cache: false } });
+    const hook = callHooks(plugins as never);
+    await hook('configResolved', { root, command: 'build' });
+    const pre = plugins[0] as unknown as { transformInclude: (id: string) => boolean };
+    expect(pre.transformInclude(`${file}?v=abc`)).toBe(false);
+    await hook('buildEnd');
+    expect(warn.mock.calls.flat().join('\n')).toContain('compile-sources-skipped');
+});

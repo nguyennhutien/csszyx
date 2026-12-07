@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+
 import { describe, expect, it } from 'vitest';
 
 import { unplugin, vitePlugin } from '../src/unplugin.js';
@@ -29,6 +31,29 @@ describe('csszyx plugin include/exclude filters', () => {
 
         expect(prePlugin.transformInclude('/project/src/App.tsx')).toBe(true);
         expect(prePlugin.transformInclude('/project/src/generated/icons.tsx')).toBe(false);
+    });
+
+    it('matches a file under a directory whose name holds `#` against its whole path', () => {
+        // Vite and webpack hand such a directory to the plugin verbatim.
+        const [prePlugin] = vitePlugin({ exclude: ['**/c#d/src/legacy/**'] }) as Array<{
+            transformInclude(id: string): boolean;
+        }>;
+
+        expect(prePlugin.transformInclude('/work/c#d/src/legacy/a.tsx?import')).toBe(false);
+        expect(prePlugin.transformInclude('/work/c#d/src/App.tsx?import')).toBe(true);
+    });
+
+    it('answers an id with `#` the disk cannot stat as it would without the `#`', () => {
+        const [prePlugin] = vitePlugin({}) as Array<{ transformInclude(id: string): boolean }>;
+
+        // A virtual id (a NUL byte) and a name too long for the OS both make a
+        // stat throw rather than answer `no such file`; the `#` changes nothing.
+        expect(prePlugin.transformInclude('\0commonjs-proxy:/work/c#d/x.js')).toBe(
+            prePlugin.transformInclude('\0commonjs-proxy:/work/cd/x.js'),
+        );
+        expect(() =>
+            prePlugin.transformInclude(`${tmpdir()}/${'a'.repeat(300)}#x.tsx`),
+        ).not.toThrow();
     });
 
     it('leaves a module it neither styles nor lowers alone when the hook is driven by hand', () => {

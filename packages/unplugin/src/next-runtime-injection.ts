@@ -8,6 +8,7 @@ import {
 
 import { insertAfterUseDirective } from './directive-prologue.js';
 import { moduleFormatOf } from './module-syntax.js';
+import { moduleIdPath } from './path-normalization.js';
 import { importsRuntimeHelper, reachesAuthorRuntimeCall } from './runtime-import-scan.js';
 
 /** Runtime helpers emitted by csszyx compiler transforms. */
@@ -170,11 +171,12 @@ export function registerRuntimeClassPrefix(
     // The engine's own parse, at most once and only when needed: it tells a
     // statement from text that spells one in a comment, string or template.
     let facts: ModuleLinks | undefined;
+    const filename = module.file === undefined ? 'module.js' : moduleIdPath(module.file);
     const parsed = (): ModuleLinks =>
-        (facts ??= scanModuleLinks(
-            [{ filename: module.file?.split('?')[0] ?? 'module.js', source: code }],
-            { moduleFacts: true, parser: module.parser },
-        )[0] as ModuleLinks);
+        (facts ??= scanModuleLinks([{ filename, source: code }], {
+            moduleFacts: true,
+            parser: module.parser,
+        })[0] as ModuleLinks);
     // A parse that stopped early may have missed the call, and a registration
     // the module does not need costs one import, where a missing one costs
     // every class the runtime lowers.

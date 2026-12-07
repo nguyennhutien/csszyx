@@ -1366,8 +1366,14 @@ export const SIZE_BUDGETS = [
         // the string order is the compiler's one copy, imported from
         // `@csszyx/compiler/internal` by two chunks here instead of written
         // into one, and every keyed sort calls `compareStrings`. The entry
-        // loaded that compiler entry before. Node-side only.
-        maxGzipBytes: 24_850,
+        // loaded that compiler entry before. Node-side only. 25,050 on
+        // 2026-12-07, measured 24,977 (was 24,795): every reader of a module
+        // id takes its file through `moduleIdPath`, `moduleFormatOf` reads
+        // no package for an id with no directory, and the bundler moved
+        // `path-normalization.ts` into the chunk this entry shares. The
+        // fragment lookup sits in `url-fragment.ts`, which only the main
+        // entry loads (126 bytes less here than beside the other helpers).
+        maxGzipBytes: 25_050,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
@@ -1447,7 +1453,10 @@ export const SIZE_BUDGETS = [
         subpath: './postcss',
         // Measured 8,385. 8,750 on 2026-11-16, measured 8,705: the CSS reader
         // steps over an escape outside a string, so `.a\'b` opens none.
-        maxGzipBytes: 8750,
+        // 8,850 on 2026-12-07, measured 8,764 (was 8,705): the include and
+        // exclude filter cuts a module id at `?` only, through the one
+        // `moduleIdPath`, which now shares a chunk with this entry.
+        maxGzipBytes: 8850,
     },
     {
         name: '@csszyx/cli `.`, loaded by Node',
