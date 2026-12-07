@@ -297,6 +297,10 @@ knowing the line:
 | `spreadVar` / `{ ...base }` (identifier / spread) | ❌ left unchanged, dev warning |
 | `{ [key]: 4 }` (computed key) | ❌ left unchanged, dev warning |
 
+A compiled slot gets the same value checks as `sz`: `szs={{ root: { p: 1.8 } }}`
+is reported at build time and by `csszyx check` as `off-scale-value`, just as
+`sz={{ p: 1.8 }}` is.
+
 Need a slot to vary at runtime? Compute the variants with [`szv`](/docs/szv/)
 and pass the **result** into `sz` on the child — `szs` itself stays static.
 

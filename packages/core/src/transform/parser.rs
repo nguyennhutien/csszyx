@@ -766,6 +766,10 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
             return;
         };
         let mut entries = Vec::with_capacity(slot_map.properties.len());
+        // Each slot object, kept for the value checks an sz prop gets and
+        // handed over only once the whole map is lowered: a map left as
+        // written ships none of its classes, so it reports its shape alone.
+        let mut slot_objects = Vec::new();
         for property in &slot_map.properties {
             let ObjectPropertyKind::ObjectProperty(prop) = property else {
                 self.ir.szs_diagnostics.push(unsupported_message);
@@ -811,6 +815,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                         class_name,
                         key,
                     });
+                    slot_objects.push(static_object);
                 }
                 _ => {
                     self.ir.szs_diagnostics.push(unsupported_message);
@@ -818,6 +823,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                 }
             }
         }
+        self.ir.catalog_sz_objects.extend(slot_objects);
         self.ir.szs_attributes.push(SzsAttributeIr {
             attribute_span: text_span(attr.span),
             entries,
