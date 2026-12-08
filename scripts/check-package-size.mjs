@@ -892,7 +892,8 @@ export const SIZE_BUDGETS = [
         // angle, gradient-stop and mask-stop paths (-810 B against the arms).
         // Raised to 613,950 on 2026-12-03, measured 613,882 (+199): a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
         // Raised to 614,150 on 2026-12-04, measured 614,094 (613,882 on `main`, same container): a radial `bgImg` direction number is written bare and a numeric-string `op` is its number (TASK-13.143, 13.145).
-        maxGzipBytes: 614_150,
+        // Raised to 615,170 on 2026-12-08, measured 614,866 on CI (612,935 on `main`, +1,931): the `serde_json` release that patches RUSTSEC-2026-0649 and 0650.
+        maxGzipBytes: 615_170,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
