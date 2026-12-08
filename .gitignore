@@ -127,6 +127,7 @@ AGENTS.md
 CLAUDE.md
 .agent/
 .claude/
+.codex/
 .cursorrules
 docs/guides/ai-usage.md
 
