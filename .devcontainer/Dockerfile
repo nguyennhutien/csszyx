@@ -33,8 +33,13 @@ RUN echo 'eval "$(mise activate bash)"' >> /root/.bashrc \
     && echo 'eval "$(mise activate zsh)"' >> /root/.zshrc
 
 # Rust (@csszyx/core)
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-ENV PATH="/root/.cargo/bin:${PATH}"
+ENV CARGO_HOME=/root/.cargo \
+    RUSTUP_HOME=/root/.rustup
+ENV PATH="${CARGO_HOME}/bin:${PATH}"
+RUN curl --proto '=https' --tlsv1.2 -fsS https://sh.rustup.rs -o /tmp/csszyx-rustup-init.sh \
+    && sh /tmp/csszyx-rustup-init.sh -y --no-modify-path \
+    && rm /tmp/csszyx-rustup-init.sh \
+    && cargo --version
 RUN cargo install wasm-pack --locked
 RUN cargo install wasm-bindgen-cli --locked --version 0.2.93
 RUN cargo install cocogitto --locked --version 7.0.0
