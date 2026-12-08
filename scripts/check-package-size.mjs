@@ -897,7 +897,8 @@ export const SIZE_BUDGETS = [
         // Lowered to 610,800 on 2026-12-07, measured 610,731 (614,276 before, same container): a declarator keeps a pointer to its initializer instead of a visitor walking the program for it on every lookup, and the bindings are indexed by name; the scope also opens on a switch, a static block and a class expression, skips TS types, and gives each write to the binding it reaches.
         // Raised to 610,950 on 2026-12-07, measured 610,898 (+167): a scope ends before its end offset, a namespace body holds its own declarations, a write through a TS wrapper counts, and each write is matched to its binding in one pass over the bindings. A sorted list with a binary search would be linear in declarators too, at 1.8 KB more for `sort_unstable`.
         // Raised to 615,170 on 2026-12-08, measured 614,866 on CI (612,935 on `main`, +1,931): the `serde_json` release that patches RUSTSEC-2026-0649 and 0650.
-        maxGzipBytes: 610_950,
+        // Lowered to 612,800 on 2026-12-08, measured 612,511 without `wasm-opt` as CI builds it (614,913 on `main` the same way): the scope and resolver work above, on top of the patched `serde_json`.
+        maxGzipBytes: 612_800,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
