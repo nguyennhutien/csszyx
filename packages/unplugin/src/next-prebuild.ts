@@ -3,7 +3,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { diagnosticError } from './diagnostic-message.js';
-import { configWithImportedStaticSz, resolveNextCrossModule } from './next-cross-module.js';
+import {
+    configWithImportedStaticSz,
+    type ProviderModuleCache,
+    resolveNextCrossModule,
+} from './next-cross-module.js';
 import { assertNextMangleBoundary, type NextLaneOptions } from './next-lane-options.js';
 import { readPackageVersion } from './next-package-version.js';
 import { NEXT_PREBUILD_LOCK_COMMAND, writeNextSafelistShard } from './next-safelist-state.js';
@@ -17,6 +21,13 @@ import { resolveNextClassPrefix } from './next-stylesheet-facts.js';
 import { projectRelative } from './path-case.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
 
+// `csszyx check` lowers each file with the imported sz objects and szv
+// factories the build would hand it, read from disk the way this lane does,
+// and reads an import clause the way the resolver does.
+export { importClauseBefore } from './cross-module-registry.js';
+// `csszyx next prebuild`/`watch` and `csszyx check` take `importedStaticSz`
+// from `csszyx.config` over their own flag, as every lane does.
+export { importedStaticSzConflictMessage, projectImportedStaticSz } from './imported-static-sz.js';
 // The CLI records the stylesheet facts before it calls the prebuild, through the
 // same entry it already imports the prebuild from.
 export {
@@ -31,6 +42,11 @@ export {
     type MergeRegistrationInput,
     writeMergeRegistration,
 } from './merge-registration.js';
+export {
+    type ProviderModuleCache,
+    resolveNextCrossModule,
+    withCrossModuleStatics,
+} from './next-cross-module.js';
 export { openStylesheetModel, prepareNextStylesheetFacts } from './next-stylesheet-facts.js';
 // The CLI prunes its source watcher with the matcher the loader filters its
 // stylesheet walk with, so one pattern reads the same in both.
@@ -204,6 +220,8 @@ export function writeNextPrebuildShards(options: NextPrebuildOptions): NextPrebu
     let scannedCount = 0;
     let transformedCount = 0;
     let skippedMissingCount = 0;
+    // One read of each provider for the whole run, which reads every file once.
+    const providerModules: ProviderModuleCache = new Map();
 
     for (const filename of uniqueFiles(options.files)) {
         scannedCount++;
@@ -222,6 +240,7 @@ export function writeNextPrebuildShards(options: NextPrebuildOptions): NextPrebu
             source,
             root: context.root,
             importedStaticSz: options.importedStaticSz,
+            modules: providerModules,
         });
         const transform = transformNextSource({
             source,

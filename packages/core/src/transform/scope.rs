@@ -12,14 +12,19 @@
 //! extend [`DeclaratorScope`] without changing the public API.
 
 use oxc_ast::ast::{
-    AssignmentExpression, AssignmentTarget, BindingPattern, BlockStatement, Expression,
-    FunctionBody, ObjectExpression, ObjectPropertyKind, Program, PropertyKey,
-    StaticMemberExpression, VariableDeclaration, VariableDeclarationKind,
+    ArrowFunctionExpression, AssignmentTargetPropertyIdentifier, BindingIdentifier, BindingPattern,
+    BlockStatement, CatchClause, Class, Expression, ForInStatement, ForOfStatement, ForStatement,
+    Function, FunctionBody, ImportDeclaration, ObjectExpression, ObjectPropertyKind, Program,
+    PropertyKey, SimpleAssignmentTarget, StaticBlock, StaticMemberExpression, SwitchStatement,
+    TSInterfaceDeclaration, TSModuleBlock, TSType, TSTypeAliasDeclaration,
+    TSTypeParameterDeclaration, VariableDeclaration, VariableDeclarationKind,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_span::GetSpan;
+use oxc_syntax::scope::ScopeFlags;
 use std::cmp::Reverse;
-use std::collections::HashSet;
+use std::collections::HashMap;
+use std::marker::PhantomData;
 
 use super::TextSpan;
 
@@ -37,45 +42,146 @@ pub struct BindingEntry {
     pub kind: VariableDeclarationKind,
 }
 
-/// Map from binding name to its initializer span.
+/// Every binding of one file, by name.
 ///
-/// Currently a flat Vec because the expected scope size for a single source
-/// file is small (single-digit to low-hundreds of bindings) and ordered
-/// iteration during diagnostics is useful. Swap for a `HashMap` if profiling
-/// later flags lookup as hot.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct DeclaratorScope {
-    entries: Vec<(String, BindingEntry)>,
-    /// Names written to again somewhere in the file.
-    ///
-    /// Whole-file rather than scope-aware on purpose: a write anywhere is
-    /// enough to make folding the initializer unsound, and over-reporting only
-    /// costs an optimization while under-reporting costs correct output.
-    reassigned: HashSet<String>,
+/// Indexed by name so a lookup reads the bindings of that name only: a
+/// generated or barrel-like file holds hundreds of components, and scanning
+/// all of its bindings for every `sz` read made lowering it grow with the
+/// square of its size.
+#[derive(Debug, Default)]
+pub struct DeclaratorScope<'a> {
+    names: HashMap<String, Names<'a>>,
+    /// The program the initializers point into, held for as long as the scope.
+    program: PhantomData<&'a Program<'a>>,
 }
 
-impl DeclaratorScope {
-    /// Build a scope by walking same-file variable declarations in `program`.
-    pub fn from_program(program: &Program<'_>) -> Self {
+/// What a file binds under one name.
+#[derive(Debug, Default)]
+struct Names<'a> {
+    /// `const`/`let`/`var` declarators with an initializer, in source order.
+    declarators: Vec<Declarator<'a>>,
+    /// Every binding of the name other than an import (a parameter, a
+    /// declaration in any scope, a function or class name, a catch clause),
+    /// with the scope it is visible in.
+    bound: Vec<BoundName>,
+    /// Where the file writes to the name: `name = …`, `name++`, a
+    /// destructuring assignment, a `for (name of …)` head.
+    writes: Vec<u32>,
+    /// Whether a write reaches no binding of the file, so it writes the
+    /// import of that name.
+    import_written: bool,
+}
+
+impl Names<'_> {
+    /// Give each write to the binding it writes: the binding of the name
+    /// whose scope is the narrowest one holding the write, or the import when
+    /// none holds it. Asked once the whole file is read, so a `var` or a
+    /// function declared after the write is already known.
+    ///
+    /// Two bindings tied for narrowest (a name declared twice in one scope)
+    /// are both taken as written.
+    ///
+    /// O(W·B + D·W) for W writes, B bindings and D declarators of the name:
+    /// each write reads the bindings twice, each declarator the written list
+    /// once. A loop counter every component of a file names the same is the
+    /// large case; 3,200 such components lower in 18 ms on native. Sorting
+    /// the list for a binary search would make the second term D·log W, at
+    /// 1.8 KB gzip of wasm for `sort_unstable` (measured 2026-12-07).
+    fn resolve_writes(&mut self) {
+        let mut written: Vec<u32> = Vec::new();
+        for &write in &self.writes {
+            let holding = |bound: &&BoundName| span_contains(bound.scope, write);
+            let Some(narrowest) = self
+                .bound
+                .iter()
+                .filter(holding)
+                .map(|b| b.scope.len())
+                .min()
+            else {
+                self.import_written = true;
+                continue;
+            };
+            written.extend(
+                self.bound
+                    .iter()
+                    .filter(holding)
+                    .filter(|bound| bound.scope.len() == narrowest)
+                    .map(|bound| bound.at),
+            );
+        }
+        for declarator in &mut self.declarators {
+            declarator.written = written.contains(&declarator.entry.binding.start);
+        }
+    }
+}
+
+/// One declarator, and the initializer it was declared with.
+#[derive(Debug)]
+struct Declarator<'a> {
+    entry: BindingEntry,
+    /// Whether a write in the file rebinds this declarator, so its
+    /// initializer is no longer the value it holds.
+    written: bool,
+    /// Captured from the program the scope was built from, so a lookup does
+    /// not walk the program again to find it.
+    initializer: *const Expression<'a>,
+}
+
+/// One binding the file declares, and where it can be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct BoundName {
+    /// Start of the binding identifier, which tells a declarator's own name
+    /// apart from another binding of the same name.
+    at: u32,
+    /// The span the binding is visible in. Never narrower than the language
+    /// scope: a `var` takes its function, a parameter its whole function.
+    scope: TextSpan,
+}
+
+impl<'a> DeclaratorScope<'a> {
+    /// Build a scope by walking the bindings `program` declares.
+    pub fn from_program(program: &'a Program<'a>) -> Self {
         let mut collector = ScopeCollector {
-            entries: Vec::new(),
-            reassigned: HashSet::new(),
-            scope_stack: vec![text_span(program.span)],
+            names: HashMap::new(),
+            last_bound: None,
+            scope: text_span(program.span),
+            var_scope: text_span(program.span),
+            in_var: false,
         };
         collector.visit_program(program);
+        for names in collector.names.values_mut() {
+            names.resolve_writes();
+        }
         Self {
-            entries: collector.entries,
-            reassigned: collector.reassigned,
+            names: collector.names,
+            program: PhantomData,
         }
     }
 
-    /// Whether `name` is written to again anywhere in the file.
+    /// Whether the read of `name` at `reference_start` is a read of its import.
     ///
-    /// A binding that is reassigned no longer holds its initializer, so a
-    /// caller that folds the initializer into emitted output would describe a
-    /// value the runtime has already replaced.
+    /// False when a binding of the same name is visible there (a parameter
+    /// `({ card })`, an inner `let card`, a catch clause), since it holds a
+    /// value the imported module never exported, or when a write in the file
+    /// reaches the import itself. A binding whose scope does not hold the
+    /// read, and a write to such a binding, leave it the import. Refusing too often costs a precompile; reading the
+    /// import where the code reads something else ships the wrong style.
+    #[inline(never)]
+    pub fn reads_only_the_import(&self, name: &str, reference_start: u32) -> bool {
+        self.names.get(name).is_none_or(|names| {
+            !names.import_written
+                && !names
+                    .bound
+                    .iter()
+                    .any(|bound| span_contains(bound.scope, reference_start))
+        })
+    }
+
+    /// Whether the file writes to any binding named `name`, or its import.
     pub fn is_reassigned(&self, name: &str) -> bool {
-        self.reassigned.contains(name)
+        self.names
+            .get(name)
+            .is_some_and(|names| !names.writes.is_empty())
     }
 
     /// Returns the most recent binding for `name`, or `None` if absent.
@@ -87,10 +193,11 @@ impl DeclaratorScope {
     /// Returning the last entry mirrors the runtime semantics of JS scope
     /// rules in the most common patterns we care about.
     pub fn resolve(&self, name: &str) -> Option<&BindingEntry> {
-        self.entries
-            .iter()
-            .rfind(|(n, _)| n == name)
-            .map(|(_, b)| b)
+        self.names
+            .get(name)?
+            .declarators
+            .last()
+            .map(|declarator| &declarator.entry)
     }
 
     /// Resolve the closest visible binding for `name` before `reference_start`.
@@ -99,82 +206,108 @@ impl DeclaratorScope {
     /// reference and declarations whose lexical scope span does not contain the
     /// reference. That prevents the native parser from using a later hot-reload
     /// edit or a sibling function's local const as if it were visible.
+    ///
+    /// A declarator is also rejected when another binding of the name that
+    /// is visible at the reference sits in a scope no wider than its own: a
+    /// parameter, catch clause or destructured name closer to the read holds
+    /// a value the initializer does not describe.
     pub fn resolve_before(&self, name: &str, reference_start: u32) -> Option<&BindingEntry> {
-        self.entries
-            .iter()
-            .filter(|(n, entry)| {
-                n == name
-                    && entry.binding.start <= reference_start
-                    && span_contains(entry.scope, reference_start)
-            })
-            .max_by_key(|(_, entry)| (Reverse(entry.scope.len()), entry.binding.start))
-            .map(|(_, entry)| entry)
+        self.declarator_before(name, reference_start)
+            .map(|declarator| &declarator.entry)
     }
 
-    /// Total number of recorded bindings.
-    pub const fn len(&self) -> usize {
-        self.entries.len()
+    #[inline(never)]
+    fn declarator_before(&self, name: &str, reference_start: u32) -> Option<&Declarator<'a>> {
+        let names = self.names.get(name)?;
+        let found = names
+            .declarators
+            .iter()
+            .filter(|declarator| {
+                declarator.entry.binding.start <= reference_start
+                    && span_contains(declarator.entry.scope, reference_start)
+            })
+            .max_by_key(|declarator| {
+                (
+                    Reverse(declarator.entry.scope.len()),
+                    declarator.entry.binding.start,
+                )
+            })?;
+        let entry = &found.entry;
+        let shadowed = names.bound.iter().any(|bound| {
+            bound.at != entry.binding.start
+                && span_contains(bound.scope, reference_start)
+                && bound.scope.len() <= entry.scope.len()
+        });
+        (!shadowed).then_some(found)
+    }
+
+    /// Total number of recorded declarators.
+    pub fn len(&self) -> usize {
+        self.names
+            .values()
+            .map(|names| names.declarators.len())
+            .sum()
     }
 
     /// Convenience for tests + diagnostics — was anything recorded?
-    pub const fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 
-    /// Internal iterator used by tests; not part of the stable surface.
+    /// Internal iterator used by tests, in source order; not part of the
+    /// stable surface.
     #[cfg(test)]
     pub(crate) fn entries(&self) -> impl Iterator<Item = (&str, &BindingEntry)> {
-        self.entries.iter().map(|(n, b)| (n.as_str(), b))
+        let mut all: Vec<(&str, &BindingEntry)> = self
+            .names
+            .iter()
+            .flat_map(|(name, names)| {
+                names
+                    .declarators
+                    .iter()
+                    .map(move |declarator| (name.as_str(), &declarator.entry))
+            })
+            .collect();
+        all.sort_by_key(|(_, entry)| entry.binding.start);
+        all.into_iter()
     }
 
-    /// Resolve `name` to the AST expression it was initialised with, by
-    /// walking `program` until the recorded initializer span matches.
-    ///
-    /// Returns `None` for unknown names, destructured bindings, or names
-    /// whose initializer span has been mutated between scope-build time and
-    /// this call (the latter should never happen with the immutable arena
-    /// the parser uses, but the check is cheap and defensive).
-    ///
-    /// O(N) over `program.body` per call — acceptable for the per-file
-    /// resolution rate (single-digit identifier `sz` references per file).
-    pub fn resolve_initializer<'a>(
-        &self,
-        name: &str,
-        program: &'a Program<'a>,
-    ) -> Option<&'a Expression<'a>> {
-        let entry = self.resolve(name)?;
-        find_initializer_at_span(program, entry.initializer)
+    /// The initializer `name` was declared with, whatever its position.
+    pub fn resolve_initializer(&self, name: &str) -> Option<&'a Expression<'a>> {
+        self.names
+            .get(name)?
+            .declarators
+            .last()
+            .map(Declarator::initializer)
     }
 
-    /// Position-aware version of [`Self::resolve_initializer`].
-    pub fn resolve_initializer_before<'a>(
+    /// The initializer of the binding `name` reads at `reference_start`.
+    ///
+    /// `None` for an unknown name, a destructured binding, a binding another
+    /// one shadows there, or a binding written to again: it no longer holds
+    /// its initializer, and folding it would describe a value the runtime has
+    /// already replaced.
+    pub fn resolve_initializer_before(
         &self,
         name: &str,
         reference_start: u32,
-        program: &'a Program<'a>,
     ) -> Option<&'a Expression<'a>> {
-        if self.is_reassigned(name) {
-            return None;
-        }
-        let entry = self.resolve_before(name, reference_start)?;
-        find_initializer_at_span(program, entry.initializer)
+        self.declarator_before(name, reference_start)
+            .filter(|declarator| !declarator.written)
+            .map(Declarator::initializer)
     }
 
     /// Like [`Self::resolve_initializer_before`] but only follows a `const`
     /// binding. A `let`/`var` may be reassigned after its initializer, so
     /// resolving its first value would be unsound — callers that fold a binding
     /// into a static value (e.g. szv config resolution) must use this.
-    pub fn resolve_const_initializer_before<'a>(
+    pub fn resolve_const_initializer_before(
         &self,
         name: &str,
         reference_start: u32,
-        program: &'a Program<'a>,
     ) -> Option<&'a Expression<'a>> {
-        let entry = self.resolve_before(name, reference_start)?;
-        if entry.kind != VariableDeclarationKind::Const {
-            return None;
-        }
-        find_initializer_at_span(program, entry.initializer)
+        let declarator = self.declarator_before(name, reference_start)?;
+        (declarator.entry.kind == VariableDeclarationKind::Const).then(|| declarator.initializer())
     }
 
     /// The value a named-property read takes from a same-file object
@@ -183,21 +316,19 @@ impl DeclaratorScope {
     ///
     /// `None` when the object is not such a literal, when no key matches, or
     /// when a spread or a computed key after the last match could replace it.
-    pub fn selected_property_before<'a>(
+    pub fn selected_property_before(
         &self,
         member: &'a StaticMemberExpression<'a>,
-        program: &'a Program<'a>,
     ) -> Option<&'a Expression<'a>> {
-        self.selected_property(member, program, MEMBER_READ_DEPTH)
+        self.selected_property(member, MEMBER_READ_DEPTH)
     }
 
-    fn selected_property<'a>(
+    fn selected_property(
         &self,
         member: &'a StaticMemberExpression<'a>,
-        program: &'a Program<'a>,
         depth: u8,
     ) -> Option<&'a Expression<'a>> {
-        let object = self.object_literal(&member.object, program, depth)?;
+        let object = self.object_literal(&member.object, depth)?;
         for property in object.properties.iter().rev() {
             let ObjectPropertyKind::ObjectProperty(property) = property else {
                 return None;
@@ -223,27 +354,32 @@ impl DeclaratorScope {
     /// The object literal an expression is, through wrappers, same-file
     /// bindings and named-property reads. `depth` bounds a binding that
     /// reads itself.
-    fn object_literal<'a>(
+    fn object_literal(
         &self,
         expression: &'a Expression<'a>,
-        program: &'a Program<'a>,
         depth: u8,
     ) -> Option<&'a ObjectExpression<'a>> {
         let depth = depth.checked_sub(1)?;
         match expression.get_inner_expression() {
             Expression::ObjectExpression(object) => Some(object),
             Expression::Identifier(identifier) => self.object_literal(
-                self.resolve_initializer_before(&identifier.name, identifier.span.start, program)?,
-                program,
+                self.resolve_initializer_before(&identifier.name, identifier.span.start)?,
                 depth,
             ),
-            Expression::StaticMemberExpression(member) => self.object_literal(
-                self.selected_property(member, program, depth)?,
-                program,
-                depth,
-            ),
+            Expression::StaticMemberExpression(member) => {
+                self.object_literal(self.selected_property(member, depth)?, depth)
+            }
             _ => None,
         }
+    }
+}
+
+impl<'a> Declarator<'a> {
+    const fn initializer(&self) -> &'a Expression<'a> {
+        // SAFETY: captured from the program the scope was built from, which
+        // `DeclaratorScope<'a>` borrows for `'a`; the AST arena is immutable
+        // for that borrow, so the expression is still where it was read.
+        unsafe { &*self.initializer }
     }
 }
 
@@ -251,118 +387,284 @@ impl DeclaratorScope {
 /// gives up, which ends a map that reads itself.
 const MEMBER_READ_DEPTH: u8 = 32;
 
-fn find_initializer_at_span<'a>(
-    program: &'a Program<'a>,
-    span: TextSpan,
-) -> Option<&'a Expression<'a>> {
-    let mut finder = InitializerFinder { span, found: None };
-    finder.visit_program(program);
-    finder.found.map(|found| {
-        // SAFETY: The pointer was captured from `program` during the visitor
-        // walk above. The AST arena is immutable for the whole `'a` borrow, so
-        // reborrowing it here is equivalent to returning the matched expression
-        // from a manual recursive traversal.
-        unsafe { &*found }
-    })
+struct ScopeCollector<'a> {
+    names: HashMap<String, Names<'a>>,
+    /// Start of the binding recorded last, so a function declaration's name,
+    /// recorded before its scope opens, is not recorded again inside it.
+    last_bound: Option<u32>,
+    /// The innermost scope the walk is in.
+    scope: TextSpan,
+    /// The function body (or the program) a `var` here is scoped to.
+    var_scope: TextSpan,
+    /// Whether the bindings being walked belong to a `var` declaration.
+    in_var: bool,
 }
 
-struct InitializerFinder<'a> {
-    span: TextSpan,
-    found: Option<*const Expression<'a>>,
+/// What [`ScopeCollector::enter`] replaced, for [`ScopeCollector::leave`].
+#[derive(Clone, Copy)]
+struct Outer {
+    scope: TextSpan,
+    var_scope: TextSpan,
+    in_var: bool,
 }
 
-impl<'a> Visit<'a> for InitializerFinder<'a> {
-    fn visit_variable_declaration(&mut self, decl: &VariableDeclaration<'a>) {
-        if self.found.is_some() {
+impl<'a> ScopeCollector<'a> {
+    /// The record for `name`, made on first use.
+    #[inline(never)]
+    fn names_of(&mut self, name: &str) -> &mut Names<'a> {
+        if !self.names.contains_key(name) {
+            self.names.insert(name.to_owned(), Names::default());
+        }
+        self.names.get_mut(name).expect("inserted above")
+    }
+
+    /// Out of line: the walk reaches a binding name from every node that has
+    /// one, and inlining the push at each of them cost the wasm artifact
+    /// about 1.5 KB gzip (1,470 B measured 2026-12-07).
+    #[inline(never)]
+    fn record_bound(&mut self, name: &str, at: u32, scope: TextSpan) {
+        if self.last_bound == Some(at) {
             return;
         }
+        self.last_bound = Some(at);
+        self.names_of(name).bound.push(BoundName { at, scope });
+    }
+
+    /// Out of line for the reason [`Self::record_bound`] is.
+    #[inline(never)]
+    fn record_reassigned(&mut self, name: &str, at: u32) {
+        self.names_of(name).writes.push(at);
+    }
+
+    /// Open the scope of a node that has one, leaving the `var` mode of an
+    /// enclosing declaration outside it; a function body also takes the
+    /// `var`s declared in it. Out of line, as a pair rather than one helper
+    /// taking the walk as a closure, which compiled once per node kind.
+    #[inline(never)]
+    fn enter(&mut self, span: oxc_span::Span, takes_var: bool) -> Outer {
+        let outer = Outer {
+            scope: self.scope,
+            var_scope: self.var_scope,
+            in_var: self.in_var,
+        };
+        self.scope = text_span(span);
+        if takes_var {
+            self.var_scope = self.scope;
+        }
+        self.in_var = false;
+        outer
+    }
+
+    #[inline(never)]
+    const fn leave(&mut self, outer: Outer) {
+        self.scope = outer.scope;
+        self.var_scope = outer.var_scope;
+        self.in_var = outer.in_var;
+    }
+
+    /// Record the `const`/`let`/`var` declarators of `decl` that have an
+    /// initializer and bind one name.
+    #[inline(never)]
+    fn record_declarators(&mut self, decl: &VariableDeclaration<'a>) {
         for declarator in &decl.declarations {
             let Some(init) = &declarator.init else {
                 continue;
             };
-            let init_span = init.span();
-            if init_span.start == self.span.start && init_span.end == self.span.end {
-                self.found = Some(std::ptr::from_ref::<Expression<'a>>(init));
-                return;
+            let BindingPattern::BindingIdentifier(id) = &declarator.id else {
+                continue;
+            };
+            let entry = BindingEntry {
+                initializer: text_span(init.span()),
+                binding: text_span(declarator.span()),
+                scope: self.scope,
+                kind: decl.kind,
+            };
+            self.names_of(id.name.as_str())
+                .declarators
+                .push(Declarator {
+                    entry,
+                    written: false,
+                    initializer: std::ptr::from_ref(init),
+                });
+        }
+    }
+}
+
+impl<'a> Visit<'a> for ScopeCollector<'a> {
+    #[inline(never)]
+    fn visit_block_statement(&mut self, block: &BlockStatement<'a>) {
+        let outer = self.enter(block.span, false);
+        walk::walk_block_statement(self, block);
+        self.leave(outer);
+    }
+
+    #[inline(never)]
+    fn visit_function_body(&mut self, body: &FunctionBody<'a>) {
+        let outer = self.enter(body.span, true);
+        walk::walk_function_body(self, body);
+        self.leave(outer);
+    }
+
+    // The parameters are visible in the whole function. A declaration's own
+    // name is visible around it, so it is recorded before the function's
+    // scope opens; an expression's name only inside it.
+    #[inline(never)]
+    fn visit_function(&mut self, function: &Function<'a>, flags: ScopeFlags) {
+        if function.is_declaration() {
+            if let Some(id) = &function.id {
+                self.record_bound(id.name.as_str(), id.span.start, self.scope);
             }
         }
-
-        walk::walk_variable_declaration(self, decl);
-    }
-}
-
-struct ScopeCollector {
-    entries: Vec<(String, BindingEntry)>,
-    reassigned: HashSet<String>,
-    scope_stack: Vec<TextSpan>,
-}
-
-impl ScopeCollector {
-    fn current_scope(&self) -> TextSpan {
-        self.scope_stack
-            .last()
-            .copied()
-            .expect("scope stack always has program scope")
-    }
-}
-
-impl<'a> Visit<'a> for ScopeCollector {
-    fn visit_block_statement(&mut self, block: &BlockStatement<'a>) {
-        self.scope_stack.push(text_span(block.span));
-        walk::walk_block_statement(self, block);
-        self.scope_stack.pop();
+        let outer = self.enter(function.span, false);
+        walk::walk_function(self, function, flags);
+        self.leave(outer);
     }
 
-    fn visit_function_body(&mut self, body: &FunctionBody<'a>) {
-        self.scope_stack.push(text_span(body.span));
-        walk::walk_function_body(self, body);
-        self.scope_stack.pop();
+    #[inline(never)]
+    fn visit_arrow_function_expression(&mut self, arrow: &ArrowFunctionExpression<'a>) {
+        let outer = self.enter(arrow.span, false);
+        walk::walk_arrow_function_expression(self, arrow);
+        self.leave(outer);
     }
 
-    fn visit_variable_declaration(&mut self, decl: &VariableDeclaration<'a>) {
-        collect_var_declarations(decl, self.current_scope(), &mut self.entries);
-        walk::walk_variable_declaration(self, decl);
-    }
-
-    fn visit_assignment_expression(&mut self, assignment: &AssignmentExpression<'a>) {
-        // Only a bare `name = ...` replaces what the binding holds. A member
-        // write (`s.p = 8`) mutates the object the binding still points at,
-        // which is the documented compile-time-value contract rather than a
-        // rebinding, and is not decidable here anyway.
-        if let AssignmentTarget::AssignmentTargetIdentifier(id) = &assignment.left {
-            self.reassigned.insert(id.name.to_string());
+    // A class expression's name is bound inside the class only; a
+    // declaration's around it, where the walk already is.
+    #[inline(never)]
+    fn visit_class(&mut self, class: &Class<'a>) {
+        if class.is_declaration() {
+            walk::walk_class(self, class);
+            return;
         }
-        walk::walk_assignment_expression(self, assignment);
+        let outer = self.enter(class.span, false);
+        walk::walk_class(self, class);
+        self.leave(outer);
     }
-}
 
-fn collect_var_declarations(
-    decl: &VariableDeclaration<'_>,
-    scope: TextSpan,
-    out: &mut Vec<(String, BindingEntry)>,
-) {
-    for declarator in &decl.declarations {
-        let Some(init) = &declarator.init else {
-            continue;
+    #[inline(never)]
+    fn visit_static_block(&mut self, block: &StaticBlock<'a>) {
+        let outer = self.enter(block.span, true);
+        walk::walk_static_block(self, block);
+        self.leave(outer);
+    }
+
+    // A namespace or `declare module` body holds its own declarations, `var`
+    // included.
+    #[inline(never)]
+    fn visit_ts_module_block(&mut self, block: &TSModuleBlock<'a>) {
+        let outer = self.enter(block.span, true);
+        walk::walk_ts_module_block(self, block);
+        self.leave(outer);
+    }
+
+    // Every `case` of a switch shares one scope, the switch's.
+    #[inline(never)]
+    fn visit_switch_statement(&mut self, statement: &SwitchStatement<'a>) {
+        let outer = self.enter(statement.span, false);
+        walk::walk_switch_statement(self, statement);
+        self.leave(outer);
+    }
+
+    #[inline(never)]
+    fn visit_catch_clause(&mut self, clause: &CatchClause<'a>) {
+        let outer = self.enter(clause.span, false);
+        walk::walk_catch_clause(self, clause);
+        self.leave(outer);
+    }
+
+    #[inline(never)]
+    fn visit_for_statement(&mut self, statement: &ForStatement<'a>) {
+        let outer = self.enter(statement.span, false);
+        walk::walk_for_statement(self, statement);
+        self.leave(outer);
+    }
+
+    #[inline(never)]
+    fn visit_for_in_statement(&mut self, statement: &ForInStatement<'a>) {
+        let outer = self.enter(statement.span, false);
+        walk::walk_for_in_statement(self, statement);
+        self.leave(outer);
+    }
+
+    #[inline(never)]
+    fn visit_for_of_statement(&mut self, statement: &ForOfStatement<'a>) {
+        let outer = self.enter(statement.span, false);
+        walk::walk_for_of_statement(self, statement);
+        self.leave(outer);
+    }
+
+    #[inline(never)]
+    fn visit_variable_declaration(&mut self, decl: &VariableDeclaration<'a>) {
+        self.record_declarators(decl);
+        let in_var = self.in_var;
+        self.in_var = decl.kind == VariableDeclarationKind::Var;
+        walk::walk_variable_declaration(self, decl);
+        self.in_var = in_var;
+    }
+
+    // Not walked: an import's local name is the binding the others are told
+    // apart from, and an import declares nothing else.
+    fn visit_import_declaration(&mut self, _declaration: &ImportDeclaration<'a>) {}
+
+    // Not walked: a type binds no value, so a parameter of a function type, a
+    // signature in an interface or a type alias of the same name leaves the
+    // import, or an outer object, the value the code reads.
+    fn visit_ts_type(&mut self, _type: &TSType<'a>) {}
+
+    fn visit_ts_interface_declaration(&mut self, _declaration: &TSInterfaceDeclaration<'a>) {}
+
+    fn visit_ts_type_alias_declaration(&mut self, _declaration: &TSTypeAliasDeclaration<'a>) {}
+
+    // A type parameter (`function f<card>()`, `class K<card>`, `<card,>() =>`)
+    // names a type inside the generic, so a read of `card` there is still the
+    // value outside it.
+    fn visit_ts_type_parameter_declaration(
+        &mut self,
+        _declaration: &TSTypeParameterDeclaration<'a>,
+    ) {
+    }
+
+    #[inline(never)]
+    fn visit_binding_identifier(&mut self, identifier: &BindingIdentifier<'a>) {
+        let scope = if self.in_var {
+            self.var_scope
+        } else {
+            self.scope
         };
-        let BindingPattern::BindingIdentifier(id) = &declarator.id else {
-            continue;
-        };
-        let init_span = init.span();
-        let binding_span = declarator.span();
-        let initializer = TextSpan::new(init_span.start, init_span.end)
-            .expect("oxc-parser produced inverted span for initializer");
-        let binding = TextSpan::new(binding_span.start, binding_span.end)
-            .expect("oxc-parser produced inverted span for binding");
-        out.push((
-            id.name.as_str().to_string(),
-            BindingEntry {
-                initializer,
-                binding,
-                scope,
-                kind: decl.kind,
+        self.record_bound(identifier.name.as_str(), identifier.span.start, scope);
+    }
+
+    // Every write that rebinds a name reaches one of these two: `name = …`,
+    // a destructuring assignment, `name++`, a `for (name of …)` head. A
+    // member write (`s.p = 8`) mutates the object the binding still points
+    // at, which is the documented compile-time-value contract rather than a
+    // rebinding, and is not decidable here anyway.
+    #[inline(never)]
+    fn visit_simple_assignment_target(&mut self, target: &SimpleAssignmentTarget<'a>) {
+        // A TS wrapper (`(s as T) = …`, `s! = …`, `satisfies`, `<T>s`) writes
+        // the name it wraps.
+        let written = match target {
+            SimpleAssignmentTarget::AssignmentTargetIdentifier(id) => Some(&**id),
+            _ => match target
+                .get_expression()
+                .map(Expression::get_inner_expression)
+            {
+                Some(Expression::Identifier(id)) => Some(&**id),
+                _ => None,
             },
-        ));
+        };
+        if let Some(id) = written {
+            self.record_reassigned(id.name.as_str(), id.span.start);
+        }
+        walk::walk_simple_assignment_target(self, target);
+    }
+
+    #[inline(never)]
+    fn visit_assignment_target_property_identifier(
+        &mut self,
+        property: &AssignmentTargetPropertyIdentifier<'a>,
+    ) {
+        self.record_reassigned(property.binding.name.as_str(), property.binding.span.start);
+        walk::walk_assignment_target_property_identifier(self, property);
     }
 }
 
@@ -370,8 +672,10 @@ fn text_span(span: oxc_span::Span) -> TextSpan {
     TextSpan::new(span.start, span.end).expect("oxc-parser produced inverted span")
 }
 
+/// Whether `offset` lies inside `span`. The end is exclusive, as oxc's are:
+/// a write starting right after a block's `}` is outside the block.
 const fn span_contains(span: TextSpan, offset: u32) -> bool {
-    span.start <= offset && offset <= span.end
+    span.start <= offset && offset < span.end
 }
 
 /// Compatibility helper: returns the span of an expression as a [`TextSpan`].
@@ -393,10 +697,14 @@ mod tests {
 
     use super::{DeclaratorScope, VariableDeclarationKind};
 
-    fn build_scope(source: &str) -> (DeclaratorScope, String) {
-        let allocator = Allocator::default();
-        let source_type = SourceType::tsx();
-        let parsed = Parser::new(&allocator, source, source_type).parse();
+    /// The scope of a fixture. The arena and the program are leaked, as a
+    /// test may: the scope borrows the program for as long as it lives.
+    fn build_scope(source: &str) -> (DeclaratorScope<'static>, String) {
+        let allocator: &'static Allocator = Box::leak(Box::default());
+        let source: &'static str = Box::leak(source.to_owned().into_boxed_str());
+        let parsed = Box::leak(Box::new(
+            Parser::new(allocator, source, SourceType::tsx()).parse(),
+        ));
         assert!(
             !parsed.fatal_error,
             "fixture failed to parse: {:?}",
@@ -429,7 +737,7 @@ mod tests {
             panic!("the last const reads a named property");
         };
         scope
-            .selected_property_before(member, &parsed.program)
+            .selected_property_before(member)
             .map(|value| span_text(source, value.span().start, value.span().end).to_owned())
     }
 
@@ -669,7 +977,7 @@ mod tests {
         let reference = offset_of(source, "BASE} />");
 
         let direct = scope
-            .resolve_initializer("BASE", &parsed.program)
+            .resolve_initializer("BASE")
             .expect("direct initializer");
         assert_eq!(
             span_text(source, direct.span().start, direct.span().end),
@@ -677,17 +985,17 @@ mod tests {
         );
 
         let positioned = scope
-            .resolve_initializer_before("BASE", reference, &parsed.program)
+            .resolve_initializer_before("BASE", reference)
             .expect("positioned initializer");
         assert_eq!(super::span_of(positioned), super::span_of(direct));
         assert!(scope
-            .resolve_const_initializer_before("BASE", reference, &parsed.program)
+            .resolve_const_initializer_before("BASE", reference)
             .is_some());
         assert!(scope
-            .resolve_const_initializer_before("mutable", reference, &parsed.program)
+            .resolve_const_initializer_before("mutable", reference)
             .is_none());
         assert!(scope
-            .resolve_initializer_before("missing", reference, &parsed.program)
+            .resolve_initializer_before("missing", reference)
             .is_none());
 
         assert_eq!(
@@ -709,9 +1017,7 @@ mod tests {
         let reference = offset_of(source, "s} />");
 
         assert!(scope.is_reassigned("s"));
-        assert!(scope
-            .resolve_initializer_before("s", reference, &parsed.program)
-            .is_none());
+        assert!(scope.resolve_initializer_before("s", reference).is_none());
         // The binding itself is still recorded; only folding it is refused.
         assert!(scope.resolve("s").is_some());
     }
@@ -728,9 +1034,7 @@ mod tests {
         let reference = offset_of(source, "s} />");
 
         assert!(!scope.is_reassigned("s"));
-        assert!(scope
-            .resolve_initializer_before("s", reference, &parsed.program)
-            .is_some());
+        assert!(scope.resolve_initializer_before("s", reference).is_some());
     }
 
     #[test]
@@ -746,5 +1050,225 @@ mod tests {
         let scope = DeclaratorScope::from_program(&parsed.program);
 
         assert!(!scope.is_reassigned("s"));
+    }
+
+    #[test]
+    fn an_import_is_not_read_where_the_file_binds_its_name_again() {
+        // Every binding form a function body can hold, each one shadowing an
+        // import of the same name where it is read.
+        let source = "import { a, b, c, d, e, f, g, h } from './styles';\n\
+            const A = ({ a }) => <div sz={a /*a*/} />;\n\
+            function B([, b]) { return b /*b*/; }\n\
+            try {} catch (c) { use(c /*c*/); }\n\
+            function D() { class d {} return d /*d*/; }\n\
+            function E() { return e /*e*/; function e() {} }\n\
+            if (x) { var f = 1; }\n\
+            const F = () => f /*f*/;\n\
+            const G = () => g /*g*/;\n\
+            g++;\n\
+            const C = () => <div sz={h /*h*/} />;";
+        let (scope, _) = build_scope(source);
+
+        for name in ["a", "b", "c", "d", "e", "f", "g"] {
+            let read = offset_of(source, &format!("{name} /*{name}*/"));
+            assert!(!scope.reads_only_the_import(name, read), "{name}");
+        }
+        assert!(scope.reads_only_the_import("h", offset_of(source, "h /*h*/")));
+    }
+
+    #[test]
+    fn an_import_is_read_outside_the_scope_of_a_binding_of_its_name() {
+        let source = "import { a } from './styles';\n\
+            const A = () => <div sz={a /*1*/} />;\n\
+            const B = ({ a }) => a;\n\
+            const ids = (list) => list.map((a) => a.id);\n\
+            function h({ x }) { if (x) { const a = 1; use(a); } try {} catch (a) {} return a /*2*/; }";
+        let (scope, _) = build_scope(source);
+
+        assert!(scope.reads_only_the_import("a", offset_of(source, "a /*1*/")));
+        assert!(scope.reads_only_the_import("a", offset_of(source, "a /*2*/")));
+    }
+
+    #[test]
+    fn a_closer_binding_withdraws_an_outer_declarator() {
+        let source = "const card = { m: 2 };\n\
+            const A = ({ card }) => card /*param*/;\n\
+            function B() { try {} catch (card) { return card /*catch*/; } }\n\
+            const C = () => card /*outer*/;\n\
+            function D() { const card = { p: 1 }; return card /*inner*/; }";
+        let (scope, source) = build_scope(source);
+
+        assert!(scope
+            .resolve_before("card", offset_of(&source, "card /*param*/"))
+            .is_none());
+        assert!(scope
+            .resolve_before("card", offset_of(&source, "card /*catch*/"))
+            .is_none());
+        let outer = scope
+            .resolve_before("card", offset_of(&source, "card /*outer*/"))
+            .expect("the outer declarator is the binding in scope");
+        assert_eq!(
+            span_text(&source, outer.initializer.start, outer.initializer.end),
+            "{ m: 2 }"
+        );
+        let inner = scope
+            .resolve_before("card", offset_of(&source, "card /*inner*/"))
+            .expect("an inner declarator is still resolved");
+        assert_eq!(
+            span_text(&source, inner.initializer.start, inner.initializer.end),
+            "{ p: 1 }"
+        );
+    }
+
+    #[test]
+    fn every_write_that_rebinds_a_name_counts() {
+        let source = "let a = {}; let b = {}; let c = {}; let d = {}; let e = {}; let f = {};\n\
+            ({ a } = o);\n\
+            ({ k: b } = o);\n\
+            for (c of xs) {}\n\
+            for (d in o) {}\n\
+            e++;\n\
+            for (let i = 0; i < 1; i++) {}";
+        let (scope, _) = build_scope(source);
+
+        for name in ["a", "b", "c", "d", "e", "i"] {
+            assert!(scope.is_reassigned(name), "{name}");
+        }
+        assert!(!scope.is_reassigned("f"));
+    }
+
+    #[test]
+    fn a_loop_binding_is_visible_only_in_its_loop() {
+        let source = "import { a } from './styles';\n\
+            for (const a of xs) { use(a /*of*/); }\n\
+            for (const a in o) { use(a /*in*/); }\n\
+            for (let a = 0; a < 1; a++) { use(a /*for*/); }\n\
+            const A = () => a /*after*/;";
+        let (scope, _) = build_scope(source);
+
+        for read in ["a /*of*/", "a /*in*/", "a /*for*/"] {
+            assert!(
+                !scope.reads_only_the_import("a", offset_of(source, read)),
+                "{read}"
+            );
+        }
+        // `a++` in the third loop writes the name, so the whole file refuses it;
+        // the scope rule alone is asked on a name the file never writes.
+        let source = "import { a } from './styles';\n\
+            for (const a of xs) { use(a); }\n\
+            for (const a in o) { use(a); }\n\
+            const A = () => a /*after*/;";
+        let (scope, _) = build_scope(source);
+        assert!(scope.reads_only_the_import("a", offset_of(source, "a /*after*/")));
+    }
+
+    #[test]
+    fn a_switch_and_a_static_block_hold_their_own_declarations() {
+        let source = "const card = { m: 2 };\n\
+            function A(k) { switch (k) { case 1: const card = { p: 1 }; use(card /*case*/); } return card /*after-switch*/; }\n\
+            class X { static { const card = { p: 3 }; use(card /*static*/); } }\n\
+            const B = () => card /*after-static*/;";
+        let (scope, source) = build_scope(source);
+        let initializer_at = |read: &str| {
+            let entry = scope
+                .resolve_before("card", offset_of(&source, read))
+                .expect("a declarator is in scope");
+            span_text(&source, entry.initializer.start, entry.initializer.end).to_owned()
+        };
+
+        assert_eq!(initializer_at("card /*case*/"), "{ p: 1 }");
+        assert_eq!(initializer_at("card /*after-switch*/"), "{ m: 2 }");
+        assert_eq!(initializer_at("card /*static*/"), "{ p: 3 }");
+        assert_eq!(initializer_at("card /*after-static*/"), "{ m: 2 }");
+    }
+
+    #[test]
+    fn a_type_binds_no_value() {
+        let source = "import { a } from './styles';\n\
+            interface I { r(a: number): void }\n\
+            type T = { r: (a: string) => void };\n\
+            const K = class a {};\n\
+            const A = () => a /*read*/;";
+        let (scope, _) = build_scope(source);
+
+        assert!(scope.reads_only_the_import("a", offset_of(source, "a /*read*/")));
+    }
+
+    #[test]
+    fn a_type_parameter_binds_no_value() {
+        let source = "import { a } from './styles';\n\
+            const card = { m: 2 };\n\
+            function f<a, card>() { return [a /*fn*/, card /*card*/]; }\n\
+            class K<a> { r<a>() { return a /*method*/; } }";
+        let (scope, _) = build_scope(source);
+
+        assert!(scope.reads_only_the_import("a", offset_of(source, "a /*fn*/")));
+        assert!(scope.reads_only_the_import("a", offset_of(source, "a /*method*/")));
+        assert!(scope
+            .resolve_initializer_before("card", offset_of(source, "card /*card*/"))
+            .is_some());
+    }
+
+    #[test]
+    fn a_write_rebinds_the_binding_it_reaches() {
+        let source = "let s = { p: 4 };\n\
+            function h() { let s = 1; s = 2; }\n\
+            function g() { t = 2; var t; }\n\
+            let t = { p: 5 };\n\
+            let u = { p: 6 };\n\
+            function f() { u = { p: 8 }; }\n\
+            const A = () => [s /*s*/, t /*t*/, u /*u*/];";
+        let (scope, _) = build_scope(source);
+        let folds = |name: &str, read: &str| {
+            scope
+                .resolve_initializer_before(name, offset_of(source, read))
+                .is_some()
+        };
+
+        assert!(folds("s", "s /*s*/"));
+        assert!(folds("t", "t /*t*/"));
+        assert!(!folds("u", "u /*u*/"));
+        assert!(scope.is_reassigned("s"));
+        assert_eq!(scope.len(), 5);
+        assert!(!scope.is_empty());
+    }
+
+    #[test]
+    fn a_namespace_holds_its_own_declarations() {
+        let source = "import { a } from './styles';\n\
+            namespace N { const a = { p: 1 }; var b = 2; const B = () => a /*inner*/; }\n\
+            const A = () => a /*read*/;";
+        let (scope, _) = build_scope(source);
+
+        assert!(scope.reads_only_the_import("a", offset_of(source, "a /*read*/")));
+        // Inside, its own `a` is the one read.
+        assert!(!scope.reads_only_the_import("a", offset_of(source, "a /*inner*/")));
+        assert!(scope
+            .resolve_initializer_before("a", offset_of(source, "a /*inner*/"))
+            .is_some());
+    }
+
+    #[test]
+    fn a_write_through_a_ts_wrapper_writes_the_name_it_wraps() {
+        for write in ["(s as any) = 1;", "s! = 1;", "(s satisfies object) = 1;"] {
+            let source = format!("let s = {{ p: 4 }};\n{write}\nconst A = () => s /*read*/;");
+            let (scope, source) = build_scope(&source);
+            assert!(
+                scope
+                    .resolve_initializer_before("s", offset_of(&source, "s /*read*/"))
+                    .is_none(),
+                "{write}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_scope_ends_before_its_end_offset() {
+        let source = "let s = { p: 4 };\n{ let s = 1; }s = 2;\nconst A = () => s /*read*/;";
+        let (scope, source) = build_scope(source);
+
+        assert!(scope
+            .resolve_initializer_before("s", offset_of(&source, "s /*read*/"))
+            .is_none());
     }
 }

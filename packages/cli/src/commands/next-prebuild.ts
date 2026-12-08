@@ -18,7 +18,11 @@ import { keptByGit, namedSourcesToAdd } from '../scanner/named-sources.js';
 import { withPosixSeparators } from '../utils/posix-path.js';
 import { registryError, registryMessage } from '../utils/registry-words.js';
 import { colors, icons } from '../utils/terminal-ui.js';
-import { nextDeadClassLines, writeNextDiagnosticPolicy } from './next-diagnostic-policy.js';
+import {
+    nextDeadClassLines,
+    nextImportedStaticSz,
+    writeNextDiagnosticPolicy,
+} from './next-diagnostic-policy.js';
 import { tryWriteMergeRegistration } from './next-merge-registration.js';
 import { nextParserMode } from './next-options.js';
 import {
@@ -104,6 +108,8 @@ export async function nextPrebuild(options: NextPrebuildCommandOptions = {}): Pr
                 : listed;
         const diagnostics = await writeNextDiagnosticPolicy(root);
         for (const warning of diagnostics.warnings) console.warn(warning);
+        const importedStaticSz = nextImportedStaticSz(diagnostics.policy, options.importedStaticSz);
+        if (importedStaticSz.conflict !== null) console.warn(importedStaticSz.conflict);
 
         const result = runNextPrebuild({
             files: matches,
@@ -113,7 +119,7 @@ export async function nextPrebuild(options: NextPrebuildCommandOptions = {}): Pr
             parserMode,
             safelistOutputFile: options.outputFile,
             cacheDir: options.cacheDir,
-            importedStaticSz: options.importedStaticSz,
+            importedStaticSz: importedStaticSz.value,
             tailwindStylesheet: options.tailwindStylesheet && [...options.tailwindStylesheet],
             config: { mangleVars: false },
             // Versions intentionally omitted: runNextPrebuild's package.json

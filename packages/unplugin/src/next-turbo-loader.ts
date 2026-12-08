@@ -1,12 +1,15 @@
 /* eslint-disable jsdoc/require-param-description, jsdoc/require-returns */
 import { createHash } from 'node:crypto';
+import { statSync } from 'node:fs';
 import * as path from 'node:path';
 import type { SourceTransformResult } from '@csszyx/compiler';
 import { CsszyxError } from '@csszyx/compiler/errors';
 import { diagnosticFileOf } from '@csszyx/compiler/internal';
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
+import { importedStaticSzStatePath, readImportedStaticSzState } from './csszyx-config-file.js';
 import { diagnosticError, diagnosticMessage } from './diagnostic-message.js';
 import { insertAfterUseDirective } from './directive-prologue.js';
+import { importedStaticSzConflictMessage, projectImportedStaticSz } from './imported-static-sz.js';
 import {
     callsSzcn as callsMergeHelper,
     ensureMergeRegistration,
@@ -28,8 +31,9 @@ import {
     validateNextGenerationManifest,
 } from './next-generation-manifest.js';
 import { assertNextMangleBoundary, type NextLaneOptions } from './next-lane-options.js';
-import { reportNextLoaderDiagnostics } from './next-loader-diagnostics.js';
+import { nextLoaderPolicy, reportNextLoaderDiagnostics } from './next-loader-diagnostics.js';
 import { readPackageVersion } from './next-package-version.js';
+import { resolveNextAppRoot } from './next-root-resolver.js';
 import { injectNextRuntimeImports } from './next-runtime-injection.js';
 import {
     NEXT_TURBO_LOADER_LOCK_COMMAND,
@@ -79,7 +83,8 @@ export interface NextTurboLoaderOptions extends NextLaneOptions {
      * unless given, and `csszyx next prebuild` has to resolve it identically —
      * the prebuild is what safelists the classes the loader then emits, so a
      * lane that resolves more than the other would emit class names with no
-     * rule behind them.
+     * rule behind them. `importedStaticSz` in `csszyx.config`, as the prebuild
+     * wrote it to the policy file, wins over this option.
      */
     importedStaticSz?: boolean;
     /**
@@ -220,6 +225,85 @@ function importRuntimeTables(
 }
 
 /**
+ * The `importedStaticSz` `csszyx next prebuild`/`watch` wrote from
+ * `csszyx.config`, by root and the key file's modification time and size: two
+ * writes within one timestamp tick still differ in size, since `true`,
+ * `false` and no value are each spelled at a different length.
+ *
+ * With no file, as in a session that runs neither `next prebuild` nor
+ * `next watch`, nothing wrote a safelist either, and the loader option or the
+ * default applies.
+ */
+const prebuiltImportedStaticSz = new Map<string, { stamp: string; value: boolean | undefined }>();
+
+/** The config value each root's conflict with the loader option was checked for. */
+const conflictChecked = new Map<string, { value: boolean | undefined }>();
+
+/** Roots by loader context, so the walk up to `package.json` runs once per folder. */
+const loaderRoots = new Map<string, string>();
+
+/**
+ * The `importedStaticSz` this run lowers with: `csszyx.config`'s, as the
+ * prebuild resolved it or as it is now when edited since, over the loader
+ * option, which is said once when the
+ * two disagree. The config hash below holds the value, so loader and
+ * prebuild agree on it.
+ *
+ * @param options - The normalized loader options.
+ * @param loaderContext - The loader context, for the app root.
+ * @returns Whether imported static sz objects are compiled.
+ */
+function loaderImportedStaticSz(
+    options: NextTurboLoaderOptions,
+    loaderContext: NextTurboLoaderContext,
+): boolean {
+    // An absent field reads as `undefined` here, which names it as well.
+    const key = `${options.root}\0${loaderContext.rootContext}\0${loaderContext.context}`;
+    let root = loaderRoots.get(key);
+    if (root === undefined) {
+        root = resolveNextAppRoot({
+            explicitRoot: options.root,
+            loaderRootContext: loaderContext.rootContext,
+            loaderContext: loaderContext.context,
+        }).root;
+        loaderRoots.set(key, root);
+    }
+    let stamp = '';
+    try {
+        const stats = statSync(importedStaticSzStatePath(root));
+        stamp = `${stats.mtimeMs}:${stats.size}`;
+    } catch {
+        // No key file: the config sets nothing this loader can read.
+    }
+    let known = prebuiltImportedStaticSz.get(root);
+    if (known?.stamp !== stamp) {
+        const value = stamp === '' ? undefined : readImportedStaticSzState(root);
+        known = { stamp, value };
+        prebuiltImportedStaticSz.set(root, known);
+    }
+    // A module with a finding depends on the config, so an edit re-runs it
+    // before the watch rewrites the key file, and Turbopack takes that later
+    // write as already seen. The levels record goes stale with the same edit,
+    // and the policy read in its place carries the config's value.
+    const current = nextLoaderPolicy(root);
+    const value = current.fromConfig
+        ? current.policy.toJSON().options?.importedStaticSz
+        : known.value;
+    // Said once a value: a rewrite that keeps it keeps what was said.
+    const checked = conflictChecked.get(root);
+    if (checked === undefined || checked.value !== value) {
+        const conflict = importedStaticSzConflictMessage(
+            value,
+            options.importedStaticSz,
+            'the `csszyxTurbopack` options',
+        );
+        if (conflict !== null) console.warn(conflict);
+        conflictChecked.set(root, { value });
+    }
+    return projectImportedStaticSz(value, options.importedStaticSz);
+}
+
+/**
  * Run the csszyx Next Turbopack loader as a pure, synchronous operation.
  *
  * @param source Source module contents.
@@ -233,6 +317,7 @@ export function runNextTurboLoader(
     explicitOptions: NextTurboLoaderOptions = {},
 ): NextTurboLoaderResult {
     const options = normalizeOptions(loaderContext, explicitOptions);
+    const importedStaticSz = loaderImportedStaticSz(options, loaderContext);
 
     const context = createNextStateContext({
         explicitRoot: options.root,
@@ -240,7 +325,7 @@ export function runNextTurboLoader(
         loaderContext: loaderContext.context,
         cacheDir: options.cacheDir,
         safelistOutputFile: options.safelistOutputFile,
-        config: configWithImportedStaticSz(options.config ?? {}, options.importedStaticSz),
+        config: configWithImportedStaticSz(options.config ?? {}, importedStaticSz),
         env: options.env ?? process.env,
         envKeys: options.envKeys,
         nextVersion: options.nextVersion ?? 'unknown-next',
@@ -287,8 +372,14 @@ export function runNextTurboLoader(
         filename: loaderContext.resourcePath,
         source,
         root: context.root,
-        importedStaticSz: options.importedStaticSz,
+        importedStaticSz,
     });
+    // A module that reads a provider follows the setting: turned off, its
+    // cached class would outlive the safelist entry the prebuild drops;
+    // turned on, it would keep the runtime path the safelist now covers.
+    if (crossModule.providers.length > 0) {
+        loaderContext.addDependency?.(importedStaticSzStatePath(context.root));
+    }
     const transformInput = {
         source,
         filename: loaderContext.resourcePath,

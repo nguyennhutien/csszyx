@@ -3420,7 +3420,8 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
                     "name-list",
                     "overrides-list",
                     "override",
-                    "globs"
+                    "globs",
+                    "boolean"
                 ]
             }
         }

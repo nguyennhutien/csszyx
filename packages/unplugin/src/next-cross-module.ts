@@ -33,7 +33,7 @@ import { DEFAULT_IMPORTED_STATIC_SZ } from '@csszyx/types';
 
 import {
     forwardVisitKey,
-    importedSpecifiersIn,
+    importedNamesBySpecifier,
     MAX_FORWARD_HOPS,
     type ResolvedCrossModuleEntries,
     recordResolvedEntry,
@@ -51,7 +51,22 @@ export interface NextCrossModuleResolution {
     statics: ResolvedCrossModuleEntries;
     /** Absolute provider paths that must be declared to the watcher. */
     providers: string[];
+    /**
+     * Specifiers that are neither relative nor matched by a tsconfig alias:
+     * a package, or an alias only the bundler's config declares, which this
+     * reader does not load.
+     */
+    unaliased: string[];
 }
+
+/**
+ * Provider modules already read, by path, for one run that reads many files.
+ *
+ * Valid only while no provider changes: `csszyx check` and the prebuild read
+ * a project once, so a shared style module is parsed once rather than once
+ * per file that imports it. A long-lived loader must not keep one.
+ */
+export type ProviderModuleCache = Map<string, ProviderModule>;
 
 /** Inputs for one file's cross-module resolution. */
 export interface NextCrossModuleInput {
@@ -63,6 +78,8 @@ export interface NextCrossModuleInput {
     root: string;
     /** Whether plain exported sz objects may be compiled. */
     importedStaticSz?: boolean;
+    /** Modules read earlier in the same run; one per resolution when absent. */
+    modules?: ProviderModuleCache;
 }
 
 /**
@@ -106,7 +123,7 @@ export function clearNextAliasCache(): void {
  * @returns The registry slice and the providers it came from.
  */
 export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossModuleResolution {
-    const empty: NextCrossModuleResolution = { statics: {}, providers: [] };
+    const empty: NextCrossModuleResolution = { statics: {}, providers: [], unaliased: [] };
     if (!input.source.includes('from')) return empty;
 
     let aliases = aliasesByRoot.get(input.root);
@@ -118,16 +135,16 @@ export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossMo
     const directory = path.dirname(input.filename);
     const statics: ResolvedCrossModuleEntries = {};
     const providers: string[] = [];
-    const seen = new Set<string>();
+    const unaliased: string[] = [];
 
-    // One cache per resolution: a barrel and the file that imports it often name
-    // the same provider, and re-reading it per specifier would parse the same
-    // module several times for one file.
-    const modules = new Map<string, ProviderModule>();
-    for (const specifier of importedSpecifiersIn(input.source)) {
-        if (seen.has(specifier)) continue;
-        seen.add(specifier);
-        for (const base of specifierBases(specifier, directory, aliases)) {
+    // At least one cache per resolution: a barrel and the file that imports it
+    // often name the same provider, and re-reading it per specifier would parse
+    // the same module several times for one file.
+    const modules = input.modules ?? new Map<string, ProviderModule>();
+    for (const [specifier, names] of importedNamesBySpecifier(input.source)) {
+        const bases = specifierBases(specifier, directory, aliases);
+        if (bases.length === 0) unaliased.push(specifier);
+        for (const base of bases) {
             const provider = resolveProviderPathWith(base, isReadableProviderFile);
             if (provider === undefined) continue;
             // Declared even when it exports nothing csszyx can use: the answer
@@ -136,15 +153,15 @@ export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossMo
             // importer too.
             providers.push(provider);
             const walk: ForwardContext = { aliases, modules, providers };
-            recordEntries(statics, specifier, providerExports(provider, walk), input);
+            recordEntries(statics, specifier, providerExports(provider, walk), input, names);
             break;
         }
     }
-    return { statics, providers };
+    return { statics, providers, unaliased };
 }
 
 /** One provider module as this lane reads it: what it has, and where it points. */
-interface ProviderModule {
+export interface ProviderModule {
     entries: readonly CrossModuleRegistryEntry[];
     forwards: readonly CrossModuleForward[];
 }
@@ -279,14 +296,17 @@ function readProviderModule(provider: string, cache: Map<string, ProviderModule>
  * @param specifier - Specifier as written in the import.
  * @param entries - Everything the provider exports.
  * @param input - The resolution's inputs, for the opt-in gate.
+ * @param names - The exports the file's imports read, `undefined` for all.
  */
 function recordEntries(
     statics: ResolvedCrossModuleEntries,
     specifier: string,
     entries: readonly CrossModuleRegistryEntry[],
     input: NextCrossModuleInput,
+    names: ReadonlySet<string> | undefined,
 ): void {
     for (const entry of entries) {
+        if (names?.has(entry.exportName) === false) continue;
         if (entry.kind === 'sz-object' && !resolveImportedStaticSz(input.importedStaticSz)) {
             continue;
         }

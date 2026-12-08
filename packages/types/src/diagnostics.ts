@@ -81,6 +81,15 @@ export interface SzDiagnosticsConfig {
 export interface CsszyxFileConfig {
     /** How each kind of finding is reported, at build and by `csszyx check`. */
     diagnostics?: SzDiagnosticsConfig;
+    /**
+     * Compile a plain exported sz object into the modules that import it.
+     * On unless set. Read by every bundler lane, the Next commands and
+     * `csszyx check`, so one value holds everywhere; it wins over the plugin
+     * option of the same name.
+     *
+     * @default true
+     */
+    importedStaticSz?: boolean;
 }
 
 /**

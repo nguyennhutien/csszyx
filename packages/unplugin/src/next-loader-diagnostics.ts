@@ -26,13 +26,11 @@ import path from 'node:path';
 
 import { diagnosticPolicyStatePath } from './csszyx-config-file.js';
 import { createCapFlush, createDiagnosticLimiter } from './diagnostic-limiter.js';
-import type { DiagnosticPolicy } from './diagnostic-policy.js';
 import {
-    type DiagnosticPolicyInput,
     diagnosticPolicyInputsCurrent,
     diagnosticPolicyWatchFiles,
 } from './diagnostic-policy-inputs.js';
-import { syncLaneDiagnosticPolicy } from './sync-lane-policy.js';
+import { type SyncLanePolicy, syncLaneDiagnosticPolicy } from './sync-lane-policy.js';
 import {
     type DiagnosticIssue,
     hasFindings,
@@ -75,10 +73,7 @@ const capFlush = createCapFlush(consoleLimiter);
  * The policy resolved per root, kept while its state file and the files it
  * was resolved from are unchanged.
  */
-const policies = new Map<
-    string,
-    { stamp: number; inputs: DiagnosticPolicyInput[]; policy: DiagnosticPolicy }
->();
+const policies = new Map<string, SyncLanePolicy & { stamp: number }>();
 
 /**
  * The policy a Next command resolved for a project.
@@ -86,13 +81,15 @@ const policies = new Map<
  * Resolved again only when the state file's modification time moves, one of
  * the files the policy came from changes, or a config is created, deleted or
  * renamed, so a module pays one `stat` for the state file, one per config
- * input and one per name the config can have.
+ * input and one per name the config can have. The loader asks it for
+ * `importedStaticSz` too, whose own state file can lag an edit of the config.
  *
  * @param root - The project root.
- * @returns The policy — the built-in levels when no command wrote one — and
- *          the files it was resolved from.
+ * @returns The policy — the built-in levels when no command wrote one — the
+ *          files it was resolved from, and whether it is the config as it
+ *          is now.
  */
-function policyFor(root: string): { policy: DiagnosticPolicy; inputs: DiagnosticPolicyInput[] } {
+export function nextLoaderPolicy(root: string): SyncLanePolicy {
     let stamp = -1;
     try {
         stamp = statSync(diagnosticPolicyStatePath(root)).mtimeMs;
@@ -138,7 +135,7 @@ export function reportNextLoaderDiagnostics(input: NextLoaderDiagnosticsInput): 
         createHash('sha256').update(input.source).digest('hex'),
     );
     if (!hasFindings(input.diagnostics, input.issues)) return;
-    const resolved = root === undefined ? undefined : policyFor(root);
+    const resolved = root === undefined ? undefined : nextLoaderPolicy(root);
     // Turbopack keeps a module's issues until the loader runs it again, so a
     // module with findings depends on where its levels come from: the file a
     // Next command rewrites on a config edit, and — for a session without

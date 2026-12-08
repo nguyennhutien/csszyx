@@ -163,7 +163,7 @@ export interface SzDiagnosticArgs {
     'config-level-invalid': { readonly id: string; readonly level: string };
     'config-preset-unknown': { readonly preset: string };
     'config-field-unknown': { readonly form: 'top-level' | 'misspelt' | 'plugin-option' | 'diagnostics' | 'allow'; readonly key: string; readonly suggestion?: string };
-    'config-field-invalid': { readonly field: string; readonly expected: 'config-object' | 'object' | 'rules-object' | 'name-list' | 'overrides-list' | 'override' | 'globs' };
+    'config-field-invalid': { readonly field: string; readonly expected: 'config-object' | 'object' | 'rules-object' | 'name-list' | 'overrides-list' | 'override' | 'globs' | 'boolean' };
     'config-glob-unmatchable': { readonly glob: string };
     'config-file-duplicate': { readonly read: string };
     'config-unloadable': { readonly form: 'load' | 'typescript-in-js' | 'legacy-template' | 'worker'; readonly reason: string; readonly lane?: string; readonly renameTo?: string };

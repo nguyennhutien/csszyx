@@ -54,6 +54,18 @@ export const CSSZYX_CONFIG_FILE_NAMES = [
 export const DIAGNOSTIC_POLICY_STATE_FILE = 'diagnostic-policy.json';
 
 /**
+ * The state file holding `importedStaticSz`, under `.csszyx/`.
+ *
+ * Kept apart from the levels: the Turbopack loader declares it for every
+ * module that reads a provider, and a file rewritten for a change of level
+ * would re-run them all.
+ */
+export const IMPORTED_STATIC_SZ_STATE_FILE = 'imported-static-sz.json';
+
+/** The format of {@link IMPORTED_STATIC_SZ_STATE_FILE}, written and read. */
+const IMPORTED_STATIC_SZ_STATE_FORMAT = 1;
+
+/**
  * The format of the policy state file this version reads.
  *
  * The reader's own number, not the writer's (`DIAGNOSTIC_POLICY_FORMAT` in
@@ -503,7 +515,7 @@ export async function loadDiagnosticPolicy(
     const read = readCsszyxFileConfig(exported);
     return {
         file: found.file,
-        policy: createDiagnosticPolicy(read.config),
+        policy: createDiagnosticPolicy(read.config, read.options),
         problems: [...read.problems, ...problems],
     };
 }
@@ -516,6 +528,16 @@ export async function loadDiagnosticPolicy(
  */
 export function diagnosticPolicyStatePath(root: string): string {
     return path.join(root, '.csszyx', DIAGNOSTIC_POLICY_STATE_FILE);
+}
+
+/**
+ * Where the `importedStaticSz` state file lives for a project.
+ *
+ * @param root - The project root.
+ * @returns Absolute path.
+ */
+export function importedStaticSzStatePath(root: string): string {
+    return path.join(root, '.csszyx', IMPORTED_STATIC_SZ_STATE_FILE);
 }
 
 /** What the state file holds: the policy, and the files it was resolved from. */
@@ -531,8 +553,11 @@ export interface DiagnosticPolicyStateFile extends DiagnosticPolicyState {
 /**
  * Write the policy for the lanes that cannot load the config, when it changed.
  *
- * Unchanged content is not rewritten: Turbopack re-runs every module that
- * depends on the file when it changes.
+ * The levels and `importedStaticSz` go to two files, each rewritten only
+ * when its own content changed: Turbopack re-runs every module that depends
+ * on a file when it changes, and the modules that depend on each differ.
+ * The key file is written first, so a levels file that cannot be written
+ * leaves the value the safelist was written with.
  *
  * @param root - The project root.
  * @param policy - The resolved policy.
@@ -545,20 +570,65 @@ export function writeDiagnosticPolicyState(
     policy: DiagnosticPolicy,
     inputs: readonly DiagnosticPolicyInput[] = [],
 ): boolean {
-    const target = diagnosticPolicyStatePath(root);
-    const state: DiagnosticPolicyStateFile = { ...policy.toJSON(), inputs: [...inputs] };
-    const text = `${JSON.stringify(state)}\n`;
-    if (existsSync(target) && readFileSync(target, 'utf8') === text) return false;
-    atomicWriteFileSync(target, text);
+    const { options, ...levels } = policy.toJSON();
+    const key = writeWhenChanged(importedStaticSzStatePath(root), {
+        format: IMPORTED_STATIC_SZ_STATE_FORMAT,
+        importedStaticSz: options?.importedStaticSz,
+    });
+    const state: DiagnosticPolicyStateFile = { ...levels, inputs: [...inputs] };
+    return writeWhenChanged(diagnosticPolicyStatePath(root), state) || key;
+}
+
+/**
+ * Write a value as JSON, unless the file already holds exactly that.
+ *
+ * @param target - The file.
+ * @param value - The value.
+ * @returns Whether the file was written.
+ * @throws The fs error, its `path` set to `target` when Node left it unset
+ *         (a read of a directory), so a caller can name the file.
+ */
+function writeWhenChanged(target: string, value: unknown): boolean {
+    const text = `${JSON.stringify(value)}\n`;
+    try {
+        if (existsSync(target) && readFileSync(target, 'utf8') === text) return false;
+        atomicWriteFileSync(target, text);
+    } catch (error) {
+        (error as NodeJS.ErrnoException).path ??= target;
+        throw error;
+    }
     return true;
+}
+
+/**
+ * Read the `importedStaticSz` a Next command wrote from `csszyx.config`.
+ *
+ * Unset for a missing, unreadable or other-format file, and when the config
+ * sets none: then the loader option or the default applies, as nothing
+ * wrote a safelist from the config either.
+ *
+ * @param root - The project root.
+ * @returns The value, or `undefined` when none was written.
+ */
+export function readImportedStaticSzState(root: string): boolean | undefined {
+    try {
+        const state = JSON.parse(readFileSync(importedStaticSzStatePath(root), 'utf8'));
+        return state?.format === IMPORTED_STATIC_SZ_STATE_FORMAT &&
+            typeof state.importedStaticSz === 'boolean'
+            ? state.importedStaticSz
+            : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 /**
  * Read the policy a Next command wrote.
  *
- * A missing, unreadable or other-format file gives the defaults: the policy
- * only decides how loudly something is said, never what is built. A file of
- * another format is said once ({@link isReadableDiagnosticPolicyState}).
+ * A missing, unreadable or other-format file gives the defaults. The file
+ * holds the levels only; `importedStaticSz` is read from its own file
+ * ({@link readImportedStaticSzState}). A file of another format is said
+ * once ({@link isReadableDiagnosticPolicyState}).
  *
  * @param root - The project root.
  * @returns The policy.
@@ -588,5 +658,6 @@ export function readDiagnosticPolicyState(root: string): DiagnosticPolicy {
  */
 export function diagnosticPolicyFromState(state: Partial<DiagnosticPolicyState>): DiagnosticPolicy {
     if (state.format !== DIAGNOSTIC_POLICY_READ_FORMAT) return createDiagnosticPolicy();
-    return createDiagnosticPolicy(readCsszyxFileConfig({ diagnostics: state.config }).config);
+    const read = readCsszyxFileConfig({ ...state.options, diagnostics: state.config });
+    return createDiagnosticPolicy(read.config, read.options);
 }

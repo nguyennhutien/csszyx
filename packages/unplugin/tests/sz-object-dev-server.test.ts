@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createServer, type ViteDevServer } from 'vite';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { vitePlugin } from '../src/unplugin.js';
 
@@ -66,9 +66,16 @@ interface Session {
  * Start a dev server over a two-module fixture.
  *
  * @param app - Initial contents of the importing component.
+ * @param setup - The project's `csszyx.config.mjs`, and the plugin's own
+ *        `importedStaticSz` (on when left out, as the other cases run).
+ * @param setup.config - The config file's text, when the case has one.
+ * @param setup.pluginImportedStaticSz - The plugin option; `null` leaves it unset.
  * @returns Handles for driving one session.
  */
-async function session(app: string): Promise<Session> {
+async function session(
+    app: string,
+    setup: { config?: string; pluginImportedStaticSz?: boolean | null } = {},
+): Promise<Session> {
     const root = mkdtempSync(join(realpathSync(tmpdir()), 'csszyx-sz-dev-'));
     tempDirs.push(root);
     mkdirSync(join(root, 'src'), { recursive: true });
@@ -80,6 +87,11 @@ async function session(app: string): Promise<Session> {
     writeFileSync(join(root, 'src/runtime-stub.ts'), RUNTIME_STUB, 'utf8');
     writeFileSync(join(root, 'src/styles.ts'), 'export const cardSz = { p: 7 };\n', 'utf8');
     writeFileSync(join(root, 'src/App.tsx'), app, 'utf8');
+    if (setup.config !== undefined) {
+        writeFileSync(join(root, 'csszyx.config.mjs'), setup.config, 'utf8');
+    }
+    const pluginOption =
+        setup.pluginImportedStaticSz === undefined ? true : setup.pluginImportedStaticSz;
 
     const server = await createServer({
         root,
@@ -97,7 +109,15 @@ async function session(app: string): Promise<Session> {
                 '@csszyx/runtime': join(root, 'src/runtime-stub.ts'),
             },
         },
-        plugins: [vitePlugin({ build: { parser: 'rust', cache: false, importedStaticSz: true } })],
+        plugins: [
+            vitePlugin({
+                build: {
+                    parser: 'rust',
+                    cache: false,
+                    ...(pluginOption === null ? {} : { importedStaticSz: pluginOption }),
+                },
+            }),
+        ],
     });
     servers.push(server);
 
@@ -152,5 +172,52 @@ describe('a dev session', () => {
         const after = await dev.transform();
         expect(after).toContain('p-9');
         expect(after).not.toContain('p-7');
+    }, 120_000);
+});
+
+/** `csszyx.config` turning imported objects off. */
+const CONFIG_OFF = 'export default { importedStaticSz: false };\n';
+
+describe('importedStaticSz read from csszyx.config', () => {
+    it('leaves an imported object to the runtime when the config turns it off', async () => {
+        const dev = await session(APP_WITH_IMPORT, {
+            config: CONFIG_OFF,
+            pluginImportedStaticSz: null,
+        });
+        const code = await dev.transform();
+        expect(code).not.toContain('p-7');
+        expect(code).toContain('_sz(cardSz)');
+    }, 120_000);
+
+    it('takes the config over the plugin option, and says the two disagree', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            const dev = await session(APP_WITH_IMPORT, {
+                config: CONFIG_OFF,
+                pluginImportedStaticSz: true,
+            });
+            expect(await dev.transform()).not.toContain('p-7');
+            const said = warn.mock.calls.flat().map(String).join('\n');
+            expect(said).toContain('`importedStaticSz` is `false` in csszyx.config');
+            expect(said).toContain('`true` in the plugin options');
+        } finally {
+            warn.mockRestore();
+        }
+    }, 120_000);
+
+    it('compiles the import once an edit to the config turns it back on', async () => {
+        const dev = await session(APP_WITH_IMPORT, {
+            config: CONFIG_OFF,
+            pluginImportedStaticSz: null,
+        });
+        expect(await dev.transform()).not.toContain('p-7');
+
+        await dev.edit('csszyx.config.mjs', 'export default { importedStaticSz: true };\n');
+        let code = '';
+        for (let attempt = 0; attempt < 100 && !code.includes('p-7'); attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            code = await dev.transform();
+        }
+        expect(code).toContain('p-7');
     }, 120_000);
 });

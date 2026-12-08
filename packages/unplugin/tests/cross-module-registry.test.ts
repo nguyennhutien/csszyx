@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+    importedNamesBySpecifier,
     importedSpecifiersIn,
     mayExportSzvFactories,
     recordSzObjectRegistryFile,
@@ -75,12 +76,103 @@ describe('recordSzvRegistryFile', () => {
     });
 });
 
+describe('importedNamesBySpecifier', () => {
+    // Every file is handed only the exports its imports name: the engine looks
+    // up nothing else, and handing it a whole style module per file made
+    // lowering grow with files x exports. A clause the reader is not sure of
+    // reads as every export, so a wrong answer costs time, never a class.
+    const read = (source: string) =>
+        Object.fromEntries(
+            [...importedNamesBySpecifier(source)].map(([specifier, names]) => [
+                specifier,
+                names === undefined ? 'all' : [...names].sort(),
+            ]),
+        );
+
+    it.each([
+        ['a named import', "import { a } from './s';", { './s': ['a'] }],
+        ['a renamed import', "import { a as b, c } from './s';", { './s': ['a', 'c'] }],
+        ['a default import', "import D from './s';", { './s': ['default'] }],
+        ['a default beside named ones', "import D, { a } from './s';", { './s': ['a', 'default'] }],
+        [
+            'a default spelled by name',
+            "import { default as D } from './s';",
+            { './s': ['default'] },
+        ],
+        ['an inline type modifier', "import { type T, a } from './s';", { './s': ['T', 'a'] }],
+        ['a type-only import', "import type { T } from './s';", { './s': ['T'] }],
+        ['a renamed type', "import { type T as U } from './s';", { './s': ['T'] }],
+        ['a binding named type', "import { type } from './s';", { './s': ['type'] }],
+        ['a renamed binding named type', "import { type as t } from './s';", { './s': ['type'] }],
+        ['an item it cannot read', "import { a b } from './s';", { './s': 'all' }],
+        ['a source with no from', "import './s';", {}],
+        ['a brace left open', "import { a from './s';", { './s': 'all' }],
+        ['text after the closing brace', "import { a } b from './s';", { './s': 'all' }],
+        ['import inside a longer name', "myimport()\nexport { b } from './s'", { './s': 'all' }],
+        [
+            'import inside a name, after an import',
+            "import { a } from './t'\nmyimport()\nexport { b } from './s'",
+            { './t': ['a'], './s': 'all' },
+        ],
+        ['a default import named type', "import type from './s';", { './s': ['default'] }],
+        ['a string export name', "import { 'a-b' as c } from './s';", { './s': 'all' }],
+        [
+            'a clause over several lines',
+            "import {\n  a,\n  b,\n} from './s'",
+            { './s': ['a', 'b'] },
+        ],
+        [
+            'two imports of one specifier',
+            "import { a } from './s';\nimport { b } from './s';",
+            { './s': ['a', 'b'] },
+        ],
+        ['a namespace import', "import * as S from './s';", { './s': 'all' }],
+        ['a default beside a namespace', "import D, * as S from './s';", { './s': 'all' }],
+        [
+            'a namespace and a named import of one specifier',
+            "import { a } from './s';\nimport * as S from './s';",
+            { './s': 'all' },
+        ],
+        ['a re-export', "export { a } from './s';", { './s': 'all' }],
+        ['a comment inside the clause', "import { a, /* b */ c } from './s';", { './s': 'all' }],
+        [
+            'a re-export after an import, without semicolons',
+            "import { a } from './t'\nexport { b } from './s'",
+            { './t': ['a'], './s': 'all' },
+        ],
+        [
+            'a word that only starts like import',
+            "importsReady()\nexport { b } from './s'",
+            { './s': 'all' },
+        ],
+        [
+            'a commented import before a re-export',
+            "// import things\nexport { card } from './s'",
+            { './s': 'all' },
+        ],
+        [
+            'import.meta before a re-export',
+            "import.meta.env\nexport { card } from './s'",
+            { './s': 'all' },
+        ],
+    ])('reads %s', (_name, source, expected) => {
+        expect(read(source)).toEqual(expected);
+    });
+});
+
 describe('resolveCrossModuleStaticsFor', () => {
     it('resolves a relative specifier through the extension probes', () => {
         const registry = registryWith('/app/src/styles.ts');
         const source = "import { cardSz } from './styles';\n";
         const resolved = resolveCrossModuleStaticsFor(registry, '/app/src/Card.tsx', source);
         expect(resolved).toBeDefined();
+        expect(Object.keys(resolved.szvConfigs?.['./styles'] ?? {})).toEqual(['cardSz']);
+    });
+
+    it('hands every export to a namespace import, which reads any of them', () => {
+        const registry = registryWith('/app/src/styles.ts');
+        const source = "import * as S from './styles';\n";
+        const resolved = resolveCrossModuleStaticsFor(registry, '/app/src/Card.tsx', source);
         expect(Object.keys(resolved.szvConfigs?.['./styles'] ?? {})).toEqual(['cardSz', 'rowSz']);
     });
 
@@ -117,7 +209,7 @@ describe('resolveCrossModuleStaticsFor', () => {
         const resolved = resolveCrossModuleStaticsFor(
             registry,
             '/app/src/Card.tsx',
-            "import { cardSz } from './styles.js';\n",
+            "import { cardSz, rowSz, other } from './styles.js';\n",
         );
         expect(Object.keys(resolved.szvConfigs?.['./styles.js'] ?? {})).toEqual([
             'cardSz',
@@ -161,7 +253,7 @@ describe('resolveCrossModuleStaticsFor', () => {
         const resolved = resolveCrossModuleStaticsFor(
             registry,
             '/app/src/ui/Card.tsx',
-            "import { cardSz } from '@/styles';\n",
+            "import { cardSz, rowSz } from '@/styles';\n",
             aliases,
         );
         // Keyed by the specifier AS WRITTEN: the compiler looks the registry up
@@ -183,7 +275,7 @@ describe('resolveCrossModuleStaticsFor', () => {
         const resolved = resolveCrossModuleStaticsFor(
             registry,
             '/app/src/Card.tsx',
-            "import { cardSz } from '@/styles';\n",
+            "import { cardSz, rowSz } from '@/styles';\n",
             [
                 { find: '@/', replacement: '/app/src/', exact: false },
                 { find: '@/', replacement: '/app/legacy/', exact: false },
@@ -332,7 +424,7 @@ describe('the sz-object arm of the registry', () => {
         const resolved = resolveCrossModuleStaticsFor(
             registry,
             '/app/src/Card.tsx',
-            "import { cardSz, plainSz } from './styles';\n",
+            "import { cardSz, rowSz, plainSz } from './styles';\n",
         );
         expect(Object.keys(resolved.szvConfigs?.['./styles'] ?? {})).toEqual(['cardSz', 'rowSz']);
         expect(resolved.szObjects?.['./styles']).toEqual({ plainSz: { m: 2 } });

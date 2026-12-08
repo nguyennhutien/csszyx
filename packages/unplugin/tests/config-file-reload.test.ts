@@ -10,7 +10,7 @@
  * Each case drives the real bundler and its real watcher; what counts is what
  * reached the console.
  */
-import { rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createServer, type ViteDevServer } from 'vite';
@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import webpack from 'webpack';
 
 import { foldsCase } from '../src/path-case.js';
+import { SAFELIST_FILE } from '../src/safelist-source.js';
 import { vitePlugin, webpackPlugin } from '../src/unplugin.js';
 import { removeTailwindProjects, tailwindProject } from './tailwind-project.js';
 
@@ -471,5 +472,80 @@ describe('a webpack watch session', () => {
         });
 
         expect(builds).toEqual([0, 1]);
+    }, 60_000);
+});
+
+describe('a webpack watch session and importedStaticSz', () => {
+    it('reads the project again when an edit to the config turns it on', async () => {
+        const root = tailwindProject('csszyx-config-reload-webpack-imported-', {
+            'package.json': '{ "name": "app" }\n',
+            'src/index.css': '@import "tailwindcss";\n',
+            'src/index.js': 'export const ready = true;\n',
+            // Walked by the prescan, never imported: the safelist is what
+            // shows which registry the prescan collected.
+            'src/styles.ts': 'export const cardSz = { p: 7 };\n',
+            // A class of its own, so a rebuild finds the class list filled
+            // and skips the start-up prescan.
+            'src/B.tsx': 'export const B = () => <div sz={{ m: 3 }} />;\n',
+            'src/App.tsx':
+                "import { cardSz } from './styles';\nexport const App = () => <div sz={cardSz} />;\n",
+            'csszyx.config.mjs': 'export default { importedStaticSz: false };\n',
+        });
+        const settled = new Date(Date.now() - 60 * 60 * 1000);
+        for (const file of [
+            'src/index.css',
+            'src/index.js',
+            'src/styles.ts',
+            'src/B.tsx',
+            'src/App.tsx',
+            'csszyx.config.mjs',
+        ]) {
+            utimesSync(join(root, file), settled, settled);
+        }
+        consoleLines();
+        const safelist = (): string => {
+            try {
+                return readFileSync(join(root, SAFELIST_FILE), 'utf8');
+            } catch {
+                return '';
+            }
+        };
+        const compiler = webpack({
+            mode: 'development',
+            devtool: false,
+            context: root,
+            entry: './src/index.js',
+            output: { path: join(root, 'dist'), filename: 'bundle.js' },
+            externals: { '@csszyx/runtime': 'commonjs @csszyx/runtime' },
+            plugins: [webpackPlugin({ build: { cache: false }, production: { mangle: false } })],
+        });
+        const builds: boolean[] = [];
+        await new Promise<void>((resolve, reject) => {
+            let guard: NodeJS.Timeout | undefined;
+            const finish = (): void => {
+                clearTimeout(guard);
+                watching.close(() => compiler.close(() => resolve()));
+            };
+            const watching = compiler.watch({ aggregateTimeout: 20, poll: 60 }, error => {
+                if (error) {
+                    reject(error);
+                    return;
+                }
+                builds.push(safelist().split('\n').includes('p-7'));
+                if (builds.length === 1) {
+                    writeFileSync(
+                        join(root, 'csszyx.config.mjs'),
+                        'export default { importedStaticSz: true };\n',
+                        'utf8',
+                    );
+                    guard = setTimeout(finish, 15_000);
+                    return;
+                }
+                if (builds.at(-1)) finish();
+            });
+        });
+
+        expect(builds[0]).toBe(false);
+        expect(builds.at(-1)).toBe(true);
     }, 60_000);
 });

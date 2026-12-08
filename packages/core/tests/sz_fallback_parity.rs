@@ -223,3 +223,39 @@ fn fallback_golden_szr_as_sz_value() {
         assert_eq!(got, want, "{source}");
     }
 }
+
+/// An array a spread keeps at runtime still safelists what its elements read:
+/// a member read off a same-file map is collected like an identifier is.
+#[test]
+fn an_array_left_at_runtime_collects_an_element_read_off_a_map() {
+    let result = run(
+        "const theme = { card: { p: 4 } };\nexport const A = ({ rest }) => <div sz={[theme.card, ...rest]} />;",
+    );
+    assert!(
+        result.code.contains("_sz([theme.card, ...rest])"),
+        "{}",
+        result.code
+    );
+    assert_eq!(result.classes, ["p-4"]);
+}
+
+/// A guarded element of such an array is collected through a same-file name
+/// as well as through a map.
+#[test]
+fn an_array_left_at_runtime_collects_a_guarded_element_named_in_the_file() {
+    let result = run(
+        "const card = { p: 4 };\nexport const A = ({ on, rest }) => <div sz={[on && card, ...rest]} />;",
+    );
+    assert_eq!(result.classes, ["p-4"], "{}", result.code);
+}
+
+/// An array whose every element is static folds whole, a member read off a
+/// same-file map included: nothing of it is left for the runtime.
+#[test]
+fn a_static_array_folds_an_element_read_off_a_map() {
+    let result = run(
+        "const theme = { card: { p: 4 } };\nexport const A = () => <div sz={[theme.card, { m: 2 }]} />;",
+    );
+    assert!(!result.code.contains("theme.card"), "{}", result.code);
+    assert_eq!(result.classes, ["p-4", "m-2"], "{}", result.code);
+}

@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 
 import {
@@ -28,7 +29,7 @@ import {
     type SzTypedDiagnostic,
     szDiagnosticPositionOf,
 } from '@csszyx/compiler';
-import { transformSource } from '@csszyx/compiler/engine';
+import { type TransformSourceOptions, transformSource } from '@csszyx/compiler/engine';
 import { isCsszyxError } from '@csszyx/compiler/errors';
 import { sortStrings } from '@csszyx/compiler/internal';
 import {
@@ -73,7 +74,14 @@ import {
     unsignedClass,
     variantDroppedForms,
 } from '@csszyx/unplugin/diagnostics';
-import { createRootIgnoreMatcher } from '@csszyx/unplugin/next-prebuild';
+import {
+    createRootIgnoreMatcher,
+    importClauseBefore,
+    type ProviderModuleCache,
+    projectImportedStaticSz,
+    resolveNextCrossModule,
+    withCrossModuleStatics,
+} from '@csszyx/unplugin/next-prebuild';
 import fg from 'fast-glob';
 import {
     type CheckRule,
@@ -1316,6 +1324,22 @@ interface SzDiagnostics {
     unchecked: { file: string; reason: string }[];
     /** Each `_` written in an `sz` value, files in scan order. */
     underscoreSites: UnderscoreSite[];
+    /** Imports no tsconfig alias matched, in files that report an import they could not read. */
+    unfollowed: UnfollowedImport[];
+}
+
+/** An import `check` did not follow, in a file whose imported `sz` it could not read. */
+interface UnfollowedImport {
+    file: string;
+    specifier: string;
+}
+
+/** How `check` lowers each file. */
+interface Lowering {
+    /** The Tailwind prefix to lower with, or null. */
+    classPrefix: string | null;
+    /** Whether imported sz objects are lowered, as `csszyx.config` sets it. */
+    importedStaticSz: boolean;
 }
 
 /** The engine could not run: its error message, for the run to print. */
@@ -1335,14 +1359,16 @@ interface EngineDown {
  *
  * @param files - Absolute paths to scan.
  * @param cwd - Project root, for relative reporting.
- * @param classPrefix - The Tailwind prefix to lower with, or null.
+ * @param lowering - How each file is lowered.
+ * @param modules - Provider modules read earlier in the run.
  * @returns The diagnostics and the class origins found, or the engine's
  *          error when it cannot run.
  */
 async function collectSzDiagnostics(
     files: string[],
     cwd: string,
-    classPrefix: string | null,
+    lowering: Lowering,
+    modules: ProviderModuleCache,
 ): Promise<SzDiagnostics | EngineDown> {
     const issues: SzIssue[] = [];
     // One origin per class is enough to point at: the report answers "where did
@@ -1353,6 +1379,7 @@ async function collectSzDiagnostics(
     const pairsByFile = new Map<string, SzValuePair[]>();
     const unchecked: SzDiagnostics['unchecked'] = [];
     const underscoreSites: UnderscoreSite[] = [];
+    const unfollowed: UnfollowedImport[] = [];
 
     // Read ahead, then lowered in the order given: the first file to produce a
     // class is the origin reported for it.
@@ -1368,7 +1395,9 @@ async function collectSzDiagnostics(
         const found = recordFileClasses(source, file, cwd, currentFile, {
             classOrigins,
             underscoreSites,
-            classPrefix,
+            unfollowed,
+            ...lowering,
+            modules,
         });
         // Every other file would fail the same way, so the scan ends here.
         if (typeof found === 'object' && 'engineDown' in found) return found;
@@ -1395,7 +1424,7 @@ async function collectSzDiagnostics(
             });
         }
     }
-    return { issues, classOrigins, pairsByFile, unchecked, underscoreSites };
+    return { issues, classOrigins, pairsByFile, unchecked, underscoreSites, unfollowed };
 }
 
 /**
@@ -1413,7 +1442,11 @@ async function collectSzDiagnostics(
  * @param sinks - What the file adds to, and how it is lowered.
  * @param sinks.classOrigins - Origins map, extended in place.
  * @param sinks.underscoreSites - Each `_` written in an `sz` value, appended.
+ * @param sinks.unfollowed - Imports no tsconfig alias matched, appended when
+ *        the file reports an imported binding it could not read.
  * @param sinks.classPrefix - The Tailwind prefix to lower with, or null.
+ * @param sinks.importedStaticSz - Whether imported sz objects are lowered.
+ * @param sinks.modules - Provider modules already read in this run.
  * @returns The file's compiler diagnostics, the first line of the error the
  *          engine threw on it, or the engine's error when it cannot run.
  */
@@ -1425,25 +1458,163 @@ function recordFileClasses(
     sinks: {
         classOrigins: Map<string, string>;
         underscoreSites: UnderscoreSite[];
+        unfollowed: UnfollowedImport[];
         classPrefix: string | null;
+        importedStaticSz: boolean;
+        modules: ProviderModuleCache;
     },
 ): SzDiagnosticIssue[] | string | EngineDown {
-    const { classOrigins, underscoreSites, classPrefix } = sinks;
+    const { classOrigins, underscoreSites, classPrefix, importedStaticSz, modules } = sinks;
     try {
-        const result = transformSource(source, { filename: file, rootDir: cwd, classPrefix });
+        // The imported sz objects and szv factories the build hands this file,
+        // so an object the build reads is lowered and checked here too.
+        const { statics, unaliased } = resolveNextCrossModule({
+            filename: file,
+            source,
+            root: cwd,
+            importedStaticSz,
+            modules,
+        });
+        const options: TransformSourceOptions = { filename: file, rootDir: cwd, classPrefix };
+        const result = transformSource(source, withCrossModuleStatics(options, statics));
+        const issues = result.issues ?? [];
+        for (const specifier of unfollowedSpecifiers(source, file, unaliased, issues)) {
+            sinks.unfollowed.push({ file: relativePath, specifier });
+        }
         for (const token of result.classes) {
             if (!classOrigins.has(token)) classOrigins.set(token, relativePath);
         }
         for (const fact of underscoreFactsOf(result)) {
             underscoreSites.push({ ...fact, file: relativePath });
         }
-        return result.issues ?? [];
+        return issues;
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (isEngineDown(error)) return { engineDown: message };
         const end = message.indexOf('\n');
         return end === -1 ? message : message.slice(0, end);
     }
+}
+
+/**
+ * The specifiers of a file the alias note names: imports no tsconfig alias
+ * matched that bind a name the engine could not read, and that a bundler
+ * alias may map.
+ *
+ * @param source - File contents.
+ * @param file - Absolute path.
+ * @param unaliased - The file's specifiers no tsconfig alias matched.
+ * @param issues - The file's diagnostics.
+ * @returns The specifiers, in the order the file lists them.
+ */
+function unfollowedSpecifiers(
+    source: string,
+    file: string,
+    unaliased: readonly string[],
+    issues: readonly SzDiagnosticIssue[],
+): string[] {
+    const unread = unaliased.length > 0 ? unreadImportNames(issues) : new Set<string>();
+    if (unread.size === 0) return [];
+    const importing = specifiersImporting(source, unread);
+    return unaliased.filter(
+        specifier => importing.has(specifier) && mayBeAnAlias(specifier, path.dirname(file)),
+    );
+}
+
+/**
+ * The imported bindings a file reports it could not read for an `sz`.
+ *
+ * @param issues - The file's diagnostics.
+ * @returns The local names of those bindings.
+ */
+function unreadImportNames(issues: readonly SzDiagnosticIssue[]): Set<string> {
+    const names = new Set<string>();
+    for (const issue of issues) {
+        if (issue.code !== 'fallback-missing-css') continue;
+        // The engine names the binding on every `import` finding.
+        const { shape, detail } = issue.args as { shape?: string; detail: string };
+        if (shape === 'import') names.add(detail);
+    }
+    return names;
+}
+
+/**
+ * The specifiers whose import clause binds one of `names`.
+ *
+ * Read the way `importedSpecifiersIn` reads specifiers, from each `from`;
+ * the answer only picks which imports a note names.
+ *
+ * @param source - The file's text.
+ * @param names - Local binding names.
+ * @returns The specifiers.
+ */
+function specifiersImporting(source: string, names: ReadonlySet<string>): Set<string> {
+    const specifiers = new Set<string>();
+    for (const match of source.matchAll(/from\s*['"]([^'"]*)['"]/g)) {
+        // No clause: this `from` ends a re-export, or a statement with no
+        // `import` of its own.
+        const clause = importClauseBefore(source, match.index);
+        if (clause?.split(/[^\p{L}\p{N}_$]+/u).some(name => names.has(name))) {
+            specifiers.add(match[1] as string);
+        }
+    }
+    return specifiers;
+}
+
+/**
+ * Whether a specifier no tsconfig alias matched can be an alias the bundler
+ * declares: not a Node builtin, a package installed above `fromDir`, a
+ * `package.json` subpath import (`#…`) or a scheme (`virtual:…`), none of
+ * which tsconfig `paths` would be the fix for.
+ *
+ * @param specifier - The specifier as written.
+ * @param fromDir - The importing file's folder.
+ * @returns True when the note should name it.
+ */
+function mayBeAnAlias(specifier: string, fromDir: string): boolean {
+    if (specifier.startsWith('#') || specifier.includes(':') || isBuiltin(specifier)) {
+        return false;
+    }
+    return !namesInstalledPackage(specifier, fromDir);
+}
+
+/**
+ * Whether a bare specifier names a package installed above `fromDir`.
+ *
+ * Asked only to keep a package import out of the alias note: a specifier no
+ * tsconfig alias matched is either a package or an alias the bundler declares.
+ *
+ * @param specifier - The specifier as written.
+ * @param fromDir - The importing file's folder.
+ * @returns True when a `node_modules` folder above holds the package.
+ */
+function namesInstalledPackage(specifier: string, fromDir: string): boolean {
+    const segments = specifier.split('/');
+    const name = specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
+    for (let dir = fromDir; ; dir = path.dirname(dir)) {
+        if (existsSync(path.join(dir, 'node_modules', name as string))) return true;
+        if (path.dirname(dir) === dir) return false;
+    }
+}
+
+/**
+ * Name the imports `check` did not follow, in files whose imported `sz` it
+ * could not read: `check` reads tsconfig `paths` and no bundler config, so an
+ * alias only `resolve.alias` declares reads here as an import it cannot open,
+ * while the build lowers it.
+ *
+ * @param out - The reporter.
+ * @param unfollowed - The imports, each with its file.
+ */
+function reportUnfollowedImports(out: Reporter, unfollowed: readonly UnfollowedImport[]): void {
+    if (unfollowed.length === 0) return;
+    out.runInfo(
+        '`check` follows the aliases in tsconfig `paths` and reads no bundler config. These imports matched no alias there, so an sz object imported through them was not read:',
+    );
+    for (const { file, specifier } of unfollowed) out.runInfo(`  \`${specifier}\` in ${file}`);
+    out.runInfo(
+        'If one is a bundler alias (`resolve.alias`), add it to tsconfig `paths` and `check` reads it as the build does.',
+    );
 }
 
 /**
@@ -1491,16 +1662,18 @@ function isEngineDown(error: unknown): boolean {
  * @param out - The reporter.
  * @param files - The files to lower.
  * @param cwd - Project root.
- * @param classPrefix - The Tailwind prefix to lower with, or null.
+ * @param lowering - How each file is lowered.
+ * @param modules - Provider modules read earlier in the run.
  * @returns The diagnostics, or null when the engine cannot run.
  */
 async function collectSzDiagnosticsOrStop(
     out: Reporter,
     files: string[],
     cwd: string,
-    classPrefix: string | null,
+    lowering: Lowering,
+    modules: ProviderModuleCache,
 ): Promise<SzDiagnostics | null> {
-    const lowered = await collectSzDiagnostics(files, cwd, classPrefix);
+    const lowered = await collectSzDiagnostics(files, cwd, lowering, modules);
     if (!('engineDown' in lowered)) return lowered;
     out.runWarn(lowered.engineDown);
     out.runWarn(
@@ -2190,7 +2363,9 @@ const UNDERSCORE_SPACE = 'underscore-space';
  * @param out - The reporter.
  * @param files - The files to lower.
  * @param cwd - Project root.
- * @param known - The stylesheets, when the run has opened them already.
+ * @param project - What the run already knows about the project.
+ * @param project.importedStaticSz - Whether imported sz objects are lowered.
+ * @param project.known - The stylesheets, when the run has opened them already.
  * @returns The diagnostics, the opened stylesheets and any prefix
  *          disagreement, or null when the engine cannot run.
  */
@@ -2198,13 +2373,23 @@ async function lowerWithProjectPrefix(
     out: Reporter,
     files: string[],
     cwd: string,
-    known?: OpenedOracles,
+    project: { importedStaticSz: boolean; known?: OpenedOracles },
 ): Promise<{
     lowered: SzDiagnostics;
     opened: OpenedOracles;
     disagreement: string[] | null;
 } | null> {
-    const unprefixed = await collectSzDiagnosticsOrStop(out, files, cwd, null);
+    const { importedStaticSz, known } = project;
+    // Each provider module is read once for the run: no file changes during
+    // it, and what a module exports does not depend on the prefix.
+    const modules: ProviderModuleCache = new Map();
+    const unprefixed = await collectSzDiagnosticsOrStop(
+        out,
+        files,
+        cwd,
+        { classPrefix: null, importedStaticSz },
+        modules,
+    );
     if (!unprefixed) return null;
     const opened = known ?? (await openOraclesWhenAsked(cwd, unprefixed));
     const { prefix, disagreement } = agreedPrefix(
@@ -2212,7 +2397,15 @@ async function lowerWithProjectPrefix(
         out.levelOf({ rule: 'dead-class', kind: PREFIX_DISAGREEMENT }) === 'off',
     );
     const lowered =
-        prefix === null ? unprefixed : await collectSzDiagnosticsOrStop(out, files, cwd, prefix);
+        prefix === null
+            ? unprefixed
+            : await collectSzDiagnosticsOrStop(
+                  out,
+                  files,
+                  cwd,
+                  { classPrefix: prefix, importedStaticSz },
+                  modules,
+              );
     return lowered && { lowered, opened, disagreement };
 }
 
@@ -2294,12 +2487,18 @@ export async function check(options: CheckOptions = {}): Promise<void> {
     if (!scan) return;
     const { files, known } = await withNamedSources(out, scan, cwd, ignore, options);
 
-    const scanned = await lowerWithProjectPrefix(out, files, cwd, known);
+    const scanned = await lowerWithProjectPrefix(out, files, cwd, {
+        // `csszyx.config` sets it for every lane; `check` has no flag of its own.
+        importedStaticSz: projectImportedStaticSz(policy.options.importedStaticSz, undefined),
+        known,
+    });
     if (!scanned) return;
     const { opened, disagreement } = scanned;
-    const { issues, classOrigins, pairsByFile, unchecked, underscoreSites } = scanned.lowered;
+    const { issues, classOrigins, pairsByFile, unchecked, underscoreSites, unfollowed } =
+        scanned.lowered;
 
     reportSelectedIssues(out, issues, files.length, wants, failOn);
+    reportUnfollowedImports(out, unfollowed);
     reportUncheckedFiles(out, unchecked);
 
     // Runs whichever way the key pass went: a canonical key can still lower to

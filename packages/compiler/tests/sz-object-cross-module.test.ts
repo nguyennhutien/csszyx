@@ -272,6 +272,48 @@ describe('an imported map read from inside an sz object', () => {
     }
 });
 
+describe('an sz array element read off a map', () => {
+    // A member read placed in an array went to `_szPart` with no class
+    // collected and no warning, so under `source(none)` its CSS was missing
+    // while the same read as the whole `sz` folded.
+    const cases = {
+        'a local map':
+            'const theme = { card: { p: 4 } };\nexport const A = () => <div sz={[theme.card, { m: 2 }]} />;',
+        'a namespace import':
+            "import * as S from './styles';\nexport const A = () => <div sz={[S.cardSz, { m: 2 }]} />;",
+    };
+    for (const [name, engine] of ENGINES) {
+        for (const [shape, tsx] of Object.entries(cases)) {
+            it(`${name} collects the classes of an element read off ${shape}`, () => {
+                const result = engine(tsx, {
+                    filename: '/p/Card.tsx',
+                    crossModuleSzObjects: REGISTRY,
+                });
+                expect([...(result.classes ?? [])]).toContain('p-4');
+                expect(result.code ?? '').not.toContain('_szPart(');
+            });
+        }
+
+        it(`${name} safelists the element of an array a spread keeps at runtime`, () => {
+            const result = engine(
+                'const theme = { card: { p: 4 } };\nexport const A = ({ rest }) => <div sz={[theme.card, ...rest]} />;',
+                { filename: '/p/Card.tsx' },
+            );
+            expect(result.code ?? '').toContain('_sz([theme.card, ...rest])');
+            expect([...(result.classes ?? [])]).toEqual(['p-4']);
+        });
+
+        it(`${name} keeps the runtime path for a key the map lacks`, () => {
+            const result = engine(
+                'const theme = { card: { p: 4 } };\nexport const A = ({ on }) => <div sz={[theme.missing, { m: 2 }]} />;',
+                { filename: '/p/Card.tsx' },
+            );
+            expect(result.code ?? '').toContain('theme.missing');
+            expect([...(result.classes ?? [])]).not.toContain('p-4');
+        });
+    }
+});
+
 describe('a namespace import, which is read through rather than applied', () => {
     for (const [name, engine] of ENGINES) {
         it(`${name} resolves one style read off the namespace`, () => {
@@ -376,35 +418,42 @@ describe('the local alias an import may carry', () => {
 /**
  * Every position the binding can appear in OTHER than a direct `sz={binding}`.
  *
- * The refusals above are about how the module is IMPORTED. These are about how
- * the resolved binding is USED, and they were the untested half: v1 folds only
- * the direct attribute, so each of these keeps the runtime path.
- *
- * Two properties are pinned per shape, and the second is the one that matters.
- * The imported half contributes NO class — `p-4` appears in no output, so
- * nothing tells Tailwind to generate that rule, and only the runtime knows the
- * element wants it. That is the accepted cost of the v1 cut, but it is a cost
- * with a visible shape, and a future change that starts folding one of these
- * must not do it on one engine only. Locking the current answer on all three is
- * what makes such a change show up as a diff instead of as a divergence.
+ * The threshold for an imported object is the local one (ADR 0014): a local
+ * object folds in a spread, a ternary branch and an array element, so the
+ * import does too. Before, each of these kept the runtime path and the
+ * imported half contributed no class, so under Tailwind `source(none)` its CSS
+ * was missing while the same object declared locally shipped it.
  */
-const USE_SHAPES: ReadonlyArray<readonly [string, string, string]> = [
-    ['a spread', 'export const A = () => <div sz={{ ...cardSz, m: 2 }} />;', 'm-2'],
-    ['a ternary branch', 'export const A = ({ x }) => <div sz={x ? cardSz : { m: 1 }} />;', 'm-1'],
-    ['an array element', 'export const A = () => <div sz={[cardSz, { m: 2 }]} />;', 'm-2'],
+const USE_SHAPES: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+    [
+        'a spread',
+        'export const A = () => <div sz={{ ...cardSz, m: 2 }} />;',
+        ['p-4', 'rounded-lg', 'm-2'],
+    ],
+    [
+        'a ternary branch',
+        'export const A = ({ x }) => <div sz={x ? cardSz : { m: 1 }} />;',
+        ['p-4', 'rounded-lg', 'm-1'],
+    ],
+    [
+        'an array element',
+        'export const A = () => <div sz={[cardSz, { m: 2 }]} />;',
+        ['p-4', 'rounded-lg', 'm-2'],
+    ],
+    [
+        'a local const that spreads it',
+        'const local = { ...cardSz, m: 2 };\nexport const A = () => <div sz={local} />;',
+        ['p-4', 'rounded-lg', 'm-2'],
+    ],
 ];
 
 describe('where the resolved binding is used', () => {
     for (const [name, engine] of ENGINES) {
-        for (const [shape, body, localClass] of USE_SHAPES) {
-            it(`${name} keeps the runtime path for ${shape}`, () => {
+        for (const [shape, body, classes] of USE_SHAPES) {
+            it(`${name} lowers the import in ${shape}`, () => {
                 const out = run(engine, body);
-                expect(out.className).toBeUndefined();
-                // The local literal beside it still lowers. Only the part that
-                // came through the import is left to the runtime, which is what
-                // makes the missing class specific rather than total.
-                expect(out.classes).toEqual([localClass]);
-                expect(out.classes).not.toContain('p-4');
+                expect(out.code).not.toContain('_sz(');
+                expect(out.classes).toEqual(classes);
             });
         }
 
@@ -419,20 +468,169 @@ describe('where the resolved binding is used', () => {
             expect([...(result.classes ?? [])]).toEqual([]);
         });
     }
+});
 
+/**
+ * A name bound again is not the import where that binding is in scope.
+ *
+ * A parameter, an inner declaration or a write can make `cardSz` hold a value
+ * the module never exported, and folding the import there ships the exported
+ * style for a value the element never receives. Outside that binding's scope
+ * the name IS the import, so a callback parameter or a sibling component's
+ * prop of the same name must not cost every other read its precompile.
+ */
+const SHADOWS: ReadonlyArray<readonly [string, string]> = [
+    ['a parameter', 'export const A = ({ cardSz }) => <div sz={cardSz} />;'],
+    ['a parameter, spread', 'export const A = ({ cardSz }) => <div sz={{ ...cardSz, m: 2 }} />;'],
+    [
+        'an inner let written again',
+        'export function A() { let cardSz = { m: 1 }; cardSz = pick(); return <div sz={cardSz} />; }',
+    ],
+    [
+        'a function of the same name',
+        'export function A({ x }) { function cardSz() {} return <div sz={x ? cardSz : { m: 1 }} />; }',
+    ],
+    [
+        'a catch parameter',
+        'export function A() { try { return null; } catch (cardSz) { return <div sz={cardSz} />; } }',
+    ],
+    [
+        'a for…of binding',
+        'export const A = ({ xs }) => { const out = []; for (const cardSz of xs) out.push(<div sz={cardSz} />); return out; };',
+    ],
+    [
+        'a var declared in a block, read after it',
+        'export function A({ x }) { if (x) { var cardSz = pick(); } return <div sz={cardSz} />; }',
+    ],
+    [
+        'a destructured const in the same block',
+        'export function A(props) { { const { cardSz } = props; return <div sz={[cardSz, { m: 2 }]} />; } }',
+    ],
+    [
+        'a named function expression',
+        'export const A = function cardSz() { return <div sz={cardSz} />; };',
+    ],
+    [
+        'a write to the import itself',
+        'export function h(v) { cardSz = v; }\nexport const A = () => <div sz={cardSz} />;',
+    ],
+    [
+        'a switch case const, read in the case',
+        'export function A(k) { switch (k) { case 1: const cardSz = pick(); return <div sz={cardSz} />; } }',
+    ],
+    [
+        'a class static block const, read in the block',
+        'export class A { static { const cardSz = pick(); render(<div sz={cardSz} />); } }',
+    ],
+    [
+        'a class of the same name, in the same function',
+        'export function A() { class cardSz {} return <div sz={cardSz} />; }',
+    ],
+];
+
+/**
+ * Bindings of the same name whose scope does not hold the read: each body
+ * also carries a plain `sz={cardSz}` that is the import and must fold.
+ */
+const ELSEWHERE: ReadonlyArray<readonly [string, string]> = [
+    ["a sibling component's prop", 'export const B = ({ cardSz }) => <div sz={cardSz} />;'],
+    ['a callback parameter', 'export const ids = (list) => list.map((cardSz) => cardSz.id);'],
+    ['a catch parameter', 'export function h() { try { go(); } catch (cardSz) { log(cardSz); } }'],
+    ['a const in another function', 'export function h() { const cardSz = 1; return cardSz; }'],
+    [
+        'a const in a block the read is outside of',
+        'export function h({ x }) { if (x) { const cardSz = pick(); use(cardSz); } return <div sz={[cardSz, { m: 2 }]} />; }',
+    ],
+    [
+        'a for…of binding in a loop',
+        'export function h(xs) { for (const cardSz of xs) use(cardSz); }',
+    ],
+    [
+        'a same-named let written in another function',
+        'export function h() { let cardSz = 1; cardSz = 2; return cardSz; }',
+    ],
+    ['a const in a namespace', 'namespace N { const cardSz = { m: 2 }; use(cardSz); }'],
+    ['a parameter in a function type', 'type P = { r: (cardSz: number) => void };'],
+    ['a parameter in a method signature', 'interface Q { r(cardSz: number): void }'],
+    ['a parameter in a call signature', 'type R = { (cardSz: string): void };'],
+    ["a class expression's own name", 'export const K = class cardSz { m() { return cardSz; } };'],
+    [
+        'a switch case const the read is outside of',
+        'export function h(k) { switch (k) { case 1: const cardSz = pick(); use(cardSz); } return <div sz={[cardSz, { m: 2 }]} />; }',
+    ],
+];
+
+/**
+ * A type parameter binds no value, so a read inside the generic it belongs to
+ * is still the import. These bodies hold no other read of it.
+ */
+const TYPE_PARAMETER: ReadonlyArray<readonly [string, string]> = [
+    [
+        'a type parameter of the function that reads it',
+        'export function h<cardSz>() { return <div sz={[cardSz, { m: 2 }]} />; }',
+    ],
+    [
+        'a type parameter of an arrow that reads it',
+        'export const k = <cardSz,>() => <div sz={[cardSz, { m: 2 }]} />;',
+    ],
+    [
+        'a type parameter of a class whose method reads it',
+        'export class K<cardSz> { r() { return <div sz={[cardSz, { m: 2 }]} />; } }',
+    ],
+    [
+        'a type parameter of a method that reads it',
+        'export class K { r<cardSz>() { return <div sz={[cardSz, { m: 2 }]} />; } }',
+    ],
+];
+
+describe('a name bound again in the file', () => {
     for (const [name, engine] of ENGINES) {
-        it(`${name} keeps the runtime path when a local const re-wraps the import`, () => {
-            // Resolution is one hop: the registry answers for the IMPORTED
-            // binding, and `local` is a different binding whose initializer
-            // merely mentions it. Following that would mean folding arbitrary
-            // local dataflow, so a spread re-wrap stays on the runtime path.
-            const out = run(
-                engine,
-                'const local = { ...cardSz };\nexport const A = () => <div sz={local} />;',
+        for (const [shape, body] of SHADOWS) {
+            it(`${name} does not read the import through ${shape}`, () => {
+                const out = run(engine, body);
+                expect(out.classes).not.toContain('p-4');
+                expect(out.code).not.toContain('p-4');
+            });
+        }
+        for (const [shape, body] of ELSEWHERE) {
+            it(`${name} still reads the import beside ${shape}`, () => {
+                const out = run(engine, `export const A = () => <div sz={cardSz} />;\n${body}`);
+                expect(out.classes).toContain('p-4');
+                expect(out.className).toBe('p-4 rounded-lg');
+            });
+        }
+        for (const [shape, body] of TYPE_PARAMETER) {
+            it(`${name} reads the import past ${shape}`, () => {
+                const out = run(engine, body);
+                expect(out.classes).toContain('p-4');
+                expect(out.code).not.toContain('_sz(');
+            });
+        }
+        it(`${name} reports a shadowing parameter as the identifier it is, not as the import`, () => {
+            const result = engine(
+                "import { cardSz } from './styles';\nexport const A = ({ cardSz }) => <div sz={cardSz} />;",
+                { filename: '/p/Card.tsx', crossModuleSzObjects: REGISTRY },
             );
-            expect(out.code).toContain('_sz(local)');
-            expect(out.classes).toEqual([]);
+            const warnings = (result.diagnostics ?? []).map(String).join('\n');
+            expect(warnings).toContain('fallback-nudge');
+            expect(warnings).toContain('identifier `cardSz`');
+            expect(warnings).not.toContain('imported binding');
         });
+    }
+});
+
+describe('an imported object passed to `szr`', () => {
+    for (const [name, engine] of ENGINES) {
+        for (const call of ['szr(cardSz)', 'szr({ ...cardSz })', 'szr(cardSz as never)']) {
+            it(`${name} folds \`${call}\` like the object it names`, () => {
+                const out = run(
+                    engine,
+                    `import { szr } from '@csszyx/runtime';\nexport const cls = ${call};`,
+                );
+                expect(out.classes).toContain('p-4');
+                expect(out.classes).toContain('rounded-lg');
+            });
+        }
     }
 });
 

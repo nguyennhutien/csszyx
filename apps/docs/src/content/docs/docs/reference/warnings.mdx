@@ -217,7 +217,7 @@ type:
 | --- | --- | --- |
 | `call` | ``function call `{detail}()` returns a value unknown at build time`` | ``for static variants, convert it to `szv()`; for runtime data, use `dynamic()`.`` |
 | `identifier` | ``identifier `{detail}` could not be resolved to a static value`` | ``make it a module-level or function-body `const` with a literal object value; for variant-based styling use `szv()`, for runtime values `dynamic()`.`` |
-| `import` | ``imported binding `{detail}` could not be read at build time`` | ``export it as a `const` with a static object literal; a star re-export, a computed value or `build.importedStaticSz: false` keeps it at runtime; for variant-based styling use `szv()`, for runtime values `dynamic()`.`` |
+| `import` | ``imported binding `{detail}` could not be read at build time`` | ``export it as a `const` with a static object literal; a star re-export, a computed value or `importedStaticSz: false` in `csszyx.config` keeps it at runtime; for variant-based styling use `szv()`, for runtime values `dynamic()`.`` |
 | `lone-surrogate` | ``the string `{detail}` holds a lone UTF-16 surrogate, which CSS cannot hold, so it gets no CSS`` | ``write a complete surrogate pair, or remove the lone `\uD800`-`\uDFFF` escape.`` |
 | `member` | `member expression is not statically resolvable` | ``extract the value to a module-level `const`; for variant-based styling use `szv()`, for runtime values `dynamic()`.`` |
 | `szv-factory` | ``szv factory `{detail}()` could not be compiled: its config fails at `{path}` `` | ``make every variant value at that path a static sz object literal with canonical keys and non-overlapping branches; for runtime data use `dynamic()`.`` |
@@ -274,7 +274,7 @@ Reading a static object out of another module is on by default, so this
 diagnostic normally says the import did not qualify — a star re-export, or a
 binding whose value is not a plain object literal. A named re-export through a
 barrel is followed and does not report. The other cause is
-`build.importedStaticSz` being turned off. See
+`importedStaticSz: false` in `csszyx.config`, or in a plugin's options. See
 [Reusing Styles](/docs/reusing-styles/) and
 [Plugin Config](/docs/reference/config/).
 </Aside>

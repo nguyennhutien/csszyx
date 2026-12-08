@@ -56,10 +56,13 @@ export interface CsszyxTurbopackOptions {
     /**
      * Compile a plain exported sz object into the modules that import it.
      *
-     * On unless set. Whatever it is here, the prebuild must resolve it the
-     * same way — it writes the safelist for the classes the loader emits, so a
-     * lane that resolves more than the other emits class names with no rule.
-     * To turn it off, pass `false` here AND `--no-imported-static-sz` to
+     * On unless set. Prefer `importedStaticSz` in `csszyx.config`: the
+     * prebuild and the watch read it and hand it to the loader, and it wins
+     * over this option, with a warning when the two disagree. Without it,
+     * whatever this is, the prebuild must resolve it the same way — it writes
+     * the safelist for the classes the loader emits, so a lane that resolves
+     * more than the other emits class names with no rule. To turn it off that
+     * way, pass `false` here AND `--no-imported-static-sz` to
      * `csszyx next prebuild` and `csszyx next watch`.
      */
     importedStaticSz?: boolean;

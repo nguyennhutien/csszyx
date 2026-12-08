@@ -133,6 +133,7 @@ import {
     injectRecoveryManifest,
     safeJsonForScriptTag,
 } from './html-transformer.js';
+import { importedStaticSzConflictMessage, projectImportedStaticSz } from './imported-static-sz.js';
 import {
     escapeForDoubleQuotedString,
     escapeJsonForInlineScript,
@@ -3453,10 +3454,16 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     // startup table; refreshing the entry removes that staleness at the source,
     // so the precompile now runs in a dev server too.
     const crossModuleRegistryEnabled = true;
-    // Resolved once: the shared default is not merged into plugin options, so
-    // every read site would otherwise have to remember the fallback, and one
-    // that forgot would run a different feature than the rest of the plugin.
-    const importedStaticSzEnabled = options.build?.importedStaticSz ?? DEFAULT_IMPORTED_STATIC_SZ;
+    // Resolved in one place: the shared default is not merged into plugin
+    // options, so every read site would otherwise have to remember the
+    // fallback, and one that forgot would run a different feature than the
+    // rest of the plugin. `csszyx.config` sets it over the plugin option once
+    // the file is read (`applyProjectOptions`), so every lane and `csszyx
+    // check` run with one value.
+    let importedStaticSzEnabled = options.build?.importedStaticSz ?? DEFAULT_IMPORTED_STATIC_SZ;
+    // What the last prescan collected demand under: a prescan with the setting
+    // off recorded no plain object, so turning it on needs another.
+    let prescannedImportedStaticSz: boolean | undefined;
     /** absPath (separator-normalized) → exported factory configs. */
     const szvCrossModuleRegistry: SzvCrossModuleRegistry = new Map();
     // absPath → the names that module re-exports from somewhere else. A barrel
@@ -3841,6 +3848,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     );
                 }
                 diagnosticPolicy = loaded.policy;
+                applyProjectOptions(loaded.policy);
                 diagnosticConfigName =
                     loaded.file === null
                         ? csszyxConfigFileNameFor(root, {
@@ -3852,6 +3860,24 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             diagnosticPolicyLoad = { root, policy, inputs };
         }
         return (diagnosticPolicyLoad as { policy: Promise<DiagnosticPolicy> }).policy;
+    }
+
+    /**
+     * Take the keys `csszyx.config` sets beside `diagnostics` over the plugin
+     * options of the same name, and say when the two disagree.
+     *
+     * @param policy - The policy just loaded.
+     */
+    function applyProjectOptions(policy: DiagnosticPolicy): void {
+        const fromConfig = policy.options.importedStaticSz;
+        const fromPlugin = options.build?.importedStaticSz;
+        importedStaticSzEnabled = projectImportedStaticSz(fromConfig, fromPlugin);
+        const conflict = importedStaticSzConflictMessage(
+            fromConfig,
+            fromPlugin,
+            'the plugin options (`build.importedStaticSz`)',
+        );
+        if (conflict !== null) emitWarning(conflict);
     }
 
     /**
@@ -3905,6 +3931,11 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             const removalLevels = mergeRemovalLevels();
             await reloadProjectDiagnosticPolicy(state.rootDir);
             server.watcher.add(diagnosticPolicyFiles());
+            // The registry holds plain objects only when the prescan ran with
+            // the setting on, so a change to it reads the project again.
+            if (prescannedImportedStaticSz !== importedStaticSzEnabled) {
+                await prescanAndWriteClasses();
+            }
             if (mergeTableSettled) await computeUnservedClasses();
             recompileEveryModule(server);
             // Ungated, like the prefix line: a reload that drops the
@@ -5167,10 +5198,14 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @param classes - the full set of discovered classes to write
      */
     function writeSafelistFile(classes: Set<string>): void {
-        if (classes.size === 0) {
+        const safelistPath = path.join(state.rootDir, SAFELIST_FILENAME);
+        // No classes and no file: nothing to say, and no file to create. A file
+        // already there is rewritten, so a prescan that finds none left, as
+        // after an edit turning `importedStaticSz` off, does not keep the last
+        // one's classes.
+        if (classes.size === 0 && !fs.existsSync(safelistPath)) {
             return;
         }
-        const safelistPath = path.join(state.rootDir, SAFELIST_FILENAME);
         const content = renderSafelistFile(Array.from(classes));
         try {
             let existing = '';
@@ -5775,6 +5810,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      */
     async function prescanAndWriteClasses(): Promise<void> {
         refreshCompileSourceDirs();
+        prescannedImportedStaticSz = importedStaticSzEnabled;
         // A registry entry outlives its file otherwise: a module that stops
         // exporting a qualifying factory would keep its old table through any
         // later prescan in the same process.
@@ -6440,6 +6476,16 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      */
     async function openStyleModelAtBuildStart(): Promise<void> {
         await loadProjectDiagnosticPolicy(state.rootDir);
+        // `vite build --watch` prescans once and reads the config again for
+        // each rebuild; an edit that turned `importedStaticSz` on or off left
+        // the registry collected under the other value. A lane that never
+        // prescanned (rollup, esbuild) has none to collect again.
+        if (
+            prescannedImportedStaticSz !== undefined &&
+            prescannedImportedStaticSz !== importedStaticSzEnabled
+        ) {
+            await prescanAndWriteClasses();
+        }
         if (styleModel === undefined) {
             refreshCompileSourceDirs();
             const discovered = discoverProjectTheme(state.rootDir, [...compileSourceDirs], [], {
@@ -8652,6 +8698,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                         await prescanAndWriteClasses();
                         reportMergeRemovals(production);
                     } else {
+                        // A config edit that turned the setting on or off:
+                        // the registry was collected under the other value.
+                        // Only the modules this rebuild lowers read it.
+                        if (prescannedImportedStaticSz !== importedStaticSzEnabled) {
+                            await prescanAndWriteClasses();
+                        }
                         // The start-up report, said again at the level a config
                         // edit read just now gives it.
                         if (mergeRemovalLevels() !== removalLevels) reportMergeRemovals(production);

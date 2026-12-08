@@ -2680,6 +2680,7 @@ export const DIAGNOSTICS = [
                     'overrides-list',
                     'override',
                     'globs',
+                    'boolean',
                 ],
             },
         },
@@ -2693,6 +2694,8 @@ export const DIAGNOSTICS = [
             'overrides-list': '`{field}` is not a list, so no override applies.',
             override: '`{field}` is not a `{ files, rules }` object, so it is ignored.',
             globs: '`{field}` is not a glob or a list of globs, so this override applies to no file.',
+            boolean:
+                "`{field}` is not `true` or `false`, so it is ignored and each plugin's own setting, or the default, applies.",
         },
         help: {
             'config-object':
@@ -2703,6 +2706,7 @@ export const DIAGNOSTICS = [
             'overrides-list': 'write it as a list of `{ files, rules }` objects.',
             override: "write it as `{ files: 'src/legacy/**', rules: { 'dead-class': 'off' } }`.",
             globs: "write a glob relative to the project root, such as `'src/legacy/**'`, or a list of them.",
+            boolean: 'write `{field}: false` to turn it off, or leave it out for the default.',
         },
         sources: [POLICY],
     },
