@@ -10,6 +10,14 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const { computeSzEntries } = require('../dist/core.js');
 
+// One registry for every service in this file, so the default library files
+// are parsed once rather than once per test: under c8 that parse was most of
+// the suite. A registry returns its cached copy of a file whose name and
+// version it has seen, and every test names its source `/virtual/test.tsx`,
+// so each call gives its own files a version no earlier call used.
+const registry = ts.createDocumentRegistry();
+let sourceVersion = 0;
+
 function entriesAtMarker(
     source,
     { forceUnresolvedSymbols = false, tsModule = ts, themeDeclaration, themeValues = false } = {},
@@ -23,9 +31,11 @@ function entriesAtMarker(
         [fileName]: clean,
         ...(themeDeclaration === undefined ? {} : { [themeFileName]: themeDeclaration }),
     };
+    sourceVersion += 1;
+    const version = String(sourceVersion);
     const host = {
         getScriptFileNames: () => Object.keys(files),
-        getScriptVersion: () => '1',
+        getScriptVersion: f => (f in files ? version : '1'),
         getScriptSnapshot: f => {
             const content = files[f] ?? (ts.sys.fileExists(f) ? ts.sys.readFile(f) : undefined);
             return content !== undefined ? ts.ScriptSnapshot.fromString(content) : undefined;
@@ -39,7 +49,7 @@ function entriesAtMarker(
         directoryExists: ts.sys.directoryExists,
         getDirectories: ts.sys.getDirectories,
     };
-    const ls = ts.createLanguageService(host);
+    const ls = ts.createLanguageService(host, registry);
     let service = ls;
     if (forceUnresolvedSymbols) {
         const program = ls.getProgram();

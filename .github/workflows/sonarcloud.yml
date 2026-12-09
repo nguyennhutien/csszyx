@@ -80,6 +80,17 @@ jobs:
       - name: Build workspace
         run: pnpm build
 
+      # The scanner reads types from each package's tsconfig, and those
+      # reference `packages/compiler`, so an import of `@csszyx/compiler`
+      # resolves to the declarations `tsc -b` writes to `.tsout`, which
+      # `pnpm build` (tsdown) does not. Without them every compiler type is
+      # `any` to the scanner, and rules that read types answer for `any`:
+      # S7727 reported a one-parameter helper whose parameters it could not
+      # count, which the same check passes locally. One cold `tsc -b` took
+      # 1.3 s.
+      - name: Declarations for the scanner
+        run: pnpm type-check
+
       # Generate lcov for SonarCloud. The one flaky watcher test is tolerated
       # (reportOnFailure still writes the report); ci.yml is the real test gate.
       - name: Coverage
