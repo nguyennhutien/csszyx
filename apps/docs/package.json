@@ -16,17 +16,17 @@
         "pages:deploy": "pnpm build && wrangler pages deploy dist"
     },
     "dependencies": {
-        "@astrojs/markdown-remark": "^7.3.5",
+        "@astrojs/markdown-remark": "^7.3.10",
         "@astrojs/react": "^6.0.6",
-        "@astrojs/starlight": "^0.42.7",
-        "@tailwindcss/vite": "^4.3.3",
-        "astro": "~7.4.7",
+        "@astrojs/starlight": "^0.43.2",
+        "@tailwindcss/vite": "^4.3.5",
+        "astro": "~7.4.14",
         "csszyx": "workspace:*",
         "expressive-code-twoslash": "^0.6.1",
         "react": "^19.2.4",
         "react-dom": "^19.2.4",
         "remark-gfm": "^4.0.1",
-        "sharp": "^0.35.5",
+        "sharp": "^0.35.6",
         "tailwindcss": "^4.3.3"
     },
     "devDependencies": {
