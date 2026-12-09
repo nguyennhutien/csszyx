@@ -5613,7 +5613,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         // Opened before the prescan that set the scope a module was noted in.
         const model = styleModel as ProjectStyleModel;
         const named = filesNamedBySources(state.rootDir, state.rootDir, model.sourceRules);
-        const now = new Set((named ?? []).map(withPosixSeparators));
+        const now = new Set((named ?? []).map(file => withPosixSeparators(file)));
         const files = sortStrings(state.gitignoredSzFiles).filter(
             file => !now.has(withPosixSeparators(file)),
         );

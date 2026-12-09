@@ -75,7 +75,7 @@ export function namedSourcesToAdd(
     if (named === null || named.length === 0) return named;
     const matcher = createRootIgnoreMatcher(options.root, options.ignore);
     return named
-        .map(withPosixSeparators)
+        .map(file => withPosixSeparators(file))
         .filter(
             file =>
                 options.extensions.has(path.extname(file)) &&

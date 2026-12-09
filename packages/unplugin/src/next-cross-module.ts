@@ -371,5 +371,5 @@ export function configWithImportedStaticSz(
  * @returns The same paths, deduplicated and separator-normalized.
  */
 export function normalizeProviderPaths(providers: readonly string[]): string[] {
-    return [...new Set(providers.map(withPosixSeparators))];
+    return [...new Set(providers.map(provider => withPosixSeparators(provider)))];
 }
