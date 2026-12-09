@@ -31,6 +31,9 @@ ahead of time:
 **Default to build-time.** If a value is a literal or a finite set of choices, it
 belongs in `sz` / `szv` — not `dynamic()`.
 
+For a theme or a config file that arrives after deploy, [Tenant Themes and Runtime
+Config](/docs/tenant-themes/) compares `dynamic()` with two paths that need no runtime.
+
 | Use case | Approach |
 |----------|----------|
 | Styles defined in source code | `sz` prop (build-time, zero runtime) |
