@@ -162,6 +162,10 @@ jobs:
               # where the job it changes never runs, and main is the first place
               # the new version is tried.
               - '.github/workflows/coverage.yml'
+              # The same for the Sonar job and what it reads: a pull request
+              # that only changed `sonarcloud.yml` skipped the scan it changed.
+              - '.github/workflows/sonarcloud.yml'
+              - 'sonar-project.properties'
               # The same for ci.yml: its Build job carries the size step and
               # the test that checks the step builds every package a budget
               # reads, so a change to ci.yml alone runs them.
