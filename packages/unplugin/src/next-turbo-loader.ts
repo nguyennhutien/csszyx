@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import type { SourceTransformResult } from '@csszyx/compiler';
 import { CsszyxError } from '@csszyx/compiler/errors';
 import { diagnosticFileOf } from '@csszyx/compiler/internal';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
 import { importedStaticSzStatePath, readImportedStaticSzState } from './csszyx-config-file.js';
 import { diagnosticError, diagnosticMessage } from './diagnostic-message.js';
@@ -62,7 +63,6 @@ import {
 } from './next-transform-metadata.js';
 import { runNextWatcherCycle } from './next-watcher-cycle.js';
 import { projectRelative } from './path-case.js';
-import { normalizePathSeparators } from './path-normalization.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
 import { ensureThemeGroupsFile, sideEffectImport } from './theme-groups-file.js';
 import { resolveTransformCacheDir } from './transform-cache.js';
@@ -707,7 +707,7 @@ function createShardCacheKey(
     return createHash('sha256')
         .update(context.identity.generation)
         .update('\0')
-        .update(normalizePathSeparators(path.relative(context.root, metadata.sourcePath)))
+        .update(withPosixSeparators(path.relative(context.root, metadata.sourcePath)))
         .digest('hex');
 }
 

@@ -26,7 +26,7 @@ import {
     scanModuleLinks,
 } from '@csszyx/compiler/engine';
 import type { ParserMode } from '@csszyx/compiler/internal';
-import { normalizePathSeparators } from './path-normalization.js';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { aliasedSpecifierBases, type SpecifierAlias } from './specifier-aliases.js';
 
 /** One recorded export, kept with what it is so a consumer knows which it got. */
@@ -149,7 +149,7 @@ function replaceEntriesOfKind(
     kind: CrossModuleExportKind,
     entries: readonly CrossModuleRegistryEntry[],
 ): void {
-    const key = normalizePathSeparators(filePath);
+    const key = withPosixSeparators(filePath);
     const byName = emptyNameIndex<CrossModuleRegistryValue>();
     for (const [name, recorded] of Object.entries(registry.get(key) ?? {})) {
         if (recorded.kind !== kind) byName[name] = recorded;
@@ -670,7 +670,7 @@ export function specifierBases(
     aliases: readonly SpecifierAlias[],
 ): string[] {
     if (specifier.startsWith('.')) {
-        return [normalizePathSeparators(path.resolve(directory, specifier))];
+        return [withPosixSeparators(path.resolve(directory, specifier))];
     }
     return aliasedSpecifierBases(specifier, aliases);
 }
@@ -833,7 +833,7 @@ function setForwards(
     filePath: string,
     forwards: readonly CrossModuleForward[],
 ): void {
-    const key = normalizePathSeparators(filePath);
+    const key = withPosixSeparators(filePath);
     if (forwards.length === 0) index.delete(key);
     else index.set(key, forwards);
 }

@@ -40,6 +40,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { szDiagnosticError } from '@csszyx/compiler';
+import { relativePosix } from '@csszyx/compiler/posix-path';
 import ignore from 'ignore';
 import { cssCommentEnd, cssOpaqueEnd, cssStringEnd } from './css-comments.js';
 
@@ -365,7 +366,7 @@ function holdsGit(dir: string): boolean {
  * @returns Posix path relative to the layer, `/`-terminated for a folder.
  */
 function relativeTo(layer: GitignoreLayer, target: string, isDir: boolean): string {
-    const relative = path.relative(layer.base, target).split(path.sep).join('/');
+    const relative = relativePosix(layer.base, target);
     return isDir ? `${relative}/` : relative;
 }
 

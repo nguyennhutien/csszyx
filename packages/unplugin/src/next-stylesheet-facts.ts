@@ -27,9 +27,8 @@ import {
     statSync,
 } from 'node:fs';
 import path from 'node:path';
-
+import { relativePosix } from '@csszyx/compiler/posix-path';
 import type { StylesheetFacts } from '@csszyx/tailwind-oracle';
-
 import { type AtomicWriteOptions, atomicWriteFileSync } from './atomic-write.js';
 import { stylesheetsImportedBy } from './js-stylesheet-imports.js';
 import { resolveNextAppCacheDir, resolveNextAppRoot } from './next-root-resolver.js';
@@ -222,7 +221,7 @@ function currentSha256(file: string): string | null {
  * @returns The path relative to the root, with forward slashes.
  */
 function displayName(root: string, file: string): string {
-    return path.relative(root, file).split(path.sep).join('/');
+    return relativePosix(root, file);
 }
 
 /** A stylesheet that ships inside the Tailwind package, which a project does not edit. */

@@ -11,15 +11,13 @@
  * @module
  */
 import path from 'node:path';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import {
     createGitignoreQuery,
     filesNamedBySources,
     type ScanSource,
 } from '@csszyx/tailwind-oracle';
 import { createRootIgnoreMatcher } from '@csszyx/unplugin/next-prebuild';
-
-import { withPosixSeparators } from '../utils/posix-path.js';
 
 /**
  * Leave out of a glob's matches the files `.gitignore` covers.
@@ -77,7 +75,7 @@ export function namedSourcesToAdd(
     if (named === null || named.length === 0) return named;
     const matcher = createRootIgnoreMatcher(options.root, options.ignore);
     return named
-        .map(withPosixSeparators)
+        .map(file => withPosixSeparators(file))
         .filter(
             file =>
                 options.extensions.has(path.extname(file)) &&

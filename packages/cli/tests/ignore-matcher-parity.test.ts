@@ -24,7 +24,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import {
     createRootIgnoreMatcher,
     prepareNextStylesheetFacts,
@@ -32,9 +32,7 @@ import {
 import type { FSWatcher } from 'chokidar';
 import fg from 'fast-glob';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
 import { startNextWatch } from '../src/commands/next-watch.js';
-import { withPosixSeparators } from '../src/utils/posix-path.js';
 
 const FILES = [
     'legacy/a.css',

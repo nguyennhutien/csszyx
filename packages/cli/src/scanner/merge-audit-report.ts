@@ -14,6 +14,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isCsszyxError } from '@csszyx/compiler/errors';
+import { relativePosix } from '@csszyx/compiler/posix-path';
 import { loadContentScanner } from '@csszyx/tailwind-oracle';
 import type { SzDiagnosticLevel } from '@csszyx/types';
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
@@ -24,6 +25,7 @@ import {
     type MergeAuditKind,
     openStylesheetModel,
 } from '@csszyx/unplugin/next-prebuild';
+
 import {
     type FindingInput,
     PREFIX_DISAGREEMENT,
@@ -126,7 +128,7 @@ export async function reportMergeAudit(
     const files = await Promise.all(
         input.files.map(async file => ({
             path: file,
-            relative: path.relative(input.cwd, file).split(path.sep).join('/'),
+            relative: relativePosix(input.cwd, file),
             source: await readFile(file, 'utf8'),
         })),
     );

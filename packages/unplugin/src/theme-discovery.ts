@@ -10,8 +10,9 @@
  *
  * @module
  */
-import { walkProjectStylesheets } from '@csszyx/tailwind-oracle';
 
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
+import { walkProjectStylesheets } from '@csszyx/tailwind-oracle';
 import { createRootIgnoreMatcher } from './root-ignore-matcher.js';
 import { mergeThemes, type ParsedTheme, parseThemeBlocks } from './theme-scanner.js';
 import type { StylesheetImportCandidates } from './vite-stylesheet-candidates.js';
@@ -44,7 +45,7 @@ export interface ThemeDiscovery {
  * @returns The path with POSIX separators and no trailing slash.
  */
 function normalize(value: string): string {
-    const posix = value.replaceAll('\\', '/');
+    const posix = withPosixSeparators(value);
     return posix.endsWith('/') ? posix.slice(0, -1) : posix;
 }
 

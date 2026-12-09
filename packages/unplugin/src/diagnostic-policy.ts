@@ -48,6 +48,7 @@
  *
  * @module diagnostic-policy
  */
+
 import {
     isSzDiagnosticId,
     nearestName,
@@ -62,6 +63,8 @@ import {
     type SzRemovedDiagnosticId,
     type SzTypedDiagnostic,
 } from '@csszyx/compiler';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
+
 import type {
     SzDiagnosticLevel,
     SzDiagnosticOverride,
@@ -521,7 +524,7 @@ const GLOB_MAGIC = /[*?[\]{}]/;
  * @returns The project-relative glob, or null.
  */
 function projectGlob(glob: string): string | null {
-    const slashed = glob.replaceAll('\\', '/');
+    const slashed = withPosixSeparators(glob);
     if (slashed.startsWith('/') || /^[a-z]:\//i.test(slashed)) return null;
     const segments = slashed.split('/').filter(segment => segment !== '' && segment !== '.');
     if (segments.includes('..')) return null;

@@ -1,11 +1,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 // The walk alone, not the oracle's index: that index loads the compiler, and
 // the Next state modules that read file patterns run without a built one.
 import { DEPENDENCY_OUTPUT_DIRS, walkProject } from '@csszyx/tailwind-oracle/project-walk';
-
-import { moduleIdPath, normalizePathSeparators } from './path-normalization.js';
+import { moduleIdPath } from './path-normalization.js';
 import { sortStrings } from './sort.js';
 
 /** File matcher accepted by csszyx plugin include/exclude options. */
@@ -24,7 +23,7 @@ const GLOB_MAGIC_RE = /[*?[\]{}]/;
  * @returns Normalized path without its query.
  */
 export function normalizeFileId(id: string): string {
-    return normalizePathSeparators(moduleIdPath(id));
+    return withPosixSeparators(moduleIdPath(id));
 }
 
 /**
@@ -34,7 +33,7 @@ export function normalizeFileId(id: string): string {
  * @returns Absolute normalized root path.
  */
 function normalizeRoot(rootDir: string): string {
-    return normalizePathSeparators(path.resolve(rootDir));
+    return withPosixSeparators(path.resolve(rootDir));
 }
 
 /**
@@ -65,7 +64,7 @@ function escapeRegExp(ch: string): string {
  * @returns RegExp equivalent for the supported glob subset.
  */
 export function globToRegExp(pattern: string): RegExp {
-    const normalized = normalizePathSeparators(pattern);
+    const normalized = withPosixSeparators(pattern);
     let out = '^';
     for (let i = 0; i < normalized.length; i++) {
         const ch = normalized[i];
@@ -97,7 +96,7 @@ export function globToRegExp(pattern: string): RegExp {
 function relativeToRoot(file: string, rootDir: string): string {
     const root = normalizeRoot(rootDir);
     const normalizedFile = normalizeFileId(file);
-    return normalizePathSeparators(path.posix.relative(root, normalizedFile));
+    return withPosixSeparators(path.posix.relative(root, normalizedFile));
 }
 
 /**
@@ -117,7 +116,7 @@ export function matchesPattern(id: string, pattern: FilePattern, rootDir: string
         return pattern.test(file) || pattern.test(relative);
     }
 
-    const normalizedPattern = normalizePathSeparators(pattern);
+    const normalizedPattern = withPosixSeparators(pattern);
     if (hasGlobMagic(normalizedPattern)) {
         const re = globToRegExp(normalizedPattern);
         return re.test(file) || re.test(relative);

@@ -3,7 +3,7 @@
  *
  * @module
  */
-import { withPosixSeparators } from './utils/posix-path.js';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 
 /** The closer each glob group opens with: a brace set, a bracket class, an extglob. */
 const GROUP_CLOSERS: Readonly<Record<string, string>> = { '{': '}', '[': ']', '(': ')' };

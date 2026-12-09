@@ -14,6 +14,8 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
+import { posixFromHost } from '@csszyx/compiler/posix-path';
+
 /** What tells two directory entries apart. */
 export interface PathIdentity {
     dev: number;
@@ -129,5 +131,5 @@ export function projectRelative(root: string, file: string): string {
         foldsCase(root) &&
         target.toLowerCase().startsWith(prefix.toLowerCase());
     const relative = under ? target.slice(prefix.length) : path.relative(base, target);
-    return relative.split(path.sep).join('/');
+    return posixFromHost(relative);
 }

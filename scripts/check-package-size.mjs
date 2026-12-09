@@ -264,10 +264,10 @@ export const SIZE_BUDGETS = [
         // Every other export ships to the browser: `./browser` for
         // `@csszyx/dynamic` and `@csszyx/runtime`, and the leaf modules the
         // runtime's `/lite`, `/core` and variant helpers import by subpath.
-        // Only `.`, `./engine`, `./internal` and `./migrate` stay out:
-        // build-time code that never leaves the dev machine (`./engine` calls
-        // the engine; `./internal` is what the adapters, the CLI and the build
-        // plugin share). A new export is measured, and needs an entry budget,
+        // Only `.`, `./engine`, `./internal`, `./migrate` and `./posix-path`
+        // stay out: build-time code that never leaves the dev machine
+        // (`./engine` calls the engine; `./internal` is what the adapters, the
+        // CLI and the build plugin share; `./posix-path` imports `node:path`). A new export is measured, and needs an entry budget,
         // unless it is added here.
         //
         // `./report` ships to the browser but only in development: the
@@ -276,7 +276,15 @@ export const SIZE_BUDGETS = [
         // set no app ships. It is priced through its consumers instead: a
         // site imports it from a `NODE_ENV` branch, and `checkTemplateLeaks`
         // fails any production bundle that keeps a template.
-        excludeSubpaths: ['.', './engine', './internal', './migrate', './report', './template'],
+        excludeSubpaths: [
+            '.',
+            './engine',
+            './internal',
+            './migrate',
+            './posix-path',
+            './report',
+            './template',
+        ],
         // Raised from 14,700 on 2026-10-02, measured 14,903: a replaced key, a
         // moved value and a later group overriding a stand-alone key now warn
         // in production as well (ADR 0011, its `productionMessages` below), so
@@ -1251,7 +1259,11 @@ export const SIZE_BUDGETS = [
         // the numeric lowering (see `./engine`).
         // 32,750 on 2026-11-25, measured 32,471 (32,366 on `main`): the shadow
         // size object (see `./engine`).
-        maxGzipBytes: 32_950,
+        // 33,350 on 2026-12-08, measured 33,050 (32,880 on `main`): the
+        // renderer takes `withPosixSeparators`, which the CLI, the build
+        // plugin and the oracle now share from `./posix-path` instead of a
+        // copy each, from a chunk of its own (see `.`).
+        maxGzipBytes: 33_350,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1275,6 +1287,18 @@ export const SIZE_BUDGETS = [
         // size object (see `./engine`).
         maxGzipBytes: 34_650,
         excludedModules: ['src/state-variants.generated.ts'],
+    },
+    {
+        name: '@csszyx/compiler `./posix-path`, loaded by Node',
+        kind: 'node-entry',
+        target: 'packages/compiler',
+        subpath: './posix-path',
+        // Measured 374 on 2026-12-08: the path-separator helpers and the
+        // chunk the renderer shares, nothing else, so the CLI's bin and the
+        // plugin's `./postcss` load them without `./internal`. A ceiling so
+        // an import added to `posix-path.ts` that pulls a shared chunk in
+        // fails here.
+        maxGzipBytes: 700,
     },
     // The plugin and the CLI run in Node at the start of every build, dev
     // server, test worker and CLI run, so every entry a user process imports
@@ -1539,7 +1563,13 @@ export const SIZE_BUDGETS = [
         // the Node lane carries with `szReport` (see `./report`).
         // Raised to 65,400 on 2026-12-03, measured 65,337 (see `./report`).
         // Raised to 65,475 on 2026-12-03, measured 65,449 (see the compiler's `./browser`).
-        maxGzipBytes: 65_475,
+        // Raised to 65,775 on 2026-12-08, measured 65,477 (65,350 with the
+        // helper inline): `withPosixSeparators` is a chunk of its own, shared
+        // by the renderer and `./posix-path`, so the CLI's bin and the
+        // plugin's `./postcss` use it without loading `./internal`. One more
+        // file costs each compiler entry 126 or 127; the bin loads 4 modules
+        // instead of 15, `./postcss` 20 instead of 26.
+        maxGzipBytes: 65_775,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',

@@ -3,13 +3,17 @@
  * not on the root: a root export is a public API, and the adapters' markup
  * reader and template lane change shape with the adapters. What only a
  * template adapter uses lives on `@csszyx/compiler/template`, so a build with
- * no template file never loads it, nor the source-map writer it needs.
+ * no template file never loads it, nor the source-map writer it needs. The
+ * path-separator helpers live on `@csszyx/compiler/posix-path`, so a process
+ * that needs only them (the CLI's bin, the plugin's PostCSS entry) does not
+ * load `./internal`.
  */
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 import * as root from '../src/index.js';
 import * as internal from '../src/internal.js';
+import * as posixPath from '../src/posix-path.js';
 import * as template from '../src/template.js';
 
 const INTERNAL_ONLY = ['findEmittedClassName', 'isParserMode', 'resolveParserMode'];
@@ -48,5 +52,20 @@ describe('@csszyx/compiler/template', () => {
 
     it('is a subpath of the published package', () => {
         expect(manifest.exports['./template'].default).toBe('./dist/template.mjs');
+    });
+});
+
+describe('@csszyx/compiler/posix-path', () => {
+    it.each(['posixFromHost', 'relativePosix', 'withPosixSeparators'])(
+        'exports %s there, and not on internal or the root',
+        name => {
+            expect(posixPath).toHaveProperty(name);
+            expect(internal).not.toHaveProperty(name);
+            expect(root).not.toHaveProperty(name);
+        },
+    );
+
+    it('is a subpath of the published package', () => {
+        expect(manifest.exports['./posix-path'].default).toBe('./dist/posix-path.mjs');
     });
 });

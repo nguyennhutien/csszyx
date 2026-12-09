@@ -570,7 +570,7 @@ test('committed budgets cover the user-shipped surfaces and the engine entries',
         ['per-key-rows-', 'closed-enum-tables-'],
     );
     assert.equal(new Set(names).size, SIZE_BUDGETS.length, 'budget names must be unique');
-    assert.equal(SIZE_BUDGETS.length, 28);
+    assert.equal(SIZE_BUDGETS.length, 29);
     // The compiler's Node-only exports, the plugin, the CLI, the MCP server
     // and the template adapters run in Node at the start of every build,
     // command and editor session, so
@@ -666,15 +666,17 @@ test('committed budgets cover the user-shipped surfaces and the engine entries',
         ],
     );
     // The compiler leaves out its build-time code, `.`, `./engine`,
-    // `./internal` and `./migrate`, and the development reporter `./report`,
-    // which the template leak gate prices through its consumers; everything
-    // else it exports ships to the browser, `./browser` first.
+    // `./internal`, `./migrate` and `./posix-path`, and the development
+    // reporter `./report`, which the template leak gate prices through its
+    // consumers; everything else it exports ships to the browser, `./browser`
+    // first.
     const compiler = SIZE_BUDGETS.find(budget => budget.target === 'packages/compiler');
     assert.deepEqual(compiler?.excludeSubpaths, [
         '.',
         './engine',
         './internal',
         './migrate',
+        './posix-path',
         './report',
         './template',
     ]);
@@ -697,6 +699,7 @@ test('committed budgets cover the user-shipped surfaces and the engine entries',
                 ['src/state-variants.generated.ts', 'src/template-sz.ts', 'src/peer-module.ts'],
             ],
             ['packages/compiler', './template', ['src/state-variants.generated.ts']],
+            ['packages/compiler', './posix-path', undefined],
             ['packages/compiler', '.', undefined],
             ['packages/compiler', './migrate', undefined],
             ['packages/compiler', './report', undefined],

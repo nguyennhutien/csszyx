@@ -112,6 +112,10 @@ export default defineBuild([
             internal: 'src/internal.ts',
             // What a template adapter lowers with; only a template file loads it.
             template: 'src/template.ts',
+            // The path-separator helpers alone, so a process that only needs
+            // them (the CLI's bin, the plugin's PostCSS entry) does not load
+            // `./internal`.
+            'posix-path': 'src/posix-path.ts',
             // The slash-opacity reader `dynamic()` shares with the lowering's
             // reports; `dynamic()` is an ES module, so no CommonJS build.
             'color-modifier': 'src/color-modifier.ts',

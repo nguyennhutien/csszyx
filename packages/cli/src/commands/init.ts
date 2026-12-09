@@ -3,7 +3,7 @@
  */
 
 import path from 'node:path';
-
+import { relativePosix } from '@csszyx/compiler/posix-path';
 import {
     csszyxConfigFileNameFor,
     findCsszyxConfigFile,
@@ -12,7 +12,6 @@ import {
 import { execa } from 'execa';
 import fs from 'fs-extra';
 import prompts from 'prompts';
-
 import {
     type Framework,
     getFrameworkName,
@@ -528,8 +527,7 @@ async function isWorkspaceRoot(dir: string): Promise<boolean> {
  */
 export function tailwindImportBlock(cssDir: string, cwd: string, monorepo: boolean): string {
     if (!monorepo) return '@import "tailwindcss";\n';
-    const rel = path.relative(path.resolve(cssDir), path.resolve(cwd)) || '.';
-    const src = rel.split(path.sep).join('/');
+    const src = relativePosix(path.resolve(cssDir), path.resolve(cwd)) || '.';
     return (
         "/* Monorepo: scope Tailwind's content detection to this package. Its\n" +
         '   automatic detection otherwise climbs to the workspace root and scans\n' +
@@ -563,7 +561,7 @@ async function setupTailwindCss(cwd: string): Promise<string | null> {
         await fs.ensureDir(path.dirname(cssPath));
         await fs.writeFile(cssPath, tailwindImportBlock(path.dirname(cssPath), cwd, monorepo));
         printInfo(`Created ${path.relative(cwd, cssPath)} with Tailwind v4 import`);
-        return toPosix(path.relative(cwd, cssPath));
+        return relativePosix(cwd, cssPath);
     }
 
     if (!content.includes('@import "tailwindcss"') && !content.includes("@import 'tailwindcss'")) {
@@ -572,17 +570,9 @@ async function setupTailwindCss(cwd: string): Promise<string | null> {
             `${tailwindImportBlock(path.dirname(cssPath), cwd, monorepo)}\n${content}`,
         );
         printInfo(`Added Tailwind v4 import to ${path.relative(cwd, cssPath)}`);
-        return toPosix(path.relative(cwd, cssPath));
+        return relativePosix(cwd, cssPath);
     }
     return null;
-}
-
-/**
- * @param relative - A path from the project root.
- * @returns The same path with `/` separators, as config files write it.
- */
-function toPosix(relative: string): string {
-    return relative.split(path.sep).join('/');
 }
 
 /**

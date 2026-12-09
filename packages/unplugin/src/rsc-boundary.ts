@@ -2,11 +2,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import type { CsszyxError } from '@csszyx/compiler/errors';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { diagnosticError } from './diagnostic-message.js';
 import { readDirectivePrologue } from './directive-prologue.js';
 import { maskJsComments } from './js-lexer.js';
-import { moduleIdPath, normalizePathSeparators } from './path-normalization.js';
+import { moduleIdPath } from './path-normalization.js';
 
 const SERVER_DIRECTIVE_RE = /^['"]use server['"];?$/;
 const CLIENT_DIRECTIVE_RE = /^['"]use client['"];?$/;
@@ -171,8 +171,8 @@ export function createRSCModuleRecord(code: string, id: string): RSCModuleRecord
  */
 export function deleteRSCModuleRecord(records: Map<string, RSCModuleRecord>, id: string): boolean {
     const normalized = normalizeModuleId(id);
-    const clean = normalizePathSeparators(moduleIdPath(id));
-    const resolved = normalizePathSeparators(path.resolve(clean));
+    const clean = withPosixSeparators(moduleIdPath(id));
+    const resolved = withPosixSeparators(path.resolve(clean));
     pruneRSCModulePathCaches(new Set([normalized, resolved, clean]));
 
     let deleted = records.delete(normalized);
@@ -251,7 +251,7 @@ const APP_ROUTER_ENTRIES = new Set([
  * @returns true for supported Next App Router route entry filenames
  */
 function isNextAppRouterEntry(id: string): boolean {
-    const clean = normalizePathSeparators(moduleIdPath(id));
+    const clean = withPosixSeparators(moduleIdPath(id));
     if (!clean.includes('/app/') && !clean.startsWith('app/')) return false;
     const basename = clean.split('/').pop() as string;
     const dotIdx = basename.indexOf('.');
@@ -854,9 +854,9 @@ function normalizeModuleId(id: string): string {
     }
     let normalized: string;
     try {
-        normalized = normalizePathSeparators(fs.realpathSync.native(clean));
+        normalized = withPosixSeparators(fs.realpathSync.native(clean));
     } catch {
-        normalized = normalizePathSeparators(path.resolve(clean));
+        normalized = withPosixSeparators(path.resolve(clean));
     }
     normalizedModuleIdCache.set(clean, normalized);
     return normalized;
@@ -925,7 +925,7 @@ function resolveLocalModule(importer: string, source: string): string | null {
  */
 function pruneRSCModulePathCaches(moduleIds: Set<string>): void {
     for (const [key, value] of normalizedModuleIdCache) {
-        const normalizedKey = normalizePathSeparators(key);
+        const normalizedKey = withPosixSeparators(key);
         if (moduleIds.has(value) || moduleIds.has(normalizedKey)) {
             normalizedModuleIdCache.delete(key);
         }

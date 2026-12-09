@@ -29,8 +29,8 @@ import {
     scanModuleLinks,
     WasmTransformUnavailableError,
 } from '@csszyx/compiler/engine';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { DEFAULT_IMPORTED_STATIC_SZ } from '@csszyx/types';
-
 import {
     forwardVisitKey,
     importedNamesBySpecifier,
@@ -41,7 +41,6 @@ import {
     specifierBases,
 } from './cross-module-registry.js';
 import type { JsonLike } from './next-cache-identity.js';
-import { normalizePathSeparators } from './path-normalization.js';
 import { isReadableProviderFile } from './provider-file.js';
 import { collectSpecifierAliases, type SpecifierAlias } from './specifier-aliases.js';
 
@@ -372,5 +371,5 @@ export function configWithImportedStaticSz(
  * @returns The same paths, deduplicated and separator-normalized.
  */
 export function normalizeProviderPaths(providers: readonly string[]): string[] {
-    return [...new Set(providers.map(normalizePathSeparators))];
+    return [...new Set(providers.map(provider => withPosixSeparators(provider)))];
 }

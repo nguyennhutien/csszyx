@@ -32,6 +32,7 @@ import {
 import { type TransformSourceOptions, transformSource } from '@csszyx/compiler/engine';
 import { isCsszyxError } from '@csszyx/compiler/errors';
 import { sortStrings } from '@csszyx/compiler/internal';
+import { relativePosix, withPosixSeparators } from '@csszyx/compiler/posix-path';
 import {
     createEmittedClassOracle,
     DEPENDENCY_OUTPUT_DIRS,
@@ -102,7 +103,6 @@ import {
 import { namedSourcesToAdd } from '../scanner/named-sources.js';
 import type { ClassFinding } from '../scanner/project-answers.js';
 import { declaredThemeTokens } from '../scanner/theme-declarations.js';
-import { relativePosix, withPosixSeparators } from '../utils/posix-path.js';
 import { registryMessage } from '../utils/registry-words.js';
 import { printHeader, printWarn, spinner } from '../utils/terminal-ui.js';
 

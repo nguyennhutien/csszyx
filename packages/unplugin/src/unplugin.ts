@@ -32,6 +32,7 @@ import {
     transformRustUnrendered,
     transformWasmUnrendered,
 } from '@csszyx/compiler/internal';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import type {
     TemplateClassNames,
     TemplateClassReading,
@@ -179,7 +180,7 @@ import {
     runtimeHelperGroupsFromUsage,
 } from './next-runtime-injection.js';
 import { projectRelative as relativeToRoot, samePath } from './path-case.js';
-import { moduleIdPath, normalizePathSeparators } from './path-normalization.js';
+import { moduleIdPath } from './path-normalization.js';
 import { isReadableProviderFile } from './provider-file.js';
 import {
     assertNoRSCBoundaryViolation,
@@ -1389,7 +1390,7 @@ export function shouldEmitWarning(
  * @returns The normalized path.
  */
 function normalizeForMatch(p: string): string {
-    const n = normalizePathSeparators(p);
+    const n = withPosixSeparators(p);
     return n.length > 1 && n.endsWith('/') ? n.slice(0, -1) : n;
 }
 
@@ -1428,9 +1429,9 @@ function folderSpellings(folders: readonly string[]): FolderSpelling[] {
  * @returns The file in a folder's spelling, or null when it is under none.
  */
 function spelledInside(file: string, folders: readonly FolderSpelling[]): string | null {
-    const reported = normalizePathSeparators(file);
+    const reported = withPosixSeparators(file);
     if (folders.some(folder => reported.startsWith(`${folder.given}/`))) return file;
-    const real = normalizePathSeparators(realPath(file, fs.realpathSync.native));
+    const real = withPosixSeparators(realPath(file, fs.realpathSync.native));
     const folder = folders.find(candidate => real.startsWith(`${candidate.real}/`));
     return folder ? folder.given + real.slice(folder.real.length) : null;
 }
@@ -1445,7 +1446,7 @@ function spelledInside(file: string, folders: readonly FolderSpelling[]): string
  */
 function sourcePathFrom(from: string, target: string): string {
     const relative = path.relative(from, target);
-    const posix = normalizePathSeparators(relative);
+    const posix = withPosixSeparators(relative);
     // Another drive on Windows: `relative` is the target's absolute path.
     const bare = path.isAbsolute(relative) || posix === '..' || posix.startsWith('../');
     return bare ? posix : `./${posix}`;
@@ -2496,7 +2497,7 @@ export function themeTypesTsconfigGap(rootDir: string): ThemeTypesTsconfigGap | 
     // from where it is.
     const outside = tsconfig.startsWith('../') || path.isAbsolute(tsconfig);
     const up = outside
-        ? normalizePathSeparators(path.relative(path.dirname(first), rootDir))
+        ? withPosixSeparators(path.relative(path.dirname(first), rootDir))
         : path.posix.relative(path.posix.dirname(tsconfig), '.');
     return {
         tsconfig,
@@ -2640,7 +2641,7 @@ function findPackageVersionFromFile(file: string, fallback: string): string {
  * @returns Filename with POSIX separators.
  */
 function normalizeSourceFilename(filename: string): string {
-    return normalizePathSeparators(filename);
+    return withPosixSeparators(filename);
 }
 
 /** TS/JS extensions accepted by the plain script-id gates. */
@@ -5373,8 +5374,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     function refreshSzvRegistryEntry(filePath: string, content: string | null): void {
         if (!shouldProcessSource(filePath)) return;
         if (content === null) {
-            szvCrossModuleRegistry.delete(normalizePathSeparators(filePath));
-            szvCrossModuleForwards.delete(normalizePathSeparators(filePath));
+            szvCrossModuleRegistry.delete(withPosixSeparators(filePath));
+            szvCrossModuleForwards.delete(withPosixSeparators(filePath));
             return;
         }
         // A re-export edited during a watch has to lose its stale link the same
@@ -5392,7 +5393,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             parser: activeParser().parser,
         });
         if (importedStaticSzEnabled) {
-            szObjectProvidersExamined.add(normalizePathSeparators(filePath));
+            szObjectProvidersExamined.add(withPosixSeparators(filePath));
             recordProvidersDemandedBy(filePath, content);
         }
     }
@@ -5440,7 +5441,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         for (const specifier of queue) {
             const providerPath = resolveProviderPathWith(specifier, isReadableProviderFile);
             if (providerPath === undefined) continue;
-            const key = normalizePathSeparators(providerPath);
+            const key = withPosixSeparators(providerPath);
             // Already-seen providers are kept current by their own refresh, so
             // re-reading here would buy nothing — but a barrel read earlier may
             // still have links this walk has not queued, so following comes
@@ -5469,7 +5470,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @param providerPath - Absolute provider path.
      */
     function readAndRecordSzObjectProvider(providerPath: string): void {
-        let content = walkedContent?.get(normalizePathSeparators(providerPath));
+        let content = walkedContent?.get(withPosixSeparators(providerPath));
         if (content === undefined) {
             try {
                 content = fs.readFileSync(providerPath, 'utf-8');
@@ -5517,7 +5518,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             if (providerPath === undefined) continue;
             // Marked seen so a later watch edit does not re-read what the walk
             // already answered; the entry stays current through its own refresh.
-            szObjectProvidersExamined.add(normalizePathSeparators(providerPath));
+            szObjectProvidersExamined.add(withPosixSeparators(providerPath));
             readAndRecordSzObjectProvider(providerPath);
             enqueueForwardedProviders(providerPath, queue, queued);
         }
@@ -5545,8 +5546,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         queued: Set<string>,
     ): void {
         const directory = path.dirname(providerPath);
-        for (const forward of szvCrossModuleForwards.get(normalizePathSeparators(providerPath)) ??
-            []) {
+        for (const forward of szvCrossModuleForwards.get(withPosixSeparators(providerPath)) ?? []) {
             for (const base of specifierBases(forward.specifier, directory, specifierAliases)) {
                 if (queued.has(base)) continue;
                 queued.add(base);
@@ -5588,7 +5588,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         if (prescanScope === null) return;
         const file = moduleIdPath(id);
         if (!isPrescanned(file)) return;
-        if (prescanScope.read.has(normalizePathSeparators(file))) return;
+        if (prescanScope.read.has(withPosixSeparators(file))) return;
         if (state.gitignoredSzFiles.has(file) || !prescanScope.gitignored(file)) return;
         state.gitignoredSzFiles.add(file);
     }
@@ -5613,9 +5613,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         // Opened before the prescan that set the scope a module was noted in.
         const model = styleModel as ProjectStyleModel;
         const named = filesNamedBySources(state.rootDir, state.rootDir, model.sourceRules);
-        const now = new Set((named ?? []).map(normalizePathSeparators));
+        const now = new Set((named ?? []).map(file => withPosixSeparators(file)));
         const files = sortStrings(state.gitignoredSzFiles).filter(
-            file => !now.has(normalizePathSeparators(file)),
+            file => !now.has(withPosixSeparators(file)),
         );
         if (files.length === 0) return null;
         const listed = files.map(projectRelative);
@@ -5689,7 +5689,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         for (const reported of named) {
             if (!isPrescanned(reported)) continue;
             const file = spelledInside(reported, folders);
-            if (file === null || seen.has(normalizePathSeparators(file))) continue;
+            if (file === null || seen.has(withPosixSeparators(file))) continue;
             collect(file, false);
         }
     }
@@ -5873,7 +5873,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             framework: TemplateFramework,
             readsHooks: boolean,
         ): void {
-            const key = normalizePathSeparators(filePath);
+            const key = withPosixSeparators(filePath);
             if (seenTemplatePaths.has(key)) return;
             seenTemplatePaths.add(key);
             const hooks = readsHooks && !isHardIgnored(filePath) && !isUserExcluded(filePath);
@@ -5930,7 +5930,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             // barrel styles nothing itself, and it is exactly the module an
             // importer names. Read in one engine call once the walk ends.
             linkSources.push({ filePath, content });
-            seenSourcePaths.add(normalizePathSeparators(filePath));
+            seenSourcePaths.add(withPosixSeparators(filePath));
             if (fileMayContainSafelistableSz(content)) {
                 prescanSources.push({ filePath, content });
                 recordSzObjectDemand(filePath, content);
@@ -6025,7 +6025,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
 
         const demandStarted = performance.now();
         walkedContent = new Map(
-            linkSources.map(file => [normalizePathSeparators(file.filePath), file.content]),
+            linkSources.map(file => [withPosixSeparators(file.filePath), file.content]),
         );
         try {
             recordDemandedSzObjectProviders(seenSourcePaths, szObjectDemand);
@@ -7493,8 +7493,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         // Windows, and a byte-for-byte comparison of the two
         // never matches there.
         if (
-            normalizePathSeparators(ctx.file) ===
-            normalizePathSeparators(path.join(state.rootDir, SAFELIST_FILENAME))
+            withPosixSeparators(ctx.file) ===
+            withPosixSeparators(path.join(state.rootDir, SAFELIST_FILENAME))
         ) {
             // Answered even when the lookup finds nothing, because
             // an EMPTY set is the safe answer here and silence is
@@ -7538,8 +7538,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * @returns True for a file under `<root>/.csszyx/`.
      */
     function isStateFile(file: string): boolean {
-        const stateDir = normalizePathSeparators(path.join(state.rootDir, '.csszyx'));
-        return normalizePathSeparators(file).startsWith(`${stateDir}/`);
+        const stateDir = withPosixSeparators(path.join(state.rootDir, '.csszyx'));
+        return withPosixSeparators(file).startsWith(`${stateDir}/`);
     }
 
     /**
