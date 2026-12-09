@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { atomicWriteFileSync } from './atomic-write.js';
 import { discoverProjectTheme } from './theme-discovery.js';
 import { createThemeGroupsModule } from './virtual-modules.js';
@@ -173,7 +174,7 @@ export function ensureThemeGroupsFile(
  * @returns A specifier that resolves from `fromFile`.
  */
 export function themeGroupsSpecifier(fromFile: string, themeGroupsFile: string): string {
-    const relative = path.relative(path.dirname(fromFile), themeGroupsFile).replaceAll('\\', '/');
+    const relative = withPosixSeparators(path.relative(path.dirname(fromFile), themeGroupsFile));
     // `startsWith('.')` is NOT the test: the generated file lives in a DOT
     // directory, so a sibling import reads `.csszyx/theme-groups.mjs`, which a
     // bundler resolves as a package name rather than a path.

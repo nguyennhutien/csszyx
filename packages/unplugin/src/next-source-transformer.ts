@@ -2,12 +2,12 @@
 import type { SourceTransformResult, TransformSourceCodeOptions } from '@csszyx/compiler';
 import { ensureRustTransformAvailable } from '@csszyx/compiler/engine';
 import { transformRustUnrendered, transformWasmUnrendered } from '@csszyx/compiler/internal';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import type { ResolvedCrossModuleEntries } from './cross-module-registry.js';
 import { diagnosticError } from './diagnostic-message.js';
 import { stripJsCommentsAndLiterals } from './js-lexer.js';
 import { withCrossModuleStatics } from './next-cross-module.js';
 import { projectRelative } from './path-case.js';
-import { normalizePathSeparators } from './path-normalization.js';
 import {
     createTransformCacheKey,
     readTransformCache,
@@ -224,5 +224,5 @@ function createNextSourceTransformCacheInput(
  * @param filename
  */
 function normalizeSourceFilename(filename: string): string {
-    return normalizePathSeparators(filename);
+    return withPosixSeparators(filename);
 }

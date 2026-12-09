@@ -11,11 +11,11 @@
 import path from 'node:path';
 
 import { sortStrings } from '@csszyx/compiler/internal';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { createDiagnosticLimiter } from '@csszyx/unplugin/diagnostics';
 import { prepareNextStylesheetFacts, runNextPrebuild } from '@csszyx/unplugin/next-prebuild';
 import fg from 'fast-glob';
 import { keptByGit, namedSourcesToAdd } from '../scanner/named-sources.js';
-import { withPosixSeparators } from '../utils/posix-path.js';
 import { registryError, registryMessage } from '../utils/registry-words.js';
 import { colors, icons } from '../utils/terminal-ui.js';
 import {

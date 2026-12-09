@@ -21,6 +21,7 @@ import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CsszyxError } from '@csszyx/compiler/errors';
+import { relativePosix } from '@csszyx/compiler/posix-path';
 import {
     addClassHooks,
     appliedCandidatesIn,
@@ -387,7 +388,7 @@ function failedStylesheets(
  * @returns The relative name.
  */
 function relativeName(root: string, file: string): string {
-    return path.relative(root, file).split(path.sep).join('/');
+    return relativePosix(root, file);
 }
 
 /**

@@ -40,6 +40,7 @@ import path from 'node:path';
 
 import { VERSION as compilerVersion, type SourceTransformResult } from '@csszyx/compiler';
 import { transformSourceUnrendered } from '@csszyx/compiler/internal';
+import { relativePosix, withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { SOURCE_MODULE_EXTENSIONS } from '@csszyx/tailwind-oracle';
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
 import { createCapFlush, createDiagnosticLimiter } from './diagnostic-limiter.js';
@@ -57,7 +58,6 @@ import {
     failedNextClassPrefixInputsStamp,
     resolveNextClassPrefix,
 } from './next-stylesheet-facts.js';
-import { normalizePathSeparators } from './path-normalization.js';
 import { syncLaneDiagnosticPolicy } from './sync-lane-policy.js';
 import { restoreCachedSpans } from './transform-cache.js';
 import {
@@ -307,7 +307,7 @@ export function findCachedTransform(
 ): string | null {
     const index = new TransformCacheIndex(cacheRoot);
     index.refresh();
-    const code = index.find(normalizePathSeparators(filename), source, classPrefix)?.code;
+    const code = index.find(withPosixSeparators(filename), source, classPrefix)?.code;
     return typeof code === 'string' ? code : null;
 }
 
@@ -849,11 +849,11 @@ function openJestProject(root: string, options: JestTransformOptions): JestProje
     return {
         root,
         cached: (sourceText, sourcePath, prefix) =>
-            index.find(normalizePathSeparators(sourcePath), sourceText, prefix),
+            index.find(withPosixSeparators(sourcePath), sourceText, prefix),
         classPrefix,
         report(sourcePath, sourceText, result) {
             const { diagnostics, issues, diagnosticFile } = result;
-            const file = path.relative(root, sourcePath).split(path.sep).join('/');
+            const file = relativePosix(root, sourcePath);
             // Every version, clean ones too: an undo back to a version that
             // had findings must read as an edit, not as the version already said.
             limiter.version(file, createHash('sha256').update(sourceText).digest('hex'));

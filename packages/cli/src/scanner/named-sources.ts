@@ -11,15 +11,13 @@
  * @module
  */
 import path from 'node:path';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import {
     createGitignoreQuery,
     filesNamedBySources,
     type ScanSource,
 } from '@csszyx/tailwind-oracle';
 import { createRootIgnoreMatcher } from '@csszyx/unplugin/next-prebuild';
-
-import { withPosixSeparators } from '../utils/posix-path.js';
 
 /**
  * Leave out of a glob's matches the files `.gitignore` covers.

@@ -16,20 +16,19 @@ import {
     migrateRustHtml,
     RustMigrateUnavailableError,
 } from '@csszyx/compiler/migrate';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import {
     hasJsxAttribute,
     JSX_CLASS_NAME_ATTRIBUTE,
     JSX_SZ_ATTRIBUTE,
 } from '@csszyx/tailwind-oracle';
 import fg from 'fast-glob';
-
 import {
     createMigrateVerdicts,
     type MigrateVerdicts,
     openCheckOracles,
 } from '../scanner/migrate-verdicts.js';
 import { projectPrefix } from '../scanner/project-answers.js';
-import { withPosixSeparators } from '../utils/posix-path.js';
 import {
     printError,
     printHeader,

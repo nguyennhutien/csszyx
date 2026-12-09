@@ -22,8 +22,8 @@
  */
 import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
-import path from 'node:path';
 
+import { relativePosix } from '@csszyx/compiler/posix-path';
 import { diagnosticPolicyStatePath } from './csszyx-config-file.js';
 import { createCapFlush, createDiagnosticLimiter } from './diagnostic-limiter.js';
 import {
@@ -122,10 +122,7 @@ export function nextLoaderPolicy(root: string): SyncLanePolicy {
  */
 export function reportNextLoaderDiagnostics(input: NextLoaderDiagnosticsInput): void {
     const root = input.root;
-    const file =
-        root === undefined
-            ? undefined
-            : path.relative(root, input.resourcePath).split(path.sep).join('/');
+    const file = root === undefined ? undefined : relativePosix(root, input.resourcePath);
     const emitWarning = input.emitWarning;
     const limiter = emitWarning === undefined ? consoleLimiter : undefined;
     // Every version, clean ones too: an undo back to a version that had

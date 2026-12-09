@@ -8,14 +8,12 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 // The two modules alone, not the oracle's index, which loads the compiler.
 import { stripCssBlockComments } from '@csszyx/tailwind-oracle/css-comments';
 import { DEPENDENCY_OUTPUT_DIRS } from '@csszyx/tailwind-oracle/project-walk';
-
 import { diagnosticError, diagnosticMessage } from './diagnostic-message.js';
 import { projectRelative } from './path-case.js';
-import { normalizePathSeparators } from './path-normalization.js';
 
 /**
  * The safelist file, relative to the project root. Every producer writes it
@@ -355,8 +353,8 @@ export function computeSafelistRelPath(
     safelistFilename: string,
     cssId: string,
 ): string {
-    const safelistPath = normalizePathSeparators(path.join(rootDir, safelistFilename));
-    const cssDir = normalizePathSeparators(path.dirname(cssId));
+    const safelistPath = withPosixSeparators(path.join(rootDir, safelistFilename));
+    const cssDir = withPosixSeparators(path.dirname(cssId));
     let relPath = path.posix.relative(cssDir, safelistPath);
     // A dot-directory such as `.csszyx/` also starts with `.`; only the two
     // relative prefixes count.

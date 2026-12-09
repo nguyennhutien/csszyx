@@ -53,6 +53,7 @@ export { openStylesheetModel, prepareNextStylesheetFacts } from './next-styleshe
 export { createRootIgnoreMatcher, type RootIgnoreMatcher } from './root-ignore-matcher.js';
 export { variantTableWriteWarning } from './variant-table-file.js';
 
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
 import {
     collectNextTransformMetadata,
@@ -60,7 +61,6 @@ import {
     type NextTransformMetadata,
 } from './next-transform-metadata.js';
 import { type NextWatcherCycleResult, runNextWatcherCycle } from './next-watcher-cycle.js';
-import { normalizePathSeparators } from './path-normalization.js';
 import { findPostcssConfigWithoutCsszyx, missingPostcssPluginMessage } from './safelist-source.js';
 import { resolveTransformCacheDir } from './transform-cache.js';
 
@@ -306,6 +306,6 @@ function createShardCacheKey(context: NextStateContext, metadata: NextTransformM
     return createHash('sha256')
         .update(context.identity.generation)
         .update('\0')
-        .update(normalizePathSeparators(path.relative(context.root, metadata.sourcePath)))
+        .update(withPosixSeparators(path.relative(context.root, metadata.sourcePath)))
         .digest('hex');
 }

@@ -24,7 +24,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { normalizePathSeparators } from './path-normalization.js';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 
 /** One specifier prefix and the absolute location it stands for. */
 export interface SpecifierAlias {
@@ -231,7 +231,7 @@ export function aliasedSpecifierBases(
             continue;
         }
         if (!specifier.startsWith(alias.find)) continue;
-        bases.push(normalizePathSeparators(alias.replacement + specifier.slice(alias.find.length)));
+        bases.push(withPosixSeparators(alias.replacement + specifier.slice(alias.find.length)));
     }
     return bases;
 }
@@ -250,7 +250,7 @@ export function aliasedSpecifierBases(
  * @returns Absolute path using forward slashes.
  */
 function absolute(directory: string, target: string): string {
-    const resolved = normalizePathSeparators(path.resolve(directory, target));
+    const resolved = withPosixSeparators(path.resolve(directory, target));
     const declaredTrailingSlash = target.endsWith('/') || target.endsWith('\\');
     return declaredTrailingSlash && !resolved.endsWith('/') ? `${resolved}/` : resolved;
 }

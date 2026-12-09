@@ -26,6 +26,7 @@ export const COMPILER_NODE_SUBPATHS = [
     './internal',
     './migrate',
     './package.json',
+    './posix-path',
     './template',
 ];
 

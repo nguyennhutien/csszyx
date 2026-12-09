@@ -13,10 +13,10 @@
  */
 
 import { sortStrings } from '@csszyx/compiler/internal';
+import { relativePosix, withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { readTextFiles } from '@csszyx/tailwind-oracle';
 import { cssOpaqueEnd } from '@csszyx/tailwind-oracle/css-comments';
 import fg from 'fast-glob';
-import { relativePosix, withPosixSeparators } from '../utils/posix-path.js';
 import { printHeader, printInfo, printSuccess, printWarn, spinner } from '../utils/terminal-ui.js';
 
 /** Options for the `scan-collisions` command. */

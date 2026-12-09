@@ -13,6 +13,7 @@ import { renderSzDiagnostic } from './diagnostic-render.js';
 import { SZ_DIAGNOSTIC_COMPUTED_VALUES } from './diagnostic-render-helpers.js';
 import { argNamesOf } from './diagnostic-template.js';
 import type { SzDiagnosticIssue } from './engine-spans.js';
+import { withPosixSeparators } from './posix-separators.js';
 import { suggestSzKey } from './sz-key-suggestion.js';
 import type { SourceTransformResult } from './transform-core.js';
 
@@ -45,7 +46,7 @@ const WINDOWS_DRIVE = /^[A-Z]:[\\/]/i;
  * @returns The comparable form.
  */
 function comparablePath(path: string, windows: boolean): string {
-    const slashed = path.replace(/\\/g, '/');
+    const slashed = withPosixSeparators(path);
     return windows ? slashed.toLowerCase() : slashed;
 }
 
@@ -77,7 +78,7 @@ export function diagnosticPath(filename: string, rootDir?: string): string {
     // Windows path backslashed, Vite with `/`. On POSIX `\` is a filename
     // character, so only a Windows path is respelled.
     const relative = rest.slice(1);
-    return windows ? relative.replace(/\\/g, '/') : relative;
+    return windows ? withPosixSeparators(relative) : relative;
 }
 
 /**

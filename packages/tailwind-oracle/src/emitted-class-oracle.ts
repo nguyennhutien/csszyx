@@ -32,6 +32,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compareStrings, sortStrings } from '@csszyx/compiler/internal';
+import { posixFromHost } from '@csszyx/compiler/posix-path';
 import { type CompiledSources, type ScanSource, scanSourcesOf } from './candidate-scanner.js';
 import {
     type CollisionDesignSystem,
@@ -598,7 +599,7 @@ export function findTailwindCssEntries(cwd: string): Promise<string[]> {
     // over a stale copy with an older prefix that the build never reads.
     // Posix spelling, as the depth order reads it.
     const { files } = walkProjectStylesheets([cwd]);
-    return tailwindEntriesAmong(files.map(file => file.split(path.sep).join('/')));
+    return tailwindEntriesAmong(files.map(file => posixFromHost(file)));
 }
 
 /**

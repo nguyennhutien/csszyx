@@ -21,6 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EngineMergeTable } from '@csszyx/compiler';
+import { relativePosix } from '@csszyx/compiler/posix-path';
 import { atomicWriteFileSync } from './atomic-write.js';
 import { type DeadClassFinding, type DeadClassSite, findDeadSzClasses } from './dead-class.js';
 import { insertAfterUseDirective } from './directive-prologue.js';
@@ -470,13 +471,12 @@ function settle(input: MergeRegistrationInput): {
         origins.set(
             className,
             sites.map(({ sourcePath, ...site }) => ({
-                file: path.relative(input.root, sourcePath).split(path.sep).join('/'),
+                file: relativePosix(input.root, sourcePath),
                 ...site,
             })),
         );
     }
-    const relative = (sourcePath: string): string =>
-        path.relative(input.root, sourcePath).split(path.sep).join('/');
+    const relative = (sourcePath: string): string => relativePosix(input.root, sourcePath);
     const sites = (input.underscoreSites ?? []).map(({ sourcePath, ...site }) => ({
         ...site,
         file: relative(sourcePath),

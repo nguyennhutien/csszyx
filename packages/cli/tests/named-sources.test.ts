@@ -4,11 +4,9 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { afterEach, describe, expect, it } from 'vitest';
-
 import { namedSourcesToAdd } from '../src/scanner/named-sources.js';
-import { withPosixSeparators } from '../src/utils/posix-path.js';
 
 const roots: string[] = [];
 

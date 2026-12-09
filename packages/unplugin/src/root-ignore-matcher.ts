@@ -9,9 +9,8 @@
  * @module
  */
 import path from 'node:path';
-
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { braceExpand, Minimatch } from 'minimatch';
-
 import { diagnosticError } from './diagnostic-message.js';
 
 /** Directory verdicts kept per matcher before the memo is dropped and refilled. */
@@ -155,7 +154,7 @@ export function createRootIgnoreMatcher(
  * @returns The relative path, or null for the root itself and anything outside it.
  */
 function relativeUnder(root: string, candidate: string): string | null {
-    const relative = path.relative(root, path.resolve(candidate)).replaceAll('\\', '/');
+    const relative = withPosixSeparators(path.relative(root, path.resolve(candidate)));
     if (!relative || relative.startsWith('../') || path.isAbsolute(relative)) return null;
     return relative;
 }

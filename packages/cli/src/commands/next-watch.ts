@@ -11,6 +11,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sortStrings } from '@csszyx/compiler/internal';
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import {
     createDiagnosticLimiter,
     diagnosticPolicyInputsCurrent,
@@ -32,7 +33,6 @@ import {
 import { type ChokidarOptions, watch } from 'chokidar';
 import fg from 'fast-glob';
 import { keptByGit, namedSourcesToAdd } from '../scanner/named-sources.js';
-import { withPosixSeparators } from '../utils/posix-path.js';
 import { registryError, registryMessage } from '../utils/registry-words.js';
 import { colors, icons } from '../utils/terminal-ui.js';
 import { type NextFileWatcher, watchRecursively } from './native-recursive-watcher.js';
