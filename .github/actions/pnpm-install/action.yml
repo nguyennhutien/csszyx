@@ -18,6 +18,15 @@ description: >-
 # changed) and never save, so a lockfile change on a branch does not add a
 # store per pull request to the repository's 10 GB cache budget.
 
+inputs:
+  exact-only:
+    description: >-
+      Restore only a store saved under this exact key, and never save. For jobs
+      whose output is published: a store found by prefix could come from any
+      earlier run on main, a run of a scheduled or third-party-code workflow
+      included, and a restored store is trusted without a new integrity check.
+    default: "false"
+
 runs:
   using: composite
   steps:
@@ -32,15 +41,14 @@ runs:
       with:
         path: ${{ steps.store.outputs.path }}
         key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '.github/actions/pnpm-install/action.yml') }}
-        restore-keys: |
-          pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+        restore-keys: ${{ inputs.exact-only != 'true' && format('pnpm-store-{0}-{1}-', runner.os, runner.arch) || '' }}
 
     - name: Install dependencies
       shell: bash
       run: pnpm install --frozen-lockfile --os current --cpu current --libc current
 
     - name: Save the pnpm store
-      if: github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+      if: github.ref == 'refs/heads/main' && inputs.exact-only != 'true' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
       with:
         path: ${{ steps.store.outputs.path }}

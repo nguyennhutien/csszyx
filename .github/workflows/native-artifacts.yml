@@ -104,6 +104,8 @@ jobs:
 
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
+        with:
+          exact-only: true
 
       - name: Build native package
         shell: bash

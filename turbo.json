@@ -28,10 +28,27 @@
       "cache": false,
       "persistent": true
     },
+    // Suites import helpers, fixtures and sources from other packages' `src`
+    // and `tests` without a dependency edge (core's tests/helpers and fixtures,
+    // compiler's tests/*.ts, cli's tests/generated, about 30 reads), so every
+    // test task takes all of them as input. Coarse on purpose: any source or
+    // test change re-runs every suite, as it did while the root's workspace
+    // dependency kept every package in the global hash, and no list of paths
+    // can fall behind a new import. Every `test` definition below and in
+    // packages/{cli,core,mcp-server}/turbo.json carries the same three lines.
     "test": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
-      "inputs": ["src/**", "tests/**", "test/**", "*.config.js", "*.config.ts"]
+      "inputs": [
+        "src/**",
+        "tests/**",
+        "test/**",
+        "*.config.js",
+        "*.config.ts",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/tests/**",
+        "$TURBO_ROOT$/packages/*/test/**"
+      ]
     },
     // The engine is a cargo workspace member: cargo reads the ROOT Cargo.toml
     // (release profile), Cargo.lock and rust-toolchain.toml, none of which is
@@ -92,10 +109,10 @@
         "$TURBO_ROOT$/packages/types/src/config.ts",
         "$TURBO_ROOT$/packages/unplugin/README.md",
         // `dev-warning-guard.test.ts` reads the sources of every package that
-        // reports a diagnostic, not only its own.
-        "$TURBO_ROOT$/packages/runtime/src/**",
-        "$TURBO_ROOT$/packages/dynamic/src/**",
-        "$TURBO_ROOT$/packages/csszyx/src/**"
+        // reports a diagnostic, not only its own; the shared lines cover it.
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/tests/**",
+        "$TURBO_ROOT$/packages/*/test/**"
       ]
     },
     // The runtime and dynamic suites pin each console line through the
@@ -113,7 +130,9 @@
         "test/**",
         "*.config.js",
         "*.config.ts",
-        "$TURBO_ROOT$/packages/compiler/tests/engine-message.ts"
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/tests/**",
+        "$TURBO_ROOT$/packages/*/test/**"
       ]
     },
     "@csszyx/dynamic#test": {
@@ -125,7 +144,9 @@
         "test/**",
         "*.config.js",
         "*.config.ts",
-        "$TURBO_ROOT$/packages/compiler/tests/engine-message.ts"
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/tests/**",
+        "$TURBO_ROOT$/packages/*/test/**"
       ]
     },
     // The umbrella's browser-entry test bundles the `csszyx` specifier itself,
@@ -146,7 +167,9 @@
         "package.json",
         "*.config.js",
         "*.config.ts",
-        "$TURBO_ROOT$/packages/compiler/tests/engine-message.ts"
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/tests/**",
+        "$TURBO_ROOT$/packages/*/test/**"
       ]
     },
     // The Jest transformer reads the Tailwind prefix in a child process, and a
@@ -159,7 +182,16 @@
     "@csszyx/unplugin#test": {
       "dependsOn": ["^build", "build"],
       "outputs": ["coverage/**"],
-      "inputs": ["src/**", "tests/**", "test/**", "*.config.js", "*.config.ts"]
+      "inputs": [
+        "src/**",
+        "tests/**",
+        "test/**",
+        "*.config.js",
+        "*.config.ts",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/tests/**",
+        "$TURBO_ROOT$/packages/*/test/**"
+      ]
     },
     "test:watch": {
       "cache": false,

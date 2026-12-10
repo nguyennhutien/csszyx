@@ -5,7 +5,16 @@
         "test": {
             "dependsOn": ["^build", "build"],
             "outputs": ["coverage/**"],
-            "inputs": ["src/**", "tests/**", "test/**", "*.config.js", "*.config.ts"]
+            "inputs": [
+                "src/**",
+                "tests/**",
+                "test/**",
+                "*.config.js",
+                "*.config.ts",
+                "$TURBO_ROOT$/packages/*/src/**",
+                "$TURBO_ROOT$/packages/*/tests/**",
+                "$TURBO_ROOT$/packages/*/test/**"
+            ]
         }
     }
 }

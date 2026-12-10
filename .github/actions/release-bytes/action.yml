@@ -37,6 +37,8 @@ runs:
 
     - name: Install dependencies
       uses: ./.github/actions/pnpm-install
+      with:
+        exact-only: true
 
     - name: Validate native package metadata
       shell: bash

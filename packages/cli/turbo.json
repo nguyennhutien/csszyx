@@ -22,7 +22,10 @@
                 "*.config.ts",
                 "$TURBO_ROOT$/apps/docs/public/schemas/**",
                 "$TURBO_ROOT$/scripts/corpus/**",
-                "$TURBO_ROOT$/scripts/corpus-combo/**"
+                "$TURBO_ROOT$/scripts/corpus-combo/**",
+                "$TURBO_ROOT$/packages/*/src/**",
+                "$TURBO_ROOT$/packages/*/tests/**",
+                "$TURBO_ROOT$/packages/*/test/**"
             ]
         }
     }

@@ -139,6 +139,8 @@ jobs:
 
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
+        with:
+          exact-only: true
 
       - name: Build extension
         # Build only the JavaScript dependencies the extension bundles —
