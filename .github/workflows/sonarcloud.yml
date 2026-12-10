@@ -53,7 +53,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       # Use a runner-managed JRE so transient failures from SonarCloud's JRE
       # provisioning endpoint cannot prevent the scanner from starting.
@@ -63,17 +62,29 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
+      # Restore the turbo cache the CI workflow's Build job saves for this
+      # commit, or the newest one before it, so `pnpm build` below replays
+      # the packages whose inputs did not change. Restore only: CI's jobs
+      # write the key, and a second writer would only race them for it.
+      - name: Restore turbo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+
       # @csszyx/core#build runs wasm-pack, so the WASM toolchain must be present.
       - name: Setup WASM toolchain
         uses: ./.github/actions/setup-wasm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # The default rust parser drives the rust-parity tests; build the host addon
       # so the coverage run is clean.
       - name: Build host native engine
-        run: pnpm --filter @csszyx/core native:build -- --clean --native-engine
+        uses: ./.github/actions/native-engine
 
       # Tests import built artifacts; without the workspace build ~86 suites fail
       # to import and coverage collapses. turbo caches this.

@@ -167,10 +167,9 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       - name: Run Biome
         run: pnpm lint:fast
@@ -227,7 +226,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       # Restore turbo's own cache directory. Turbo computes a hash of
       # task inputs and stores outputs under `.turbo/cache/{hash}/`. When
@@ -248,7 +246,7 @@ jobs:
         uses: ./.github/actions/setup-wasm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # Build the host native addon before the workspace build below. The
       # default build.parser is "rust" and playgrounds invoke csszyx during
@@ -256,7 +254,7 @@ jobs:
       # build fails with CsszyxNativeUnavailableError. Mirrors the test/e2e/
       # build jobs.
       - name: Build host native engine
-        run: pnpm --filter @csszyx/core native:build -- --clean --native-engine
+        uses: ./.github/actions/native-engine
 
       # ESLint only — Biome already ran in the lint-fast preflight.
       # Running it again here would duplicate formatting/import/basic
@@ -337,7 +335,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       # Restore turbo's own cache directory. Turbo computes a hash of
       # task inputs and stores outputs under `.turbo/cache/{hash}/`. When
@@ -358,7 +355,7 @@ jobs:
         uses: ./.github/actions/setup-wasm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # Build the host native addon before anything reads it. The generated
       # fixtures below ask the engine what a class becomes, the corpus
@@ -369,7 +366,7 @@ jobs:
       # compiler/unplugin exercise the rust parser regardless of whether
       # @csszyx/core itself changed.
       - name: Build host native engine
-        run: pnpm --filter @csszyx/core native:build -- --clean --native-engine
+        uses: ./.github/actions/native-engine
 
       # The per-sz-key test matrix (packages/cli/tests/sz-key-matrix.test.ts) is
       # driven by a committed fixture generated from docs/specs/snippets. Fail if
@@ -673,7 +670,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       - name: Cache turbo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
@@ -683,33 +679,22 @@ jobs:
           restore-keys: |
             turbo-${{ runner.os }}-
 
-      # The Rust build of the wasm engine dominates this job's time on a
-      # cold runner; the registry and build directory are kept across runs so
-      # only a Cargo.lock change pays it again.
-      - name: Cache cargo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            packages/core/target
-          key: cargo-wasm-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'packages/core/Cargo.toml') }}
-          restore-keys: |
-            cargo-wasm-${{ runner.os }}-
-
       - name: Setup WASM toolchain
         uses: ./.github/actions/setup-wasm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # The migrate suite drives the native engine directly and has no other
       # engine to fall back to, so without the host addon every one of its
       # test files fails with RustMigrateUnavailableError. Same step as the
-      # Linux `test` job.
+      # Linux `test` job. The cargo cache it restores also holds the wasm
+      # engine's dependencies when the build below compiles them, and this
+      # job is the one that writes it for Windows and macOS.
       - name: Build host native engine
-        shell: bash
-        run: pnpm --filter @csszyx/core native:build -- --clean --native-engine
+        uses: ./.github/actions/native-engine
+        with:
+          save-cache: true
 
       # Everything the CLI imports, in dependency order, through turbo so a
       # package whose inputs did not change comes from the cache.
@@ -763,10 +748,9 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # The state layer words its lock error and its shard warning through
       # `@csszyx/compiler` (`CsszyxError`, the diagnostic registry) and reads
@@ -810,7 +794,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       # Restore turbo's own cache directory. Turbo computes a hash of
       # task inputs and stores outputs under `.turbo/cache/{hash}/`. When
@@ -831,7 +814,7 @@ jobs:
         uses: ./.github/actions/setup-wasm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # Build the host native addon before the workspace build. The default
       # build.parser is "rust" and playgrounds invoke csszyx during their
@@ -840,7 +823,7 @@ jobs:
       # builds the addon per platform for releases; this step is the
       # CI-only equivalent for the host runner.
       - name: Build host native engine
-        run: pnpm --filter @csszyx/core native:build -- --clean --native-engine
+        uses: ./.github/actions/native-engine
 
       # Build all workspace packages so the production playgrounds can
       # start (Next.js-SSR's `next start` and the Vite preview both need
@@ -892,7 +875,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       # Restore turbo's own cache directory. Turbo computes a hash of
       # task inputs and stores outputs under `.turbo/cache/{hash}/`. When
@@ -913,14 +895,18 @@ jobs:
         uses: ./.github/actions/setup-wasm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # Build the host native addon before the workspace build. The default
       # build.parser is "rust" and playgrounds invoke csszyx during their
       # production build, so without the host addon every playground build
       # fails with CsszyxNativeUnavailableError. Mirrors the e2e/test jobs.
+      # This job writes the Linux cargo cache the other jobs restore: it
+      # builds the wasm engine too when turbo misses, so the cache holds both.
       - name: Build host native engine
-        run: pnpm --filter @csszyx/core native:build -- --clean --native-engine
+        uses: ./.github/actions/native-engine
+        with:
+          save-cache: true
 
       # Mirrors `pnpm build` (`gen:llms` + `turbo run build` — keep in sync
       # with package.json). On package-confined PRs turbo scopes the build to

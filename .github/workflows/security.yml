@@ -101,7 +101,7 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # The gate runs `pnpm audit --audit-level high --ignore-unfixable` and
       # tells its two failures apart: an advisory in the tree, and an advisory
