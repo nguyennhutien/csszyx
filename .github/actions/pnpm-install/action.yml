@@ -1,0 +1,55 @@
+name: Install dependencies
+description: >-
+  Restore the pnpm store, install the workspace for the runner's own platform
+  only, and save the store from main. Expects pnpm and Node.js set up by the
+  job, with no `cache: pnpm` on setup-node: this action owns the store cache.
+
+# pnpm-workspace.yaml lists every OS, CPU and libc under supportedArchitectures
+# so the devcontainer, whose node_modules the macOS host shares, gets both
+# platforms' binaries. A runner needs only its own, and the flags below are the
+# only form pnpm 11 reads to narrow it (`pnpm_config_*` and `npm_config_*`
+# environment variables are ignored). Measured 2026-12-10 with `pnpm fetch` on
+# this lockfile: 6,346 MB of store for the configured set, 1,827 MB for
+# linux-x64-glibc; the saved cache was 2.17 GB per OS.
+#
+# The key carries this file's hash, so a change to the install flags starts a
+# new store instead of restoring one fetched under the old ones. Pull requests
+# restore main's store (exact key, or the nearest by prefix when the lockfile
+# changed) and never save, so a lockfile change on a branch does not add a
+# store per pull request to the repository's 10 GB cache budget.
+
+inputs:
+  exact-only:
+    description: >-
+      Restore only a store saved under this exact key, and never save. For jobs
+      whose output is published: a store found by prefix could come from any
+      earlier run on main, a run of a scheduled or third-party-code workflow
+      included, and a restored store is trusted without a new integrity check.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Locate the pnpm store
+      id: store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the pnpm store
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '.github/actions/pnpm-install/action.yml') }}
+        restore-keys: ${{ inputs.exact-only != 'true' && format('pnpm-store-{0}-{1}-', runner.os, runner.arch) || '' }}
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile --os current --cpu current --libc current
+
+    - name: Save the pnpm store
+      if: github.ref == 'refs/heads/main' && inputs.exact-only != 'true' && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}

@@ -36,8 +36,9 @@ runs:
       run: sudo apt-get update && sudo apt-get install -y binaryen
 
     - name: Install dependencies
-      shell: bash
-      run: pnpm install --frozen-lockfile
+      uses: ./.github/actions/pnpm-install
+      with:
+        exact-only: true
 
     - name: Validate native package metadata
       shell: bash

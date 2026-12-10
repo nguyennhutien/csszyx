@@ -52,7 +52,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       - name: Build and test the release bytes
         uses: ./.github/actions/release-bytes

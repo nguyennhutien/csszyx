@@ -41,7 +41,10 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createEmittedClassOracle } from '@csszyx/tailwind-oracle';
+// By path, not by package name: a workspace dependency of the root package
+// puts every file of that package and of its dependencies into turbo's global
+// hash, so one compiler test change used to invalidate every cached build.
+import { createEmittedClassOracle } from '../packages/tailwind-oracle/src/index.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORPUS = path.join(REPO, 'packages/core/tests/fixtures/parity-corpus.json');

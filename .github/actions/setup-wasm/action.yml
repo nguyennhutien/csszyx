@@ -10,10 +10,25 @@ description: >-
 runs:
   using: composite
   steps:
+    # rust-toolchain.toml names the channel, components and the wasm32 target,
+    # and every cargo call uses it, so install exactly that. A separately
+    # pinned toolchain was downloaded in every job (8-9 s) and never used;
+    # Windows then fetched the file's toolchain on top (about 10 s more).
+    # The Linux and macOS images carried it in December 2026, making this a
+    # no-op there; an image that drops it costs one download, as on Windows.
+    # The check fails the job if cargo would run any other version.
     - name: Setup Rust
-      uses: dtolnay/rust-toolchain@b1b44fef029483cc79808c5eb89461241fd8f32f # 1.93.0
-      with:
-        targets: wasm32-unknown-unknown
+      shell: bash
+      run: |
+        rustup toolchain install --no-self-update
+        rustc -vV
+        want=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+        have=$(rustc --version | cut -d' ' -f2)
+        if [ "$have" != "$want" ]; then
+          echo "::error::rustc $have, rust-toolchain.toml names $want"
+          exit 1
+        fi
+        echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"
 
     - name: Install wasm-pack
       uses: ./.github/actions/install-wasm-pack

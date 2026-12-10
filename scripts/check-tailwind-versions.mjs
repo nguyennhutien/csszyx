@@ -550,7 +550,7 @@ async function main() {
     const { sweepVariantTable } = await import(
         '../packages/tailwind-oracle/tests/variant-table-sweep.js'
     );
-    const { createEmittedClassOracle } = await import('@csszyx/tailwind-oracle');
+    const { createEmittedClassOracle } = await import('../packages/tailwind-oracle/src/index.js');
     /**
      * The `wrapper` findings for one version.
      *
