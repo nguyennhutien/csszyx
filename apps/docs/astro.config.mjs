@@ -217,6 +217,7 @@ export default defineConfig({
                         { label: 'Box Model Routing', slug: 'docs/box-model-splitbox' },
                         { label: 'Component Variants (szv)', slug: 'docs/szv' },
                         { label: 'Runtime Injection', slug: 'docs/dynamic' },
+                        { label: 'Tenant Themes', slug: 'docs/tenant-themes' },
                         { label: 'CDN — Vanilla HTML', slug: 'docs/cdn-html' },
                         { label: 'MCP Server', slug: 'docs/mcp-server' },
                         { label: 'TypeScript Autocomplete', slug: 'docs/typescript-plugin' },

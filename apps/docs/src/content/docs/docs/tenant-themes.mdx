@@ -1,0 +1,216 @@
+---
+title: Tenant Themes and Runtime Config
+description: Style one deployed build per tenant, from colour tokens to whole sz objects in a config file that arrives after the build.
+---
+
+One build serves many tenants, and each tenant's look arrives after deploy: a
+JSON file in a Kubernetes ConfigMap, a response from an API, a row in a
+database. Pick the lightest path that covers what the tenant can change.
+
+| The tenant changes | Use | Runtime cost |
+|--------------------|-----|--------------|
+| Colours, sizes, fonts of a fixed design | Theme tokens the tenant overrides | none |
+| Whole styles, written as `sz` objects in the config | A build step beside the config | none |
+| Whole styles, with no step between the config and the page | `dynamic()` | the `@csszyx/dynamic` bundle |
+
+## Tokens the tenant overrides
+
+Name the colour in your theme and use the name in `sz`. The class is static, so
+the build writes its CSS as usual.
+
+```css
+/* app.css */
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #888;
+}
+```
+
+```tsx
+<button sz={{ bg: { color: 'brand', op: 50 }, hover: { bg: 'brand' } }}>
+  Save
+</button>
+```
+
+The class `bg-brand/50` reads `var(--color-brand)`. The tenant sets that
+variable and nothing else changes:
+
+```css
+/* /configs/tenant.css, served per tenant */
+:root {
+  --color-brand: #0af;
+}
+```
+
+```html
+<link rel="stylesheet" href="/configs/tenant.css" />
+```
+
+Or set it from a JSON file:
+
+```ts
+const config = await (await fetch('/configs/tenant.json', { cache: 'no-cache' })).json();
+for (const [name, value] of Object.entries(config.tokens)) {
+  document.documentElement.style.setProperty(name, String(value));
+}
+```
+
+The opacity and the hover state follow the tenant's value. The value in
+`@theme` is the default a tenant without a file gets. Tailwind also writes it
+as the fallback for a browser without `color-mix()`, so that browser shows the
+default colour at the opacity you asked for.
+
+Opacity goes in `op`. A colour string with a slash (`'brand/50'`) is not an
+`sz` value, in source or in a config file.
+
+## Whole styles from a config file
+
+When a tenant edits more than tokens, let the config hold `sz` objects:
+
+```json
+{
+  "tokens": { "--color-brand": "#0af" },
+  "styles": {
+    "card": {
+      "bg": { "color": "brand", "op": 50 },
+      "p": 6,
+      "rounded": "xl",
+      "hover": { "bg": "brand" },
+      "md": { "p": 10 }
+    }
+  }
+}
+```
+
+These objects arrive after the build, so the classes they stand for have no
+CSS in your stylesheet. Two paths give them CSS.
+
+### A build step beside the config
+
+Run a step next to the config file: a sidecar container, an init container, or
+the service that writes the config. It turns each object into its classes with
+`szr`, then asks Tailwind for the CSS of those classes.
+
+```js
+// tenant-classes.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
+import { szr } from 'csszyx';
+
+const config = JSON.parse(readFileSync('configs/tenant.json', 'utf8'));
+const classes = Object.fromEntries(
+  Object.entries(config.styles).map(([name, sz]) => [name, szr(sz)]),
+);
+writeFileSync('configs/tenant.classes.json', JSON.stringify(classes));
+```
+
+```css
+/* tenant.in.css */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(reference);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./configs/tenant.classes.json";
+
+@theme {
+  --color-brand: #888;
+}
+```
+
+```bash
+node tenant-classes.mjs
+npx @tailwindcss/cli -i tenant.in.css -o configs/tenant.css
+```
+
+Repeat your app's `@theme` block in `tenant.in.css`, so a name such as `brand`
+means the same in both stylesheets. `theme(reference)` keeps the theme's
+variables out of the output: each rule carries its own fallback
+(`var(--spacing, 0.25rem)`), so `tenant.css` holds only the rules for the
+tenant's classes.
+
+The page loads the class names and the stylesheet. No csszyx code runs for
+them.
+
+```tsx
+const classes = await (await fetch('/configs/tenant.classes.json', { cache: 'no-cache' })).json();
+
+<link rel="stylesheet" href="/configs/tenant.css" />
+<section className={classes.card} />
+```
+
+Load `tenant.css` after your app's stylesheet. Use the Tailwind version your
+app builds with, so both files write a class the same way.
+
+### `dynamic()` in the page
+
+With no step between the config and the page, [`dynamic()`](/docs/dynamic/)
+writes the rules in the browser:
+
+```tsx
+import { dynamic, purifySz } from '@csszyx/dynamic';
+
+<section className={dynamic(purifySz(config.styles.card))} />
+```
+
+A rule from `dynamic()` reads the theme's variables, such as `--spacing` and
+`--radius-xl`. Tailwind writes a variable into your CSS only when a class in
+the build uses it, so import Tailwind with every variable written:
+
+```css
+@import "tailwindcss" theme(static);
+```
+
+Without it, a padding or a radius that only the tenant's config uses has no
+value. The [`dynamic()` guide](/docs/dynamic/#what-a-generated-rule-covers)
+lists what its rules cover.
+
+:::caution[A tenant's config comes from outside your source]
+Pass it through `purifySz` before `dynamic()`, and give the build step `sz`
+objects, never class names or CSS. See
+[Untrusted sz](/docs/dynamic/#untrusted-sz--clean-it-with-purifysz).
+:::
+
+## Serve the file so a change shows up
+
+The browser has to ask for the config on every load and get the new file when
+there is one. Send `no-cache`, which makes the browser check with the server
+each time and reuse its copy on a `304`:
+
+```nginx
+location /configs/ {
+    alias /usr/share/nginx/html/configs/;
+    add_header Cache-Control "no-cache";
+    etag on;
+}
+```
+
+`no-store` also works, and downloads the whole file every time: the browser
+keeps no copy for the `ETag` to match.
+
+On Kubernetes, mount the ConfigMap as a volume. The kubelet updates a mounted
+ConfigMap some time after you change it, on its next sync. A ConfigMap read
+through `subPath` or through environment variables does not update until the
+pod restarts. A ConfigMap holds at most 1 MiB.
+
+## Pick up a change without a reload
+
+A reload shows the new config. To apply it to an open page, ask again on a
+timer and swap what changed:
+
+```ts
+let seen: string | null = null;
+
+async function refresh() {
+  const response = await fetch('/configs/tenant.json', { cache: 'no-cache' });
+  const tag = response.headers.get('ETag');
+  if (tag === seen) return;
+  seen = tag;
+  applyTenant(await response.json());
+}
+
+setInterval(refresh, 30_000);
+```
+
+`applyTenant` sets the tokens again and, for the build-step path, points the
+`<link>` at `tenant.css` with a new query string so the browser fetches it. A
+server that pushes the change over a WebSocket or server-sent events calls the
+same function.
