@@ -250,7 +250,8 @@ ${hasList}
  *          not served.
  */
 export async function measureStateVariants({ resolveFrom, ariaStates, hasNames }) {
-    const { createEmittedClassOracle } = await import('@csszyx/tailwind-oracle');
+    // By path: see the import in scripts/check-emitted-classes.ts.
+    const { createEmittedClassOracle } = await import('../packages/tailwind-oracle/src/index.js');
     const oracle = await createEmittedClassOracle({
         resolveFrom,
         css: '@import "tailwindcss";',

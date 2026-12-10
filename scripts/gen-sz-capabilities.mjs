@@ -363,12 +363,13 @@ function propertyName(key) {
  * @param {Readonly<Record<string, string>>} options.propertyMap - sz key to prefix.
  * @param {(finding: string) => void} [options.tolerate] - Report, rather than fail on,
  *        what this Tailwind serves differently (see {@link attributeColumns}).
- * @returns {Promise<{ version: string, rows: Map<string, string>, oracle: Extract<import('@csszyx/tailwind-oracle').EmittedClassOracle, { ok: true }> }>}
+ * @returns {Promise<{ version: string, rows: Map<string, string>, oracle: Extract<import('../packages/tailwind-oracle/src/index.js').EmittedClassOracle, { ok: true }> }>}
  *          The Tailwind version, its rows, and the oracle that answered, for
  *          further questions of the same design system.
  */
 export async function measureCapabilities({ resolveFrom, propertyMap, tolerate }) {
-    const { createEmittedClassOracle } = await import('@csszyx/tailwind-oracle');
+    // By path: see the import in scripts/check-emitted-classes.ts.
+    const { createEmittedClassOracle } = await import('../packages/tailwind-oracle/src/index.js');
     const oracle = await createEmittedClassOracle({
         resolveFrom,
         css: '@import "tailwindcss";',

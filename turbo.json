@@ -3,10 +3,26 @@
   "globalDependencies": ["**/.env.*local", "tsdown.base.mjs"],
   "envMode": "loose",
   "tasks": {
+    // No build reads a package's tests or benchmarks: tsdown and esbuild start
+    // from entries in src, tsconfig.build includes src only, and the engine
+    // digest reads src/**/*.rs. With the default inputs, a change to one
+    // compiler test moved compiler#build's hash and with it every task that
+    // depends on the compiler, so main's CI replayed 0 of 23 builds after a
+    // docs-and-test commit (c3bd5c39 against 36c0b196). KEEP THE EXCLUSIONS IN
+    // SYNC WITH `@csszyx/core#build`.
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "lib/**", "pkg-parser/**", "pkg-parser-debug/**"],
-      "env": ["NODE_ENV", "CSSZYX_REQUIRE_WASM_OPT"]
+      "env": ["NODE_ENV", "CSSZYX_REQUIRE_WASM_OPT"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!tests/**",
+        "!test/**",
+        "!bench/**",
+        "!benchmarks/**",
+        "!**/*.test.*",
+        "!**/*.spec.*"
+      ]
     },
     "dev": {
       "cache": false,
@@ -32,6 +48,12 @@
       "env": ["NODE_ENV", "CSSZYX_REQUIRE_WASM_OPT"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!tests/**",
+        "!test/**",
+        "!bench/**",
+        "!benchmarks/**",
+        "!**/*.test.*",
+        "!**/*.spec.*",
         "$TURBO_ROOT$/Cargo.toml",
         "$TURBO_ROOT$/Cargo.lock",
         "$TURBO_ROOT$/rust-toolchain.toml",
