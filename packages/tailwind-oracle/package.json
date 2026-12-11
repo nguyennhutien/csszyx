@@ -25,6 +25,10 @@
     "./sz-marker": {
       "import": "./src/sz-marker.ts",
       "types": "./src/sz-marker.ts"
+    },
+    "./string-escape": {
+      "import": "./src/string-escape.ts",
+      "types": "./src/string-escape.ts"
     }
   },
   "scripts": {

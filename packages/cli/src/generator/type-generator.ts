@@ -10,14 +10,13 @@
 import { writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-
+import { escapeSingleQuotedString } from '@csszyx/tailwind-oracle/string-escape';
 import type { ResolvedTheme } from '../scanner/tailwind-scanner.js';
 import {
     extractScreenKeys,
     extractSpacingKeys,
     flattenColors,
 } from '../scanner/tailwind-scanner.js';
-import { escapeSingleQuotedString } from '../utils/string-escape.js';
 
 /**
  * Type generation options.

@@ -25,10 +25,11 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-
+import {
+    escapeSingleQuotedString,
+    replaceEveryLiteral,
+} from '@csszyx/tailwind-oracle/string-escape';
 import type { ThemeAugmentModule } from '@csszyx/tooling-metadata';
-
-import { escapeSingleQuotedString, replaceEveryLiteral } from './string-escape.js';
 import { type ParsedTheme, THEME_CATEGORIES } from './theme-scanner.js';
 
 /** Options for generating the theme .d.ts file. */

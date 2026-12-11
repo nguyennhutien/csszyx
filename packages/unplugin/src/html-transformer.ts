@@ -11,8 +11,8 @@ import { createHash } from 'node:crypto';
 
 import type { CssVariableMangleValue, TokenData } from '@csszyx/compiler';
 import * as runtime from '@csszyx/runtime';
+import { replaceEveryLiteral, unicodeEscape } from '@csszyx/tailwind-oracle/string-escape';
 import { sortStrings } from './sort.js';
-import { replaceEveryLiteral, unicodeEscape } from './string-escape.js';
 
 const LINE_SEPARATOR = String.fromCodePoint(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCodePoint(0x2029);
