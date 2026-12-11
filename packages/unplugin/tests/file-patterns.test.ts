@@ -114,6 +114,8 @@ describe('a plugin glob reads as the check reads it', () => {
         ['src/generated', 'src/generated/icons.tsx', true],
         ['src/generated', 'src/generated.tsx', false],
         ['./src/generated', 'src/generated/icons.tsx', true],
+        ['src/+(a|b)/x.tsx', 'src/a/x.tsx', true],
+        ['src/@(a|b)/x.tsx', 'src/b/x.tsx', true],
     ])('%s on %s is %s for both', (glob, file, expected) => {
         const absolute = path.join(root, file);
         expect(matchesPattern(absolute, glob, root)).toBe(expected);
@@ -131,6 +133,16 @@ describe('a plugin glob reads as the check reads it', () => {
         ['app/[id]/*.tsx', 'app/[id]/page.tsx', true],
     ])('reads %s as the path it spells on %s', (pattern, file, expected) => {
         expect(matchesPattern(path.join(root, file), pattern, root)).toBe(expected);
+    });
+
+    // A monorepo app names a sibling package from its own root.
+    it.each([
+        ['../../packages/ui/**', '/repo/packages/ui/src/Button.tsx', true],
+        ['../../packages/ui/src/*.tsx', '/repo/packages/ui/src/Button.tsx', true],
+        ['../shared/**', '/repo/apps/shared/a.tsx', true],
+        ['../../packages/ui/**', '/repo/packages/other/a.tsx', false],
+    ])('reads %s from the root on %s', (pattern, file, expected) => {
+        expect(matchesPattern(file, pattern, '/repo/apps/web')).toBe(expected);
     });
 
     it('keeps a negated glob matching nothing', () => {

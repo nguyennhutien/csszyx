@@ -45,15 +45,20 @@ function normalizeRoot(rootDir: string): string {
  * @returns True when the pattern should be treated as a glob.
  */
 function hasGlobMagic(pattern: string): boolean {
-    return GLOB_MAGIC_RE.test(pattern);
+    // minimatch knows its own syntax, extglobs such as `+(a|b)` included.
+    return GLOB_MAGIC_RE.test(pattern) || new Minimatch(pattern).hasMagic();
 }
 
 /** A glob compiled for both of the paths a file is matched by. */
 interface CompiledGlob {
     /** The path under the root, as `check --ignore` reads it. */
     relative: RootIgnoreMatcher;
-    /** The whole path: a bundler hands the plugin files from outside the root too. */
-    absolute: Minimatch;
+    /**
+     * The whole path: as written, for a bundler that hands the plugin files
+     * from outside the root, and read from the root, for a glob that leaves it
+     * (a monorepo app naming `../../packages/ui`).
+     */
+    absolute: Minimatch[];
 }
 
 /**
@@ -85,13 +90,18 @@ function matchesGlob(file: string, pattern: string, rootDir: string): boolean {
     const key = `${rootDir}\0${pattern}`;
     let globs = compiledGlobs.get(key);
     if (globs === undefined) {
+        const root = normalizeRoot(rootDir);
         globs = readingsOf(pattern).map(reading => ({
             relative: createRootIgnoreMatcher(rootDir, [reading]),
-            absolute: new Minimatch(reading, { dot: true }),
+            absolute: [reading, path.posix.join(root, reading)].map(
+                whole => new Minimatch(whole, { dot: true }),
+            ),
         }));
         compiledGlobs.set(key, globs);
     }
-    return globs.some(glob => glob.absolute.match(file) || glob.relative.ignoresFile(file));
+    return globs.some(
+        glob => glob.absolute.some(whole => whole.match(file)) || glob.relative.ignoresFile(file),
+    );
 }
 
 /**
