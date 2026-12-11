@@ -26,6 +26,12 @@ export interface RootIgnoreMatcher {
     coversTree(path: string): boolean;
     /** Whether a file is left out. */
     ignoresFile(file: string): boolean;
+    /**
+     * Whether a file is left out, given as its path under the root with
+     * forward slashes (no `..`): for a caller that already has it, which
+     * spares a `path.resolve` and a `path.relative` per question.
+     */
+    ignoresRelative(relative: string): boolean;
 }
 
 /** One pattern after brace expansion, compiled. */
@@ -99,7 +105,8 @@ export function createRootIgnoreMatcher(
     ignore: readonly string[],
 ): RootIgnoreMatcher {
     const patterns = ignore.flatMap(compilePattern);
-    if (patterns.length === 0) return { coversTree: () => false, ignoresFile: () => false };
+    if (patterns.length === 0)
+        return { coversTree: () => false, ignoresFile: () => false, ignoresRelative: () => false };
     const covering = patterns.filter(pattern => pattern.coversBelow);
     const coveredDirectories = new Map<string, boolean>();
 
@@ -130,6 +137,16 @@ export function createRootIgnoreMatcher(
         return inclusive && isCoveredDirectory(relative);
     };
 
+    /**
+     * Whether a file under the root is left out.
+     *
+     * @param relative - Its path under the root, with forward slashes.
+     * @returns True when a pattern covers it.
+     */
+    const ignoresRelative = (relative: string): boolean =>
+        coveredOnTheWay(relative, false) ||
+        patterns.some(pattern => pattern.matcher.match(relative));
+
     return {
         coversTree: candidate => {
             const relative = relativeUnder(root, candidate);
@@ -137,12 +154,9 @@ export function createRootIgnoreMatcher(
         },
         ignoresFile: candidate => {
             const relative = relativeUnder(root, candidate);
-            if (relative === null) return false;
-            return (
-                coveredOnTheWay(relative, false) ||
-                patterns.some(pattern => pattern.matcher.match(relative))
-            );
+            return relative !== null && ignoresRelative(relative);
         },
+        ignoresRelative,
     };
 }
 

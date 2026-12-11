@@ -4,6 +4,7 @@ import * as path from 'node:path';
 
 import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createRng, fuzzBudget } from '../../core/tests/helpers/sz-fuzz.js';
 
 import {
     expandFilePatterns,
@@ -152,5 +153,33 @@ describe('a plugin glob reads as the check reads it', () => {
     it('matches an absolute glob against the absolute path', () => {
         const file = path.join(root, 'src/a/x.tsx');
         expect(matchesPattern(file, `${withPosixSeparators(root)}/src/{a,b}/**`, root)).toBe(true);
+    });
+});
+
+// Property: on any pattern without a bracket (which the plugin also reads
+// literally, for a Next route), the plugin names the files the check names.
+describe('a plugin glob and check --ignore on generated patterns', () => {
+    const root = path.resolve('/repo');
+    const names = ['src', 'a', 'b', 'legacy', '.hidden', 'x.tsx', 'y.ts', 'a.tsx'];
+    const globs = ['*', '**', '?.tsx', '{a,b}', '+(a|b)', '*.tsx', '@(x|y).ts', 'src', 'legacy'];
+
+    it('answers alike', () => {
+        const { seed, cases } = fuzzBudget(3000);
+        const rand = createRng(seed);
+        const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)] as T;
+        const segments = (from: readonly string[]): string =>
+            Array.from({ length: 1 + Math.floor(rand() * 4) }, () => pick(from)).join('/');
+        const differ: string[] = [];
+        for (let n = 0; n < cases; n++) {
+            const glob = segments(rand() < 0.7 ? globs : names);
+            const file = path.join(root, segments(names));
+            if (
+                matchesPattern(file, glob, root) !==
+                createRootIgnoreMatcher(root, [glob]).ignoresFile(file)
+            ) {
+                differ.push(`${glob} on ${file}`);
+            }
+        }
+        expect(differ, `seed ${seed}`).toEqual([]);
     });
 });

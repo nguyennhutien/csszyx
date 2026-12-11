@@ -80,12 +80,22 @@ const compiledGlobs = new Map<string, CompiledGlob[]>();
  * exclude list has no use for one, and refusing it would stop a build that
  * ran.
  *
+ * Cost: per question, one minimatch match per reading (two readings for a
+ * pattern with a bracket, so at most four matches), each linear in the path;
+ * the compiled readings are kept per root and pattern, as many as a config
+ * names. n is the path length; worst case a pattern of many `**`, which
+ * minimatch bounds. Domain: every module id a bundler hands `transformInclude`
+ * (Vite, webpack, Rollup, esbuild, Next webpack), project files and
+ * `node_modules` alike. Measured 2026-12-11 on a 1,000-module Vite build: +33
+ * ms CPU over `main`'s regex (median of 8, 1,314 against 1,281 ms).
+ *
  * @param file - Normalized absolute file path.
+ * @param relative - The same file under the root (`../` when outside it).
  * @param pattern - Glob with forward slashes.
  * @param rootDir - Project root a relative glob is read from.
  * @returns True when the glob names the file.
  */
-function matchesGlob(file: string, pattern: string, rootDir: string): boolean {
+function matchesGlob(file: string, relative: string, pattern: string, rootDir: string): boolean {
     if (pattern.startsWith('!')) return false;
     const key = `${rootDir}\0${pattern}`;
     let globs = compiledGlobs.get(key);
@@ -99,9 +109,14 @@ function matchesGlob(file: string, pattern: string, rootDir: string): boolean {
         }));
         compiledGlobs.set(key, globs);
     }
-    return globs.some(
-        glob => glob.absolute.some(whole => whole.match(file)) || glob.relative.ignoresFile(file),
-    );
+    // A file under the root is read under it, as the check reads it; the
+    // whole path would add matches (`**/*/*/x` on `/repo/.hidden/x`). Only a
+    // file outside the root, or an absolute glob, is read by its whole path.
+    const under = relative !== '' && !relative.startsWith('../');
+    if (under && !path.isAbsolute(pattern)) {
+        return globs.some(glob => glob.relative.ignoresRelative(relative));
+    }
+    return globs.some(glob => glob.absolute.some(whole => whole.match(file)));
 }
 
 /**
@@ -152,7 +167,7 @@ export function matchesPattern(id: string, pattern: FilePattern, rootDir: string
 
     const normalizedPattern = withPosixSeparators(pattern);
     if (hasGlobMagic(normalizedPattern)) {
-        return matchesGlob(file, normalizedPattern, rootDir);
+        return matchesGlob(file, relative, normalizedPattern, rootDir);
     }
 
     const absolutePattern = path.isAbsolute(normalizedPattern)

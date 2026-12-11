@@ -141,3 +141,21 @@ describe('createRootIgnoreMatcher', () => {
         expect(createRootIgnoreMatcher(ROOT, []).coversTree(join(ROOT, 'legacy'))).toBe(false);
     });
 });
+
+describe('a path already under the root', () => {
+    it.each([
+        ['legacy/**', 'legacy/a/b.tsx'],
+        ['legacy', 'legacy/a.tsx'],
+        ['src/*.tsx', 'src/a.tsx'],
+        ['src/*.tsx', 'src/deep/a.tsx'],
+        ['{a,b}/**', 'c/x.ts'],
+    ])('answers %s on %s as for the whole path', (pattern, relative) => {
+        const matcher = createRootIgnoreMatcher(ROOT, [pattern]);
+
+        expect(matcher.ignoresRelative(relative)).toBe(matcher.ignoresFile(join(ROOT, relative)));
+    });
+
+    it('leaves nothing out with no pattern', () => {
+        expect(createRootIgnoreMatcher(ROOT, []).ignoresRelative('a.tsx')).toBe(false);
+    });
+});
