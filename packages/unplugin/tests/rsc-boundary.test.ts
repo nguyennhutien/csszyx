@@ -238,6 +238,21 @@ describe('RSC boundary guard', () => {
         },
     );
 
+    it('reads a renamed helper whose alias sits on the next line', () => {
+        const code = [
+            "'use server';",
+            'import {',
+            '    _sz as',
+            '        cx,',
+            "} from '@csszyx/runtime';",
+            '',
+        ].join('\n');
+
+        expect(findRSCBoundaryViolation(code, SERVER_FILE)).toEqual(
+            expect.objectContaining({ symbol: '_sz' }),
+        );
+    });
+
     it('ignores type-only runtime imports', () => {
         const code = `
             'use server';

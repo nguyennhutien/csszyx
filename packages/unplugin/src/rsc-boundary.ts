@@ -7,6 +7,7 @@ import { diagnosticError } from './diagnostic-message.js';
 import { readDirectivePrologue } from './directive-prologue.js';
 import { maskJsComments } from './js-lexer.js';
 import { moduleIdPath } from './path-normalization.js';
+import { namedSpecifiers } from './runtime-import-scan.js';
 
 const SERVER_DIRECTIVE_RE = /^['"]use server['"];?$/;
 const CLIENT_DIRECTIVE_RE = /^['"]use client['"];?$/;
@@ -949,18 +950,9 @@ function readNamedImportedSymbols(clause: string): string[] {
     if (openBrace === -1 || closeBrace === -1) {
         return [];
     }
-    return clause
-        .slice(openBrace + 1, closeBrace)
-        .split(',')
-        .map(part => part.trim())
-        .filter(part => part !== '' && !part.startsWith('type '))
-        .map(part =>
-            part
-                .replace(/^type[ \t]+/, '')
-                .split(/(?<![ \t])[ \t]+as[ \t]+/)[0]
-                ?.trim(),
-        )
-        .filter((symbol): symbol is string => Boolean(symbol));
+    return namedSpecifiers(clause.slice(openBrace + 1, closeBrace))
+        .filter(specifier => !specifier.typeOnly)
+        .map(specifier => specifier.imported);
 }
 
 /**

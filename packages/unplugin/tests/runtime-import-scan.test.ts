@@ -9,6 +9,15 @@ import { findRuntimeImportClause, importsRuntimeHelper } from '../src/runtime-im
  * where `_sz` never matched inside `_szMerge` / `__szColorVar`.
  */
 describe('importsRuntimeHelper', () => {
+    it('does not count a type-only specifier as the helper', () => {
+        expect(importsRuntimeHelper("import { type _sz } from '@csszyx/runtime';", '_sz')).toBe(
+            false,
+        );
+        expect(
+            importsRuntimeHelper("import { type _sz as cx } from '@csszyx/runtime';", '_sz', 'cx'),
+        ).toBe(false);
+    });
+
     it('detects a helper imported from @csszyx/runtime', () => {
         const code = "import { _sz, _szMerge } from '@csszyx/runtime';";
         expect(importsRuntimeHelper(code, '_sz')).toBe(true);

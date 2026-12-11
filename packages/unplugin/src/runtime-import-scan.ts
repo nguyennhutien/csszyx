@@ -21,23 +21,37 @@
 const RUNTIME_IMPORT_CLAUSE_RE =
     /(?:import|export)\s+\{([^{}]*)\}\s*from\s*['"]@csszyx\/runtime(?:\/merge)?['"]/g;
 
+/** One specifier of a named import or export clause. */
+export interface NamedSpecifier {
+    /** The name taken from the module. */
+    imported: string;
+    /** The name it is bound to here. */
+    local: string;
+    /** `type X`: a type only, which brings no value at run time. */
+    typeOnly: boolean;
+}
+
 /**
- * Split an import clause body into its specifiers. An import clause is
- * comma-separated specifiers; `a as b` imports `a` and binds `b`.
+ * Split the text between the `{` and `}` of an import or export clause into
+ * its specifiers: `a`, `a as b`, `type a`, `type a as b`, with any whitespace,
+ * line breaks included, between the words. The RSC boundary check and the
+ * runtime-import scan both read a clause through this, so a helper is either
+ * imported for both or for neither.
  *
- * @param clauseBody - The text between the `{` and `}` of an import clause.
- * @returns Each specifier's imported name and the local name it binds.
+ * @param clauseBody - The text between the braces.
+ * @returns Each specifier, in order.
  */
-function clauseSpecifiers(clauseBody: string): Array<{ imported: string; local: string }> {
-    const specifiers: Array<{ imported: string; local: string }> = [];
+export function namedSpecifiers(clauseBody: string): NamedSpecifier[] {
+    const specifiers: NamedSpecifier[] = [];
     for (const part of clauseBody.split(',')) {
         // A single split of a short specifier is linear.
-        const tokens = part.trim().split(/\s+/);
-        if (!tokens[0]) {
-            continue;
-        }
-        const local = tokens.length === 3 && tokens[1] === 'as' ? tokens[2] : tokens[0];
-        specifiers.push({ imported: tokens[0], local });
+        const words = part.trim().split(/\s+/);
+        const typeOnly = words.length > 1 && words[0] === 'type' && words[1] !== 'as';
+        if (typeOnly) words.shift();
+        const imported = words[0];
+        if (!imported) continue;
+        const local = words.length === 3 && words[1] === 'as' ? (words[2] as string) : imported;
+        specifiers.push({ imported, local, typeOnly });
     }
     return specifiers;
 }
@@ -61,9 +75,11 @@ export function importsRuntimeHelper(code: string, helper: string, local?: strin
         match;
         match = RUNTIME_IMPORT_CLAUSE_RE.exec(code)
     ) {
-        const found = clauseSpecifiers(match[1]).some(
+        const found = namedSpecifiers(match[1]).some(
             specifier =>
-                specifier.imported === helper && (local === undefined || specifier.local === local),
+                !specifier.typeOnly &&
+                specifier.imported === helper &&
+                (local === undefined || specifier.local === local),
         );
         if (found) {
             return true;
