@@ -57,10 +57,10 @@ interface CompiledGlob {
 }
 
 /**
- * One compiled glob per root and pattern: a bundler asks per module, and the
+ * The compiled readings per root and pattern: a bundler asks per module, and the
  * pairs are the ones a config names, so the map stays as small as the config.
  */
-const compiledGlobs = new Map<string, CompiledGlob>();
+const compiledGlobs = new Map<string, CompiledGlob[]>();
 
 /**
  * Whether a file matches a glob, read as `csszyx check --ignore` and the Next
@@ -83,15 +83,31 @@ const compiledGlobs = new Map<string, CompiledGlob>();
 function matchesGlob(file: string, pattern: string, rootDir: string): boolean {
     if (pattern.startsWith('!')) return false;
     const key = `${rootDir}\0${pattern}`;
-    let glob = compiledGlobs.get(key);
-    if (glob === undefined) {
-        glob = {
-            relative: createRootIgnoreMatcher(rootDir, [pattern]),
-            absolute: new Minimatch(pattern, { dot: true }),
-        };
-        compiledGlobs.set(key, glob);
+    let globs = compiledGlobs.get(key);
+    if (globs === undefined) {
+        globs = readingsOf(pattern).map(reading => ({
+            relative: createRootIgnoreMatcher(rootDir, [reading]),
+            absolute: new Minimatch(reading, { dot: true }),
+        }));
+        compiledGlobs.set(key, globs);
     }
-    return glob.absolute.match(file) || glob.relative.ignoresFile(file);
+    return globs.some(glob => glob.absolute.match(file) || glob.relative.ignoresFile(file));
+}
+
+/**
+ * The ways a pattern is read: as a glob, and, when it holds brackets, with
+ * the brackets taken as the characters they are. A Next dynamic route is a
+ * directory named `[id]` or `[...slug]`, which a glob reads as a class of one
+ * character; the plugin read brackets literally before it read globs through
+ * minimatch, so `app/[id]/**` keeps naming that route, and `src/[ab].tsx`
+ * still names `src/a.tsx` as `check --ignore` reads it.
+ *
+ * @param pattern - Glob with forward slashes.
+ * @returns One reading, or two when the pattern holds a bracket.
+ */
+function readingsOf(pattern: string): string[] {
+    if (!/[[\]]/.test(pattern)) return [pattern];
+    return [pattern, pattern.replaceAll('[', String.raw`\[`).replaceAll(']', String.raw`\]`)];
 }
 
 /**

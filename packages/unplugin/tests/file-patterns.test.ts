@@ -101,24 +101,36 @@ describe('file pattern helpers', () => {
 describe('a plugin glob reads as the check reads it', () => {
     const root = path.resolve('/repo');
     it.each([
-        ['src/{a,b}/**', 'src/a/x.tsx'],
-        ['src/{a,b}/**', 'src/c/x.tsx'],
-        ['src/**/x.tsx', 'src/x.tsx'],
-        ['src/**/x.tsx', 'src/deep/er/x.tsx'],
-        ['src/[ab].tsx', 'src/a.tsx'],
-        ['src/[ab].tsx', 'src/c.tsx'],
-        ['**/*.stories.tsx', 'Button.stories.tsx'],
-        ['src/*.tsx', 'src/deep/x.tsx'],
-        ['src/?pp.tsx', 'src/app.tsx'],
-        ['src/.hidden/*', 'src/.hidden/x.ts'],
-        ['src/generated', 'src/generated/icons.tsx'],
-        ['src/generated', 'src/generated.tsx'],
-        ['./src/generated', 'src/generated/icons.tsx'],
-    ])('%s on %s', (glob, file) => {
+        ['src/{a,b}/**', 'src/a/x.tsx', true],
+        ['src/{a,b}/**', 'src/c/x.tsx', false],
+        ['src/**/x.tsx', 'src/x.tsx', true],
+        ['src/**/x.tsx', 'src/deep/er/x.tsx', true],
+        ['src/[ab].tsx', 'src/a.tsx', true],
+        ['src/[ab].tsx', 'src/c.tsx', false],
+        ['**/*.stories.tsx', 'Button.stories.tsx', true],
+        ['src/*.tsx', 'src/deep/x.tsx', false],
+        ['src/?pp.tsx', 'src/app.tsx', true],
+        ['src/.hidden/*', 'src/.hidden/x.ts', true],
+        ['src/generated', 'src/generated/icons.tsx', true],
+        ['src/generated', 'src/generated.tsx', false],
+        ['./src/generated', 'src/generated/icons.tsx', true],
+    ])('%s on %s is %s for both', (glob, file, expected) => {
         const absolute = path.join(root, file);
-        expect(matchesPattern(absolute, glob, root)).toBe(
-            createRootIgnoreMatcher(root, [glob]).ignoresFile(absolute),
-        );
+        expect(matchesPattern(absolute, glob, root)).toBe(expected);
+        expect(createRootIgnoreMatcher(root, [glob]).ignoresFile(absolute)).toBe(expected);
+    });
+
+    // A Next dynamic route is a directory named with brackets. Written out, it
+    // names that directory, as it did before the plugin read globs through
+    // minimatch, where `[id]` is a class of one character.
+    it.each([
+        ['app/[id]/page.tsx', 'app/[id]/page.tsx', true],
+        ['app/[id]/**', 'app/[id]/page.tsx', true],
+        ['app/[id]', 'app/[id]/page.tsx', true],
+        ['app/[...slug]/page.tsx', 'app/[...slug]/page.tsx', true],
+        ['app/[id]/*.tsx', 'app/[id]/page.tsx', true],
+    ])('reads %s as the path it spells on %s', (pattern, file, expected) => {
+        expect(matchesPattern(path.join(root, file), pattern, root)).toBe(expected);
     });
 
     it('keeps a negated glob matching nothing', () => {

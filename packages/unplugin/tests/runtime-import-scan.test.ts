@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { findRuntimeImportClause, importsRuntimeHelper } from '../src/runtime-import-scan.js';
+import {
+    findRuntimeImportClause,
+    importsRuntimeHelper,
+    namedSpecifiers,
+} from '../src/runtime-import-scan.js';
 
 /**
  * Linear replacements for the runtime-helper import regexes. The old
@@ -92,5 +96,25 @@ describe('findRuntimeImportClause', () => {
 
     it('returns null when no runtime import exists', () => {
         expect(findRuntimeImportClause("import { x } from 'other';")).toBeNull();
+    });
+});
+
+describe('namedSpecifiers', () => {
+    it.each([
+        ['_sz', [{ imported: '_sz', local: '_sz', typeOnly: false }]],
+        ['_sz as cx', [{ imported: '_sz', local: 'cx', typeOnly: false }]],
+        ['type SzInput', [{ imported: 'SzInput', local: 'SzInput', typeOnly: true }]],
+        ['type\n_sz as cx', [{ imported: '_sz', local: 'cx', typeOnly: true }]],
+        ['type', [{ imported: 'type', local: 'type', typeOnly: false }]],
+        ['type as kind', [{ imported: 'type', local: 'kind', typeOnly: false }]],
+        [
+            'a,\n b as c,',
+            [
+                { imported: 'a', local: 'a', typeOnly: false },
+                { imported: 'b', local: 'c', typeOnly: false },
+            ],
+        ],
+    ])('reads %j', (body, expected) => {
+        expect(namedSpecifiers(body)).toEqual(expected);
     });
 });

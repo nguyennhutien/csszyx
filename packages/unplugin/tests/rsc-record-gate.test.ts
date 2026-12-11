@@ -126,3 +126,23 @@ describe('builds where a server module can still appear after the walk', () => {
         expect(createRSCModuleRecord).toHaveBeenCalledTimes(1);
     });
 });
+
+// The transform reads every source module extension; a module the graph
+// leaves out is a path from a Server Component the build-end check never walks.
+describe('records for every source module extension', () => {
+    it.each(['.mjs', '.mts', '.cjs', '.cts'])('records a %s module', async extension => {
+        const root = project({ 'src/Card.tsx': CLIENT_MODULE });
+        const [pre] = vitePlugin({ build: { cache: false } }) as unknown as [PrePlugin];
+        await pre.configResolved?.({ root, command: 'build', build: { watch: {} } });
+
+        pre.transform.call(
+            { warn() {} },
+            "export { helper } from './helper.js';\n",
+            path.join(root, `src/tokens${extension}`),
+        );
+
+        expect(vi.mocked(createRSCModuleRecord).mock.calls.map(call => call[1])).toEqual([
+            path.join(root, `src/tokens${extension}`),
+        ]);
+    });
+});
