@@ -1,5 +1,5 @@
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-
 import {
     findRuntimeImportClause,
     importsRuntimeHelper,
@@ -143,6 +143,15 @@ describe('imports written outside code', () => {
         expect(importsRuntimeHelper(code, '_szMerge')).toBe(true);
     });
 
+    it('reads every clause of a module that imports the runtime twice', () => {
+        const code =
+            "import { cx } from '@csszyx/runtime/merge';\nimport { _sz } from '@csszyx/runtime';\n";
+
+        expect(importsRuntimeHelper(code, 'cx')).toBe(true);
+        expect(importsRuntimeHelper(code, '_sz')).toBe(true);
+        expect(findRuntimeImportClause(code)?.start).toBe(code.indexOf('import { _sz }'));
+    });
+
     it('finds the import in code after one in a JSDoc example', () => {
         const code = `${DOC_EXAMPLE}\nimport { cx } from '@csszyx/runtime';\nexport const A = 1;`;
         const clause = findRuntimeImportClause(code);
@@ -150,5 +159,78 @@ describe('imports written outside code', () => {
         expect(clause?.start).toBe(code.indexOf('import { cx }'));
         expect(clause?.statement).toBe("import { cx } from '@csszyx/runtime'");
         expect(clause?.prefixWithBody).toBe('import { cx ');
+    });
+});
+
+/**
+ * Whether TypeScript's parser reads `code` as importing `_sz` as a value from
+ * the runtime: the oracle for the text scan.
+ *
+ * @param code - Module source.
+ * @returns True when an import or re-export binds `_sz`.
+ */
+function typescriptImportsSz(code: string): boolean {
+    const file = ts.createSourceFile(
+        'm.tsx',
+        code,
+        ts.ScriptTarget.Latest,
+        false,
+        ts.ScriptKind.TSX,
+    );
+    return file.statements.some(statement => {
+        if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) return false;
+        const from = statement.moduleSpecifier;
+        if (
+            !from ||
+            !ts.isStringLiteral(from) ||
+            !/^@csszyx\/runtime(?:\/merge)?$/.test(from.text)
+        ) {
+            return false;
+        }
+        const clause = ts.isImportDeclaration(statement) ? statement.importClause : statement;
+        if (!clause || clause.isTypeOnly) return false;
+        const named = ts.isImportClause(clause) ? clause.namedBindings : clause.exportClause;
+        if (!named || !(ts.isNamedImports(named) || ts.isNamedExports(named))) return false;
+        return named.elements.some(
+            element => !element.isTypeOnly && (element.propertyName ?? element.name).text === '_sz',
+        );
+    });
+}
+
+describe('importsRuntimeHelper against TypeScript', () => {
+    // Every clause shape, behind every comment form between its names, after
+    // text that holds a comment opener or a quote, and the shapes that only
+    // spell an import.
+    const gaps = ['', ' ', '/* x */ ', '\n  // note\n  ', '/** } */ '];
+    const shapes: Array<(gap: string) => string> = [
+        gap => `import {${gap}_sz${gap}} from '@csszyx/runtime';`,
+        gap => `import { cx,${gap}_sz } from "@csszyx/runtime/merge";`,
+        gap => `import { _sz as${gap}cx } from '@csszyx/runtime';`,
+        gap => `import {${gap}type _sz } from '@csszyx/runtime';`,
+        gap => `export {${gap}_sz } from '@csszyx/runtime';`,
+        gap => `import { _sz } from${gap}'@csszyx/runtime';`,
+        gap => `/**\n * @example${gap}\n * import { _sz } from '@csszyx/runtime';\n */\nfoo();`,
+        gap => `// import {${gap}_sz } from '@csszyx/runtime'\nfoo();`,
+        gap => `const t = "import {${gap.replaceAll('\n', ' ')}_sz } from '@csszyx/runtime'";`,
+        gap => `const t = \`import {${gap}_sz } from '@csszyx/runtime'\`;`,
+        gap => `import { _szMerge${gap} } from '@csszyx/runtime';`,
+    ];
+    const prefixes = [
+        '',
+        'const q = "/*";\n',
+        "const r = '//';\n",
+        '`${a}/*`;\n',
+        "const u = 'http://a';\n",
+    ];
+    const corpus = prefixes.flatMap(prefix =>
+        shapes.flatMap(shape => gaps.map(gap => prefix + shape(gap))),
+    );
+
+    it('agrees on every generated module', () => {
+        const disagreements = corpus.filter(
+            code => importsRuntimeHelper(code, '_sz') !== typescriptImportsSz(code),
+        );
+        expect(corpus).toHaveLength(275);
+        expect(disagreements).toEqual([]);
     });
 });

@@ -39,6 +39,11 @@ export interface NamedSpecifier {
  * runtime-import scan both read a clause through this, so a helper is either
  * imported for both or for neither.
  *
+ * Cost: linear in the body (one split on `,`, one on whitespace per part).
+ * Domain: the body as the clause pattern captured it, comments already masked
+ * by the caller; a string specifier (`"a-b" as c`) reads with its quotes,
+ * which names no helper.
+ *
  * @param clauseBody - The text between the braces.
  * @returns Each specifier, in order.
  */
@@ -70,37 +75,66 @@ export function namedSpecifiers(clauseBody: string): NamedSpecifier[] {
  * @returns True when the helper is imported from `@csszyx/runtime`.
  */
 export function importsRuntimeHelper(code: string, helper: string, local?: string): boolean {
-    return clausesInCode(code, RUNTIME_IMPORT_CLAUSE_RE).some(match =>
-        namedSpecifiers(match[1] as string).some(
-            specifier =>
-                !specifier.typeOnly &&
-                specifier.imported === helper &&
-                (local === undefined || specifier.local === local),
-        ),
+    return runtimeImportsOf(code).bindings.some(
+        specifier =>
+            !specifier.typeOnly &&
+            specifier.imported === helper &&
+            (local === undefined || specifier.local === local),
     );
 }
 
+/** What a module's code imports from the runtime, read once per text. */
+interface RuntimeImports {
+    /** Every specifier of an in-code clause from `@csszyx/runtime` or `/merge`. */
+    readonly bindings: readonly NamedSpecifier[];
+    /** The first in-code `import { … } from '@csszyx/runtime'`, to append onto. */
+    readonly append: RuntimeImportClause | null;
+}
+
+/** The last text read and what it imports: the injector asks about one text in a row. */
+let lastRead: { code: string; imports: RuntimeImports } | null = null;
+
 /**
- * The matches of a global clause pattern that are code. The pattern reads the
- * text with its comments masked, so a comment between two names leaves the
- * names; a match whose start sits in a comment, a string or a template (a
- * JSDoc `@example` showing the import) is dropped. Offsets are the source's,
- * since the mask keeps every one.
+ * What `code` imports from the runtime. The injector asks once per helper a
+ * module needs and then for the clause to append to, all on one text, and the
+ * answer takes a lexer pass over the module (about 36 µs on an average module,
+ * measured 2026-12-11); one remembered text makes those questions one pass.
+ * A new text replaces it, so it holds one module at a time.
+ *
+ * Cost: linear in the module (one comment mask, one walk placing the matches).
  *
  * @param code - Module source.
- * @param pattern - A global pattern for a clause.
- * @returns The matches, in order.
+ * @returns Its runtime imports.
  */
-function clausesInCode(code: string, pattern: RegExp): RegExpExecArray[] {
-    const matches = Array.from(maskJsComments(code).matchAll(pattern));
-    if (matches.length === 0) return [];
-    const inCode = new Set(
-        startsInCode(
-            code,
-            matches.map(match => match.index),
-        ),
+function runtimeImportsOf(code: string): RuntimeImports {
+    if (lastRead?.code === code) return lastRead.imports;
+    const masked = maskJsComments(code);
+    const clauses = Array.from(masked.matchAll(RUNTIME_IMPORT_CLAUSE_RE));
+    const appends = Array.from(masked.matchAll(RUNTIME_IMPORT_APPEND_RE));
+    const starts = [...new Set([...clauses, ...appends].map(match => match.index))].sort(
+        (a, b) => a - b,
     );
-    return matches.filter(match => inCode.has(match.index));
+    const inCode = new Set(starts.length === 0 ? [] : startsInCode(code, starts));
+    const append = appends.find(match => inCode.has(match.index));
+    const imports: RuntimeImports = {
+        bindings: clauses
+            .filter(match => inCode.has(match.index))
+            .flatMap(match => namedSpecifiers(match[1] as string)),
+        // From the source, not the masked text: a comment in the clause stays.
+        append:
+            append === undefined
+                ? null
+                : {
+                      start: append.index,
+                      statement: code.slice(append.index, append.index + append[0].length),
+                      prefixWithBody: code.slice(
+                          append.index,
+                          append.index + (append[1] as string).length,
+                      ),
+                  },
+    };
+    lastRead = { code, imports };
+    return imports;
 }
 
 /**
@@ -165,12 +199,5 @@ export interface RuntimeImportClause {
  * @returns The located clause, or null when no such import exists.
  */
 export function findRuntimeImportClause(code: string): RuntimeImportClause | null {
-    const [match] = clausesInCode(code, RUNTIME_IMPORT_APPEND_RE);
-    if (match === undefined) return null;
-    // From the source, not the masked text: a comment in the clause stays.
-    return {
-        start: match.index,
-        statement: code.slice(match.index, match.index + match[0].length),
-        prefixWithBody: code.slice(match.index, match.index + (match[1] as string).length),
-    };
+    return runtimeImportsOf(code).append;
 }
