@@ -52,11 +52,11 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
-    "tsdown": "0.23.3",
+    "tsdown": "0.23.8",
     "typescript": "^6.0.3",
-    "vite": "^8.3.5",
+    "vite": "^8.4.1",
     "vitest": "^4.1.12",
-    "vue": "^3.5.44"
+    "vue": "^3.5.47"
   },
   "files": [
     "dist"
