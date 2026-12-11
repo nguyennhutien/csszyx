@@ -24,6 +24,7 @@ import {
     type ContentFile,
     type ContentScanner,
     noClassHooks,
+    SOURCE_MODULE_EXTENSIONS,
     scriptStyleHooks,
     styleBlockHooks,
 } from '@csszyx/tailwind-oracle';
@@ -42,16 +43,7 @@ export const MARKUP_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 /** Scripts whose `<style>` elements the engine's parse reads. */
-const SCRIPT_EXTENSIONS: ReadonlySet<string> = new Set([
-    '.js',
-    '.jsx',
-    '.mjs',
-    '.cjs',
-    '.ts',
-    '.tsx',
-    '.mts',
-    '.cts',
-]);
+const SCRIPT_EXTENSIONS: ReadonlySet<string> = new Set(SOURCE_MODULE_EXTENSIONS);
 
 /** One file's text, as `SourceHookRegistry.readTexts` reads it. */
 export interface SourceText {

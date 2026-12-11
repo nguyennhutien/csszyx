@@ -1825,7 +1825,7 @@ export function recordGlobalVarSourceFile(
     code: string | null,
 ): void {
     const normalizedFilename = normalizeSourceFilename(filename);
-    if (!matchesScriptExtension(normalizedFilename, SCRIPT_ID_EXTENSIONS)) {
+    if (!matchesScriptExtension(normalizedFilename, SOURCE_MODULE_EXTENSIONS)) {
         return;
     }
     if (code === null) {
@@ -2643,9 +2643,6 @@ function findPackageVersionFromFile(file: string, fallback: string): string {
 function normalizeSourceFilename(filename: string): string {
     return withPosixSeparators(filename);
 }
-
-/** TS/JS extensions accepted by the plain script-id gates. */
-const SCRIPT_ID_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx'] as const;
 
 /**
  * Extensions a FILE must carry to count as a stylesheet of its own.
@@ -8421,7 +8418,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                 announceActiveParser();
                 if (!readTransformedSourceFacts(id, code)) return null;
 
-                if (matchesScriptExtension(id, SCRIPT_ID_EXTENSIONS)) {
+                if (matchesScriptExtension(id, SOURCE_MODULE_EXTENSIONS)) {
                     assertNoRSCBoundaryViolation(code, id);
                 }
 
@@ -8465,7 +8462,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     applyInjection(output, injectUnservedRuntime(output.code, id));
                     applyInjection(output, injectVariantTable(output.code, id));
 
-                    if (matchesScriptExtension(id, SCRIPT_ID_EXTENSIONS)) {
+                    if (matchesScriptExtension(id, SOURCE_MODULE_EXTENSIONS)) {
                         assertNoRSCBoundaryViolation(output.code, id);
                         if (!skipRscRecords) {
                             const record = createRSCModuleRecord(output.code, id);

@@ -37,6 +37,19 @@ describe('recordGlobalVarSourceFile', () => {
         expect([...state.globalVarSourceFilesByFile.keys()]).toEqual(['/app/src/Button.tsx']);
     });
 
+    it.each(['.mts', '.mjs', '.cts', '.cjs'])(
+        'retains a %s module, which the transform reads',
+        extension => {
+            const state = { globalVarSourceFilesByFile: new Map<string, string>() };
+
+            recordGlobalVarSourceFile(state, `/app/src/tokens${extension}`, 'export const a = 1;');
+
+            expect([...state.globalVarSourceFilesByFile.keys()]).toEqual([
+                `/app/src/tokens${extension}`,
+            ]);
+        },
+    );
+
     it('replaces an existing entry instead of accumulating per edit', () => {
         const state = { globalVarSourceFilesByFile: new Map<string, string>() };
 
