@@ -1680,7 +1680,7 @@ function containsCssFunctionCall(value: string): boolean {
         let start = at;
         // `start > 0` is what puts the index in range, so the read has no absent
         // case: asserted rather than given a fallback arm no input can reach.
-        while (start > 0 && isAsciiIdentifierCode(value.codePointAt(start - 1) as number)) {
+        while (start > 0 && isCssNameCode(value.codePointAt(start - 1) as number)) {
             start -= 1;
         }
         if (start < at && !value.startsWith('--', start)) {
@@ -1697,7 +1697,7 @@ function containsCssFunctionCall(value: string): boolean {
  * @param code - Unicode code point to classify
  * @returns Whether the code point is an ASCII identifier character
  */
-function isAsciiIdentifierCode(code: number): boolean {
+function isCssNameCode(code: number): boolean {
     return (
         (code >= 48 && code <= 57) ||
         (code >= 65 && code <= 90) ||
@@ -1711,7 +1711,7 @@ function isAsciiIdentifierCode(code: number): boolean {
  * @param code - Unicode code point to classify
  * @returns Whether the code point can start an ASCII Tailwind function name
  */
-function isAsciiIdentifierStartCode(code: number): boolean {
+function isCssNameStartCode(code: number): boolean {
     return (code >= 65 && code <= 90) || code === 95 || (code >= 97 && code <= 122);
 }
 
@@ -1731,10 +1731,10 @@ function isTailwindBuildFunction(value: string): boolean {
     }
 
     // In range: the length check above admits five characters or more.
-    if (!isAsciiIdentifierStartCode(value.codePointAt(2) as number)) return false;
+    if (!isCssNameStartCode(value.codePointAt(2) as number)) return false;
 
     let index = 3;
-    while (index < length && isAsciiIdentifierCode(value.codePointAt(index) as number)) {
+    while (index < length && isCssNameCode(value.codePointAt(index) as number)) {
         index += 1;
     }
     if (index === 2 || index >= length || value.codePointAt(index) !== 40) {

@@ -4035,7 +4035,7 @@ fn contains_css_function_call(value: &str) -> bool {
             continue;
         }
         let mut start = at;
-        while start > 0 && is_ascii_identifier_byte(bytes[start - 1]) {
+        while start > 0 && is_css_name_byte(bytes[start - 1]) {
             start -= 1;
         }
         if start < at && !value[start..].starts_with("--") {
@@ -4045,12 +4045,16 @@ fn contains_css_function_call(value: &str) -> bool {
     false
 }
 
-const fn is_ascii_identifier_byte(byte: u8) -> bool {
+/// Whether a byte continues an ASCII CSS function or custom-property name
+/// (`linear-gradient`, `--spacing`): `-` continues one, `$` does not. Not a
+/// JavaScript identifier test; `transform-core.ts` reads the same set.
+const fn is_css_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'
 }
 
+/// Whether a byte starts an ASCII CSS function name after its `--`.
 #[inline]
-const fn is_ascii_identifier_start_byte(byte: u8) -> bool {
+const fn is_css_name_start_byte(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_'
 }
 
@@ -4063,12 +4067,12 @@ fn is_tailwind_build_function(value: &str) -> bool {
         return false;
     }
 
-    if !is_ascii_identifier_start_byte(bytes[2]) {
+    if !is_css_name_start_byte(bytes[2]) {
         return false;
     }
 
     let mut index = 3;
-    while index < bytes.len() && is_ascii_identifier_byte(bytes[index]) {
+    while index < bytes.len() && is_css_name_byte(bytes[index]) {
         index += 1;
     }
     if index == 2 || index >= bytes.len() || bytes[index] != b'(' {
