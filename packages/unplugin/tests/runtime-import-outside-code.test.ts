@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { maskJsComments } from '../src/js-lexer.js';
 import { vitePlugin } from '../src/unplugin.js';
@@ -61,5 +62,30 @@ describe('a runtime helper import shown in a JSDoc example', () => {
         expect(code).toContain(DOC_EXAMPLE);
         expect(called).toBeDefined();
         expect(bound).toContain(called === '_sz' ? '_sz' : `_sz as ${called}`);
+    });
+});
+
+describe('appending a helper to a runtime import already in the module', () => {
+    it.each([
+        ["import { szr, } from '@csszyx/runtime';", 'a trailing comma'],
+        ["import { szr, // the call\n} from '@csszyx/runtime';", 'a trailing comma and a comment'],
+        ["import {} from '@csszyx/runtime';", 'an empty clause'],
+    ])('keeps the module valid after %s', async (head, _label) => {
+        const source = `${head}\nexport const keep = szr;\nexport function Card({ styles }) {\n    return <div sz={styles} />;\n}\n`;
+
+        const code = await transformed(source);
+        const file = ts.createSourceFile(
+            'a.tsx',
+            code,
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TSX,
+        );
+        const errors = (file as unknown as { parseDiagnostics: ts.Diagnostic[] }).parseDiagnostics;
+
+        expect(
+            errors.map(error => ts.flattenDiagnosticMessageText(error.messageText, ' ')),
+        ).toEqual([]);
+        expect(maskJsComments(code)).toMatch(/\b_sz\b[^}]*\} from '@csszyx\/runtime'/);
     });
 });

@@ -28,10 +28,12 @@ describe('importsRuntimeHelper', () => {
         expect(importsRuntimeHelper(code, '_szMerge')).toBe(true);
     });
 
-    it('detects a re-export clause', () => {
+    it('does not count a re-export clause, which binds no name in the module', () => {
+        // The old regex matched `export { … } from` too; the injector then
+        // skipped the import and a call in the same module had no binding.
         expect(
             importsRuntimeHelper("export { __szColorVar } from '@csszyx/runtime';", '__szColorVar'),
-        ).toBe(true);
+        ).toBe(false);
     });
 
     it('does not match a helper as a substring of another name', () => {
@@ -143,6 +145,29 @@ describe('imports written outside code', () => {
         expect(importsRuntimeHelper(code, '_szMerge')).toBe(true);
     });
 
+    it('does not count a re-export, which binds no name here', () => {
+        const code = "export { _sz } from '@csszyx/runtime';\nexport const A = 1;";
+
+        expect(importsRuntimeHelper(code, '_sz')).toBe(false);
+    });
+
+    it.each([
+        ["import { a, } from '@csszyx/runtime';", 'import { a, '],
+        ["import { a, // late\n} from '@csszyx/runtime';", 'import { a, // late\n'],
+        ["import {} from '@csszyx/runtime';", 'import {'],
+    ])('says whether %j needs a comma before an appended name', (code, prefix) => {
+        const clause = findRuntimeImportClause(code);
+
+        expect(clause?.prefixWithBody).toBe(prefix);
+        expect(clause?.needsComma).toBe(false);
+    });
+
+    it('needs a comma after a name', () => {
+        expect(findRuntimeImportClause("import { a } from '@csszyx/runtime';")?.needsComma).toBe(
+            true,
+        );
+    });
+
     it('reads every clause of a module that imports the runtime twice', () => {
         const code =
             "import { cx } from '@csszyx/runtime/merge';\nimport { _sz } from '@csszyx/runtime';\n";
@@ -178,7 +203,7 @@ function typescriptImportsSz(code: string): boolean {
         ts.ScriptKind.TSX,
     );
     return file.statements.some(statement => {
-        if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) return false;
+        if (!ts.isImportDeclaration(statement)) return false;
         const from = statement.moduleSpecifier;
         if (
             !from ||

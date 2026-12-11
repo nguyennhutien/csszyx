@@ -7964,7 +7964,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             // could place in a comment above it.
             return (
                 current.slice(0, existingImport.start) +
-                `${existingImport.prefixWithBody}, ${specifiers(needed)} } from '@csszyx/runtime'` +
+                `${existingImport.prefixWithBody}${existingImport.needsComma ? ',' : ''} ${specifiers(needed)} } from '@csszyx/runtime'` +
                 current.slice(existingImport.start + existingImport.statement.length)
             );
         }

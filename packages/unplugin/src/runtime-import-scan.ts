@@ -13,14 +13,14 @@
 import { maskJsComments, startsInCode } from './js-lexer.js';
 
 /**
- * Matches one `import|export { … } from '@csszyx/runtime'` clause, or one from
+ * Matches one `import { … } from '@csszyx/runtime'` clause, or one from
  * `@csszyx/runtime/merge`, where the slim merge helpers live, with a SINGLE
  * bounded group. One `[^{}]*` between literal braces is linear (verified
  * safe by recheck); the quadratic form only appeared when a second open run sat
  * on the other side of an inner needle.
  */
 const RUNTIME_IMPORT_CLAUSE_RE =
-    /(?:import|export)\s+\{([^{}]*)\}\s*from\s*['"]@csszyx\/runtime(?:\/merge)?['"]/g;
+    /import\s+\{([^{}]*)\}\s*from\s*['"]@csszyx\/runtime(?:\/merge)?['"]/g;
 
 /** One specifier of a named import or export clause. */
 export interface NamedSpecifier {
@@ -63,8 +63,9 @@ export function namedSpecifiers(clauseBody: string): NamedSpecifier[] {
 }
 
 /**
- * Whether `code` already imports (or re-exports) `helper` from
- * `@csszyx/runtime` or its `/merge` entry. Exact-name equivalent of the old
+ * Whether `code` already imports `helper` from `@csszyx/runtime` or its
+ * `/merge` entry. A re-export (`export { _sz } from …`) binds no name in the
+ * module, so it does not count: the helper still needs an import. Exact-name equivalent of the old
  * `\bHELPER\b`-in-clause regex — `_sz` never matches inside `_szMerge` or
  * `__szColorVar` there (no word boundary), and exact comparison agrees.
  *
@@ -89,6 +90,17 @@ interface RuntimeImports {
     readonly bindings: readonly NamedSpecifier[];
     /** The first in-code `import { … } from '@csszyx/runtime'`, to append onto. */
     readonly append: RuntimeImportClause | null;
+}
+
+/**
+ * Whether a name appended to `import { <body>` needs a comma first.
+ *
+ * @param prefix - `import { <body>` from the comment-masked text.
+ * @returns False when the body is empty or ends in a comma.
+ */
+function needsCommaAfter(prefix: string): boolean {
+    const body = prefix.slice(prefix.indexOf('{') + 1).trimEnd();
+    return body.trim() !== '' && !body.endsWith(',');
 }
 
 /** The last text read and what it imports: the injector asks about one text in a row. */
@@ -131,6 +143,7 @@ function runtimeImportsOf(code: string): RuntimeImports {
                           append.index,
                           append.index + (append[1] as string).length,
                       ),
+                      needsComma: needsCommaAfter(append[1] as string),
                   },
     };
     lastRead = { code, imports };
@@ -187,6 +200,11 @@ export interface RuntimeImportClause {
     readonly statement: string;
     /** `import { <body>` — everything up to but not including the `}`. */
     readonly prefixWithBody: string;
+    /**
+     * Whether a name appended after the body needs a comma first: false for an
+     * empty body and for one that already ends in a comma, comments aside.
+     */
+    readonly needsComma: boolean;
 }
 
 /**
