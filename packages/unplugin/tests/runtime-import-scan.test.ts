@@ -118,3 +118,37 @@ describe('namedSpecifiers', () => {
         expect(namedSpecifiers(body)).toEqual(expected);
     });
 });
+
+// A JSDoc `@example` that shows the import is the common way a runtime
+// import sits outside code; a string holding one is the other.
+const DOC_EXAMPLE = ['/**', ' * @example', " * import { _sz } from '@csszyx/runtime';", ' */'].join(
+    '\n',
+);
+
+describe('imports written outside code', () => {
+    it.each([
+        ['a JSDoc example', `${DOC_EXAMPLE}\nexport const A = 1;`],
+        ['a line comment', "// import { _sz } from '@csszyx/runtime';\nexport const A = 1;"],
+        ['a string', 'const s = "import { _sz } from \'@csszyx/runtime\'";'],
+        ['a template', "const s = `import { _sz } from '@csszyx/runtime'`;"],
+    ])('does not count an import in %s', (_, code) => {
+        expect(importsRuntimeHelper(code, '_sz')).toBe(false);
+        expect(findRuntimeImportClause(code)).toBeNull();
+    });
+
+    it('reads a clause with a comment between its names', () => {
+        const code = "import { /* merge */ _sz, // late\n _szMerge } from '@csszyx/runtime';";
+
+        expect(importsRuntimeHelper(code, '_sz')).toBe(true);
+        expect(importsRuntimeHelper(code, '_szMerge')).toBe(true);
+    });
+
+    it('finds the import in code after one in a JSDoc example', () => {
+        const code = `${DOC_EXAMPLE}\nimport { cx } from '@csszyx/runtime';\nexport const A = 1;`;
+        const clause = findRuntimeImportClause(code);
+
+        expect(clause?.start).toBe(code.indexOf('import { cx }'));
+        expect(clause?.statement).toBe("import { cx } from '@csszyx/runtime'");
+        expect(clause?.prefixWithBody).toBe('import { cx ');
+    });
+});

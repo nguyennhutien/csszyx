@@ -7960,9 +7960,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
 
         const existingImport = findRuntimeImportClause(current);
         if (existingImport) {
-            return current.replace(
-                existingImport.statement,
-                `${existingImport.prefixWithBody}, ${specifiers(needed)} } from '@csszyx/runtime'`,
+            // At the clause found, which a text search for the same statement
+            // could place in a comment above it.
+            return (
+                current.slice(0, existingImport.start) +
+                `${existingImport.prefixWithBody}, ${specifiers(needed)} } from '@csszyx/runtime'` +
+                current.slice(existingImport.start + existingImport.statement.length)
             );
         }
         const importStatement = `import { ${specifiers(needed)} } from '@csszyx/runtime';\n`;

@@ -10,6 +10,7 @@
  *
  * @module
  */
+import { maskJsComments, startsInCode } from './js-lexer.js';
 
 /**
  * Matches one `import|export { … } from '@csszyx/runtime'` clause, or one from
@@ -69,23 +70,37 @@ export function namedSpecifiers(clauseBody: string): NamedSpecifier[] {
  * @returns True when the helper is imported from `@csszyx/runtime`.
  */
 export function importsRuntimeHelper(code: string, helper: string, local?: string): boolean {
-    RUNTIME_IMPORT_CLAUSE_RE.lastIndex = 0;
-    for (
-        let match = RUNTIME_IMPORT_CLAUSE_RE.exec(code);
-        match;
-        match = RUNTIME_IMPORT_CLAUSE_RE.exec(code)
-    ) {
-        const found = namedSpecifiers(match[1]).some(
+    return clausesInCode(code, RUNTIME_IMPORT_CLAUSE_RE).some(match =>
+        namedSpecifiers(match[1] as string).some(
             specifier =>
                 !specifier.typeOnly &&
                 specifier.imported === helper &&
                 (local === undefined || specifier.local === local),
-        );
-        if (found) {
-            return true;
-        }
-    }
-    return false;
+        ),
+    );
+}
+
+/**
+ * The matches of a global clause pattern that are code. The pattern reads the
+ * text with its comments masked, so a comment between two names leaves the
+ * names; a match whose start sits in a comment, a string or a template (a
+ * JSDoc `@example` showing the import) is dropped. Offsets are the source's,
+ * since the mask keeps every one.
+ *
+ * @param code - Module source.
+ * @param pattern - A global pattern for a clause.
+ * @returns The matches, in order.
+ */
+function clausesInCode(code: string, pattern: RegExp): RegExpExecArray[] {
+    const matches = Array.from(maskJsComments(code).matchAll(pattern));
+    if (matches.length === 0) return [];
+    const inCode = new Set(
+        startsInCode(
+            code,
+            matches.map(match => match.index),
+        ),
+    );
+    return matches.filter(match => inCode.has(match.index));
 }
 
 /**
@@ -128,11 +143,13 @@ export function reachesAuthorRuntimeCall(
  * single-run shape; import-only because you cannot append named imports onto an
  * `export … from`.
  */
-const RUNTIME_IMPORT_APPEND_RE = /(import\s+\{[^{}]*)\}\s*from\s*['"]@csszyx\/runtime['"]/;
+const RUNTIME_IMPORT_APPEND_RE = /(import\s+\{[^{}]*)\}\s*from\s*['"]@csszyx\/runtime['"]/g;
 
 /** A located `import { … } from '@csszyx/runtime'` statement to append onto. */
 export interface RuntimeImportClause {
-    /** The full matched statement text (the search target for replacement). */
+    /** Where the statement starts in the module. */
+    readonly start: number;
+    /** The full matched statement text. */
     readonly statement: string;
     /** `import { <body>` — everything up to but not including the `}`. */
     readonly prefixWithBody: string;
@@ -148,6 +165,12 @@ export interface RuntimeImportClause {
  * @returns The located clause, or null when no such import exists.
  */
 export function findRuntimeImportClause(code: string): RuntimeImportClause | null {
-    const match = RUNTIME_IMPORT_APPEND_RE.exec(code);
-    return match ? { statement: match[0], prefixWithBody: match[1] } : null;
+    const [match] = clausesInCode(code, RUNTIME_IMPORT_APPEND_RE);
+    if (match === undefined) return null;
+    // From the source, not the masked text: a comment in the clause stays.
+    return {
+        start: match.index,
+        statement: code.slice(match.index, match.index + match[0].length),
+        prefixWithBody: code.slice(match.index, match.index + (match[1] as string).length),
+    };
 }

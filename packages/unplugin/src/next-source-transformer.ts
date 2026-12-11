@@ -6,7 +6,7 @@ import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { JSX_SZ_ATTRIBUTE, jsxAttributes } from '@csszyx/tailwind-oracle';
 import type { ResolvedCrossModuleEntries } from './cross-module-registry.js';
 import { diagnosticError } from './diagnostic-message.js';
-import { walkJsTokens } from './js-lexer.js';
+import { startsInCode } from './js-lexer.js';
 import { withCrossModuleStatics } from './next-cross-module.js';
 import { projectRelative } from './path-case.js';
 import {
@@ -159,15 +159,13 @@ function assertNoUnsafePassThrough(
  */
 function hasSzSyntax(source: string): boolean {
     const attributes = jsxAttributes(source, JSX_SZ_ATTRIBUTE);
-    let next = 0;
-    let inCode = false;
-    // Both lists are in text order, so one pass pairs them.
-    walkJsTokens(source, token => {
-        inCode = next < attributes.length && attributes[next].start < token.start;
-        while (next < attributes.length && attributes[next].start < token.end) next++;
-        return inCode;
-    });
-    return inCode || next < attributes.length;
+    return (
+        attributes.length > 0 &&
+        startsInCode(
+            source,
+            attributes.map(attribute => attribute.start),
+        ).length > 0
+    );
 }
 
 /**
