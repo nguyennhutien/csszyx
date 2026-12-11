@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
@@ -146,6 +147,18 @@ describe('a plugin glob reads as the check reads it', () => {
         expect(matchesPattern(file, pattern, '/repo/apps/web')).toBe(expected);
     });
 
+    // An absolute glob names the path it spells, never that path under the root
+    // too; a root's own brackets are characters, not a class.
+    it.each([
+        ['/app/components/**', '/app/app/components/Button.tsx', '/app', false],
+        ['/app/components/**', '/app/components/Button.tsx', '/app', true],
+        ['/src/**', '/repo/apps/web/src/a.ts', '/repo/apps/web', false],
+        ['../ui/**', '/r/[x]/ui/a.tsx', '/r/[x]/web', true],
+        ['../ui/**', '/r/x/ui/a.tsx', '/r/[x]/web', false],
+    ])('reads %s on %s from %s as %s', (pattern, file, rootDir, expected) => {
+        expect(matchesPattern(file, pattern, rootDir)).toBe(expected);
+    });
+
     it('keeps a negated glob matching nothing', () => {
         expect(matchesPattern(path.join(root, 'src/a.tsx'), '!src/*.tsx', root)).toBe(false);
     });
@@ -156,28 +169,153 @@ describe('a plugin glob reads as the check reads it', () => {
     });
 });
 
-// Property: on any pattern without a bracket (which the plugin also reads
-// literally, for a Next route), the plugin names the files the check names.
-describe('a plugin glob and check --ignore on generated patterns', () => {
-    const root = path.resolve('/repo');
-    const names = ['src', 'a', 'b', 'legacy', '.hidden', 'x.tsx', 'y.ts', 'a.tsx'];
-    const globs = ['*', '**', '?.tsx', '{a,b}', '+(a|b)', '*.tsx', '@(x|y).ts', 'src', 'legacy'];
+// Property: the plugin reads a glob as fast-glob's own matcher (micromatch, an
+// engine of its own, not the minimatch the plugin compiles) reads it: a file
+// under the root by its path under it, a glob that leaves the root and an
+// absolute one by the whole path, a pattern with brackets also with them
+// taken literally, and a directory the walk would stop at taking what is below.
+describe('a plugin glob against fast-glob on generated patterns', () => {
+    const fastGlob = createRequire(
+        createRequire(new URL('../../cli/package.json', import.meta.url)).resolve(
+            'fast-glob/package.json',
+        ),
+    );
+    const micromatch = fastGlob('micromatch') as {
+        isMatch(file: string, pattern: string, options: { dot: boolean }): boolean;
+        scan(pattern: string): { isGlob: boolean };
+        braces(pattern: string, options: { expand: boolean; keepEscaping: boolean }): string[];
+    };
+    const names = ['src', 'a', 'b', 'legacy', '.hidden', 'x.tsx', 'y.ts', '[id]'];
+    const globs = [
+        '*',
+        '**',
+        '?.tsx',
+        '{a,b}',
+        '+(a|b)',
+        '*.tsx',
+        '@(x|y).ts',
+        '[ab]',
+        '[id]',
+        'src',
+    ];
+    const roots = ['/repo/web', '/r/[x]/web'];
+
+    /**
+     * Whether micromatch, as fast-glob applies an ignore list, names `relative`.
+     *
+     * @param relative - A path with forward slashes.
+     * @param pattern - The glob.
+     * @returns True when the glob or a directory it stops at covers the path.
+     */
+    function covers(relative: string, pattern: string): boolean {
+        // fast-glob expands braces first; each expansion stops on its own.
+        return micromatch
+            .braces(pattern, { expand: true, keepEscaping: true })
+            .some(expansion => coversOne(relative, expansion));
+    }
+
+    /**
+     * {@link covers} for a pattern with no braces.
+     *
+     * @param relative - A path with forward slashes.
+     * @param pattern - The glob, braces expanded.
+     * @returns True when the glob or a directory it stops at covers the path.
+     */
+    function coversOne(relative: string, pattern: string): boolean {
+        if (micromatch.isMatch(relative, pattern, { dot: true })) return true;
+        // A segment of escaped brackets only (`\\[id\\]`) names one directory.
+        const last = pattern.slice(pattern.lastIndexOf('/') + 1).replace(/\\[[\]]/g, '');
+        const stops = pattern.endsWith('/**') || !micromatch.scan(last).isGlob;
+        const below = pattern.endsWith('/**') ? pattern.slice(0, -3) : pattern;
+        const parts = relative.split('/');
+        return (
+            stops &&
+            parts
+                .slice(1)
+                .some((_, i) =>
+                    micromatch.isMatch(parts.slice(0, i + 1).join('/'), below, { dot: true }),
+                )
+        );
+    }
+
+    /**
+     * The answer fast-glob's matcher gives, per the reading the plugin documents.
+     *
+     * @param file - Absolute file.
+     * @param pattern - The glob as written.
+     * @param root - The root.
+     * @returns The expected answer.
+     */
+    function expected(file: string, pattern: string, root: string): boolean {
+        const readings = /[[\]]/.test(pattern)
+            ? [pattern, pattern.replace(/[[\]]/g, '\\$&')]
+            : [pattern];
+        const relative = path.posix.relative(root, file);
+        const under = relative !== '' && !relative.startsWith('../');
+        return readings.some(reading => {
+            if (path.posix.isAbsolute(reading))
+                return micromatch.isMatch(file, reading, { dot: true });
+            if (under) return covers(relative, reading);
+            const escapedRoot = root.replace(/[[\]]/g, '\\$&');
+            // The whole path as written serves a glob such as `**/legacy/**`;
+            // any other relative glob cannot name a path that starts with `/`.
+            return (
+                (reading.startsWith('**') && micromatch.isMatch(file, reading, { dot: true })) ||
+                micromatch.isMatch(file, path.posix.join(escapedRoot, reading), { dot: true })
+            );
+        });
+    }
+
+    /**
+     * The first choice whose share bound lies above `roll`.
+     *
+     * @param roll - A draw in `[0, 1)`.
+     * @param choices - Cumulative bounds, ascending, the last one 1.
+     * @returns The chosen value.
+     */
+    function share<T>(roll: number, choices: Array<[number, () => T]>): T {
+        return (choices.find(([bound]) => roll < bound) ?? choices[choices.length - 1])?.[1]() as T;
+    }
 
     it('answers alike', () => {
         const { seed, cases } = fuzzBudget(3000);
         const rand = createRng(seed);
         const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)] as T;
-        const segments = (from: readonly string[]): string =>
-            Array.from({ length: 1 + Math.floor(rand() * 4) }, () => pick(from)).join('/');
+        const segments = (from: readonly string[], least = 1): string =>
+            Array.from({ length: least + Math.floor(rand() * 4) }, () => pick(from)).join('/');
         const differ: string[] = [];
         for (let n = 0; n < cases; n++) {
-            const glob = segments(rand() < 0.7 ? globs : names);
-            const file = path.join(root, segments(names));
+            const root = pick(roots);
+            const glob = share(rand(), [
+                [0.6, () => segments(globs)],
+                [0.8, () => `../${segments(globs)}`],
+                [1, () => `/repo/${segments(globs)}`],
+            ]);
+            // A module id names a file, and a glob with two bracket segments is
+            // read literally or as classes as a whole (TASK-1.18 has the mix).
+            // `**` after a glob segment (`*/**`, `*.tsx/**`) is where the two
+            // engines differ on whether it may match nothing after a file name;
+            // a glob is written that way for a directory with a name of its own.
+            const beforeGlobstar = /\/\*\*$/.test(glob)
+                ? glob.slice(0, -3).slice(glob.slice(0, -3).lastIndexOf('/') + 1)
+                : '';
             if (
-                matchesPattern(file, glob, root) !==
-                createRootIgnoreMatcher(root, [glob]).ignoresFile(file)
+                !micromatch.scan(glob).isGlob ||
+                (glob.match(/\[/g)?.length ?? 0) > 1 ||
+                (beforeGlobstar !== '' && micromatch.scan(beforeGlobstar).isGlob)
             ) {
-                differ.push(`${glob} on ${file}`);
+                continue;
+            }
+            const where = rand();
+            const dirs = rand() < 0.2 ? '' : segments(names);
+            const name = pick(['x.tsx', 'y.ts', 'a.tsx', '[id].tsx']);
+            const file = share(where, [
+                [0.6, () => path.posix.join(root, dirs, name)],
+                [0.85, () => path.posix.join(root, '..', dirs, name)],
+                [1, () => path.posix.join('/elsewhere', dirs, name)],
+            ]);
+            if (matchesPattern(file, glob, root) !== expected(file, glob, root)) {
+                differ.push(`${glob} on ${file} from ${root}`);
             }
         }
         expect(differ, `seed ${seed}`).toEqual([]);

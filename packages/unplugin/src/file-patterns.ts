@@ -4,7 +4,7 @@ import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 // The walk alone, not the oracle's index: that index loads the compiler, and
 // the Next state modules that read file patterns run without a built one.
 import { DEPENDENCY_OUTPUT_DIRS, walkProject } from '@csszyx/tailwind-oracle/project-walk';
-import { Minimatch } from 'minimatch';
+import { escape as escapeGlob, Minimatch } from 'minimatch';
 import { moduleIdPath } from './path-normalization.js';
 import { createRootIgnoreMatcher, type RootIgnoreMatcher } from './root-ignore-matcher.js';
 import { sortStrings } from './sort.js';
@@ -45,9 +45,17 @@ function normalizeRoot(rootDir: string): string {
  * @returns True when the pattern should be treated as a glob.
  */
 function hasGlobMagic(pattern: string): boolean {
-    // minimatch knows its own syntax, extglobs such as `+(a|b)` included.
-    return GLOB_MAGIC_RE.test(pattern) || new Minimatch(pattern).hasMagic();
+    let magic = globMagic.get(pattern);
+    if (magic === undefined) {
+        // minimatch knows its own syntax, extglobs such as `+(a|b)` included.
+        magic = GLOB_MAGIC_RE.test(pattern) || new Minimatch(pattern).hasMagic();
+        globMagic.set(pattern, magic);
+    }
+    return magic;
 }
+
+/** Whether each pattern a config names is a glob: asked per module id. */
+const globMagic = new Map<string, boolean>();
 
 /** A glob compiled for both of the paths a file is matched by. */
 interface CompiledGlob {
@@ -103,9 +111,13 @@ function matchesGlob(file: string, relative: string, pattern: string, rootDir: s
         const root = normalizeRoot(rootDir);
         globs = readingsOf(pattern).map(reading => ({
             relative: createRootIgnoreMatcher(rootDir, [reading]),
-            absolute: [reading, path.posix.join(root, reading)].map(
-                whole => new Minimatch(whole, { dot: true }),
-            ),
+            // A relative reading is also read from the root, with the root's own
+            // glob characters escaped (`/r/[x]/web` names that directory); an
+            // absolute one names only the path it spells.
+            absolute: (path.posix.isAbsolute(reading)
+                ? [reading]
+                : [reading, path.posix.join(escapeGlob(root), reading)]
+            ).map(whole => new Minimatch(whole, { dot: true })),
         }));
         compiledGlobs.set(key, globs);
     }
