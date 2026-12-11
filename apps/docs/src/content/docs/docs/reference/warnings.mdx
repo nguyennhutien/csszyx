@@ -1296,7 +1296,7 @@ every module at once. Turbopack does not offer one; the Webpack lane does.
 ```text
 [csszyx] next-sz-untransformed: {file}
   This module still holds `sz` syntax after the csszyx transform, so the build stops.
-  help: fix the warning reported for this file, such as a syntax error or an `ast-budget` warning for a file too large to transform; if `sz` here is not the `sz` prop, such as an object key of your own, rename it.
+  help: fix the warning reported for this file, such as a syntax error or an `ast-budget` warning for a file too large to transform; if this `sz` attribute is not the csszyx prop, such as a prop of a component from another library, rename it or leave this file out of the files csszyx reads.
   docs: https://csszyx.com/e/next-sz-untransformed
 ```
 

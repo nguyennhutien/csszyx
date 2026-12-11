@@ -667,7 +667,7 @@ export const SZ_NODE_DIAGNOSTIC_WORDS: Readonly<Record<string, SzDiagnosticWords
     },
     "next-sz-untransformed": {
         "text": "This module still holds `sz` syntax after the csszyx transform, so the build stops.",
-        "help": "fix the warning reported for this file, such as a syntax error or an `ast-budget` warning for a file too large to transform; if `sz` here is not the `sz` prop, such as an object key of your own, rename it."
+        "help": "fix the warning reported for this file, such as a syntax error or an `ast-budget` warning for a file too large to transform; if this `sz` attribute is not the csszyx prop, such as a prop of a component from another library, rename it or leave this file out of the files csszyx reads."
     },
     "next-watcher-unclosed": {
         "text": "The Next safelist watcher failed while closing, so `csszyx next watch` exits with code 1.",

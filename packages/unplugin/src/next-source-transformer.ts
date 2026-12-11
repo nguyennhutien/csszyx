@@ -3,9 +3,10 @@ import type { SourceTransformResult, TransformSourceCodeOptions } from '@csszyx/
 import { ensureRustTransformAvailable } from '@csszyx/compiler/engine';
 import { transformRustUnrendered, transformWasmUnrendered } from '@csszyx/compiler/internal';
 import { withPosixSeparators } from '@csszyx/compiler/posix-path';
+import { JSX_SZ_ATTRIBUTE, jsxAttributes } from '@csszyx/tailwind-oracle';
 import type { ResolvedCrossModuleEntries } from './cross-module-registry.js';
 import { diagnosticError } from './diagnostic-message.js';
-import { stripJsCommentsAndLiterals } from './js-lexer.js';
+import { walkJsTokens } from './js-lexer.js';
 import { withCrossModuleStatics } from './next-cross-module.js';
 import { projectRelative } from './path-case.js';
 import {
@@ -141,20 +142,32 @@ function assertNoUnsafePassThrough(
 }
 
 /**
+ * Whether the module holds an `sz` JSX attribute outside its comments and
+ * literals.
  *
- * @param source
+ * The guard below fires only when the compiler handed the module back
+ * unchanged, so this asks the question the transform's own gate asks
+ * (`JSX_SZ_ATTRIBUTE`, held to the engine's reading by
+ * `jsx-attribute-cases.json`) and not a looser one: a name `sz` that is not
+ * that attribute (`const sz = 12`, `data-sz`, an object key) is the
+ * author's own, and stopping the build on it refused valid code. An
+ * attribute is kept when its name is code, so `sz="p-4"` counts while the
+ * same text inside a comment, a string or a regular expression does not.
+ *
+ * @param source - The module as read.
+ * @returns True when an `sz` attribute is written in code.
  */
 function hasSzSyntax(source: string): boolean {
-    // The fail-closed guard only fires when the compiler returned a
-    // pass-through result, so we are looking for sz syntax that the parser
-    // should have caught. Real sz props live in JSX attributes (`sz={...}`)
-    // or in object-literal positions (`sz: {...}`); they never live inside
-    // comments or string literals. Stripping comments and strings before the
-    // pattern match prevents `// sz=` annotations and `'text with sz=...'`
-    // payloads from spuriously tripping the guard. A string value
-    // (`sz: "p-4"`) is stripped with its quotes, so it is not matched.
-    const cleaned = stripJsCommentsAndLiterals(source);
-    return /\bsz\s*=/.test(cleaned) || /\bsz\s*:\s*\{/.test(cleaned);
+    const attributes = jsxAttributes(source, JSX_SZ_ATTRIBUTE);
+    let next = 0;
+    let inCode = false;
+    // Both lists are in text order, so one pass pairs them.
+    walkJsTokens(source, token => {
+        inCode = next < attributes.length && attributes[next].start < token.start;
+        while (next < attributes.length && attributes[next].start < token.end) next++;
+        return inCode;
+    });
+    return inCode || next < attributes.length;
 }
 
 /**
