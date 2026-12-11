@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +11,7 @@ import {
     matchesPattern,
     normalizeFileId,
 } from '../src/file-patterns.js';
+import { createRootIgnoreMatcher } from '../src/root-ignore-matcher.js';
 
 describe('file pattern helpers', () => {
     let root: string;
@@ -91,5 +93,40 @@ describe('file pattern helpers', () => {
 
         expect(files).toContain('src/styles/theme.css');
         expect(files).not.toContain('node_modules/pkg/theme.css');
+    });
+});
+
+// The docs send a plugin `exclude` to `csszyx check --ignore` as it is, so the
+// two have to name the same files: one glob, one answer.
+describe('a plugin glob reads as the check reads it', () => {
+    const root = path.resolve('/repo');
+    it.each([
+        ['src/{a,b}/**', 'src/a/x.tsx'],
+        ['src/{a,b}/**', 'src/c/x.tsx'],
+        ['src/**/x.tsx', 'src/x.tsx'],
+        ['src/**/x.tsx', 'src/deep/er/x.tsx'],
+        ['src/[ab].tsx', 'src/a.tsx'],
+        ['src/[ab].tsx', 'src/c.tsx'],
+        ['**/*.stories.tsx', 'Button.stories.tsx'],
+        ['src/*.tsx', 'src/deep/x.tsx'],
+        ['src/?pp.tsx', 'src/app.tsx'],
+        ['src/.hidden/*', 'src/.hidden/x.ts'],
+        ['src/generated', 'src/generated/icons.tsx'],
+        ['src/generated', 'src/generated.tsx'],
+        ['./src/generated', 'src/generated/icons.tsx'],
+    ])('%s on %s', (glob, file) => {
+        const absolute = path.join(root, file);
+        expect(matchesPattern(absolute, glob, root)).toBe(
+            createRootIgnoreMatcher(root, [glob]).ignoresFile(absolute),
+        );
+    });
+
+    it('keeps a negated glob matching nothing', () => {
+        expect(matchesPattern(path.join(root, 'src/a.tsx'), '!src/*.tsx', root)).toBe(false);
+    });
+
+    it('matches an absolute glob against the absolute path', () => {
+        const file = path.join(root, 'src/a/x.tsx');
+        expect(matchesPattern(file, `${withPosixSeparators(root)}/src/{a,b}/**`, root)).toBe(true);
     });
 });

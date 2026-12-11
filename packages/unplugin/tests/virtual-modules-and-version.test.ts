@@ -155,11 +155,10 @@ describe('small guard branches', () => {
         ).toContain('incomplete');
     });
 
-    it('glob translation covers ? and literal characters', async () => {
-        const { globToRegExp } = await import('../src/file-patterns');
-        const regex = globToRegExp('src/?pp.t+x');
-        expect(regex.test('src/app.t+x')).toBe(true);
-        expect(regex.test('src/a/pp.t+x')).toBe(false);
+    it('glob matching covers ? and literal characters', async () => {
+        const { matchesPattern } = await import('../src/file-patterns');
+        expect(matchesPattern('/repo/src/app.t+x', 'src/?pp.t+x', '/repo')).toBe(true);
+        expect(matchesPattern('/repo/src/a/pp.t+x', 'src/?pp.t+x', '/repo')).toBe(false);
     });
 
     it('expandFilePatterns skips unreadable directories', async () => {

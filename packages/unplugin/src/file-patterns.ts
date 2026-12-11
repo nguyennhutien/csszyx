@@ -4,7 +4,9 @@ import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 // The walk alone, not the oracle's index: that index loads the compiler, and
 // the Next state modules that read file patterns run without a built one.
 import { DEPENDENCY_OUTPUT_DIRS, walkProject } from '@csszyx/tailwind-oracle/project-walk';
+import { Minimatch } from 'minimatch';
 import { moduleIdPath } from './path-normalization.js';
+import { createRootIgnoreMatcher, type RootIgnoreMatcher } from './root-ignore-matcher.js';
 import { sortStrings } from './sort.js';
 
 /** File matcher accepted by csszyx plugin include/exclude options. */
@@ -46,44 +48,50 @@ function hasGlobMagic(pattern: string): boolean {
     return GLOB_MAGIC_RE.test(pattern);
 }
 
-/**
- * Escapes a single character for safe RegExp construction.
- *
- * @param ch - Character to escape.
- * @returns RegExp-safe character string.
- */
-function escapeRegExp(ch: string): string {
-    return /[|\\{}()[\]^$+?.]/.test(ch) ? `\\${ch}` : ch;
+/** A glob compiled for both of the paths a file is matched by. */
+interface CompiledGlob {
+    /** The path under the root, as `check --ignore` reads it. */
+    relative: RootIgnoreMatcher;
+    /** The whole path: a bundler hands the plugin files from outside the root too. */
+    absolute: Minimatch;
 }
 
 /**
- * Converts the subset of glob syntax users need for config filters into a RegExp.
- * Supports `*`, `**`, and `?`; braces/extglobs are intentionally treated literally.
- *
- * @param pattern - Glob pattern.
- * @returns RegExp equivalent for the supported glob subset.
+ * One compiled glob per root and pattern: a bundler asks per module, and the
+ * pairs are the ones a config names, so the map stays as small as the config.
  */
-export function globToRegExp(pattern: string): RegExp {
-    const normalized = withPosixSeparators(pattern);
-    let out = '^';
-    for (let i = 0; i < normalized.length; i++) {
-        const ch = normalized[i];
-        if (ch === '*') {
-            if (normalized[i + 1] === '*') {
-                out += '.*';
-                i++;
-            } else {
-                out += '[^/]*';
-            }
-        } else if (ch === '?') {
-            out += '[^/]';
-        } else {
-            out += escapeRegExp(ch);
-        }
+const compiledGlobs = new Map<string, CompiledGlob>();
+
+/**
+ * Whether a file matches a glob, read as `csszyx check --ignore` and the Next
+ * commands read it ({@link createRootIgnoreMatcher}: minimatch as fast-glob
+ * applies it, braces, classes and `**` over zero directories included). The
+ * docs send a plugin `exclude` to `check --ignore` as it is, so the two have
+ * to name the same files. The whole path is asked too, with the same
+ * options, as it always was: a bundler hands the plugin files from outside
+ * the root.
+ *
+ * A negated glob keeps matching nothing here, as before: an include or
+ * exclude list has no use for one, and refusing it would stop a build that
+ * ran.
+ *
+ * @param file - Normalized absolute file path.
+ * @param pattern - Glob with forward slashes.
+ * @param rootDir - Project root a relative glob is read from.
+ * @returns True when the glob names the file.
+ */
+function matchesGlob(file: string, pattern: string, rootDir: string): boolean {
+    if (pattern.startsWith('!')) return false;
+    const key = `${rootDir}\0${pattern}`;
+    let glob = compiledGlobs.get(key);
+    if (glob === undefined) {
+        glob = {
+            relative: createRootIgnoreMatcher(rootDir, [pattern]),
+            absolute: new Minimatch(pattern, { dot: true }),
+        };
+        compiledGlobs.set(key, glob);
     }
-    out += '$';
-    // eslint-disable-next-line security/detect-non-literal-regexp -- every character outside `*` and `?` is escaped above
-    return new RegExp(out);
+    return glob.absolute.match(file) || glob.relative.ignoresFile(file);
 }
 
 /**
@@ -118,14 +126,19 @@ export function matchesPattern(id: string, pattern: FilePattern, rootDir: string
 
     const normalizedPattern = withPosixSeparators(pattern);
     if (hasGlobMagic(normalizedPattern)) {
-        const re = globToRegExp(normalizedPattern);
-        return re.test(file) || re.test(relative);
+        return matchesGlob(file, normalizedPattern, rootDir);
     }
 
     const absolutePattern = path.isAbsolute(normalizedPattern)
         ? normalizeFileId(normalizedPattern)
         : normalizeFileId(path.join(rootDir, normalizedPattern));
-    return file === absolutePattern || relative === normalizedPattern;
+    // A directory takes everything under it along, as `check --ignore` reads
+    // `legacy`: the docs send the same list to both.
+    return (
+        file === absolutePattern ||
+        file.startsWith(`${absolutePattern}/`) ||
+        relative === normalizedPattern
+    );
 }
 
 /**
