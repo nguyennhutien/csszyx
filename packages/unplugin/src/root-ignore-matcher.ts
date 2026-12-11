@@ -34,6 +34,18 @@ export interface RootIgnoreMatcher {
     ignoresRelative(relative: string): boolean;
 }
 
+/** How a matcher is built. */
+export interface RootIgnoreMatcherOptions {
+    /**
+     * How many directory verdicts to keep before the memo starts over
+     * (default 50,000). A walker asks about the same directories again and
+     * again; a bundler's include/exclude asks once per module id, where a
+     * large memo holds a slice of every directory seen (about 120 B per
+     * directory per pattern) for little gain over a small one.
+     */
+    rememberedDirectories?: number;
+}
+
 /** One pattern after brace expansion, compiled. */
 interface CompiledPattern {
     matcher: Minimatch;
@@ -94,6 +106,7 @@ function compilePattern(pattern: string): CompiledPattern[] {
  *
  * @param root - The directory the patterns are relative to.
  * @param ignore - Glob patterns, relative to the root, with forward slashes.
+ * @param options - How the matcher is built.
  * @returns The two questions a caller asks; both answer false for the root
  * itself and for any path outside it.
  * @throws {Error} When a pattern is negated. Each pattern is matched on its own,
@@ -103,19 +116,21 @@ function compilePattern(pattern: string): CompiledPattern[] {
 export function createRootIgnoreMatcher(
     root: string,
     ignore: readonly string[],
+    options: RootIgnoreMatcherOptions = {},
 ): RootIgnoreMatcher {
     const patterns = ignore.flatMap(compilePattern);
     if (patterns.length === 0)
         return { coversTree: () => false, ignoresFile: () => false, ignoresRelative: () => false };
     const covering = patterns.filter(pattern => pattern.coversBelow);
     const coveredDirectories = new Map<string, boolean>();
+    const limit = options.rememberedDirectories ?? MAX_REMEMBERED_DIRECTORIES;
 
     const isCoveredDirectory = (directory: string): boolean => {
         const known = coveredDirectories.get(directory);
         if (known !== undefined) return known;
         const covered = covering.some(pattern => pattern.matcher.match(directory));
         // A watcher lives for the session and sees paths without end.
-        if (coveredDirectories.size >= MAX_REMEMBERED_DIRECTORIES) coveredDirectories.clear();
+        if (coveredDirectories.size >= limit) coveredDirectories.clear();
         coveredDirectories.set(directory, covered);
         return covered;
     };

@@ -76,6 +76,15 @@ interface CompiledGlob {
 const compiledGlobs = new Map<string, CompiledGlob[]>();
 
 /**
+ * Directory verdicts each compiled glob keeps. The ids of one project share
+ * their directories, so a small memo answers most questions; 2,048 holds
+ * about 250 KB per reading at most, where the shared matcher's default of
+ * 50,000 held 37 MB over an app with a new directory per module (measured
+ * 2026-12-11).
+ */
+const REMEMBERED_DIRECTORIES = 2048;
+
+/**
  * Whether a file matches a glob, read as `csszyx check --ignore` and the Next
  * commands read it ({@link createRootIgnoreMatcher}: minimatch as fast-glob
  * applies it, braces, classes and `**` over zero directories included). The
@@ -110,7 +119,9 @@ function matchesGlob(file: string, relative: string, pattern: string, rootDir: s
     if (globs === undefined) {
         const root = normalizeRoot(rootDir);
         globs = readingsOf(pattern).map(reading => ({
-            relative: createRootIgnoreMatcher(rootDir, [reading]),
+            relative: createRootIgnoreMatcher(rootDir, [reading], {
+                rememberedDirectories: REMEMBERED_DIRECTORIES,
+            }),
             // A relative reading is also read from the root, with the root's own
             // glob characters escaped (`/r/[x]/web` names that directory); an
             // absolute one names only the path it spells.

@@ -155,6 +155,19 @@ describe('a path already under the root', () => {
         expect(matcher.ignoresRelative(relative)).toBe(matcher.ignoresFile(join(ROOT, relative)));
     });
 
+    it.each([
+        ['legacy/**', 'legacy/a/b.tsx'],
+        ['legacy', 'legacy/a.tsx'],
+        ['legacy/*', 'legacy/deep/a.tsx'],
+        ['src/*.tsx', 'src/a.tsx'],
+    ])('answers %s on %s the same with a memo of one', (pattern, relative) => {
+        const kept = createRootIgnoreMatcher(ROOT, [pattern]);
+        const fresh = createRootIgnoreMatcher(ROOT, [pattern], { rememberedDirectories: 1 });
+
+        expect(fresh.ignoresRelative(relative)).toBe(kept.ignoresRelative(relative));
+        expect(fresh.coversTree(join(ROOT, relative))).toBe(kept.coversTree(join(ROOT, relative)));
+    });
+
     it('leaves nothing out with no pattern', () => {
         expect(createRootIgnoreMatcher(ROOT, []).ignoresRelative('a.tsx')).toBe(false);
     });
