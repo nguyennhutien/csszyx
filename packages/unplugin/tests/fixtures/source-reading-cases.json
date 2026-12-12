@@ -1,5 +1,5 @@
 {
-    "about": "Source-reading questions the plugin answers about a module without a parse: which runtime helpers it imports, and whether it holds an sz JSX attribute in code. Every expected answer is TypeScript's parser's (tests/source-reading-cases.test.ts checks it). A case marked `known` is one the current reader gets wrong; the test asserts it still does, so the fix must drop the mark. Run the same cases against any new reader, the engine's metadata included.",
+    "about": "Source-reading questions the plugin answers about a module without a parse: which runtime helpers it imports, whether it holds an sz JSX attribute in code, whether it loads the csszyx runtime or @csszyx/dynamic, its directive prologue, and its local imports for the RSC graph. Every expected answer is TypeScript's parser's (tests/source-reading-cases.test.ts checks it). A case marked `known` is one the current reader gets wrong; the test asserts it still does, so the fix must drop the mark. Run the same cases against any new reader, the engine's metadata included (TASK-1.22).",
     "runtimeImports": [
         {
             "name": "a named import",
@@ -202,6 +202,216 @@
             "code": "export const A = () => <p>see http://x <i sz={{ p: 4 }} /></p>;",
             "hasSzAttribute": true,
             "known": "TASK-1.20"
+        }
+    ],
+    "loadsRuntime": [
+        {
+            "name": "a static import",
+            "code": "import { szcn } from 'csszyx';",
+            "loads": true
+        },
+        {
+            "name": "a runtime entry",
+            "code": "import { _sz } from '@csszyx/runtime/merge';",
+            "loads": true
+        },
+        {
+            "name": "a side-effect import",
+            "code": "import '@csszyx/runtime/lowering';",
+            "loads": true
+        },
+        {
+            "name": "a dynamic import",
+            "code": "const m = await import('csszyx');",
+            "loads": true
+        },
+        {
+            "name": "a require",
+            "code": "const m = require('@csszyx/runtime');",
+            "loads": true
+        },
+        {
+            "name": "a re-export",
+            "code": "export { szcn } from 'csszyx';",
+            "loads": true
+        },
+        {
+            "name": "a magic comment in import()",
+            "code": "const m = import(/* webpackChunkName: \"x\" */ 'csszyx');",
+            "loads": true
+        },
+        {
+            "name": "a JSDoc example",
+            "code": "/**\n * import { szcn } from 'csszyx';\n */\nfoo();",
+            "loads": false
+        },
+        {
+            "name": "a string",
+            "code": "const t = \"import('csszyx')\";",
+            "loads": false
+        },
+        {
+            "name": "a template",
+            "code": "const t = `require('csszyx')`;",
+            "loads": false
+        },
+        {
+            "name": "a method named import",
+            "code": "obj.import('csszyx');",
+            "loads": false
+        },
+        {
+            "name": "a string that is only the name",
+            "code": "const name = 'csszyx';",
+            "loads": false
+        },
+        {
+            "name": "JSX text with a quote before an import",
+            "code": "export const A = () => <p>it's</p>;\nimport { szcn } from 'csszyx';",
+            "loads": true
+        },
+        {
+            "name": "a hashbang",
+            "code": "#!/usr/bin/env node\nimport { szcn } from 'csszyx';",
+            "loads": true
+        }
+    ],
+    "loadsDynamic": [
+        {
+            "name": "an import",
+            "code": "import { dynamic } from '@csszyx/dynamic';",
+            "loads": true
+        },
+        {
+            "name": "the csszyx entry",
+            "code": "import { dynamic } from 'csszyx/dynamic';",
+            "loads": true
+        },
+        {
+            "name": "a dynamic import",
+            "code": "const d = await import('@csszyx/dynamic');",
+            "loads": true
+        },
+        {
+            "name": "a comment",
+            "code": "// import { dynamic } from '@csszyx/dynamic';\nfoo();",
+            "loads": false
+        },
+        {
+            "name": "a template",
+            "code": "const t = `import('@csszyx/dynamic')`;",
+            "loads": false
+        },
+        {
+            "name": "another package",
+            "code": "import { x } from '@csszyx/dynamic-extra';",
+            "loads": false
+        }
+    ],
+    "directives": [
+        {
+            "name": "use client",
+            "code": "'use client';\nexport const A = 1;",
+            "directives": ["use client"]
+        },
+        {
+            "name": "two directives",
+            "code": "'use strict';\n'use client';\nexport const A = 1;",
+            "directives": ["use strict", "use client"]
+        },
+        {
+            "name": "a comment before",
+            "code": "// header\n'use server';\nexport async function a() {}",
+            "directives": ["use server"]
+        },
+        {
+            "name": "no semicolon",
+            "code": "'use client'\nexport const A = 1;",
+            "directives": ["use client"]
+        },
+        {
+            "name": "a string that continues an expression",
+            "code": "'use client'\n+ x;",
+            "directives": []
+        },
+        {
+            "name": "a hashbang",
+            "code": "#!/usr/bin/env node\n'use client';\nfoo();",
+            "directives": ["use client"]
+        },
+        {
+            "name": "a directive after code",
+            "code": "foo();\n'use client';",
+            "directives": []
+        },
+        {
+            "name": "a template is not a directive",
+            "code": "`use client`;\nfoo();",
+            "directives": []
+        }
+    ],
+    "localImports": [
+        {
+            "name": "a static import",
+            "code": "import { a } from './a';",
+            "sources": ["./a"]
+        },
+        {
+            "name": "a side-effect import",
+            "code": "import './styles.css';",
+            "sources": ["./styles.css"]
+        },
+        {
+            "name": "a re-export",
+            "code": "export { b } from '../b';",
+            "sources": ["../b"]
+        },
+        {
+            "name": "a dynamic import",
+            "code": "const c = import('./c');",
+            "sources": ["./c"]
+        },
+        {
+            "name": "a package",
+            "code": "import React from 'react';",
+            "sources": []
+        },
+        {
+            "name": "a type-only import",
+            "code": "import type { T } from './types';",
+            "sources": []
+        },
+        {
+            "name": "a commented import",
+            "code": "// import { a } from './a';\nfoo();",
+            "sources": []
+        },
+        {
+            "name": "a JSDoc example",
+            "code": "/**\n * import { a } from './a';\n */\nfoo();",
+            "sources": []
+        },
+        {
+            "name": "two imports on one line",
+            "code": "import a from './a'; import b from './b';",
+            "sources": ["./a", "./b"]
+        },
+        {
+            "name": "an export star",
+            "code": "export * from './all';",
+            "sources": ["./all"]
+        },
+        {
+            "name": "an import on several lines",
+            "code": "import {\n  a,\n  b,\n} from './ab';",
+            "sources": ["./ab"],
+            "known": "TASK-1.23"
+        },
+        {
+            "name": "a string that spells an import",
+            "code": "const s = \"import { a } from './a'\";",
+            "sources": [],
+            "known": "TASK-1.24"
         }
     ]
 }
