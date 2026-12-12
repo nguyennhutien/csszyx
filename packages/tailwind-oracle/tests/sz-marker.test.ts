@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import { cpuMsPerCall } from '../../core/tests/helpers/cpu-time.js';
 import {
     fileMayContainSafelistableSz,
     JSX_CLASS_ATTRIBUTE,
@@ -57,13 +58,34 @@ describe('moduleMayHoldSz', () => {
         ['a spaced sz key', '<Card szs = {{ sz : { p: 4 } }} />'],
         ['an sz string', 'const p = { sz: "p-4" };'],
         ['an szr call', 'szr({ p: 4 })'],
+        // The engine lowers these; a gate that skipped them shipped `sz` as written.
+        ['a block comment before the `=`', '<div sz/*c*/={{ p: 4 }} />'],
+        ['a line comment before the `=`', '<div sz // c\n ={{ p: 4 }} />'],
+        ['comments and space before the `=`', '<div sz /* a */ /* b */\n= {{ p: 4 }} />'],
+        ['an szs attribute with a comment before the `=`', '<Card szs/*c*/={{ body: {} }} />'],
     ])('reads %s', (_name, code) => {
         expect(moduleMayHoldSz(code)).toBe(true);
     });
 
     it.each([
+        ['line comments', ' sz//'],
+        ['block comments', ' sz/*'],
+        ['spaces', ' sz '],
+    ])('stays linear on a name followed by %s, repeated', (_name, unit) => {
+        const small = unit.repeat(20_000);
+        const large = unit.repeat(160_000);
+
+        const ratio =
+            cpuMsPerCall(() => moduleMayHoldSz(large)) / cpuMsPerCall(() => moduleMayHoldSz(small));
+
+        expect(ratio).toBeLessThan(24);
+    });
+
+    it.each([
         ['a size', 'const size = 4;'],
         ['a variable named sz', 'const sz = 1;'],
+        ['a longer name before a comment', 'const xsz /* c */ = 1;'],
+        ['a division by sz', 'const half = total / sz / 2;'],
     ])('passes over %s', (_name, code) => {
         expect(moduleMayHoldSz(code)).toBe(false);
     });
