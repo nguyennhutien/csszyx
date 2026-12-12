@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { withPosixSeparators } from '@csszyx/compiler/posix-path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRng, fuzzBudget } from '../../core/tests/helpers/sz-fuzz.js';
 
 import {
@@ -155,8 +155,25 @@ describe('a plugin glob reads as the check reads it', () => {
         ['/src/**', '/repo/apps/web/src/a.ts', '/repo/apps/web', false],
         ['../ui/**', '/r/[x]/ui/a.tsx', '/r/[x]/web', true],
         ['../ui/**', '/r/x/ui/a.tsx', '/r/[x]/web', false],
+        ['../ui/**', '/r/{a,b}/ui/a.tsx', '/r/{a,b}/web', true],
+        ['../ui/**', '/r/a/ui/a.tsx', '/r/{a,b}/web', false],
+        ['src/*/**', '/r/src/x.tsx', '/r', false],
     ])('reads %s on %s from %s as %s', (pattern, file, rootDir, expected) => {
         expect(matchesPattern(file, pattern, rootDir)).toBe(expected);
+    });
+
+    // One verdict per directory of every module id would grow with the app;
+    // the plugin's memo starts over well before the shared matcher's default.
+    it('keeps a small directory memo for module ids', () => {
+        const clear = vi.spyOn(Map.prototype, 'clear');
+        try {
+            for (let n = 0; n < 3000; n++) {
+                matchesPattern(path.join(root, `src/d${n}/x.tsx`), 'legacy/**', root);
+            }
+            expect(clear).toHaveBeenCalled();
+        } finally {
+            clear.mockRestore();
+        }
     });
 
     it('keeps a negated glob matching nothing', () => {
@@ -278,7 +295,7 @@ describe('a plugin glob against fast-glob on generated patterns', () => {
     }
 
     it('answers alike', () => {
-        const { seed, cases } = fuzzBudget(3000);
+        const { seed, cases } = fuzzBudget(20_000);
         const rand = createRng(seed);
         const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)] as T;
         const segments = (from: readonly string[], least = 1): string =>
@@ -291,18 +308,18 @@ describe('a plugin glob against fast-glob on generated patterns', () => {
                 [0.8, () => `../${segments(globs)}`],
                 [1, () => `/repo/${segments(globs)}`],
             ]);
-            // A module id names a file, and a glob with two bracket segments is
-            // read literally or as classes as a whole (TASK-1.18 has the mix).
-            // `**` after a glob segment (`*/**`, `*.tsx/**`) is where the two
-            // engines differ on whether it may match nothing after a file name;
-            // a glob is written that way for a directory with a name of its own.
-            const beforeGlobstar = /\/\*\*$/.test(glob)
-                ? glob.slice(0, -3).slice(glob.slice(0, -3).lastIndexOf('/') + 1)
-                : '';
+            // A glob with two bracket segments is read literally or as classes
+            // as a whole (TASK-1.18 has the per-segment mix). A globstar after
+            // a segment spelled like a file name (`*.tsx/**`) is a directory
+            // nobody names that way, and there micromatch lets `**` match
+            // nothing after the file itself (TASK-1.18 too).
+            let directory = glob;
+            while (directory.endsWith('/**')) directory = directory.slice(0, -3);
+            const named = directory.slice(directory.lastIndexOf('/') + 1);
             if (
                 !micromatch.scan(glob).isGlob ||
                 (glob.match(/\[/g)?.length ?? 0) > 1 ||
-                (beforeGlobstar !== '' && micromatch.scan(beforeGlobstar).isGlob)
+                (directory !== glob && named.includes('.ts'))
             ) {
                 continue;
             }

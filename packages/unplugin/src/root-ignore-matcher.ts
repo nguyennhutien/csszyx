@@ -56,6 +56,15 @@ interface CompiledPattern {
      * `legacy/deep` and still lets `legacy/deep/file` through.
      */
     coversBelow: boolean;
+    /**
+     * Whether the pattern names directories only. It is the bare X added for
+     * a pattern X followed by a trailing globstar, when the last segment of X
+     * is a glob, so a walker prunes X before it sees anything under it; a
+     * file whose own name such an X matches is not under X, and fast-glob
+     * keeps it. When that segment is a plain name (`legacy`), the path itself
+     * is named as well, as fast-glob reads it.
+     */
+    directoryOnly: boolean;
 }
 
 /**
@@ -76,13 +85,17 @@ function compilePattern(pattern: string): CompiledPattern[] {
         compiled.push({
             matcher: new Minimatch(expanded, options),
             coversBelow: endsInGlobstar || !new Minimatch(lastSegment, options).hasMagic(),
+            directoryOnly: false,
         });
         // `legacy/**` does not match `legacy` itself, and a walker prunes at
         // the directory, before it has seen anything the pattern does match.
         if (endsInGlobstar) {
+            const directory = expanded.slice(0, -3);
+            const name = directory.slice(directory.lastIndexOf('/') + 1);
             compiled.push({
-                matcher: new Minimatch(expanded.slice(0, -3), options),
+                matcher: new Minimatch(directory, options),
                 coversBelow: true,
+                directoryOnly: new Minimatch(name, options).hasMagic(),
             });
         }
         return compiled;
@@ -158,9 +171,10 @@ export function createRootIgnoreMatcher(
      * @param relative - Its path under the root, with forward slashes.
      * @returns True when a pattern covers it.
      */
+    const filePatterns = patterns.filter(pattern => !pattern.directoryOnly);
     const ignoresRelative = (relative: string): boolean =>
         coveredOnTheWay(relative, false) ||
-        patterns.some(pattern => pattern.matcher.match(relative));
+        filePatterns.some(pattern => pattern.matcher.match(relative));
 
     return {
         coversTree: candidate => {

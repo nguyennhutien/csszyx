@@ -127,7 +127,7 @@ function matchesGlob(file: string, relative: string, pattern: string, rootDir: s
             // absolute one names only the path it spells.
             absolute: (path.posix.isAbsolute(reading)
                 ? [reading]
-                : [reading, path.posix.join(escapeGlob(root), reading)]
+                : [reading, path.posix.join(escapeGlob(root, { magicalBraces: true }), reading)]
             ).map(whole => new Minimatch(whole, { dot: true })),
         }));
         compiledGlobs.set(key, globs);
