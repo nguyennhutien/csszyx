@@ -103,8 +103,10 @@ const REMEMBERED_DIRECTORIES = 2048;
  * names. n is the path length; worst case a pattern of many `**`, which
  * minimatch bounds. Domain: every module id a bundler hands `transformInclude`
  * (Vite, webpack, Rollup, esbuild, Next webpack), project files and
- * `node_modules` alike. Measured 2026-12-11 on a 1,000-module Vite build: +33
- * ms CPU over `main`'s regex (median of 8, 1,314 against 1,281 ms).
+ * `node_modules` alike. Measured 2026-12-11 over 26,000 ids up to seven
+ * directories deep: 3.17 us per id for a two-glob config, against 2.22 us
+ * for the regex this replaced; a whole 1,000-module build shows no difference
+ * above the spread of its CPU time.
  *
  * @param file - Normalized absolute file path.
  * @param relative - The same file under the root (`../` when outside it).
