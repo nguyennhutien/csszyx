@@ -39,6 +39,7 @@ const CORPUS = [
     "export const from = 1; import x from './a';",
     "import from2 from './weird';",
     '',
+    "import x from '';",
     "import x from './a'; // trailing",
     "  import x from './indented';",
     "throw new Error('deep ./path in a string');",
