@@ -678,8 +678,11 @@ rather than the import.
 ### File Filters
 
 Use top-level `include` / `exclude` to control which source files csszyx parses.
-Filters accept literal paths, simple globs, or RegExp patterns. Excludes run before
-AST parsing, so large generated files can be skipped without hitting the AST budget.
+Filters accept literal paths, globs, or RegExp patterns. A string reads the way
+`csszyx check --ignore` reads it: braces and `**` work, and a directory such as
+`src/generated` covers everything under it, so the same list can go to both.
+Excludes run before AST parsing, so large generated files can be skipped without
+hitting the AST budget.
 
 ```ts
 csszyx({

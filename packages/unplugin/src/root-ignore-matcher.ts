@@ -26,6 +26,24 @@ export interface RootIgnoreMatcher {
     coversTree(path: string): boolean;
     /** Whether a file is left out. */
     ignoresFile(file: string): boolean;
+    /**
+     * Whether a file is left out, given as its path under the root with
+     * forward slashes (no `..`): for a caller that already has it, which
+     * spares a `path.resolve` and a `path.relative` per question.
+     */
+    ignoresRelative(relative: string): boolean;
+}
+
+/** How a matcher is built. */
+export interface RootIgnoreMatcherOptions {
+    /**
+     * How many directory verdicts to keep before the memo starts over
+     * (default 50,000). A walker asks about the same directories again and
+     * again; a bundler's include/exclude asks once per module id, where a
+     * large memo holds a slice of every directory seen (about 120 B per
+     * directory per pattern) for little gain over a small one.
+     */
+    rememberedDirectories?: number;
 }
 
 /** One pattern after brace expansion, compiled. */
@@ -38,6 +56,15 @@ interface CompiledPattern {
      * `legacy/deep` and still lets `legacy/deep/file` through.
      */
     coversBelow: boolean;
+    /**
+     * Whether the pattern names directories only. It is the bare X added for
+     * a pattern X followed by a trailing globstar, when the last segment of X
+     * is a glob, so a walker prunes X before it sees anything under it; a
+     * file whose own name such an X matches is not under X, and fast-glob
+     * keeps it. When that segment is a plain name (`legacy`), the path itself
+     * is named as well, as fast-glob reads it.
+     */
+    directoryOnly: boolean;
 }
 
 /**
@@ -58,13 +85,17 @@ function compilePattern(pattern: string): CompiledPattern[] {
         compiled.push({
             matcher: new Minimatch(expanded, options),
             coversBelow: endsInGlobstar || !new Minimatch(lastSegment, options).hasMagic(),
+            directoryOnly: false,
         });
         // `legacy/**` does not match `legacy` itself, and a walker prunes at
         // the directory, before it has seen anything the pattern does match.
         if (endsInGlobstar) {
+            const directory = expanded.slice(0, -3);
+            const name = directory.slice(directory.lastIndexOf('/') + 1);
             compiled.push({
-                matcher: new Minimatch(expanded.slice(0, -3), options),
+                matcher: new Minimatch(directory, options),
                 coversBelow: true,
+                directoryOnly: new Minimatch(name, options).hasMagic(),
             });
         }
         return compiled;
@@ -88,6 +119,7 @@ function compilePattern(pattern: string): CompiledPattern[] {
  *
  * @param root - The directory the patterns are relative to.
  * @param ignore - Glob patterns, relative to the root, with forward slashes.
+ * @param options - How the matcher is built.
  * @returns The two questions a caller asks; both answer false for the root
  * itself and for any path outside it.
  * @throws {Error} When a pattern is negated. Each pattern is matched on its own,
@@ -97,18 +129,21 @@ function compilePattern(pattern: string): CompiledPattern[] {
 export function createRootIgnoreMatcher(
     root: string,
     ignore: readonly string[],
+    options: RootIgnoreMatcherOptions = {},
 ): RootIgnoreMatcher {
     const patterns = ignore.flatMap(compilePattern);
-    if (patterns.length === 0) return { coversTree: () => false, ignoresFile: () => false };
+    if (patterns.length === 0)
+        return { coversTree: () => false, ignoresFile: () => false, ignoresRelative: () => false };
     const covering = patterns.filter(pattern => pattern.coversBelow);
     const coveredDirectories = new Map<string, boolean>();
+    const limit = options.rememberedDirectories ?? MAX_REMEMBERED_DIRECTORIES;
 
     const isCoveredDirectory = (directory: string): boolean => {
         const known = coveredDirectories.get(directory);
         if (known !== undefined) return known;
         const covered = covering.some(pattern => pattern.matcher.match(directory));
         // A watcher lives for the session and sees paths without end.
-        if (coveredDirectories.size >= MAX_REMEMBERED_DIRECTORIES) coveredDirectories.clear();
+        if (coveredDirectories.size >= limit) coveredDirectories.clear();
         coveredDirectories.set(directory, covered);
         return covered;
     };
@@ -130,6 +165,17 @@ export function createRootIgnoreMatcher(
         return inclusive && isCoveredDirectory(relative);
     };
 
+    /**
+     * Whether a file under the root is left out.
+     *
+     * @param relative - Its path under the root, with forward slashes.
+     * @returns True when a pattern covers it.
+     */
+    const filePatterns = patterns.filter(pattern => !pattern.directoryOnly);
+    const ignoresRelative = (relative: string): boolean =>
+        coveredOnTheWay(relative, false) ||
+        filePatterns.some(pattern => pattern.matcher.match(relative));
+
     return {
         coversTree: candidate => {
             const relative = relativeUnder(root, candidate);
@@ -137,12 +183,9 @@ export function createRootIgnoreMatcher(
         },
         ignoresFile: candidate => {
             const relative = relativeUnder(root, candidate);
-            if (relative === null) return false;
-            return (
-                coveredOnTheWay(relative, false) ||
-                patterns.some(pattern => pattern.matcher.match(relative))
-            );
+            return relative !== null && ignoresRelative(relative);
         },
+        ignoresRelative,
     };
 }
 

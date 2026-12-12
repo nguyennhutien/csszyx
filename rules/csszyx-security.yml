@@ -8,7 +8,7 @@
 # value sanitizer). The others are WARNING/heuristic: they surface findings but
 # must be triaged on a live semgrep run before promotion to blocking, because
 # their patterns (computed-key writes, dynamic RegExp, self-recursion) also match
-# legitimate validated code (e.g. globToRegExp, the guarded merge loops).
+# legitimate validated code (e.g. a RegExp built from a constant, the guarded merge loops).
 rules:
   - id: csszyx-unescaped-css-sink
     languages: [typescript, javascript]
@@ -82,7 +82,8 @@ rules:
     message: >
       new RegExp() built from a non-literal. A regex compiled from dynamic input
       risks ReDoS or injection. Prefer a static literal; if dynamic, ensure the
-      source is a validated/bounded subset (as globToRegExp already is).
+      source is a validated/bounded subset or built from constants (as
+      safelist-source.ts TAILWIND_IMPORT is).
     metadata:
       category: security
       cwe: ["CWE-1333: Inefficient Regular Expression Complexity"]

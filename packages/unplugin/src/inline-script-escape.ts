@@ -16,7 +16,11 @@
  * @module
  */
 
-import { escapeDoubleQuotedString, replaceEveryLiteral, unicodeEscape } from './string-escape.js';
+import {
+    escapeDoubleQuotedString,
+    replaceEveryLiteral,
+    unicodeEscape,
+} from '@csszyx/tailwind-oracle/string-escape';
 
 const LINE_SEPARATOR = String.fromCodePoint(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCodePoint(0x2029);

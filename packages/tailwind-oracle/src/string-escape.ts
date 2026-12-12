@@ -1,3 +1,9 @@
+/**
+ * Escapes for text written into generated JavaScript, shared by the plugin
+ * and the CLI so a string is quoted one way wherever csszyx writes one.
+ *
+ * @module
+ */
 const BACKSLASH = String.fromCodePoint(92);
 
 /**

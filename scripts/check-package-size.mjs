@@ -1357,7 +1357,8 @@ export const SIZE_BUDGETS = [
         // 132,450 on 2026-12-07, measured 132,132 (131,538 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
         // Measured 132,346 on 2026-12-07, after the review fixes on the same branch: the plugin shares the state-file writer with the Next commands. Node-side only.
         // 133,320 on 2026-12-08, measured 133,020: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
-        maxGzipBytes: 133_320,
+        // 134,030 on 2026-12-12, measured 133,729 (133,020 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
+        maxGzipBytes: 134_030,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1427,7 +1428,8 @@ export const SIZE_BUDGETS = [
         // 87,850 on 2026-12-07, measured 87,533 (87,063 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
         // 88,300 on 2026-12-07, measured 88,004 (87,799 before): the loader reads `importedStaticSz` from a state file of its own, so a change of level does not re-run every module that reads a provider, and says a conflict again only when the value changes. Node-side only.
         // 89,070 on 2026-12-08, measured 88,772: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
-        maxGzipBytes: 89_070,
+        // 89,830 on 2026-12-12, measured 89,528 (88,772 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
+        maxGzipBytes: 89_830,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1450,7 +1452,8 @@ export const SIZE_BUDGETS = [
         // 77,050 on 2026-11-30, measured 76,750: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
         // 77,450 on 2026-12-07, measured 77,141 (76,721 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
         // 78,100 on 2026-12-08, measured 77,799: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
-        maxGzipBytes: 78_100,
+        // 78,480 on 2026-12-12, measured 78,181 (77,799 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
+        maxGzipBytes: 78_480,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1484,7 +1487,8 @@ export const SIZE_BUDGETS = [
         // 67,750 on 2026-11-29, measured 67,473: the variant table module imports `registerVariantTable` through whichever of `@csszyx/dynamic` or `csszyx/dynamic` the project resolves, and the build warns once when neither does. Node-side only.
         // 68,500 on 2026-11-30, measured 68,184: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
         // 68,800 on 2026-12-07, measured 68,506 (68,351 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
-        maxGzipBytes: 68_800,
+        // 69,470 on 2026-12-12, measured 69,168 (68,506 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
+        maxGzipBytes: 69_470,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',

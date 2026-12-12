@@ -7,7 +7,7 @@
  */
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createRootIgnoreMatcher } from '../src/root-ignore-matcher.js';
 
@@ -139,5 +139,71 @@ describe('createRootIgnoreMatcher', () => {
             false,
         );
         expect(createRootIgnoreMatcher(ROOT, []).coversTree(join(ROOT, 'legacy'))).toBe(false);
+    });
+});
+
+describe('a path already under the root', () => {
+    it.each([
+        ['legacy/**', 'legacy/a/b.tsx'],
+        ['legacy', 'legacy/a.tsx'],
+        ['src/*.tsx', 'src/a.tsx'],
+        ['src/*.tsx', 'src/deep/a.tsx'],
+        ['{a,b}/**', 'c/x.ts'],
+    ])('answers %s on %s as for the whole path', (pattern, relative) => {
+        const matcher = createRootIgnoreMatcher(ROOT, [pattern]);
+
+        expect(matcher.ignoresRelative(relative)).toBe(matcher.ignoresFile(join(ROOT, relative)));
+    });
+
+    it.each([
+        ['legacy/**', 'legacy/a/b.tsx'],
+        ['legacy', 'legacy/a.tsx'],
+        ['legacy/*', 'legacy/deep/a.tsx'],
+        ['src/*.tsx', 'src/a.tsx'],
+    ])('answers %s on %s the same with a memo of one', (pattern, relative) => {
+        const kept = createRootIgnoreMatcher(ROOT, [pattern]);
+        const fresh = createRootIgnoreMatcher(ROOT, [pattern], { rememberedDirectories: 1 });
+
+        expect(fresh.ignoresRelative(relative)).toBe(kept.ignoresRelative(relative));
+        expect(fresh.coversTree(join(ROOT, relative))).toBe(kept.coversTree(join(ROOT, relative)));
+    });
+
+    // `X/**` also covers the directory X, so a walker can prune it; that
+    // reading is for directories. A file whose own name X matches is not under
+    // X: fast-glob keeps `src/x.tsx` for `src/*/**`.
+    it.each([
+        ['src/*/**', 'src/x.tsx', false],
+        ['src/*/**', 'src/a/x.tsx', true],
+        ['**/*/**', 'x.tsx', false],
+        ['**/*/**', 'a/x.tsx', true],
+        ['legacy/*/**', 'legacy/x.tsx', false],
+        ['legacy/**', 'legacy/x.tsx', true],
+    ])('reads %s on the file %s as %s', (pattern, relative, expected) => {
+        const matcher = createRootIgnoreMatcher(ROOT, [pattern]);
+
+        expect(matcher.ignoresRelative(relative)).toBe(expected);
+        expect(matcher.ignoresFile(join(ROOT, relative))).toBe(expected);
+    });
+
+    it('still prunes the directory a trailing globstar names', () => {
+        expect(createRootIgnoreMatcher(ROOT, ['src/*/**']).coversTree(join(ROOT, 'src/a'))).toBe(
+            true,
+        );
+    });
+
+    it('starts its directory memo over at the size it is given', () => {
+        const matcher = createRootIgnoreMatcher(ROOT, ['legacy/**'], { rememberedDirectories: 2 });
+        const clear = vi.spyOn(Map.prototype, 'clear');
+        try {
+            for (const directory of ['a', 'b', 'c', 'd'])
+                matcher.ignoresRelative(`${directory}/x.tsx`);
+            expect(clear).toHaveBeenCalled();
+        } finally {
+            clear.mockRestore();
+        }
+    });
+
+    it('leaves nothing out with no pattern', () => {
+        expect(createRootIgnoreMatcher(ROOT, []).ignoresRelative('a.tsx')).toBe(false);
     });
 });

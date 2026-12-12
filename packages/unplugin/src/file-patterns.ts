@@ -4,7 +4,9 @@ import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 // The walk alone, not the oracle's index: that index loads the compiler, and
 // the Next state modules that read file patterns run without a built one.
 import { DEPENDENCY_OUTPUT_DIRS, walkProject } from '@csszyx/tailwind-oracle/project-walk';
+import { escape as escapeGlob, Minimatch } from 'minimatch';
 import { moduleIdPath } from './path-normalization.js';
+import { createRootIgnoreMatcher, type RootIgnoreMatcher } from './root-ignore-matcher.js';
 import { sortStrings } from './sort.js';
 
 /** File matcher accepted by csszyx plugin include/exclude options. */
@@ -43,47 +45,119 @@ function normalizeRoot(rootDir: string): string {
  * @returns True when the pattern should be treated as a glob.
  */
 function hasGlobMagic(pattern: string): boolean {
-    return GLOB_MAGIC_RE.test(pattern);
-}
-
-/**
- * Escapes a single character for safe RegExp construction.
- *
- * @param ch - Character to escape.
- * @returns RegExp-safe character string.
- */
-function escapeRegExp(ch: string): string {
-    return /[|\\{}()[\]^$+?.]/.test(ch) ? `\\${ch}` : ch;
-}
-
-/**
- * Converts the subset of glob syntax users need for config filters into a RegExp.
- * Supports `*`, `**`, and `?`; braces/extglobs are intentionally treated literally.
- *
- * @param pattern - Glob pattern.
- * @returns RegExp equivalent for the supported glob subset.
- */
-export function globToRegExp(pattern: string): RegExp {
-    const normalized = withPosixSeparators(pattern);
-    let out = '^';
-    for (let i = 0; i < normalized.length; i++) {
-        const ch = normalized[i];
-        if (ch === '*') {
-            if (normalized[i + 1] === '*') {
-                out += '.*';
-                i++;
-            } else {
-                out += '[^/]*';
-            }
-        } else if (ch === '?') {
-            out += '[^/]';
-        } else {
-            out += escapeRegExp(ch);
-        }
+    let magic = globMagic.get(pattern);
+    if (magic === undefined) {
+        // minimatch knows its own syntax, extglobs such as `+(a|b)` included.
+        magic = GLOB_MAGIC_RE.test(pattern) || new Minimatch(pattern).hasMagic();
+        globMagic.set(pattern, magic);
     }
-    out += '$';
-    // eslint-disable-next-line security/detect-non-literal-regexp -- every character outside `*` and `?` is escaped above
-    return new RegExp(out);
+    return magic;
+}
+
+/** Whether each pattern a config names is a glob: asked per module id. */
+const globMagic = new Map<string, boolean>();
+
+/** A glob compiled for both of the paths a file is matched by. */
+interface CompiledGlob {
+    /** The path under the root, as `check --ignore` reads it. */
+    relative: RootIgnoreMatcher;
+    /**
+     * The whole path: as written, for a bundler that hands the plugin files
+     * from outside the root, and read from the root, for a glob that leaves it
+     * (a monorepo app naming `../../packages/ui`).
+     */
+    absolute: Minimatch[];
+}
+
+/**
+ * The compiled readings per root and pattern: a bundler asks per module, and the
+ * pairs are the ones a config names, so the map stays as small as the config.
+ */
+const compiledGlobs = new Map<string, CompiledGlob[]>();
+
+/**
+ * Directory verdicts each compiled glob keeps. The ids of one project share
+ * their directories, so a small memo answers most questions; 2,048 holds
+ * about 250 KB per reading at most, where the shared matcher's default of
+ * 50,000 held 37 MB over an app with a new directory per module (measured
+ * 2026-12-11).
+ */
+const REMEMBERED_DIRECTORIES = 2048;
+
+/**
+ * Whether a file matches a glob, read as `csszyx check --ignore` and the Next
+ * commands read it ({@link createRootIgnoreMatcher}: minimatch as fast-glob
+ * applies it, braces, classes and `**` over zero directories included). The
+ * docs send a plugin `exclude` to `check --ignore` as it is, so the two have
+ * to name the same files. The whole path is asked too, with the same
+ * options, as it always was: a bundler hands the plugin files from outside
+ * the root.
+ *
+ * A negated glob keeps matching nothing here, as before: an include or
+ * exclude list has no use for one, and refusing it would stop a build that
+ * ran.
+ *
+ * Cost: per question, one minimatch match per reading (two readings for a
+ * pattern with a bracket, so at most four matches), each linear in the path;
+ * the compiled readings are kept per root and pattern, as many as a config
+ * names. n is the path length; worst case a pattern of many `**`, which
+ * minimatch bounds. Domain: every module id a bundler hands `transformInclude`
+ * (Vite, webpack, Rollup, esbuild, Next webpack), project files and
+ * `node_modules` alike. Measured 2026-12-11 over 26,000 ids up to seven
+ * directories deep: 3.17 us per id for a two-glob config, against 2.22 us
+ * for the regex this replaced; a whole 1,000-module build shows no difference
+ * above the spread of its CPU time.
+ *
+ * @param file - Normalized absolute file path.
+ * @param relative - The same file under the root (`../` when outside it).
+ * @param pattern - Glob with forward slashes.
+ * @param rootDir - Project root a relative glob is read from.
+ * @returns True when the glob names the file.
+ */
+function matchesGlob(file: string, relative: string, pattern: string, rootDir: string): boolean {
+    if (pattern.startsWith('!')) return false;
+    const key = `${rootDir}\0${pattern}`;
+    let globs = compiledGlobs.get(key);
+    if (globs === undefined) {
+        const root = normalizeRoot(rootDir);
+        globs = readingsOf(pattern).map(reading => ({
+            relative: createRootIgnoreMatcher(rootDir, [reading], {
+                rememberedDirectories: REMEMBERED_DIRECTORIES,
+            }),
+            // A relative reading is also read from the root, with the root's own
+            // glob characters escaped (`/r/[x]/web` names that directory); an
+            // absolute one names only the path it spells.
+            absolute: (path.posix.isAbsolute(reading)
+                ? [reading]
+                : [reading, path.posix.join(escapeGlob(root, { magicalBraces: true }), reading)]
+            ).map(whole => new Minimatch(whole, { dot: true })),
+        }));
+        compiledGlobs.set(key, globs);
+    }
+    // A file under the root is read under it, as the check reads it; the
+    // whole path would add matches (`**/*/*/x` on `/repo/.hidden/x`). Only a
+    // file outside the root, or an absolute glob, is read by its whole path.
+    const under = relative !== '' && !relative.startsWith('../');
+    if (under && !path.isAbsolute(pattern)) {
+        return globs.some(glob => glob.relative.ignoresRelative(relative));
+    }
+    return globs.some(glob => glob.absolute.some(whole => whole.match(file)));
+}
+
+/**
+ * The ways a pattern is read: as a glob, and, when it holds brackets, with
+ * the brackets taken as the characters they are. A Next dynamic route is a
+ * directory named `[id]` or `[...slug]`, which a glob reads as a class of one
+ * character; the plugin read brackets literally before it read globs through
+ * minimatch, so `app/[id]/**` keeps naming that route, and `src/[ab].tsx`
+ * still names `src/a.tsx` as `check --ignore` reads it.
+ *
+ * @param pattern - Glob with forward slashes.
+ * @returns One reading, or two when the pattern holds a bracket.
+ */
+function readingsOf(pattern: string): string[] {
+    if (!/[[\]]/.test(pattern)) return [pattern];
+    return [pattern, pattern.replaceAll('[', String.raw`\[`).replaceAll(']', String.raw`\]`)];
 }
 
 /**
@@ -118,14 +192,19 @@ export function matchesPattern(id: string, pattern: FilePattern, rootDir: string
 
     const normalizedPattern = withPosixSeparators(pattern);
     if (hasGlobMagic(normalizedPattern)) {
-        const re = globToRegExp(normalizedPattern);
-        return re.test(file) || re.test(relative);
+        return matchesGlob(file, relative, normalizedPattern, rootDir);
     }
 
     const absolutePattern = path.isAbsolute(normalizedPattern)
         ? normalizeFileId(normalizedPattern)
         : normalizeFileId(path.join(rootDir, normalizedPattern));
-    return file === absolutePattern || relative === normalizedPattern;
+    // A directory takes everything under it along, as `check --ignore` reads
+    // `legacy`: the docs send the same list to both.
+    return (
+        file === absolutePattern ||
+        file.startsWith(`${absolutePattern}/`) ||
+        relative === normalizedPattern
+    );
 }
 
 /**

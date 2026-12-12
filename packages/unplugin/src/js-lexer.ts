@@ -440,20 +440,31 @@ export function maskJsComments(text: string, options: JsLexOptions = {}): string
 }
 
 /**
- * The code alone: every comment, string, regular expression and template
- * piece removed, the code in a template's placeholders kept.
+ * The offsets among `starts` that lie in code: outside every comment, string,
+ * regular expression and template piece of `text`. A match a text search found
+ * (an attribute, an import clause) counts only where it is code, which a
+ * search cannot tell on its own.
+ *
+ * One forward pass over the tokens beside one over the offsets, so it is
+ * linear in the text plus the offsets; `starts` must ascend, as a global
+ * pattern hands its matches over. A token cannot begin where a match does
+ * (it opens with a quote, a `/`, a backtick or a `}`), so a match at a token's
+ * end is code and one inside it is not.
  *
  * @param text - JavaScript or TypeScript source.
- * @returns The code.
+ * @param starts - Offsets into `text`, ascending.
+ * @returns The offsets that are code, in order.
  */
-export function stripJsCommentsAndLiterals(text: string): string {
-    const parts: string[] = [];
-    let copied = 0;
+export function startsInCode(text: string, starts: readonly number[]): number[] {
+    const inCode: number[] = [];
+    let next = 0;
     walkJsTokens(text, token => {
-        parts.push(text.slice(copied, token.start));
-        copied = token.end;
-        return false;
+        for (; next < starts.length && (starts[next] as number) < token.start; next++) {
+            inCode.push(starts[next] as number);
+        }
+        while (next < starts.length && (starts[next] as number) < token.end) next++;
+        return next >= starts.length;
     });
-    parts.push(text.slice(copied));
-    return parts.join('');
+    for (; next < starts.length; next++) inCode.push(starts[next] as number);
+    return inCode;
 }

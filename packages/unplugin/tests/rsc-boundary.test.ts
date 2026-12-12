@@ -208,6 +208,51 @@ describe('RSC boundary guard', () => {
         fs.rmSync(root, { recursive: true, force: true });
     });
 
+    // The transform reads every source module extension
+    // (SOURCE_MODULE_EXTENSIONS); the boundary check has to read the same set.
+    it.each(['.tsx', '.mjs', '.mts', '.js'])(
+        'stops a server module that imports a runtime helper (%s)',
+        async extension => {
+            const root = fs.mkdtempSync(path.join(os.tmpdir(), 'csszyx-rsc-ext-'));
+            const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+            const [prePlugin] = vitePlugin({ build: { cache: false } }) as TransformHook[];
+            cwd.mockRestore();
+            await prePlugin?.buildStart?.();
+            const source = [
+                "'use server';",
+                "import { _sz } from '@csszyx/runtime';",
+                'export async function action() {',
+                '    return _sz({ p: 4 });',
+                '}',
+                '',
+            ].join('\n');
+
+            expect(() =>
+                prePlugin.transform.call(
+                    { warn: () => undefined },
+                    source,
+                    `/repo/actions${extension}`,
+                ),
+            ).toThrow(`[csszyx] rsc-boundary-violation: /repo/actions${extension}\n`);
+            fs.rmSync(root, { recursive: true, force: true });
+        },
+    );
+
+    it('reads a renamed helper whose alias sits on the next line', () => {
+        const code = [
+            "'use server';",
+            'import {',
+            '    _sz as',
+            '        cx,',
+            "} from '@csszyx/runtime';",
+            '',
+        ].join('\n');
+
+        expect(findRSCBoundaryViolation(code, SERVER_FILE)).toEqual(
+            expect.objectContaining({ symbol: '_sz' }),
+        );
+    });
+
     it('ignores type-only runtime imports', () => {
         const code = `
             'use server';

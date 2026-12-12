@@ -1149,48 +1149,59 @@ describe('createEmittedClassOracle — resolving the way Tailwind does', () => {
         expect(oracle.findDead(['bg-relative', 'zz-probe'])).toEqual(['zz-probe']);
     });
 
-    it('loads a TypeScript plugin whose own imports leave out the extension, in plain Node', async () => {
-        // Vitest resolves dynamic imports through Vite, which accepts an
-        // extensionless import; the build loads the oracle in plain Node,
-        // which does not. So the oracle is bundled and run where it runs.
-        const root = project({
-            'plugin/util.ts': "export const utilityName = 'ts-plugin-utility';\n",
-            'plugin/index.ts':
-                "import { utilityName } from './util';\nexport default function plugin({ addUtilities }: { addUtilities(u: Record<string, Record<string, string>>): void }) {\n    addUtilities({ [`.${utilityName}`]: { color: 'red' } });\n}\n",
-            'app.css': '@import "tailwindcss";\n@plugin "./plugin/index.ts";',
-        });
-        const { build } = await import('esbuild');
-        const bundle = path.join(
-            import.meta.dirname,
-            '..',
-            `.tmp-oracle-bundle-${path.basename(root)}.mjs`,
-        );
-        created.push(bundle);
-        await build({
-            // The oracle module alone: the package barrel also re-exports passes that
-            // reach the engine's wasm, which has nothing to do with loading a plugin.
-            entryPoints: [path.join(import.meta.dirname, '..', 'src', 'emitted-class-oracle.ts')],
-            bundle: true,
-            platform: 'node',
-            format: 'esm',
-            packages: 'external',
-            outfile: bundle,
-            logLevel: 'silent',
-        });
-        const probe = `
+    // The test bundles the oracle and waits on a second Node process, which
+    // takes well under a second alone and several on a loaded CI runner; the
+    // test gets the budget the process gets, not vitest's 5 s default.
+    const PLAIN_NODE_BUDGET_MS = 60_000;
+
+    it(
+        'loads a TypeScript plugin whose own imports leave out the extension, in plain Node',
+        async () => {
+            // Vitest resolves dynamic imports through Vite, which accepts an
+            // extensionless import; the build loads the oracle in plain Node,
+            // which does not. So the oracle is bundled and run where it runs.
+            const root = project({
+                'plugin/util.ts': "export const utilityName = 'ts-plugin-utility';\n",
+                'plugin/index.ts':
+                    "import { utilityName } from './util';\nexport default function plugin({ addUtilities }: { addUtilities(u: Record<string, Record<string, string>>): void }) {\n    addUtilities({ [`.${utilityName}`]: { color: 'red' } });\n}\n",
+                'app.css': '@import "tailwindcss";\n@plugin "./plugin/index.ts";',
+            });
+            const { build } = await import('esbuild');
+            const bundle = path.join(
+                import.meta.dirname,
+                '..',
+                `.tmp-oracle-bundle-${path.basename(root)}.mjs`,
+            );
+            created.push(bundle);
+            await build({
+                // The oracle module alone: the package barrel also re-exports passes that
+                // reach the engine's wasm, which has nothing to do with loading a plugin.
+                entryPoints: [
+                    path.join(import.meta.dirname, '..', 'src', 'emitted-class-oracle.ts'),
+                ],
+                bundle: true,
+                platform: 'node',
+                format: 'esm',
+                packages: 'external',
+                outfile: bundle,
+                logLevel: 'silent',
+            });
+            const probe = `
 const { readFile } = await import('node:fs/promises');
 const { createEmittedClassOracle } = await import(${JSON.stringify(bundle)});
 const root = ${JSON.stringify(root)};
 const oracle = await createEmittedClassOracle({ resolveFrom: root, css: await readFile(root + '/app.css', 'utf8'), cssBase: root });
 process.stdout.write(JSON.stringify(oracle.ok ? { dead: oracle.findDead(['ts-plugin-utility', 'zz-probe']) } : { skip: oracle.reason }));
 `;
-        const run = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], {
-            encoding: 'utf8',
-            timeout: 60_000,
-        });
-        expect(run.status, run.stderr).toBe(0);
-        expect(JSON.parse(run.stdout)).toEqual({ dead: ['zz-probe'] });
-    });
+            const run = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], {
+                encoding: 'utf8',
+                timeout: PLAIN_NODE_BUDGET_MS,
+            });
+            expect(run.status, run.stderr).toBe(0);
+            expect(JSON.parse(run.stdout)).toEqual({ dead: ['zz-probe'] });
+        },
+        PLAIN_NODE_BUDGET_MS,
+    );
 });
 
 /**

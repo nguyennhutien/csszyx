@@ -139,7 +139,7 @@ describe('Next source transformer', () => {
                 message:
                     '[csszyx] next-sz-untransformed: src/App.tsx\n' +
                     '  This module still holds `sz` syntax after the csszyx transform, so the build stops.\n' +
-                    '  help: fix the warning reported for this file, such as a syntax error or an `ast-budget` warning for a file too large to transform; if `sz` here is not the `sz` prop, such as an object key of your own, rename it.\n' +
+                    '  help: fix the warning reported for this file, such as a syntax error or an `ast-budget` warning for a file too large to transform; if this `sz` attribute is not the csszyx prop, such as a prop of a component from another library, rename it or leave this file out of the files csszyx reads.\n' +
                     '  docs: https://csszyx.com/e/next-sz-untransformed',
             }),
         );
@@ -211,6 +211,43 @@ describe('Next source transformer', () => {
             ),
         ).toThrow(/^\[csszyx\] next-sz-untransformed: \/repo\/src\/App\.tsx\n/);
     });
+    // The guard asks the question the transform's own gate asks: is there an
+    // `sz` JSX attribute (JSX_SZ_ATTRIBUTE, held to the engine's reading by
+    // jsx-attribute-cases.json). A name `sz` that is not that attribute is
+    // the author's own and has to build.
+    describe.each(['wasm', 'rust'] as const)(
+        'a module whose sz is not the sz prop (%s)',
+        parserMode => {
+            it.each([
+                ['a variable', 'const sz = 12;\nexport const A = () => <p>{sz}</p>;\n'],
+                [
+                    'an attribute ending in sz',
+                    'export const A = (x: string) => <div data-sz={x} />;\n',
+                ],
+                ['an object key', 'export const sizes = { sz: { sm: 1 } };\n'],
+            ])('builds with %s', (_, source) => {
+                const result = transformNextSource(input({ parserMode, source }));
+
+                expect(result.result.code).toBe(source);
+            });
+        },
+    );
+
+    describe.each(['wasm', 'rust'] as const)(
+        'an sz attribute the engine could not read (%s)',
+        parserMode => {
+            it.each([
+                ['a string value', 'const App = <div sz="p-4"'],
+                ['spaces around =', 'const App = <div sz = {{ p: 4 }}'],
+                ['inside a template placeholder', 'const t = `${<div sz={{ p: 4 }}}`'],
+            ])('still stops the build on %s', (_, source) => {
+                expect(() => transformNextSource(input({ parserMode, source }))).toThrow(
+                    /^\[csszyx\] next-sz-untransformed: /,
+                );
+            });
+        },
+    );
+
     it('will not serve a file the output built against a different table', () => {
         // The registry slice a file compiled against is part of its identity.
         // Sharing one key across two tables serves an importer the output built
