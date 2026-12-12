@@ -120,26 +120,102 @@ export function isRSCServerModule(code: string, id: string): boolean {
  *
  * @param code module source
  * @param id module ID/path
+ * @param parser the engine artifact the build names, if any
  * @returns violation details, or null when the module is allowed
  */
-export function findRSCBoundaryViolation(code: string, id: string): RSCBoundaryViolation | null {
+export function findRSCBoundaryViolation(
+    code: string,
+    id: string,
+    parser?: ParserMode,
+): RSCBoundaryViolation | null {
     if (!isRSCServerModule(code, id)) {
         return null;
     }
 
-    for (const imported of findRuntimeImports(code)) {
-        for (const symbol of imported.symbols) {
-            if (FORBIDDEN_SYMBOLS.has(symbol)) {
-                return {
-                    symbol,
-                    path: id,
-                    importChain: [id, imported.source],
-                };
-            }
-        }
-    }
+    const [imported] = forbiddenRuntimeImports(code, () =>
+        moduleFacts(code, { file: moduleIdPath(id), parser }),
+    );
+    return imported === undefined
+        ? null
+        : {
+              symbol: imported.symbols[0] as string,
+              path: id,
+              importChain: [id, imported.source],
+          };
+}
 
-    return null;
+/**
+ * The runtime imports of a module that bring in a forbidden helper.
+ *
+ * The text scan finds the candidates, and the engine's parse confirms each:
+ * a statement spelled in a string, a template, JSX text or a regular
+ * expression is in the text and not among the module's loads. The parse runs
+ * only for a module with a candidate, so a module that imports no forbidden
+ * helper costs the scan alone. A source the parser stops on keeps the scan's
+ * answer.
+ *
+ * @param code - Module source.
+ * @param facts - The engine's module facts for `code`, read when needed.
+ * @returns Each import with its forbidden symbols, none empty.
+ */
+function forbiddenRuntimeImports(
+    code: string,
+    facts: () => ModuleLinks,
+): Array<{ source: string; symbols: string[] }> {
+    const candidates = findRuntimeImports(code)
+        .map(({ source, symbols }) => ({
+            source,
+            symbols: symbols.filter(symbol => FORBIDDEN_SYMBOLS.has(symbol)),
+        }))
+        .filter(({ symbols }) => symbols.length > 0);
+    if (candidates.length === 0) return candidates;
+    const { loads, parseFailed } = facts();
+    if (parseFailed) return candidates;
+    return candidates
+        .map(({ source, symbols }) => ({
+            source,
+            symbols: symbols.filter(symbol => loadsSymbol(loads, source, symbol)),
+        }))
+        .filter(({ symbols }) => symbols.length > 0);
+}
+
+/**
+ * Whether the parsed module loads `symbol` from `source`: by that name, as
+ * the default binding (the scan names a default import by its local name),
+ * with every name reachable (a namespace, `import()`), or in any form from an
+ * entry that is client-only as a whole.
+ *
+ * @param loads - What the module loads, from the engine.
+ * @param source - A runtime specifier.
+ * @param symbol - A forbidden helper name.
+ * @returns True when a load carries it.
+ */
+function loadsSymbol(loads: ModuleLinks['loads'], source: string, symbol: string): boolean {
+    const whole = isWholeRuntimeModuleForbidden(source);
+    return loads.some(
+        load =>
+            load.specifier === source &&
+            (whole ||
+                load.name === symbol ||
+                load.name === 'default' ||
+                (load.name == null && !load.bare)),
+    );
+}
+
+/**
+ * The engine's module facts for one source.
+ *
+ * @param source - Module source.
+ * @param module - Where the module comes from.
+ * @param module.file - Its path, which picks the parser dialect.
+ * @param module.parser - The engine artifact the build names, if any.
+ * @returns What the parse lists.
+ */
+function moduleFacts(source: string, module: { file?: string; parser?: ParserMode }): ModuleLinks {
+    return scanModuleLinks([{ filename: module.file ?? 'module.tsx', source }], {
+        moduleFacts: true,
+        parser: module.parser,
+    })[0] as ModuleLinks;
 }
 
 /**
@@ -156,16 +232,16 @@ export function createRSCModuleRecord(
     parser?: ParserMode,
 ): RSCModuleRecord {
     const normalized = normalizeModuleId(id);
+    // One parse serves both halves of the record.
+    const facts = moduleFacts(code, { file: normalized, parser });
     return {
         id: normalized,
         isServer: isRSCServerModule(code, normalized),
         isClient: hasUseClientDirective(code),
-        imports: findLocalImportSources(code, { file: normalized, parser })
+        imports: localSpecifiers(facts)
             .map(source => resolveLocalModule(normalized, source))
             .filter((resolved): resolved is string => resolved !== null),
-        runtimeImports: findRuntimeImports(code).filter(imported =>
-            imported.symbols.some(symbol => FORBIDDEN_SYMBOLS.has(symbol)),
-        ),
+        runtimeImports: forbiddenRuntimeImports(code, () => facts),
     };
 }
 
@@ -275,9 +351,10 @@ function isNextAppRouterEntry(id: string): boolean {
  *
  * @param code module source
  * @param id module ID/path
+ * @param parser the engine artifact the build names, if any
  */
-export function assertNoRSCBoundaryViolation(code: string, id: string): void {
-    const violation = findRSCBoundaryViolation(code, id);
+export function assertNoRSCBoundaryViolation(code: string, id: string, parser?: ParserMode): void {
+    const violation = findRSCBoundaryViolation(code, id, parser);
     if (!violation) {
         return;
     }
@@ -639,12 +716,16 @@ export function findLocalImportSources(
     source: string,
     module: { file?: string; parser?: ParserMode } = {},
 ): string[] {
-    const [links] = scanModuleLinks([{ filename: module.file ?? 'module.tsx', source }], {
-        moduleFacts: true,
-        parser: module.parser,
-    }) as [ModuleLinks];
+    return localSpecifiers(moduleFacts(source, module));
+}
+
+/**
+ * @param facts - A module's facts.
+ * @returns Each local (`.` or `/`) specifier it loads, once, in order.
+ */
+function localSpecifiers(facts: ModuleLinks): string[] {
     const out = new Set<string>();
-    for (const { specifier } of links.loads) {
+    for (const { specifier } of facts.loads) {
         if (specifier.startsWith('.') || specifier.startsWith('/')) out.add(specifier);
     }
     return [...out];

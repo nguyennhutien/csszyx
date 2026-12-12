@@ -274,6 +274,21 @@
             "name": "a hashbang",
             "code": "#!/usr/bin/env node\nimport { szcn } from 'csszyx';",
             "loads": true
+        },
+        {
+            "name": "a dynamic import with a template literal",
+            "code": "const m = import(`csszyx`);",
+            "loads": true
+        },
+        {
+            "name": "a require with a template literal",
+            "code": "const m = require(`@csszyx/runtime`);",
+            "loads": true
+        },
+        {
+            "name": "a template with a placeholder",
+            "code": "const m = import(`csszyx${suffix}`);",
+            "loads": false
         }
     ],
     "loadsDynamic": [
@@ -306,6 +321,11 @@
             "name": "another package",
             "code": "import { x } from '@csszyx/dynamic-extra';",
             "loads": false
+        },
+        {
+            "name": "a dynamic import with a template literal",
+            "code": "const d = await import(`@csszyx/dynamic`);",
+            "loads": true
         }
     ],
     "directives": [

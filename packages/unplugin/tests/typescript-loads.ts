@@ -5,36 +5,84 @@
 import ts from 'typescript';
 
 /**
- * Every module a file loads, per TypeScript: imports and re-exports that are
- * not type-only, `import()` and `require()` with a string.
+ * @param filename - A module path.
+ * @returns The dialect TypeScript reads it in: JSX everywhere but a `.ts`
+ *          file, where `<T>x` is a cast.
+ */
+function scriptKindOf(filename: string): ts.ScriptKind {
+    return /\.[cm]?ts$/.test(filename) ? ts.ScriptKind.TS : ts.ScriptKind.TSX;
+}
+
+/**
+ * @param names - The elements of a named import or export clause.
+ * @returns True when the clause names something and every name is `type`:
+ *          nothing is left of it once types are erased.
+ */
+function onlyTypes(names: ts.NodeArray<ts.ImportSpecifier | ts.ExportSpecifier>): boolean {
+    return names.length > 0 && names.every(name => name.isTypeOnly);
+}
+
+/**
+ * @param node - A statement.
+ * @returns The specifier it loads at run time, if it is an import, a
+ *          re-export or an `import x = require()` that is not type-only.
+ */
+function statementSpecifier(node: ts.Node): ts.Expression | undefined {
+    if (ts.isImportDeclaration(node)) {
+        const clause = node.importClause;
+        const named = clause?.namedBindings;
+        const erased =
+            clause?.isTypeOnly ||
+            (clause &&
+                !clause.name &&
+                named &&
+                ts.isNamedImports(named) &&
+                onlyTypes(named.elements));
+        return erased ? undefined : node.moduleSpecifier;
+    }
+    if (ts.isExportDeclaration(node)) {
+        const clause = node.exportClause;
+        const erased =
+            node.isTypeOnly || (clause && ts.isNamedExports(clause) && onlyTypes(clause.elements));
+        return erased ? undefined : node.moduleSpecifier;
+    }
+    if (
+        ts.isImportEqualsDeclaration(node) &&
+        !node.isTypeOnly &&
+        ts.isExternalModuleReference(node.moduleReference)
+    ) {
+        return node.moduleReference.expression;
+    }
+    return undefined;
+}
+
+/**
+ * Every module a file loads, per TypeScript: imports and re-exports that
+ * leave something once types are erased, `import x = require()`, and
+ * `import()` and `require()` with a string or a template with no placeholder.
  *
  * @param code - Module source.
+ * @param filename - Its path, which picks the dialect.
  * @returns The specifiers, in source order.
  */
-export function typescriptLoads(code: string): string[] {
+export function typescriptLoads(code: string, filename = 'm.tsx'): string[] {
     const file = ts.createSourceFile(
-        'm.tsx',
+        filename,
         code,
         ts.ScriptTarget.Latest,
         true,
-        ts.ScriptKind.TSX,
+        scriptKindOf(filename),
     );
     const out: string[] = [];
     const visit = (node: ts.Node): void => {
-        if (
-            (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) ||
-            (ts.isExportDeclaration(node) && !node.isTypeOnly)
-        ) {
-            const from = node.moduleSpecifier;
-            if (from && ts.isStringLiteral(from)) out.push(from.text);
-        }
+        let specifier = statementSpecifier(node);
         if (ts.isCallExpression(node)) {
-            const [argument] = node.arguments;
             const loader =
                 node.expression.kind === ts.SyntaxKind.ImportKeyword ||
                 (ts.isIdentifier(node.expression) && node.expression.text === 'require');
-            if (loader && argument && ts.isStringLiteral(argument)) out.push(argument.text);
+            if (loader) [specifier] = node.arguments;
         }
+        if (specifier && ts.isStringLiteralLike(specifier)) out.push(specifier.text);
         ts.forEachChild(node, visit);
     };
     visit(file);

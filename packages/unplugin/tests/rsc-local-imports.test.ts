@@ -52,6 +52,14 @@ const CORPUS = [
     "export const A = () => <pre>import a from './in-jsx-text';</pre>;",
     "const re = /import a from '.\\/in-regex'/;",
     "import a from './same'; import b from './same';",
+    "import { type A } from './only-types';",
+    "import { type A, b } from './type-and-value';",
+    "export { type A } from './only-types-out';",
+    "import a = require('./import-equals');",
+    "import type a = require('./type-import-equals');",
+    'const m = import(`./template`);',
+    'const r = require(`./template-required`);',
+    'const m = import(`./${name}`);',
 ];
 
 const local = (specifier: string): boolean =>
@@ -64,10 +72,12 @@ describe.each(['rust', 'wasm'] as const)('the local imports of a module, %s arti
         );
     });
 
-    it('reads a plain TypeScript module in its own dialect', () => {
-        const code = "import { a } from './a';\nconst b = <T,>(x: T) => <unknown>x;\n";
+    it.each(['/p/m.ts', '/p/m.mts', '/p/m.cts'])('reads %s in its own dialect', file => {
+        const code =
+            "import { a } from './a';\nconst b = <unknown>a;\nimport c = require('./c');\n";
 
-        expect(findLocalImportSources(code, { file: '/p/m.ts', parser })).toEqual(['./a']);
+        expect(findLocalImportSources(code, { file, parser })).toEqual(typescriptLoads(code, file));
+        expect(typescriptLoads(code, file)).toEqual(['./a', './c']);
     });
 
     it('answers for a source the parser stops on', () => {
