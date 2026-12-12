@@ -7,7 +7,8 @@ import type { ParserMode } from '@csszyx/compiler/internal';
 import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { diagnosticError } from './diagnostic-message.js';
 import { readDirectivePrologue } from './directive-prologue.js';
-import { lexedLoadSpecifiers, maskJsComments } from './js-lexer.js';
+import { maskJsComments, walkJsLiterals } from './js-lexer.js';
+import { loadsSpecifierAfter } from './merge-registration.js';
 import { moduleIdPath } from './path-normalization.js';
 import { namedSpecifiers } from './runtime-import-scan.js';
 
@@ -695,10 +696,15 @@ function readRuntimeImportSymbols(source: string, clause: string): string[] {
 
 /**
  * The local (`.` or `/`) modules a source loads, as the engine's parse lists
- * them: imports and re-exports that are not type-only, a statement that reads
- * no name (`import './x'`), `import()` and `require()` with a literal
- * specifier. A statement spelled in a comment, a string, a template or JSX
- * text is not one, and a clause may span any number of lines.
+ * them: imports and re-exports whose statement is not type-only, a statement
+ * that reads no value (`import './x'`, and `import { type T } from './x'`,
+ * which `verbatimModuleSyntax` keeps), `import()` and `require()` with a
+ * literal specifier. A statement spelled in a comment, a string, a template
+ * or JSX text is not one, and a clause may span any number of lines.
+ *
+ * For a source the parser stops on, the lexer's reading of the whole text is
+ * added ({@link lexedLoadSpecifiers}), which skips type-only statements and
+ * cannot tell JSX text from code.
  *
  * Cost: one parse, `O(n)` time and space for `n` source bytes; the worst
  * case is the largest module, read once, and once more by the lexer when
@@ -720,13 +726,71 @@ export function findLocalImportSources(
 }
 
 /**
+ * `import` or `export` opening a statement that is erased with its types, in
+ * the code that ends where the specifier starts: `import type from` and
+ * nothing more is a default import named `type`.
+ */
+const TYPE_ONLY_STATEMENT_RE = /^(?:import|export)\s+type(?:of)?(?![\w$])(?!\s+from\s*$)/;
+
+/**
+ * Every specifier a text loads, as the lexer reads it: a string, or a
+ * template with no placeholder, that follows `from`, `import`, `import(` or
+ * `require(` in code. For a source no parser accepts.
+ *
+ * A specifier after `from` or `import` counts when its statement's keyword
+ * stands between the literal before it and itself, and the statement is not
+ * type-only (`import type`, `export type`, Flow's `import typeof`), which a
+ * bundler erases. The lexer has no JSX text state, so `from "./x"` in text
+ * right after an `import` or `export` keyword still counts.
+ *
+ * One forward pass, `O(n)`: each literal looks back only as far as the
+ * literal before it.
+ *
+ * @param code - Module source.
+ * @returns The specifiers, in source order.
+ */
+export function lexedLoadSpecifiers(code: string): string[] {
+    const out: string[] = [];
+    let lastEnd = 0;
+    walkJsLiterals(code, ({ kind, start, end, previous }) => {
+        const before = lastEnd;
+        lastEnd = end;
+        if (
+            kind !== 'regex' &&
+            end - start >= 2 &&
+            code.charAt(end - 1) === code.charAt(start) &&
+            loadsSpecifierAfter(code, previous) &&
+            (code.charAt(previous) === '(' || opensValueStatement(code.slice(before, start)))
+        ) {
+            out.push(code.slice(start + 1, end - 1));
+        }
+        return false;
+    });
+    return out;
+}
+
+/**
+ * Whether the code between two literals holds an `import` or `export`
+ * keyword whose statement loads a module at run time.
+ *
+ * @param between - The code from the end of one literal to the next.
+ * @returns True when the last such keyword does not open a type-only statement.
+ */
+function opensValueStatement(between: string): boolean {
+    const keyword = Math.max(between.lastIndexOf('import'), between.lastIndexOf('export'));
+    return keyword !== -1 && !TYPE_ONLY_STATEMENT_RE.test(between.slice(keyword));
+}
+
+/**
  * Each local (`.` or `/`) specifier a module loads, once.
  *
  * A parse that stopped lists only what stands before the error, and a
  * bundler that strips the syntax the engine does not read (Flow in a `.js`
  * file) still builds the module. The lexer's reading of the whole text is
- * added then: an edge too many can only widen the walk, an edge too few
- * hides a module from it.
+ * added then. An edge too few hides a module from the walk and a build that
+ * should stop stays green; an edge too many widens the walk, which can stop
+ * a build on a module the bundle never loads, so the lexer leaves out the
+ * statements a bundler erases.
  *
  * @param facts - The module's facts.
  * @param source - Its text.

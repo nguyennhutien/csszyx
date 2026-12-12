@@ -7,7 +7,6 @@ import { cpuMsPerCall } from '../../core/tests/helpers/cpu-time.js';
 import {
     codeAfter,
     type JsLiteral,
-    lexedLoadSpecifiers,
     maskJsComments,
     walkJsLiterals,
     walkJsTokens,
@@ -247,31 +246,5 @@ describe('maskJsComments', () => {
         // Text that holds no JSX reads it as a comment to the end, as a parser does.
         expect(maskJsComments('a /* b\n c', { jsx: false })).toBe('a     \n  ');
         expect(maskJsComments('a /* b */ c /* d', { jsx: false })).toBe('a         c     ');
-    });
-});
-
-describe('lexedLoadSpecifiers', () => {
-    it('reads the specifier after from, import, import( and require(', () => {
-        const code = [
-            "import a from './a';",
-            "import './b';",
-            "export { c } from './c';",
-            "const d = import('./d');",
-            'const e = require(`./e`);',
-            "import type { T } from './t';",
-        ].join('\n');
-
-        expect(lexedLoadSpecifiers(code)).toEqual(['./a', './b', './c', './d', './e', './t']);
-    });
-
-    it.each([
-        ['a string', 'const s = "import x from \'./no\'";'],
-        ['a comment', "// import x from './no';"],
-        ['a regular expression', "const r = /from '.\\/no'/;"],
-        ['a template with a placeholder', 'const m = import(`./${name}`);'],
-        ['a method named import', "loader.import('./no');"],
-        ['an unclosed string', "import x from './no"],
-    ])('reads nothing from %s', (_name, code) => {
-        expect(lexedLoadSpecifiers(code)).toEqual([]);
     });
 });

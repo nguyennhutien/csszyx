@@ -624,6 +624,55 @@ describe('RSC audit regressions and known issues', () => {
 });
 
 describe.each(['rust', 'wasm'] as const)(
+    'the graph of a module the parser stops on, %s artifact',
+    parser => {
+        /**
+         * A Flow page and a component that needs the runtime, on disk so the
+         * record resolves the edge.
+         *
+         * @param imports - The page's import of `./Button`.
+         * @returns The graph violation, if any.
+         */
+        function violationOf(imports: string): ReturnType<typeof findRSCGraphViolation> {
+            const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'csszyx-rsc-flow-'));
+            try {
+                const page = path.join(tmp, 'app', 'page.js');
+                const button = path.join(tmp, 'app', 'Button.js');
+                fs.mkdirSync(path.dirname(page));
+                const pageSource = `// @flow\ntype Local = {| a: number |};\n${imports}\nexport default function Page() { return null; }\n`;
+                const buttonSource =
+                    "import { _sz } from '@csszyx/runtime';\nexport const Button = () => _sz({});\n";
+                fs.writeFileSync(page, pageSource);
+                fs.writeFileSync(button, buttonSource);
+                const records = new Map<string, RSCModuleRecord>();
+                for (const [file, source] of [
+                    [page, pageSource],
+                    [button, buttonSource],
+                ] as const) {
+                    const record = createRSCModuleRecord(source, file, parser);
+                    records.set(record.id, record);
+                }
+                return findRSCGraphViolation(records);
+            } finally {
+                fs.rmSync(tmp, { force: true, recursive: true });
+            }
+        }
+
+        it('follows an import that stands after the error', () => {
+            expect(violationOf("import { Button } from './Button';")?.symbol).toBe('_sz');
+        });
+
+        it.each([
+            ['a type-only import', "import type { Props } from './Button';"],
+            ['a Flow typeof import', "import typeof B from './Button';"],
+            ['a type-only re-export', "export type { Props } from './Button';"],
+        ])('does not follow %s, which the bundler erases', (_name, imports) => {
+            expect(violationOf(imports)).toBeNull();
+        });
+    },
+);
+
+describe.each(['rust', 'wasm'] as const)(
     'a runtime import that is only text, %s artifact',
     parser => {
         const page = (body: string): string =>

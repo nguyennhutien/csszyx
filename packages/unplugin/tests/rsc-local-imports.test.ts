@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { findLocalImportSources } from '../src/rsc-boundary.js';
+import { cpuMsPerCall } from '../../core/tests/helpers/cpu-time.js';
+import { findLocalImportSources, lexedLoadSpecifiers } from '../src/rsc-boundary.js';
 import { typescriptLoads } from './typescript-loads.js';
 
 const CORPUS = [
@@ -86,8 +87,7 @@ describe.each(['rust', 'wasm'] as const)('the local imports of a module, %s arti
             "// @flow\nimport type { T } from './t';\nimport {\n  a,\n} from './a';\nexport { b } from './b';\nconst m = import('./m');\nconst s = \"import x from './no'\";\n";
         const read = findLocalImportSources(flow, { file: '/p/lib.js', parser });
 
-        expect(read).toEqual(expect.arrayContaining(['./a', './b', './m']));
-        expect(read).not.toContain('./no');
+        expect(read).toEqual(['./a', './b', './m']);
     });
 
     it('answers for a source the parser stops on', () => {
@@ -119,5 +119,61 @@ describe('the two artifacts', () => {
                 findLocalImportSources(code, { parser: 'rust' }),
             );
         }
+    });
+});
+
+describe('lexedLoadSpecifiers', () => {
+    it('reads the specifier after from, import, import( and require(', () => {
+        const code = [
+            "import a from './a';",
+            "import './b';",
+            "export { c } from './c';",
+            "const d = import('./d');",
+            'const e = require(`./e`);',
+            "import type from './default-named-type';",
+            "import {\n  f,\n} from './f';",
+        ].join('\n');
+
+        expect(lexedLoadSpecifiers(code)).toEqual([
+            './a',
+            './b',
+            './c',
+            './d',
+            './e',
+            './default-named-type',
+            './f',
+        ]);
+    });
+
+    it.each([
+        ['a string', 'const s = "import x from \'./no\'";'],
+        ['a comment', "// import x from './no';"],
+        ['a regular expression', "const r = /from '.\\/no'/;"],
+        ['a template with a placeholder', 'const m = import(`./${name}`);'],
+        ['a method named import', "loader.import('./no');"],
+        // A bundler erases these, so the module is not loaded through them.
+        ['a type-only import', "import type { T } from './no';"],
+        ['a type-only default import', "import type T from './no';"],
+        ['a Flow typeof import', "import typeof B from './no';"],
+        ['a type-only re-export', "export type { T } from './no';"],
+        ['a type-only star re-export', "export type * from './no';"],
+    ])('reads nothing from %s', (_name, code) => {
+        expect(lexedLoadSpecifiers(code)).toEqual([]);
+    });
+
+    it('reads the word from as a statement only after its import or export', () => {
+        const code =
+            "import a from './a';\nconst A = () => <p>copied from \"./no\"</p>;\nexport { b } from './b';";
+
+        expect(lexedLoadSpecifiers(code)).toEqual(['./a', './b']);
+    });
+
+    it('stays linear on literals that follow from with no statement', () => {
+        const unit = ' from "./x"';
+        const ratio =
+            cpuMsPerCall(() => lexedLoadSpecifiers(unit.repeat(80_000))) /
+            cpuMsPerCall(() => lexedLoadSpecifiers(unit.repeat(10_000)));
+
+        expect(ratio).toBeLessThan(24);
     });
 });

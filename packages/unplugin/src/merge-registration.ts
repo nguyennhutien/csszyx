@@ -25,7 +25,7 @@ import { relativePosix } from '@csszyx/compiler/posix-path';
 import { atomicWriteFileSync } from './atomic-write.js';
 import { type DeadClassFinding, type DeadClassSite, findDeadSzClasses } from './dead-class.js';
 import { insertAfterUseDirective } from './directive-prologue.js';
-import { loadsSpecifierAfter, walkJsLiterals } from './js-lexer.js';
+import { walkJsLiterals } from './js-lexer.js';
 import {
     createMergeSignatureTable,
     ENGINE_MERGE_TABLE_FORMAT,
@@ -246,6 +246,30 @@ const RUNTIME_SPECIFIER_RE = /^(['"`])(?:csszyx|@csszyx\/runtime)(?:\/[\w-]+)?\1
 
 /** The longest runtime specifier, quoted: `'@csszyx/runtime/'` and an entry name. */
 const MAX_SPECIFIER_LENGTH = 48;
+
+/** A `require` or `import` call's callee, at the end of the text before its `(`. */
+const LOADING_CALLEE_RE = /(?:^|[^\w$.])(?:require|import)$/;
+
+/** The word before a specifier that loads it: `from`, or `import` in `import 'x'`. */
+const LOADING_WORD_RE = /(?:^|[^\w$.])(?:from|import)$/;
+
+/**
+ * Whether the code that ends at `previous` loads the specifier after it:
+ * `from` in an import or re-export, `import` in a side-effect import, or the
+ * `(` of a `require(` or `import(` call.
+ *
+ * @param code - The module's code.
+ * @param previous - Index of the last code character before the specifier.
+ * @returns True for a load.
+ */
+export function loadsSpecifierAfter(code: string, previous: number): boolean {
+    if (code.charAt(previous) !== '(') {
+        return LOADING_WORD_RE.test(code.slice(Math.max(0, previous - 6), previous + 1));
+    }
+    let callee = previous;
+    while (callee > 0 && /\s/.test(code.charAt(callee - 1))) callee--;
+    return LOADING_CALLEE_RE.test(code.slice(Math.max(0, callee - 8), callee));
+}
 
 /**
  * Whether a module loads the csszyx runtime, so it is the one that imports
