@@ -8,7 +8,6 @@ import {
     codeAfter,
     type JsLiteral,
     maskJsComments,
-    stripJsCommentsAndLiterals,
     walkJsLiterals,
     walkJsTokens,
 } from '../src/js-lexer.js';
@@ -247,36 +246,5 @@ describe('maskJsComments', () => {
         // Text that holds no JSX reads it as a comment to the end, as a parser does.
         expect(maskJsComments('a /* b\n c', { jsx: false })).toBe('a     \n  ');
         expect(maskJsComments('a /* b */ c /* d', { jsx: false })).toBe('a         c     ');
-    });
-});
-
-describe('stripJsCommentsAndLiterals', () => {
-    // Each case is a module the scanner it replaced read wrong (measured on
-    // the repository against TypeScript's parser): the fail-closed guard of
-    // the Next transform matches `sz=` / `sz: {` in this text.
-    it.each([
-        [
-            'a hashbang, whose slashes read as a regex',
-            '#!/usr/bin/env node\nconst fixture = "<div sz={{ p: 4 }} />";',
-            'const fixture = ;',
-        ],
-        [
-            'a template inside a placeholder',
-            "const s = `${JSON.stringify(`x`)}`; const schema = { sz: { type: 'object' } };",
-            'const s = JSON.stringify(); const schema = { sz: { type: } };',
-        ],
-        [
-            'a template whose text spells a prop',
-            "const t = `sz={{ p: ${padding}, bg: '${palette}-500' }}`;",
-            'const t = paddingpalette;',
-        ],
-    ])('reads %s', (_case, code, out) => {
-        expect(stripJsCommentsAndLiterals(code).replaceAll(/\s+/g, ' ').trim()).toBe(out);
-    });
-
-    it('keeps only code: placeholders stay, their template text goes', () => {
-        expect(stripJsCommentsAndLiterals("x = 'sz={{}}'; /* sz= */ `a${ sz }b` + /sz=/;")).toBe(
-            'x = ;   sz  + ;',
-        );
     });
 });

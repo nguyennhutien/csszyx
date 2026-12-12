@@ -1,0 +1,207 @@
+{
+    "about": "Source-reading questions the plugin answers about a module without a parse: which runtime helpers it imports, and whether it holds an sz JSX attribute in code. Every expected answer is TypeScript's parser's (tests/source-reading-cases.test.ts checks it). A case marked `known` is one the current reader gets wrong; the test asserts it still does, so the fix must drop the mark. Run the same cases against any new reader, the engine's metadata included.",
+    "runtimeImports": [
+        {
+            "name": "a named import",
+            "code": "import { _sz } from '@csszyx/runtime';",
+            "imports": ["_sz"]
+        },
+        {
+            "name": "an import from the merge entry",
+            "code": "import { _szMerge } from '@csszyx/runtime/merge';",
+            "imports": ["_szMerge"]
+        },
+        {
+            "name": "a renamed import",
+            "code": "import { _sz as cx } from '@csszyx/runtime';",
+            "imports": ["_sz"]
+        },
+        {
+            "name": "an alias on the next line",
+            "code": "import {\n    _sz as\n        cx,\n} from '@csszyx/runtime';",
+            "imports": ["_sz"]
+        },
+        {
+            "name": "comments between the names",
+            "code": "import { /* merge */ _sz, // late\n _szMerge } from '@csszyx/runtime';",
+            "imports": ["_sz", "_szMerge"]
+        },
+        {
+            "name": "a type-only specifier",
+            "code": "import { type _sz } from '@csszyx/runtime';",
+            "imports": []
+        },
+        {
+            "name": "a type-only clause",
+            "code": "import type { _sz } from '@csszyx/runtime';",
+            "imports": []
+        },
+        {
+            "name": "a value named type",
+            "code": "import { type as kind } from '@csszyx/runtime';",
+            "imports": ["type"]
+        },
+        {
+            "name": "a re-export, which binds no name",
+            "code": "export { _sz } from '@csszyx/runtime';",
+            "imports": []
+        },
+        {
+            "name": "a JSDoc example",
+            "code": "/**\n * @example\n * import { _sz } from '@csszyx/runtime';\n */\nexport const A = 1;",
+            "imports": []
+        },
+        {
+            "name": "a line comment",
+            "code": "// import { _sz } from '@csszyx/runtime';\nexport const A = 1;",
+            "imports": []
+        },
+        {
+            "name": "a string",
+            "code": "const s = \"import { _sz } from '@csszyx/runtime'\";",
+            "imports": []
+        },
+        {
+            "name": "a template",
+            "code": "const s = `import { _sz } from '@csszyx/runtime'`;",
+            "imports": []
+        },
+        {
+            "name": "a regular expression",
+            "code": "const re = /import { _sz } from '@csszyx\\/runtime'/;",
+            "imports": []
+        },
+        {
+            "name": "a real import after a JSDoc example",
+            "code": "/** import { cx } from '@csszyx/runtime'; */\nimport { _sz } from '@csszyx/runtime';",
+            "imports": ["_sz"]
+        },
+        {
+            "name": "JSX text with escaped braces",
+            "code": "export const A = () => <pre>import {'{'} _sz {'}'} from '@csszyx/runtime'</pre>;\nimport { cx } from '@csszyx/runtime';",
+            "imports": ["cx"]
+        },
+        {
+            "name": "an apostrophe in JSX text before an import",
+            "code": "export const A = () => <p>it's</p>;\nimport { _sz } from '@csszyx/runtime';",
+            "imports": ["_sz"]
+        },
+        {
+            "name": "a closing tag before an import",
+            "code": "export const A = () => <p><b>x</b></p>;\nimport { _sz } from '@csszyx/runtime';",
+            "imports": ["_sz"]
+        },
+        {
+            "name": "JSX text that spells an import",
+            "code": "export const A = () => <pre>import { _sz } from '@csszyx/runtime'</pre>;",
+            "imports": [],
+            "known": "TASK-1.20"
+        }
+    ],
+    "szAttribute": [
+        {
+            "name": "an attribute",
+            "code": "export const A = () => <div sz={{ p: 4 }} />;",
+            "hasSzAttribute": true
+        },
+        {
+            "name": "a string attribute",
+            "code": "export const A = () => <div sz=\"p-4\" />;",
+            "hasSzAttribute": true
+        },
+        {
+            "name": "spaces around =",
+            "code": "export const A = () => <div sz = {{ p: 4 }} />;",
+            "hasSzAttribute": true
+        },
+        {
+            "name": "a line break before =",
+            "code": "export const A = () => <div sz\n= {{ p: 4 }} />;",
+            "hasSzAttribute": true
+        },
+        {
+            "name": "an element in a template placeholder",
+            "code": "export const t = `${<div sz={{ p: 4 }} />}`;",
+            "hasSzAttribute": true
+        },
+        {
+            "name": "a variable named sz",
+            "code": "const sz = 12;\nexport const A = () => <p>{sz}</p>;",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a data-sz attribute",
+            "code": "export const A = (x) => <div data-sz={x} />;",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "an object key",
+            "code": "export const t = { sz: { sm: 1 } };",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a spread, which passes a prop of another library",
+            "code": "export const A = () => <div {...{ sz: { p: 4 } }} />;",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a comment",
+            "code": "// <div sz={{ p: 4 }} />\nexport const A = 1;",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a string",
+            "code": "export const s = \"<div sz={{ p: 4 }} />\";",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a regular expression",
+            "code": "export const re = /sz={{ p: 4 }}/;",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a hashbang before a string that spells an attribute",
+            "code": "#!/usr/bin/env node\nconst fixture = \"<div sz={{ p: 4 }} />\";",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a template inside a placeholder before an object key",
+            "code": "const s = `${JSON.stringify(`x`)}`; const schema = { sz: { type: 'object' } };",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "a template whose text spells an attribute",
+            "code": "const t = `sz={{ p: ${padding}, bg: '${palette}-500' }}`;",
+            "hasSzAttribute": false
+        },
+        {
+            "name": "an attribute in a placeholder after template text",
+            "code": "const t = `a ${<i sz={{ p: 4 }} />} b`;",
+            "hasSzAttribute": true
+        },
+        {
+            "name": "a comment before =",
+            "code": "export const A = () => <div sz/*c*/={{ p: 4 }} />;",
+            "hasSzAttribute": true,
+            "known": "TASK-1.19"
+        },
+        {
+            "name": "an attribute after a closing tag on the line",
+            "code": "export const A = (c) => <p><b>Hi</b> <i sz={c ? { p: 4 } : { p: 2 }}>x</i></p>;",
+            "hasSzAttribute": true,
+            "known": "TASK-1.20"
+        },
+        {
+            "name": "an attribute after an apostrophe in JSX text",
+            "code": "export const A = () => <p>it's <i sz={{ p: 4 }} /></p>;",
+            "hasSzAttribute": true,
+            "known": "TASK-1.20"
+        },
+        {
+            "name": "an attribute after a URL in JSX text",
+            "code": "export const A = () => <p>see http://x <i sz={{ p: 4 }} /></p>;",
+            "hasSzAttribute": true,
+            "known": "TASK-1.20"
+        }
+    ]
+}

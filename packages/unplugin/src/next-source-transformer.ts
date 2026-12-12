@@ -156,8 +156,9 @@ function assertNoUnsafePassThrough(
  *
  * @param source - The module as read.
  * @returns True when an `sz` attribute is written in code.
+ * @internal Exported for the shared source-reading cases.
  */
-function hasSzSyntax(source: string): boolean {
+export function hasSzSyntax(source: string): boolean {
     const attributes = jsxAttributes(source, JSX_SZ_ATTRIBUTE);
     return (
         attributes.length > 0 &&

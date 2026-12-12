@@ -468,22 +468,3 @@ export function startsInCode(text: string, starts: readonly number[]): number[] 
     for (; next < starts.length; next++) inCode.push(starts[next] as number);
     return inCode;
 }
-
-/**
- * The code alone: every comment, string, regular expression and template
- * piece removed, the code in a template's placeholders kept.
- *
- * @param text - JavaScript or TypeScript source.
- * @returns The code.
- */
-export function stripJsCommentsAndLiterals(text: string): string {
-    const parts: string[] = [];
-    let copied = 0;
-    walkJsTokens(text, token => {
-        parts.push(text.slice(copied, token.start));
-        copied = token.end;
-        return false;
-    });
-    parts.push(text.slice(copied));
-    return parts.join('');
-}
