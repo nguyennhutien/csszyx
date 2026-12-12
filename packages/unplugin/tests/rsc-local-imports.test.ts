@@ -1,38 +1,12 @@
+/**
+ * The RSC module graph's local edges come from the engine's parse
+ * (`scanModuleLinks` module facts). TypeScript's parser is the oracle, and
+ * both engine artifacts have to give its answer on every source here.
+ */
 import { describe, expect, it } from 'vitest';
 
 import { findLocalImportSources } from '../src/rsc-boundary.js';
-
-/**
- * The local-import scanner in rsc-boundary was rewritten from three regexes
- * (two of them quadratic-by-search) to a linear per-line scan. This suite
- * pins the new scanner against the EXACT behavior of the old regexes by
- * running both over a corpus and asserting identical results — the old
- * regexes are reproduced verbatim here as the oracle.
- */
-
-/**
- * The original (pre-rewrite) regex implementation, kept as the oracle.
- *
- * @param code - Module source.
- * @returns Local import specifiers, per the legacy regexes.
- */
-function findLocalImportSourcesLegacy(code: string): string[] {
-    const out: string[] = [];
-    const staticImportRe = /import\s+(?!type\b)(?:\S(?:.*\S)?\s+from\s+)?['"]([^'"]+)['"]/g;
-    const exportFromRe = /export\s+(?!type\b)\S(?:.*\S)?\s+from\s+['"]([^'"]+)['"]/g;
-    const dynamicImportRe = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-    for (const re of [staticImportRe, exportFromRe, dynamicImportRe]) {
-        for (const match of code.matchAll(re)) {
-            const source = match[1];
-            if (source.startsWith('.') || source.startsWith('/')) {
-                out.push(source);
-            }
-        }
-    }
-    return out;
-}
-
-const findLocalImportSourcesNew = findLocalImportSources;
+import { typescriptLoads } from './typescript-loads.js';
 
 const CORPUS = [
     "import './side-effect';",
@@ -45,9 +19,12 @@ const CORPUS = [
     "import type X from './x';",
     "export { a } from './re-export';",
     "export * from './star';",
+    "export * as all from './star-as';",
     "export type { T } from './t';",
     "const x = import('./dynamic');",
     "await import( './spaced' );",
+    "const m = import(/* webpackChunkName: 'm' */ './magic');",
+    "const r = require('./required');",
     "import pkg from 'external-package';",
     "export { a } from 'external';",
     "import a from './a'; import b from './b';",
@@ -57,69 +34,69 @@ const CORPUS = [
     "import  a  from  './extra-space';",
     "import a from './a'\nimport b from './b'",
     "import {\n a,\n b\n} from './multiline';",
+    "import {\r\n a,\r\n b\r\n} from './crlf';",
+    "import { a } /* why */ from /* where */ './commented-clause';",
     "export const from = 1; import x from './a';",
     "import from2 from './weird';",
     '',
-    "import x from '';",
     "import x from './a'; // trailing",
     "  import x from './indented';",
     "throw new Error('deep ./path in a string');",
-].join('\n=====\n');
+    "// import x from './commented';",
+    "/* import x from './block'; */ import y from './y';",
+    "/**\n * import { a } from './doc';\n */\nexport { b } from './b';",
+    "// import('./deferred')\nconst z = 1;",
+    'const s = "import { a } from \'./in-string\'";',
+    "const t = `\nimport { a } from './in-template';\n`;",
+    "export const A = () => <pre>import a from './in-jsx-text';</pre>;",
+    "const re = /import a from '.\\/in-regex'/;",
+    "import a from './same'; import b from './same';",
+];
 
-describe('rsc local-import scan equivalence (new vs legacy regexes)', () => {
-    it('each fixture is identical, or (multi-statement lines) a strict superset', () => {
-        let identical = 0;
-        for (const fixture of CORPUS.split('\n=====\n')) {
-            const legacy = findLocalImportSourcesLegacy(fixture);
-            const next = findLocalImportSourcesNew(fixture);
-            if (JSON.stringify(legacy) === JSON.stringify(next)) {
-                identical++;
-                continue;
-            }
-            // The only divergence is more than one import/export statement on
-            // one physical line, where the old greedy `.*` crossed the `;`. The
-            // new scanner must never LOSE a specifier legacy found.
-            const nextSet = new Set(next);
-            for (const spec of legacy) {
-                expect(nextSet.has(spec), `${fixture} :: dropped ${spec}`).toBe(true);
-            }
-        }
-        // The realistic one-statement-per-line fixtures (the vast majority)
-        // must be byte-identical, so the superset escape hatch can't hide a
-        // regression on normal code.
-        expect(identical).toBeGreaterThanOrEqual(26);
+const local = (specifier: string): boolean =>
+    specifier.startsWith('.') || specifier.startsWith('/');
+
+describe.each(['rust', 'wasm'] as const)('the local imports of a module, %s artifact', parser => {
+    it.each(CORPUS.map(code => [code]))('%j', code => {
+        expect(findLocalImportSources(code, { parser }).sort()).toEqual(
+            [...new Set(typescriptLoads(code).filter(local))].sort(),
+        );
     });
 
-    it('reports every statement on a multi-per-line source (old code collapsed them)', () => {
-        expect(findLocalImportSourcesNew("import a from './a'; import b from './b';")).toEqual([
+    it('reads a plain TypeScript module in its own dialect', () => {
+        const code = "import { a } from './a';\nconst b = <T,>(x: T) => <unknown>x;\n";
+
+        expect(findLocalImportSources(code, { file: '/p/m.ts', parser })).toEqual(['./a']);
+    });
+
+    it('answers for a source the parser stops on', () => {
+        const hostile = `p${'import\x00e'.repeat(40_000)}\n`;
+
+        expect(findLocalImportSources(hostile, { parser })).toEqual([]);
+        expect(findLocalImportSources("import { a } from './a';\nconst = ;", { parser })).toEqual([
             './a',
-            './b',
-        ]);
-        expect(findLocalImportSourcesLegacy("import a from './a'; import b from './b';")).toEqual([
-            './b',
         ]);
     });
 
-    it('reads no edge from an import in a comment, which the legacy regexes did', () => {
-        for (const code of [
-            "// import x from './commented';",
-            "/* import x from './block'; */ import y from './y';",
-            "/**\n * import { a } from './doc';\n */\nexport { b } from './b';",
-            "// import('./deferred')\nconst z = 1;",
-        ]) {
-            expect(findLocalImportSourcesNew(code), code).toEqual(
-                findLocalImportSourcesLegacy(code).filter(spec => ['./y', './b'].includes(spec)),
+    it('gives one answer for one text, however large', () => {
+        const big = Array.from(
+            { length: 5_000 },
+            (_, i) => `import {\n  a${i},\n} from './m${i % 50}';`,
+        ).join('\n');
+        const first = findLocalImportSources(big, { parser });
+
+        expect(first).toHaveLength(50);
+        expect(findLocalImportSources(big, { parser })).toEqual(first);
+        expect(first[0]).toBe('./m0');
+    });
+});
+
+describe('the two artifacts', () => {
+    it('list the same local imports in the same order', () => {
+        for (const code of CORPUS) {
+            expect(findLocalImportSources(code, { parser: 'wasm' }), code).toEqual(
+                findLocalImportSources(code, { parser: 'rust' }),
             );
         }
-        expect(findLocalImportSourcesLegacy("// import x from './commented';")).toEqual([
-            './commented',
-        ]);
-    });
-
-    it('stays linear on an adversarial repeated-import string', () => {
-        const hostile = `p${'import\x00e'.repeat(40_000)}\n`;
-        const start = Date.now();
-        findLocalImportSourcesNew(hostile);
-        expect(Date.now() - start).toBeLessThan(1000);
     });
 });

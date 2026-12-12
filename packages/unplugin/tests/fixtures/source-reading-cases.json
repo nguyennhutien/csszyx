@@ -404,14 +404,42 @@
         {
             "name": "an import on several lines",
             "code": "import {\n  a,\n  b,\n} from './ab';",
-            "sources": ["./ab"],
-            "known": "TASK-1.23"
+            "sources": ["./ab"]
         },
         {
             "name": "a string that spells an import",
             "code": "const s = \"import { a } from './a'\";",
-            "sources": [],
-            "known": "TASK-1.24"
+            "sources": []
+        },
+        {
+            "name": "a re-export on several lines",
+            "code": "export {\n  type T,\n  b,\n} from './b';",
+            "sources": ["./b"]
+        },
+        {
+            "name": "from on its own line",
+            "code": "import { a }\n  from './a';",
+            "sources": ["./a"]
+        },
+        {
+            "name": "an import with an empty clause",
+            "code": "import {} from './e';",
+            "sources": ["./e"]
+        },
+        {
+            "name": "a template that spells an import",
+            "code": "const s = `\nimport { a } from './a';\n`;",
+            "sources": []
+        },
+        {
+            "name": "JSX text that spells an import",
+            "code": "export const A = () => <pre>import a from './a';</pre>;",
+            "sources": []
+        },
+        {
+            "name": "a require",
+            "code": "const a = require('./a');",
+            "sources": ["./a"]
         }
     ]
 }

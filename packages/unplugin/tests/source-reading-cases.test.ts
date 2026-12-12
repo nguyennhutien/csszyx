@@ -19,6 +19,7 @@ import { hasSzSyntax } from '../src/next-source-transformer.js';
 import { findLocalImportSources } from '../src/rsc-boundary.js';
 import { importsRuntimeHelper } from '../src/runtime-import-scan.js';
 import { loadsCsszyxDynamic } from '../src/variant-table-file.js';
+import { typescriptLoads } from './typescript-loads.js';
 
 interface Case {
     name: string;
@@ -83,37 +84,6 @@ function typescriptHasSzAttribute(code: string): boolean {
         (ts.isJsxAttribute(node) && node.name.getText(file) === 'sz') ||
         (ts.forEachChild(node, visit) ?? false);
     return visit(file);
-}
-
-/**
- * Every module a file loads, per TypeScript: imports and re-exports that are
- * not type-only, `import()` and `require()` with a string.
- *
- * @param code - Module source.
- * @returns The specifiers, in source order.
- */
-function typescriptLoads(code: string): string[] {
-    const file = parse(code);
-    const out: string[] = [];
-    const visit = (node: ts.Node): void => {
-        if (
-            (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) ||
-            (ts.isExportDeclaration(node) && !node.isTypeOnly)
-        ) {
-            const from = node.moduleSpecifier;
-            if (from && ts.isStringLiteral(from)) out.push(from.text);
-        }
-        if (ts.isCallExpression(node)) {
-            const [argument] = node.arguments;
-            const loader =
-                node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-                (ts.isIdentifier(node.expression) && node.expression.text === 'require');
-            if (loader && argument && ts.isStringLiteral(argument)) out.push(argument.text);
-        }
-        ts.forEachChild(node, visit);
-    };
-    visit(file);
-    return out;
 }
 
 /**

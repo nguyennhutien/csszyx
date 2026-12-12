@@ -8465,7 +8465,11 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     if (matchesScriptExtension(id, SOURCE_MODULE_EXTENSIONS)) {
                         assertNoRSCBoundaryViolation(output.code, id);
                         if (!skipRscRecords) {
-                            const record = createRSCModuleRecord(output.code, id);
+                            const record = createRSCModuleRecord(
+                                output.code,
+                                id,
+                                activeParser().parser,
+                            );
                             state.rscModules.set(record.id, record);
                         }
                     }
