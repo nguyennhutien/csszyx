@@ -9,7 +9,8 @@ use std::collections::{HashMap, HashSet};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, CallExpression, Expression, ImportExpression, ImportOrExportKind, JSXElement,
-    JSXElementName, TSImportEqualsDeclaration, TSModuleReference, TemplateLiteral,
+    JSXElementName, Program, Statement, TSImportEqualsDeclaration, TSModuleReference,
+    TemplateLiteral,
 };
 use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
@@ -53,7 +54,8 @@ pub struct ModuleLinks {
     pub module_syntax: bool,
     /// Every module the source loads: its imports and re-exports, then each
     /// `import()`, `require()` or TypeScript `import … = require()` with a
-    /// literal specifier, in source order; type-only ones are left out. Empty
+    /// literal specifier, in source order; type-only ones are left out. A
+    /// statement that reads no name (`import 'x'`) is a `bare` load. Empty
     /// unless module facts were asked for.
     pub loads: Vec<ModuleLoad>,
     /// The text of every string, template part and JSX text inside a
@@ -93,6 +95,11 @@ pub struct ModuleLoad {
     /// none, as the napi object leaves it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Whether the statement reads no name at all, so the module is loaded
+    /// for its side effects only: `import 'x'`, `import {} from 'x'`,
+    /// `export {} from 'x'`. Left out of the JSON when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub bare: bool,
 }
 
 /// The provider name standing for a module's default slot.
@@ -166,7 +173,7 @@ fn links_of(file: &TransformFile, query: ModuleLinksQuery) -> ModuleLinks {
         } else {
             Vec::new()
         },
-        ..script_facts(record, walk, wants_facts)
+        ..script_facts(record, &parsed.program, walk, wants_facts)
     }
 }
 
@@ -178,7 +185,12 @@ fn contains_ignoring_case(text: &str, needle: &str) -> bool {
 }
 
 /// The module facts and style texts of one parsed source.
-fn script_facts(record: &ModuleRecord<'_>, mut facts: LinkScan, wants_facts: bool) -> ModuleLinks {
+fn script_facts(
+    record: &ModuleRecord<'_>,
+    program: &Program<'_>,
+    mut facts: LinkScan,
+    wants_facts: bool,
+) -> ModuleLinks {
     if !wants_facts {
         return ModuleLinks {
             style_css: facts.style_css,
@@ -187,6 +199,7 @@ fn script_facts(record: &ModuleRecord<'_>, mut facts: LinkScan, wants_facts: boo
         };
     }
     let mut loads = static_loads(record);
+    bare_loads(program, &mut loads);
     loads.append(&mut facts.loads);
     ModuleLinks {
         module_syntax: record.has_module_syntax || !record.import_metas.is_empty(),
@@ -211,6 +224,7 @@ fn static_loads(record: &ModuleRecord<'_>) -> Vec<ModuleLoad> {
                 ImportImportName::Default(_) => Some(DEFAULT_IMPORT_NAME.to_owned()),
                 ImportImportName::NamespaceObject => None,
             },
+            bare: false,
         });
     let exports = record
         .indirect_export_entries
@@ -223,9 +237,53 @@ fn static_loads(record: &ModuleRecord<'_>) -> Vec<ModuleLoad> {
                 ExportImportName::Name(name) => Some(name.name.to_string()),
                 _ => None,
             };
-            Some(ModuleLoad { specifier, name })
+            Some(ModuleLoad {
+                specifier,
+                name,
+                bare: false,
+            })
         });
     imports.chain(exports).collect()
+}
+
+/// The modules a top-level statement requests while naming nothing from
+/// them, in source order: `import 'x'`, `import {} from 'x'`,
+/// `export {} from 'x'`. A type-only statement loads nothing, and neither
+/// does `import { type T } from 'x'`, which names an entry. One pass over
+/// the top-level statements, `O(S)` for `S` of them, appended to `loads`.
+fn bare_loads(program: &Program<'_>, loads: &mut Vec<ModuleLoad>) {
+    for statement in &program.body {
+        let source = match statement {
+            Statement::ImportDeclaration(import)
+                if import.import_kind.is_value()
+                    && import
+                        .specifiers
+                        .as_ref()
+                        .is_none_or(|names| names.is_empty()) =>
+            {
+                &import.source
+            }
+            Statement::ExportFromDeclaration(export)
+                if export.export_kind.is_value() && export.specifiers.is_empty() =>
+            {
+                &export.source
+            }
+            _ => continue,
+        };
+        if let Some(specifier) = source.value.as_str() {
+            push_unnamed(loads, specifier, true);
+        }
+    }
+}
+
+/// Add a load that names no export: every name reachable, or, when `bare`,
+/// none read.
+fn push_unnamed(loads: &mut Vec<ModuleLoad>, specifier: &str, bare: bool) {
+    loads.push(ModuleLoad {
+        specifier: specifier.to_owned(),
+        name: None,
+        bare,
+    });
 }
 
 /// The value of a string literal or of a template with no substitution,
@@ -319,10 +377,7 @@ impl LinkScan {
     /// Record a module the source loads with every name reachable.
     fn load(&mut self, specifier: &str) {
         if self.wants_loads {
-            self.loads.push(ModuleLoad {
-                specifier: specifier.to_owned(),
-                name: None,
-            });
+            push_unnamed(&mut self.loads, specifier, false);
         }
     }
 
@@ -1198,9 +1253,33 @@ mod tests {
             [ModuleLoad {
                 specifier: "r".to_owned(),
                 name: None,
+                bare: false,
             }]
         );
         assert!(!links.module_syntax);
+    }
+
+    #[test]
+    fn an_import_that_reads_no_name_is_a_bare_load() {
+        let links = facts(
+            "import './z';\nimport {} from './b';\nexport {} from './c';\nimport type {} from './t';\nimport { x } from './a';\nimport './a';\nimport { type T } from './u';\nexport { type U } from './v';\nimport '\\uD800';",
+            "/p/a.ts",
+        );
+        let read: Vec<(&str, Option<&str>, bool)> = links
+            .loads
+            .iter()
+            .map(|load| (load.specifier.as_str(), load.name.as_deref(), load.bare))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("./a", Some("x"), false),
+                ("./z", None, true),
+                ("./b", None, true),
+                ("./c", None, true),
+                ("./a", None, true),
+            ]
+        );
     }
 
     #[test]
@@ -1230,6 +1309,7 @@ mod tests {
                 [ModuleLoad {
                     specifier: "@csszyx/runtime".to_owned(),
                     name: Some("szr".to_owned()),
+                    bare: false,
                 }],
                 "{filename}"
             );

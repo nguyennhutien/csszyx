@@ -56,7 +56,8 @@ export interface ModuleLinks {
     /**
      * Every module the source loads: its imports and re-exports, then each
      * `import()`, `require()` or TypeScript `import … = require()` with a
-     * literal specifier, in source order; type-only ones are left out. Empty
+     * literal specifier, in source order; type-only ones are left out. A
+     * statement that reads no name (`import 'x'`) is a `bare` load. Empty
      * unless asked for.
      */
     loads: ModuleLoad[];
@@ -80,6 +81,13 @@ export interface ModuleLoad {
      * `export *`, an `import()` or a `require()`.
      */
     name?: string | null;
+    /**
+     * True when the statement reads no name at all, so the module is loaded
+     * for its side effects only: `import 'x'`, `import {} from 'x'`,
+     * `export {} from 'x'`. Listed once per specifier, after the loads that
+     * read a name, and left out when one of those already loads it.
+     */
+    bare?: boolean | null;
 }
 
 /** One module handed to the scan. */

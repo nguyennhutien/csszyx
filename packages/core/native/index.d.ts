@@ -56,6 +56,8 @@ export interface NativeModuleLoad {
     specifier: string;
     /** The name read, or none when every name is reachable. */
     name?: string | null;
+    /** True when the statement reads no name: loaded for its side effects only. */
+    bare?: boolean | null;
 }
 
 /** Where one global custom-property usage is. */
