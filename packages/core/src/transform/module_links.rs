@@ -8,9 +8,9 @@ use std::collections::{HashMap, HashSet};
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    Argument, CallExpression, Expression, ImportExpression, ImportOrExportKind, JSXElement,
-    JSXElementName, Program, Statement, TSImportEqualsDeclaration, TSModuleReference,
-    TemplateLiteral,
+    Argument, CallExpression, Expression, ImportDeclarationSpecifier, ImportExpression,
+    ImportOrExportKind, JSXElement, JSXElementName, Program, Statement, TSImportEqualsDeclaration,
+    TSModuleReference, TemplateLiteral,
 };
 use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
@@ -54,9 +54,9 @@ pub struct ModuleLinks {
     pub module_syntax: bool,
     /// Every module the source loads: its imports and re-exports, then each
     /// `import()`, `require()` or TypeScript `import … = require()` with a
-    /// literal specifier, in source order; type-only ones are left out. A
-    /// statement that reads no name (`import 'x'`) is a `bare` load. Empty
-    /// unless module facts were asked for.
+    /// literal specifier; type-only statements are left out. Three groups,
+    /// each in source order: static loads that read a name, `bare` loads
+    /// (`import 'x'`), then calls. Empty unless module facts were asked for.
     pub loads: Vec<ModuleLoad>,
     /// The text of every string, template part and JSX text inside a
     /// `<style>` element, escapes decoded; empty unless asked for.
@@ -95,9 +95,11 @@ pub struct ModuleLoad {
     /// none, as the napi object leaves it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// Whether the statement reads no name at all, so the module is loaded
-    /// for its side effects only: `import 'x'`, `import {} from 'x'`,
-    /// `export {} from 'x'`. Left out of the JSON when false.
+    /// Whether the statement reads no value, so the module is loaded for its
+    /// side effects only: `import 'x'`, `import {} from 'x'`,
+    /// `export {} from 'x'`, `import { type T } from 'x'`. One per statement,
+    /// after the static loads that read a name and before the calls. Left
+    /// out of the JSON when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub bare: bool,
 }
@@ -246,25 +248,27 @@ fn static_loads(record: &ModuleRecord<'_>) -> Vec<ModuleLoad> {
     imports.chain(exports).collect()
 }
 
-/// The modules a top-level statement requests while naming nothing from
+/// The modules a top-level statement requests while reading no value from
 /// them, in source order: `import 'x'`, `import {} from 'x'`,
-/// `export {} from 'x'`. A type-only statement loads nothing, and neither
-/// does `import { type T } from 'x'`, which names an entry. One pass over
-/// the top-level statements, `O(S)` for `S` of them, appended to `loads`.
+/// `export {} from 'x'`, and a clause of inline types only
+/// (`import { type T } from 'x'`), which `verbatimModuleSyntax` keeps as
+/// `import {} from 'x'`. A type-only statement (`import type …`) loads
+/// nothing. One pass over the top-level statements and their names,
+/// `O(S + N)`, appended to `loads`.
 fn bare_loads(program: &Program<'_>, loads: &mut Vec<ModuleLoad>) {
     for statement in &program.body {
         let source = match statement {
             Statement::ImportDeclaration(import)
                 if import.import_kind.is_value()
-                    && import
-                        .specifiers
-                        .as_ref()
-                        .is_none_or(|names| names.is_empty()) =>
+                    && import.specifiers.iter().flatten().all(|name| {
+                        matches!(name, ImportDeclarationSpecifier::ImportSpecifier(name) if name.import_kind.is_type())
+                    }) =>
             {
                 &import.source
             }
             Statement::ExportFromDeclaration(export)
-                if export.export_kind.is_value() && export.specifiers.is_empty() =>
+                if export.export_kind.is_value()
+                    && export.specifiers.iter().all(|name| name.export_kind.is_type()) =>
             {
                 &export.source
             }
@@ -1278,6 +1282,8 @@ mod tests {
                 ("./b", None, true),
                 ("./c", None, true),
                 ("./a", None, true),
+                ("./u", None, true),
+                ("./v", None, true),
             ]
         );
     }
@@ -1292,10 +1298,33 @@ mod tests {
     #[test]
     fn a_type_only_import_or_export_loads_nothing() {
         let links = facts(
-            "import type { szr } from 'r';\nimport { type szv } from 'v';\nexport type { szr } from 'r';\nexport type * from 'q';",
+            "import type { szr } from 'r';\nexport type { szr } from 'r';\nexport type * from 'q';",
             "/p/a.ts",
         );
         assert!(links.loads.is_empty(), "{:?}", links.loads);
+    }
+
+    /// `verbatimModuleSyntax` keeps the statement as `import {} from 'v'`, so
+    /// the module may still be loaded; no name is read either way.
+    #[test]
+    fn a_clause_of_inline_types_only_is_a_bare_load() {
+        let links = facts(
+            "import { type szv } from 'v';\nexport { type szr } from 'r';\nimport { type a, b } from 'w';",
+            "/p/a.ts",
+        );
+        let read: Vec<(&str, Option<&str>, bool)> = links
+            .loads
+            .iter()
+            .map(|load| (load.specifier.as_str(), load.name.as_deref(), load.bare))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("w", Some("b"), false),
+                ("v", None, true),
+                ("r", None, true)
+            ]
+        );
     }
 
     #[test]

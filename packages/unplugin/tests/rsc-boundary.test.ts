@@ -663,6 +663,17 @@ describe.each(['rust', 'wasm'] as const)(
             ['a dynamic import', "const m = import('@csszyx/runtime');", '_sz'],
             ['a client-only entry', "import { dynamic } from '@csszyx/dynamic';", '_sz'],
             ['a side-effect import of a client-only entry', "import 'csszyx/browser';", '_sz'],
+            // `verbatimModuleSyntax` keeps this as `import {} from 'csszyx/browser'`.
+            [
+                'inline types from a client-only entry',
+                "import { type B } from 'csszyx/browser';",
+                '_sz',
+            ],
+            [
+                'an import after a statement the parser stops on',
+                "const x = = 1;\nimport { _sz } from '@csszyx/runtime';",
+                '_sz',
+            ],
         ])('still stops on %s', (_name, body, symbol) => {
             expect(findRSCBoundaryViolation(page(body), PAGE, parser)?.symbol).toBe(symbol);
         });

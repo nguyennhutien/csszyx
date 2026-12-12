@@ -80,6 +80,16 @@ describe.each(['rust', 'wasm'] as const)('the local imports of a module, %s arti
         expect(typescriptLoads(code, file)).toEqual(['./a', './c']);
     });
 
+    it('keeps the edges after a statement the parser stops on', () => {
+        // Flow in a `.js` file: a bundler that strips it builds the module.
+        const flow =
+            "// @flow\nimport type { T } from './t';\nimport {\n  a,\n} from './a';\nexport { b } from './b';\nconst m = import('./m');\nconst s = \"import x from './no'\";\n";
+        const read = findLocalImportSources(flow, { file: '/p/lib.js', parser });
+
+        expect(read).toEqual(expect.arrayContaining(['./a', './b', './m']));
+        expect(read).not.toContain('./no');
+    });
+
     it('answers for a source the parser stops on', () => {
         const hostile = `p${'import\x00e'.repeat(40_000)}\n`;
 

@@ -468,3 +468,53 @@ export function startsInCode(text: string, starts: readonly number[]): number[] 
     for (; next < starts.length; next++) inCode.push(starts[next] as number);
     return inCode;
 }
+
+/** A `require` or `import` call's callee, at the end of the text before its `(`. */
+const LOADING_CALLEE_RE = /(?:^|[^\w$.])(?:require|import)$/;
+
+/** The word before a specifier that loads it: `from`, or `import` in `import 'x'`. */
+const LOADING_WORD_RE = /(?:^|[^\w$.])(?:from|import)$/;
+
+/**
+ * Whether the code that ends at `previous` loads the specifier after it:
+ * `from` in an import or re-export, `import` in a side-effect import, or the
+ * `(` of a `require(` or `import(` call.
+ *
+ * @param code - The module's code.
+ * @param previous - Index of the last code character before the specifier.
+ * @returns True for a load.
+ */
+export function loadsSpecifierAfter(code: string, previous: number): boolean {
+    if (code.charAt(previous) !== '(') {
+        return LOADING_WORD_RE.test(code.slice(Math.max(0, previous - 6), previous + 1));
+    }
+    let callee = previous;
+    while (callee > 0 && /\s/.test(code.charAt(callee - 1))) callee--;
+    return LOADING_CALLEE_RE.test(code.slice(Math.max(0, callee - 8), callee));
+}
+
+/**
+ * Every specifier a text loads, as the lexer reads it: a string, or a
+ * template with no placeholder, that follows `from`, `import`, `import(` or
+ * `require(` in code. For a source no parser accepts; a type-only statement
+ * counts, so the answer may name a module too many and never one too few of
+ * what these four forms spell. One forward pass, `O(n)`.
+ *
+ * @param code - Module source.
+ * @returns The specifiers, in source order.
+ */
+export function lexedLoadSpecifiers(code: string): string[] {
+    const out: string[] = [];
+    walkJsLiterals(code, ({ kind, start, end, previous }) => {
+        if (
+            kind !== 'regex' &&
+            end - start >= 2 &&
+            code.charAt(end - 1) === code.charAt(start) &&
+            loadsSpecifierAfter(code, previous)
+        ) {
+            out.push(code.slice(start + 1, end - 1));
+        }
+        return false;
+    });
+    return out;
+}

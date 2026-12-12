@@ -7,7 +7,7 @@ import type { ParserMode } from '@csszyx/compiler/internal';
 import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { diagnosticError } from './diagnostic-message.js';
 import { readDirectivePrologue } from './directive-prologue.js';
-import { maskJsComments } from './js-lexer.js';
+import { lexedLoadSpecifiers, maskJsComments } from './js-lexer.js';
 import { moduleIdPath } from './path-normalization.js';
 import { namedSpecifiers } from './runtime-import-scan.js';
 
@@ -151,8 +151,9 @@ export function findRSCBoundaryViolation(
  * a statement spelled in a string, a template, JSX text or a regular
  * expression is in the text and not among the module's loads. The parse runs
  * only for a module with a candidate, so a module that imports no forbidden
- * helper costs the scan alone. A source the parser stops on keeps the scan's
- * answer.
+ * helper costs the scan alone; the graph record parses every module for
+ * its local edges and hands that parse in. A source the parser stops on
+ * keeps the scan's answer.
  *
  * @param code - Module source.
  * @param facts - The engine's module facts for `code`, read when needed.
@@ -238,7 +239,7 @@ export function createRSCModuleRecord(
         id: normalized,
         isServer: isRSCServerModule(code, normalized),
         isClient: hasUseClientDirective(code),
-        imports: localSpecifiers(facts)
+        imports: localSpecifiers(facts, code)
             .map(source => resolveLocalModule(normalized, source))
             .filter((resolved): resolved is string => resolved !== null),
         runtimeImports: forbiddenRuntimeImports(code, () => facts),
@@ -700,9 +701,8 @@ function readRuntimeImportSymbols(source: string, clause: string): string[] {
  * text is not one, and a clause may span any number of lines.
  *
  * Cost: one parse, `O(n)` time and space for `n` source bytes; the worst
- * case is the largest module, read once. Total on any text: a source the
- * parser stops on yields the loads of the tree it recovered, and the
- * bundler reports the syntax error itself. Deterministic: the engine lists
+ * case is the largest module, read once, and once more by the lexer when
+ * the parser stops on it. Total on any text. Deterministic: the engine lists
  * loads in source order. Both artifacts answer through `scanModuleLinks`,
  * held to TypeScript's parser by `tests/fixtures/source-reading-cases.json`.
  *
@@ -716,16 +716,26 @@ export function findLocalImportSources(
     source: string,
     module: { file?: string; parser?: ParserMode } = {},
 ): string[] {
-    return localSpecifiers(moduleFacts(source, module));
+    return localSpecifiers(moduleFacts(source, module), source);
 }
 
 /**
- * @param facts - A module's facts.
- * @returns Each local (`.` or `/`) specifier it loads, once, in order.
+ * Each local (`.` or `/`) specifier a module loads, once.
+ *
+ * A parse that stopped lists only what stands before the error, and a
+ * bundler that strips the syntax the engine does not read (Flow in a `.js`
+ * file) still builds the module. The lexer's reading of the whole text is
+ * added then: an edge too many can only widen the walk, an edge too few
+ * hides a module from it.
+ *
+ * @param facts - The module's facts.
+ * @param source - Its text.
+ * @returns The specifiers, the engine's first.
  */
-function localSpecifiers(facts: ModuleLinks): string[] {
+function localSpecifiers(facts: ModuleLinks, source: string): string[] {
     const out = new Set<string>();
-    for (const { specifier } of facts.loads) {
+    const lexed = facts.parseFailed ? lexedLoadSpecifiers(source) : [];
+    for (const specifier of [...facts.loads.map(load => load.specifier), ...lexed]) {
         if (specifier.startsWith('.') || specifier.startsWith('/')) out.add(specifier);
     }
     return [...out];
