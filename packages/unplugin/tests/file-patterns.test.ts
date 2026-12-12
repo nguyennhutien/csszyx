@@ -264,16 +264,17 @@ describe('a plugin glob against fast-glob on generated patterns', () => {
      * @returns The expected answer.
      */
     function expected(file: string, pattern: string, root: string): boolean {
-        const readings = /[[\]]/.test(pattern)
-            ? [pattern, pattern.replace(/[[\]]/g, '\\$&')]
-            : [pattern];
+        // Brackets as the characters they are; a backslash is escaped first
+        // so it cannot turn the escape it precedes back into a class.
+        const literal = (text: string): string => text.replace(/[[\]\\]/g, '\\$&');
+        const readings = /[[\]]/.test(pattern) ? [pattern, literal(pattern)] : [pattern];
         const relative = path.posix.relative(root, file);
         const under = relative !== '' && !relative.startsWith('../');
         return readings.some(reading => {
             if (path.posix.isAbsolute(reading))
                 return micromatch.isMatch(file, reading, { dot: true });
             if (under) return covers(relative, reading);
-            const escapedRoot = root.replace(/[[\]]/g, '\\$&');
+            const escapedRoot = literal(root);
             // The whole path as written serves a glob such as `**/legacy/**`;
             // any other relative glob cannot name a path that starts with `/`.
             return (
