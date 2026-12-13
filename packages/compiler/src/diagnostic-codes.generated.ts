@@ -206,7 +206,7 @@ export interface SzDiagnosticArgs {
     'compile-sources-skipped': { readonly form: 'sz' | 'szv-exports'; readonly count: number; readonly files: readonly string[]; readonly szvCount?: number };
     'gitignored-sz': { readonly form: 'stylesheet' | 'project-root' | 'no-scanner'; readonly count: number; readonly files: readonly string[]; readonly sources?: readonly string[]; readonly stylesheet?: string };
     'css-source-unstable': Readonly<Record<string, never>>;
-    'rsc-boundary-violation': { readonly form: 'helper' | 'entry'; readonly symbol: string; readonly chain: readonly string[] };
+    'rsc-boundary-violation': { readonly form: 'helper' | 'entry' | 'whole'; readonly symbol: string; readonly chain: readonly string[] };
     'next-prefix-unread': { readonly lane: 'prebuild' | 'turbopack-loader'; readonly root: string; readonly reason: string };
     'next-safelist-locked': { readonly pid: number; readonly root: string; readonly mode: string; readonly host: string; readonly updatedAt: string; readonly command?: string };
     'next-mangle-vars-unsupported': { readonly form: 'prebuild' | 'turbopack' };

@@ -224,9 +224,13 @@ describe.each(['rust', 'wasm'] as const)(
                 "export * from 'csszyx/browser';",
                 'csszyx/browser',
             ],
-            ['a require call', "const rt = require('@csszyx/runtime');", '_sz'],
-            ['a require call with a template', 'const rt = require(`csszyx`);', '_sz'],
-            ['a dynamic import with a template', 'const rt = import(`@csszyx/runtime`);', '_sz'],
+            ['a require call', "const rt = require('@csszyx/runtime');", '@csszyx/runtime'],
+            ['a require call with a template', 'const rt = require(`csszyx`);', 'csszyx'],
+            [
+                'a dynamic import with a template',
+                'const rt = import(`@csszyx/runtime`);',
+                '@csszyx/runtime',
+            ],
             ['an import written without spaces', "import{_sz2}from'@csszyx/runtime';", '_sz2'],
             [
                 'a helper beside a default import',
@@ -280,6 +284,25 @@ describe.each(['rust', 'wasm'] as const)(
             );
             expect(message).not.toMatch(/\b_sz/);
         });
+
+        it.each([
+            ['a namespace import', "import * as rt from 'csszyx';", 'csszyx'],
+            ['a require call', "const rt = require('csszyx/lite');", 'csszyx/lite'],
+            ['a dynamic import', 'const rt = import(`@csszyx/runtime`);', '@csszyx/runtime'],
+        ])(
+            'names the entry in the error for %s of a helper entry, not a helper',
+            (_name, body, entry) => {
+                const message = stopMessage(body);
+
+                expect(message).toContain(
+                    `This Server Component loads every export of \`${entry}\` through its imports, and the helpers among them run only on the client, so the build stops.`,
+                );
+                expect(message).toContain(
+                    `that loads \`${entry}\`, or import from \`${entry}\` by name only what server code uses.`,
+                );
+                expect(message).not.toMatch(/\b_sz/);
+            },
+        );
 
         it('names the helper in the error when the module loads one', () => {
             expect(stopMessage("export { _szMerge } from '@csszyx/runtime';")).toContain(

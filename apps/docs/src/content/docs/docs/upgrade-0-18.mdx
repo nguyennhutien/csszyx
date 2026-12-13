@@ -911,6 +911,8 @@ that has no `'use client'`:
 | `export { dynamic } from '@csszyx/dynamic'` | builds | stops |
 | `require('@csszyx/runtime')` | builds | stops |
 | ``import(`@csszyx/runtime`)`` | builds | stops |
+| `export { type D } from '@csszyx/dynamic'` | builds | stops |
+| `export type { D } from '@csszyx/dynamic'` | builds | builds |
 | `export * from 'csszyx'` | builds | builds |
 | `import { szr } from 'csszyx'` | builds | builds |
 
@@ -919,8 +921,14 @@ From `@csszyx/dynamic`, `csszyx/dynamic`, `csszyx/browser` and any
 the build, a side-effect `import 'csszyx/browser'` included. From `csszyx`,
 `csszyx/lite` and `@csszyx/runtime`, these forms do: a helper csszyx inserts
 (`_sz`, `_sz2`, `_sz3`, `_szMerge`, `__csszyx_runtime__`) imported or
-re-exported by name, a namespace import, `import()` and `require()`. A
-type-only import or re-export never does.
+re-exported by name, a namespace import, `import()` and `require()`.
+
+A statement that is type-only as a whole (`import type { D }`,
+`export type { D }`) never stops the build. A clause that marks its names one
+by one (`import { type D }`, `export { type D }`) still loads a client-only
+entry: under `verbatimModuleSyntax` the bundler keeps it as
+`import {} from '@csszyx/dynamic'`. Write `export type { D }` for a
+re-export of types only.
 
 **You are affected** when a module your Server Components import re-exports
 from one of those entries and has no `'use client'`, most often a barrel:
@@ -940,9 +948,12 @@ export { dynamic } from '@csszyx/dynamic';
 
 The last entry of the chain is the csszyx entry the module loads, and the one
 before it is the module that loads it. Up to 0.18.0 the message named `_sz` for
-an entry that runs only on the client in any form, such as `@csszyx/dynamic`;
-from 0.18.1 it names the entry, and the error's `args` carry a `form`,
-`helper` or `entry`, beside `symbol` and `chain`.
+an entry that runs only on the client in any form, such as `@csszyx/dynamic`,
+and for a namespace import, `import()` or `require()` of `csszyx` or
+`@csszyx/runtime`; from 0.18.1 it names the entry, and the error's `args`
+carry a `form`, `helper`, `entry` or `whole`, beside `symbol` and `chain`.
+For `whole`, the help line says to import by name only what server code
+uses.
 
 **The edit.** Move the re-export of client-only csszyx into a module of its own
 that only client components import, or add `'use client'` to the barrel when

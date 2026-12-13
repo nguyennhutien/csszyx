@@ -36,9 +36,10 @@ const FORBIDDEN_SYMBOLS = new Set(['_sz', '_sz2', '_sz3', '_szMerge', '__csszyx_
 export interface RSCBoundaryViolation {
     /**
      * `helper` when a helper csszyx inserts crossed into an RSC server module,
-     * `entry` when a csszyx entry that runs only on the client did.
+     * `entry` when a csszyx entry that runs only on the client did, `whole`
+     * when a helper entry was loaded with no name, which reaches every helper.
      */
-    form: 'helper' | 'entry';
+    form: 'helper' | 'entry' | 'whole';
     /** The helper, or the entry's specifier. */
     symbol: string;
     /** Server module path where the import was found. */
@@ -60,7 +61,20 @@ export interface RSCModuleRecord {
     /** Local modules imported by this file after path resolution. */
     imports: string[];
     /** Forbidden runtime imports found directly in this module. */
-    runtimeImports: Array<{ source: string; symbols: string[] }>;
+    runtimeImports: RuntimeImport[];
+}
+
+/** One csszyx entry a module loads, with the forbidden helpers it reaches. */
+export interface RuntimeImport {
+    /** The entry's specifier. */
+    source: string;
+    /** The forbidden helpers, none empty. */
+    symbols: string[];
+    /**
+     * True when a load reads no name from a helper entry (a namespace
+     * import, `import()`, `require()`) and so reaches every helper.
+     */
+    whole?: true;
 }
 
 /**
@@ -145,23 +159,20 @@ export function findRSCBoundaryViolation(
 
 /**
  * The violation one forbidden runtime import makes: it names the entry when
- * the entry runs only on the client in any form, so the message names what
- * the module loads rather than a helper it never mentions.
+ * the entry runs only on the client in any form, or when a load reads no
+ * name from it, so the message names what the module loads rather than a
+ * helper it never mentions.
  *
  * @param imported - A runtime import with its forbidden helpers, none empty.
- * @param imported.source - Its specifier.
- * @param imported.symbols - Its forbidden helpers.
  * @param chain - The modules from the server module to the one that loads it.
  * @returns The violation.
  */
-function violationOf(
-    imported: { source: string; symbols: string[] },
-    chain: string[],
-): RSCBoundaryViolation {
-    const entry = isWholeRuntimeModuleForbidden(imported.source);
+function violationOf(imported: RuntimeImport, chain: string[]): RSCBoundaryViolation {
+    let form: RSCBoundaryViolation['form'] = imported.whole ? 'whole' : 'helper';
+    if (isWholeRuntimeModuleForbidden(imported.source)) form = 'entry';
     return {
-        form: entry ? 'entry' : 'helper',
-        symbol: entry ? imported.source : (imported.symbols[0] as string),
+        form,
+        symbol: form === 'helper' ? (imported.symbols[0] as string) : imported.source,
         // The chain starts with the root id and only grows.
         path: chain[0] as string,
         importChain: [...chain, imported.source],
@@ -196,28 +207,38 @@ const EVERY_FORBIDDEN_SYMBOL: readonly string[] = Array.from(FORBIDDEN_SYMBOLS);
  *
  * @param code - Module source.
  * @param facts - The engine's module facts for `code`, read when needed.
- * @returns Each entry with its forbidden helpers, none empty.
+ * @returns Each entry with its forbidden helpers, none empty, marked `whole`
+ *          when a load reads no name from a helper entry.
  */
-function forbiddenRuntimeImports(
-    code: string,
-    facts: () => ModuleLinks,
-): Array<{ source: string; symbols: string[] }> {
+function forbiddenRuntimeImports(code: string, facts: () => ModuleLinks): RuntimeImport[] {
     if (!code.includes('csszyx') && !code.includes('\\')) return [];
     const { loads, parseFailed } = facts();
-    const found = new Map<string, Set<string>>();
-    const add = (source: string, symbols: readonly string[]): void => {
+    const found = new Map<string, { symbols: Set<string>; whole: boolean }>();
+    const add = (source: string, symbols: readonly string[], whole: boolean): void => {
         if (symbols.length === 0) return;
         const known = found.get(source);
-        if (known === undefined) found.set(source, new Set(symbols));
-        else for (const symbol of symbols) known.add(symbol);
+        if (known === undefined) found.set(source, { symbols: new Set(symbols), whole });
+        else {
+            for (const symbol of symbols) known.symbols.add(symbol);
+            known.whole ||= whole;
+        }
     };
-    for (const load of loads) add(load.specifier, forbiddenSymbolsOf(load));
+    for (const load of loads) {
+        const symbols = forbiddenSymbolsOf(load);
+        add(load.specifier, symbols, load.name == null && !load.bare);
+    }
     if (parseFailed) {
         for (const specifier of lexedLoadSpecifiers(code)) {
-            if (isWholeRuntimeModuleForbidden(specifier)) add(specifier, EVERY_FORBIDDEN_SYMBOL);
+            if (isWholeRuntimeModuleForbidden(specifier)) {
+                add(specifier, EVERY_FORBIDDEN_SYMBOL, false);
+            }
         }
     }
-    return Array.from(found, ([source, symbols]) => ({ source, symbols: Array.from(symbols) }));
+    return Array.from(found, ([source, { symbols, whole }]) =>
+        whole
+            ? { source, symbols: Array.from(symbols), whole }
+            : { source, symbols: Array.from(symbols) },
+    );
 }
 
 /**

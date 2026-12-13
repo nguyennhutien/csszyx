@@ -278,7 +278,7 @@ describe('RSC boundary guard', () => {
         `,
                 SERVER_FILE,
             )?.symbol,
-        ).toBe('_sz');
+        ).toBe('@csszyx/runtime');
 
         expect(
             findRSCBoundaryViolation(
@@ -290,7 +290,7 @@ describe('RSC boundary guard', () => {
         `,
                 SERVER_FILE,
             )?.symbol,
-        ).toBe('_sz');
+        ).toBe('@csszyx/runtime');
     });
 
     it('flags multiline namespace imports without regex backtracking', () => {
@@ -302,7 +302,7 @@ describe('RSC boundary guard', () => {
             export const action = async () => runtime._sz({ p: 4 });
         `;
 
-        expect(findRSCBoundaryViolation(source, '/app/actions.ts')?.symbol).toBe('_sz');
+        expect(findRSCBoundaryViolation(source, '/app/actions.ts')?.symbol).toBe('@csszyx/runtime');
     });
 
     it('fails when a server route imports a child module that imports a forbidden runtime helper', () => {
@@ -724,8 +724,8 @@ describe.each(['rust', 'wasm'] as const)(
                 "import {\n  szr,\n  _sz2,\n} from '@csszyx/runtime';",
                 '_sz2',
             ],
-            ['a namespace', "import * as rt from '@csszyx/runtime';", '_sz'],
-            ['a dynamic import', "const m = import('@csszyx/runtime');", '_sz'],
+            ['a namespace', "import * as rt from '@csszyx/runtime';", '@csszyx/runtime'],
+            ['a dynamic import', "const m = import('@csszyx/runtime');", '@csszyx/runtime'],
             [
                 'a client-only entry',
                 "import { dynamic } from '@csszyx/dynamic';",
