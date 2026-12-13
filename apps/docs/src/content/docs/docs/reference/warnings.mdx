@@ -1300,9 +1300,12 @@ every module at once. Turbopack does not offer one; the Webpack lane does.
   docs: https://csszyx.com/e/next-sz-untransformed
 ```
 
-The transform ran and left `sz` behind, which would reach the browser as an
-unknown prop. Stopping is the safe answer, and the file is named because the
-input that produced it is worth seeing.
+The transform could not read the file, and the warning for that is printed
+with it: a syntax error, nesting deeper than 64 levels, or a file over the
+AST budget. Its text still holds an `sz` attribute, which would reach the
+browser as an unknown prop. Stopping is the safe answer, and the file is
+named because the input that produced it is worth seeing. A file the
+transform read in full is never stopped here.
 
 ```text
 [csszyx] next watch is waiting for the safelist lock held by the Turbopack loader (process {pid}). Classes added meanwhile get no CSS until it is released; a lock left by a loader that exited is recovered within 30 s.

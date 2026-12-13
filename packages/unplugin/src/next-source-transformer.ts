@@ -118,10 +118,25 @@ export function transformNextSource(input: NextSourceTransformInput): NextSource
     return { ...result, cacheStatus: input.cacheRoot ? 'miss' : 'disabled' };
 }
 
+/** The issues the engine reports on a module it hands back because it could not read it. */
+const ENGINE_COULD_NOT_READ: ReadonlySet<string> = new Set([
+    'parse-error',
+    'nesting-depth',
+    'ast-budget',
+]);
+
 /**
- * Stop on a module the transform handed back unchanged while it still holds
- * `sz` syntax: passed through, it would ship an `sz` prop React renders as an
+ * Stop on a module the transform could not read while it still holds an `sz`
+ * attribute: passed through, it would ship an `sz` prop React renders as an
  * attribute, with no class at all.
+ *
+ * Two readers have to agree, because either alone can be wrong. The engine
+ * says it could not read the module, but its gate only asks for the text
+ * `sz`, so a module that spells `sz` in a string and is nested past the
+ * limit carries the issue too. The lexer says the text holds an attribute in
+ * code, but it has no JSX text state, so a backtick in JSX text can make a
+ * template read as code in a module the engine read in full. A module only
+ * one of them flags builds, and the engine's issue is still printed.
  *
  * @param source - The module as read.
  * @param result - What the transform returned.
@@ -133,10 +148,13 @@ function assertNoUnsafePassThrough(
     result: SourceTransformResult,
     file: string,
 ): void {
-    if (!hasSzSyntax(source)) {
+    if (result.transformed || result.code !== source) {
         return;
     }
-    if (!result.transformed && result.code === source) {
+    if (!result.issues?.some(issue => ENGINE_COULD_NOT_READ.has(issue.code))) {
+        return;
+    }
+    if (hasSzSyntax(source)) {
         throw diagnosticError('next-sz-untransformed', {}, { at: file });
     }
 }
@@ -145,8 +163,8 @@ function assertNoUnsafePassThrough(
  * Whether the module holds an `sz` JSX attribute outside its comments and
  * literals.
  *
- * The guard below fires only when the compiler handed the module back
- * unchanged, so this asks the question the transform's own gate asks
+ * The guard above asks it only of a module the compiler could not read, so
+ * this asks the question the transform's own gate asks
  * (`JSX_SZ_ATTRIBUTE`, held to the engine's reading by
  * `jsx-attribute-cases.json`) and not a looser one: a name `sz` that is not
  * that attribute (`const sz = 12`, `data-sz`, an object key) is the

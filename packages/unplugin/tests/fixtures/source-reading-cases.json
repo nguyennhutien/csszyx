@@ -182,25 +182,25 @@
             "name": "a comment before =",
             "code": "export const A = () => <div sz/*c*/={{ p: 4 }} />;",
             "hasSzAttribute": true,
-            "known": "TASK-1.20"
+            "known": "the attribute pattern reads no comment before =; the engine's issue names the module"
         },
         {
             "name": "an attribute after a closing tag on the line",
             "code": "export const A = (c) => <p><b>Hi</b> <i sz={c ? { p: 4 } : { p: 2 }}>x</i></p>;",
             "hasSzAttribute": true,
-            "known": "TASK-1.20"
+            "known": "the lexer has no JSX text state; the engine's issue names the module"
         },
         {
             "name": "an attribute after an apostrophe in JSX text",
             "code": "export const A = () => <p>it's <i sz={{ p: 4 }} /></p>;",
             "hasSzAttribute": true,
-            "known": "TASK-1.20"
+            "known": "the lexer has no JSX text state; the engine's issue names the module"
         },
         {
             "name": "an attribute after a URL in JSX text",
             "code": "export const A = () => <p>see http://x <i sz={{ p: 4 }} /></p>;",
             "hasSzAttribute": true,
-            "known": "TASK-1.20"
+            "known": "the lexer has no JSX text state; the engine's issue names the module"
         }
     ],
     "loadsRuntime": [
