@@ -54,9 +54,12 @@ pub struct ModuleLinks {
     pub module_syntax: bool,
     /// Every module the source loads: its imports and re-exports, then each
     /// `import()`, `require()` or TypeScript `import … = require()` with a
-    /// literal specifier; type-only statements are left out. Three groups,
-    /// each in source order: static loads that read a name, `bare` loads
-    /// (`import 'x'`), then calls. Empty unless module facts were asked for.
+    /// literal specifier; type-only statements are left out. Three groups:
+    /// static loads that read a name, `bare` loads (`import 'x'`), then
+    /// calls. The first group is in the module record's order (imports, then
+    /// named re-exports and `export * as`, then `export *`), each kind in
+    /// source order; the other two are in source order. Empty unless module
+    /// facts were asked for.
     pub loads: Vec<ModuleLoad>,
     /// The text of every string, template part and JSX text inside a
     /// `<style>` element, escapes decoded; empty unless asked for.

@@ -58,6 +58,8 @@ export interface NativeModuleLoad {
     name?: string | null;
     /** True when the statement reads no name: loaded for its side effects only. */
     bare?: boolean | null;
+    /** Whether a re-export reads the name, or every name; absent when false. */
+    reexport?: boolean | null;
 }
 
 /** Where one global custom-property usage is. */
