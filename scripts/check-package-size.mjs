@@ -1616,7 +1616,9 @@ export const SIZE_BUDGETS = [
         // 34,050 on 2026-12-07, measured 34,008: `config-field-invalid` says a
         // non-boolean `importedStaticSz` leaves each plugin's own setting, and
         // the `import` help names `csszyx.config` (ADR 0043).
-        maxGzipBytes: 34_050,
+        // 34,150 on 2026-12-13, measured 34,065: `rsc-boundary-violation`
+        // names a client-only entry in its own `entry` form (TASK-56).
+        maxGzipBytes: 34_150,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

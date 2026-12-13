@@ -17,6 +17,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import {
+    assertNoRSCBoundaryViolation,
     createRSCModuleRecord,
     findRSCBoundaryViolation,
     findRSCGraphViolation,
@@ -216,9 +217,13 @@ describe.each(['rust', 'wasm'] as const)(
             [
                 'a re-export from a client-only entry',
                 "export { dynamic } from '@csszyx/dynamic';",
-                '_sz',
+                '@csszyx/dynamic',
             ],
-            ['a re-export of a whole client-only entry', "export * from 'csszyx/browser';", '_sz'],
+            [
+                'a re-export of a whole client-only entry',
+                "export * from 'csszyx/browser';",
+                'csszyx/browser',
+            ],
             ['a require call', "const rt = require('@csszyx/runtime');", '_sz'],
             ['a require call with a template', 'const rt = require(`csszyx`);', '_sz'],
             ['a dynamic import with a template', 'const rt = import(`@csszyx/runtime`);', '_sz'],
@@ -236,6 +241,50 @@ describe.each(['rust', 'wasm'] as const)(
         ])('stops on %s', (_name, body, symbol) => {
             expect(findRSCBoundaryViolation(body, PAGE, parser)?.symbol).toBe(symbol);
             expect(guardReads(body)).toEqual(typescriptForbidden(body));
+        });
+
+        /**
+         * @param body - A server page's source before its default export.
+         * @returns The message the guard stops the build with, or none.
+         */
+        function stopMessage(body: string): string {
+            try {
+                assertNoRSCBoundaryViolation(
+                    `${body}\nexport default function Page() { return null; }\n`,
+                    PAGE,
+                    parser,
+                );
+            } catch (error) {
+                return (error as Error).message;
+            }
+            return '';
+        }
+
+        it.each([
+            ['an import', "import { dynamic } from '@csszyx/dynamic';", '@csszyx/dynamic'],
+            ['a re-export', "export { dynamic } from 'csszyx/dynamic';", 'csszyx/dynamic'],
+            ['a side-effect import', "import 'csszyx/browser';", 'csszyx/browser'],
+            [
+                'a slim runtime entry',
+                "import { szMerge } from '@csszyx/runtime/merge';",
+                '@csszyx/runtime/merge',
+            ],
+        ])('names a client-only entry in the error for %s, not a helper', (_name, body, entry) => {
+            const message = stopMessage(body);
+
+            expect(message).toContain(
+                `This Server Component loads \`${entry}\` through its imports, and \`${entry}\` runs only on the client, so the build stops.`,
+            );
+            expect(message).toContain(
+                `that loads \`${entry}\`, or keep that module out of server code.`,
+            );
+            expect(message).not.toMatch(/\b_sz/);
+        });
+
+        it('names the helper in the error when the module loads one', () => {
+            expect(stopMessage("export { _szMerge } from '@csszyx/runtime';")).toContain(
+                'This Server Component reaches `_szMerge` through its imports, and `_szMerge` runs only on the client, so the build stops.',
+            );
         });
 
         it.each([
@@ -307,19 +356,30 @@ describe.each(['rust', 'wasm'] as const)(
                 [
                     'an import from a client-only entry',
                     "import { dynamic } from '@csszyx/dynamic';",
+                    '@csszyx/dynamic',
                 ],
                 [
                     'a re-export from a client-only entry',
                     "export { dynamic } from 'csszyx/dynamic';",
+                    'csszyx/dynamic',
                 ],
-                ['a side-effect import of a client-only entry', "import 'csszyx/browser';"],
-                ['a dynamic import of a client-only entry', "const m = import('csszyx/browser');"],
+                [
+                    'a side-effect import of a client-only entry',
+                    "import 'csszyx/browser';",
+                    'csszyx/browser',
+                ],
+                [
+                    'a dynamic import of a client-only entry',
+                    "const m = import('csszyx/browser');",
+                    'csszyx/browser',
+                ],
                 [
                     'a helper from a slim runtime entry',
                     "import { _szMerge } from '@csszyx/runtime/merge';",
+                    '@csszyx/runtime/merge',
                 ],
-            ])('stops on %s', (_name, body) => {
-                expect(findRSCBoundaryViolation(stopped(body), PAGE, parser)?.symbol).toBe('_sz');
+            ])('stops on %s', (_name, body, entry) => {
+                expect(findRSCBoundaryViolation(stopped(body), PAGE, parser)?.symbol).toBe(entry);
             });
 
             it.each([
@@ -387,6 +447,7 @@ describe.each(['rust', 'wasm'] as const)(
                 );
 
                 expect(violation?.importChain.at(-1)).toBe('@csszyx/dynamic');
+                expect(violation?.symbol).toBe('@csszyx/dynamic');
                 expect(violation?.importChain).toHaveLength(3);
             });
 

@@ -101,7 +101,11 @@ describe('RSC boundary guard', () => {
         expect(() => assertNoRSCBoundaryViolation(code, SERVER_FILE)).toThrow(
             expect.objectContaining({
                 code: 'rsc-boundary-violation',
-                args: { symbol: '_sz', chain: ['/app/actions.tsx', '@csszyx/runtime'] },
+                args: {
+                    form: 'helper',
+                    symbol: '_sz',
+                    chain: ['/app/actions.tsx', '@csszyx/runtime'],
+                },
                 message:
                     '[csszyx] rsc-boundary-violation: /app/actions.tsx\n' +
                     '  This Server Component reaches `_sz` through its imports, and `_sz` runs only on the client, so the build stops.\n' +
@@ -326,6 +330,7 @@ describe('RSC boundary guard', () => {
         ]);
 
         expect(findRSCGraphViolation(records)).toEqual({
+            form: 'helper',
             symbol: '_sz',
             path: '/repo/app/page.tsx',
             importChain: ['/repo/app/page.tsx', '/repo/app/ServerCard.tsx', '@csszyx/runtime'],
@@ -721,18 +726,26 @@ describe.each(['rust', 'wasm'] as const)(
             ],
             ['a namespace', "import * as rt from '@csszyx/runtime';", '_sz'],
             ['a dynamic import', "const m = import('@csszyx/runtime');", '_sz'],
-            ['a client-only entry', "import { dynamic } from '@csszyx/dynamic';", '_sz'],
-            ['a side-effect import of a client-only entry', "import 'csszyx/browser';", '_sz'],
+            [
+                'a client-only entry',
+                "import { dynamic } from '@csszyx/dynamic';",
+                '@csszyx/dynamic',
+            ],
+            [
+                'a side-effect import of a client-only entry',
+                "import 'csszyx/browser';",
+                'csszyx/browser',
+            ],
             // `verbatimModuleSyntax` keeps this as `import {} from 'csszyx/browser'`.
             [
                 'inline types from a client-only entry',
                 "import { type B } from 'csszyx/browser';",
-                '_sz',
+                'csszyx/browser',
             ],
             [
                 'a client-only entry after a statement the parser stops on',
                 "const x = = 1;\nimport { dynamic } from '@csszyx/dynamic';",
-                '_sz',
+                '@csszyx/dynamic',
             ],
         ])('still stops on %s', (_name, body, symbol) => {
             expect(findRSCBoundaryViolation(page(body), PAGE, parser)?.symbol).toBe(symbol);

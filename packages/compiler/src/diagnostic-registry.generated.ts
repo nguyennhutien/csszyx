@@ -1178,7 +1178,7 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
     {
         "id": "rsc-boundary-violation",
         "position": "file",
-        "args": "symbol chain",
+        "args": "form symbol chain",
         "joiners": {
             "chain": "` -> `"
         }

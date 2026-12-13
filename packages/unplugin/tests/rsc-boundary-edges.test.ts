@@ -130,7 +130,7 @@ describe('runtime imports of malformed inputs', () => {
         {
             label: 'a client-only entry after a malformed import',
             code: "'use server';\nimport foo;\nimport { dynamic } from '@csszyx/dynamic';",
-            symbol: '_sz',
+            symbol: '@csszyx/dynamic',
         },
         {
             label: 'an unquoted import specifier',

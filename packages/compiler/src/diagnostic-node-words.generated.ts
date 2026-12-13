@@ -628,8 +628,14 @@ export const SZ_NODE_DIAGNOSTIC_WORDS: Readonly<Record<string, SzDiagnosticWords
         "help": "stop the tool that rewrites it during the build, such as a formatter or a second watcher."
     },
     "rsc-boundary-violation": {
-        "text": "This Server Component reaches `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops.",
-        "help": "add `'use client'` to the module of `{chain}` that uses `{symbol}`, or keep that module out of server code; csszyx inserts `{symbol}` where an `sz` prop's value is known only at runtime."
+        "text": {
+            "helper": "This Server Component reaches `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops.",
+            "entry": "This Server Component loads `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops."
+        },
+        "help": {
+            "helper": "add `'use client'` to the module of `{chain}` that uses `{symbol}`, or keep that module out of server code; csszyx inserts `{symbol}` where an `sz` prop's value is known only at runtime.",
+            "entry": "add `'use client'` to the module of `{chain}` that loads `{symbol}`, or keep that module out of server code."
+        }
     },
     "next-prefix-unread": {
         "text": {

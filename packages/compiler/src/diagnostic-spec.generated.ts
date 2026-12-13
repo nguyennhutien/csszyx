@@ -4343,7 +4343,18 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             }
         },
         "position": "file",
+        "forms": [
+            "helper",
+            "entry"
+        ],
         "args": {
+            "form": {
+                "type": [
+                    "enum",
+                    "helper",
+                    "entry"
+                ]
+            },
             "symbol": {
                 "type": "string"
             },

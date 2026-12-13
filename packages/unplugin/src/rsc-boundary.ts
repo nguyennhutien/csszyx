@@ -34,7 +34,12 @@ const FORBIDDEN_SYMBOLS = new Set(['_sz', '_sz2', '_sz3', '_szMerge', '__csszyx_
  * Direct RSC boundary violation found in a transformed module.
  */
 export interface RSCBoundaryViolation {
-    /** Forbidden runtime helper that crossed into an RSC server module. */
+    /**
+     * `helper` when a helper csszyx inserts crossed into an RSC server module,
+     * `entry` when a csszyx entry that runs only on the client did.
+     */
+    form: 'helper' | 'entry';
+    /** The helper, or the entry's specifier. */
     symbol: string;
     /** Server module path where the import was found. */
     path: string;
@@ -135,13 +140,32 @@ export function findRSCBoundaryViolation(
     const [imported] = forbiddenRuntimeImports(code, () =>
         moduleFacts(code, { file: moduleIdPath(id), parser }),
     );
-    return imported === undefined
-        ? null
-        : {
-              symbol: imported.symbols[0] as string,
-              path: id,
-              importChain: [id, imported.source],
-          };
+    return imported === undefined ? null : violationOf(imported, [id]);
+}
+
+/**
+ * The violation one forbidden runtime import makes: it names the entry when
+ * the entry runs only on the client in any form, so the message names what
+ * the module loads rather than a helper it never mentions.
+ *
+ * @param imported - A runtime import with its forbidden helpers, none empty.
+ * @param imported.source - Its specifier.
+ * @param imported.symbols - Its forbidden helpers.
+ * @param chain - The modules from the server module to the one that loads it.
+ * @returns The violation.
+ */
+function violationOf(
+    imported: { source: string; symbols: string[] },
+    chain: string[],
+): RSCBoundaryViolation {
+    const entry = isWholeRuntimeModuleForbidden(imported.source);
+    return {
+        form: entry ? 'entry' : 'helper',
+        symbol: entry ? imported.source : (imported.symbols[0] as string),
+        // The chain starts with the root id and only grows.
+        path: chain[0] as string,
+        importChain: [...chain, imported.source],
+    };
 }
 
 /** Every forbidden helper, for a load that reaches them all. */
@@ -301,11 +325,7 @@ export function findRSCGraphViolation(
         }
         const violation = walkRSCGraph(root, records, [root.id], new Set([root.id]));
         if (violation) {
-            return {
-                symbol: violation.symbol,
-                path: root.id,
-                importChain: violation.importChain,
-            };
+            return { ...violation, path: root.id };
         }
     }
 
@@ -387,7 +407,7 @@ export function assertNoRSCBoundaryViolation(code: string, id: string, parser?: 
 function rscViolationError(violation: RSCBoundaryViolation): CsszyxError {
     return diagnosticError(
         'rsc-boundary-violation',
-        { symbol: violation.symbol, chain: violation.importChain },
+        { form: violation.form, symbol: violation.symbol, chain: violation.importChain },
         { at: violation.path },
     );
 }
@@ -411,16 +431,8 @@ function walkRSCGraph(
         return null;
     }
 
-    const runtime = current.runtimeImports[0];
-    const symbol = runtime?.symbols.find(s => FORBIDDEN_SYMBOLS.has(s));
-    if (runtime && symbol) {
-        return {
-            symbol,
-            // The walk starts with the root id and only appends to its chain.
-            path: chain[0] as string,
-            importChain: [...chain, runtime.source],
-        };
-    }
+    const [runtime] = current.runtimeImports;
+    if (runtime) return violationOf(runtime, chain);
 
     for (const importedId of current.imports) {
         if (seen.has(importedId)) {

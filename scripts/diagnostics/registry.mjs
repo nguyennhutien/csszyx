@@ -3371,9 +3371,22 @@ export const DIAGNOSTICS = [
             'A client-only csszyx export loaded by a Server Component: imported, re-exported, required or loaded with `import()`.',
         surfaces: { error: { host: 'node' } },
         position: 'file',
-        args: { symbol: STRING, chain: { type: 'string[]', joiner: '` -> `' } },
-        text: 'This Server Component reaches `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops.',
-        help: "add `'use client'` to the module of `{chain}` that uses `{symbol}`, or keep that module out of server code; csszyx inserts `{symbol}` where an `sz` prop's value is known only at runtime.",
+        // `helper`: a helper csszyx inserts, named in `symbol`. `entry`: an
+        // entry that runs only on the client in any form, named in `symbol`.
+        forms: ['helper', 'entry'],
+        args: {
+            form: formArg(['helper', 'entry']),
+            symbol: STRING,
+            chain: { type: 'string[]', joiner: '` -> `' },
+        },
+        text: {
+            helper: 'This Server Component reaches `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops.',
+            entry: 'This Server Component loads `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops.',
+        },
+        help: {
+            helper: "add `'use client'` to the module of `{chain}` that uses `{symbol}`, or keep that module out of server code; csszyx inserts `{symbol}` where an `sz` prop's value is known only at runtime.",
+            entry: "add `'use client'` to the module of `{chain}` that loads `{symbol}`, or keep that module out of server code.",
+        },
         sources: ['packages/unplugin/src/rsc-boundary.ts'],
     },
     {

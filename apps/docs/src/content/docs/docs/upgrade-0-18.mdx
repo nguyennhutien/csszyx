@@ -933,13 +933,16 @@ export { dynamic } from '@csszyx/dynamic';
 
 ```text
 [csszyx] rsc-boundary-violation: /app/app/page.tsx
-  This Server Component reaches `_sz` through its imports, and `_sz` runs only on the client, so the build stops.
-  help: add `'use client'` to the module of `/app/app/page.tsx` -> `/app/components/index.ts` -> `@csszyx/dynamic` that uses `_sz`, or keep that module out of server code; csszyx inserts `_sz` where an `sz` prop's value is known only at runtime.
+  This Server Component loads `@csszyx/dynamic` through its imports, and `@csszyx/dynamic` runs only on the client, so the build stops.
+  help: add `'use client'` to the module of `/app/app/page.tsx` -> `/app/components/index.ts` -> `@csszyx/dynamic` that loads `@csszyx/dynamic`, or keep that module out of server code.
   docs: https://csszyx.com/e/rsc-boundary-violation
 ```
 
 The last entry of the chain is the csszyx entry the module loads, and the one
-before it is the module that loads it.
+before it is the module that loads it. Up to 0.18.0 the message named `_sz` for
+an entry that runs only on the client in any form, such as `@csszyx/dynamic`;
+from 0.18.1 it names the entry, and the error's `args` carry a `form`,
+`helper` or `entry`, beside `symbol` and `chain`.
 
 **The edit.** Move the re-export of client-only csszyx into a module of its own
 that only client components import, or add `'use client'` to the barrel when
