@@ -46,6 +46,8 @@ pub(crate) mod rewrite;
 #[cfg(feature = "native-engine")]
 #[allow(dead_code)]
 pub(crate) mod scope;
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
+pub(crate) mod source_nesting;
 #[cfg(feature = "native-engine")]
 mod source_walk;
 pub mod spans;

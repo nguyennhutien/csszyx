@@ -21,6 +21,9 @@ use oxc_parser::{ParseOptions, Parser};
 use oxc_span::{GetSpan, SourceType};
 use serde::Serialize;
 
+use crate::transform::generated::diagnostic_codes::MAX_SOURCE_NESTING_DEPTH;
+use crate::transform::source_nesting::nesting_past_limit;
+
 use super::dynamic::{
     handle_clsx_call, handle_logical_and, handle_template_literal, handle_ternary,
     is_clsx_like_name, PatternResult,
@@ -114,6 +117,15 @@ pub fn transform_source(
 ) -> TransformResult {
     if let Some(unchanged) = fast_path_result(source, options.keys_only) {
         return unchanged;
+    }
+    // Nested past the transform's limit, the parser would overflow the stack
+    // and kill the process, so the file is left as it is.
+    if let Some(depth) = nesting_past_limit(source) {
+        let mut result = unchanged_result(source);
+        result.warnings.push(format!(
+            "Nesting too deep in {file_path}: {depth} levels, past the limit of {MAX_SOURCE_NESTING_DEPTH}; the file is left unchanged."
+        ));
+        return result;
     }
 
     let allocator = Allocator::default();
@@ -755,6 +767,29 @@ fn process_static_string(class_name: &str, lookup: Lookup<'_>) -> Option<(String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file nested past the transform's limit is left unchanged without a
+    /// parse, so the recursive parser cannot overflow the stack.
+    #[test]
+    fn leaves_a_file_nested_past_the_limit_unparsed() {
+        let options = TransformOptions::default();
+        for depth in [65_usize, 20_000] {
+            let source = format!(
+                "export const d = {}1{};\nexport const A = () => <div className=\"p-4\" />;",
+                "[".repeat(depth),
+                "]".repeat(depth)
+            );
+            let result = transform_source(&source, "A.tsx", &options);
+            assert!(!result.changed, "depth {depth}");
+            assert_eq!(result.code, source);
+            assert_eq!(
+                result.warnings,
+                [format!(
+                    "Nesting too deep in A.tsx: {depth} levels, past the limit of 64; the file is left unchanged."
+                )]
+            );
+        }
+    }
 
     #[test]
     fn a_blank_class_string_is_nothing_to_migrate() {

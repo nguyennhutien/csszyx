@@ -34,6 +34,22 @@ describe.each(GLOBAL_VAR_SCANNERS)(
             ]);
         });
 
+        it.each([65, 20_000])(
+            'reports a file nested %i deep as one parse-error record, unparsed',
+            depth => {
+                const source = `const t = ${'('.repeat(depth)}'--brand'${')'.repeat(depth)};\nel.style.setProperty(t, 'red');`;
+
+                expect(scanGlobalVarUsages(source, '/repo/src/deep.ts')).toEqual([
+                    {
+                        kind: 'parse-error',
+                        name: '',
+                        location: { filePath: '/repo/src/deep.ts', line: 1, column: 1 },
+                        message: `the file is nested ${depth} levels deep, past the limit of 64, so its global custom-property usages cannot be checked.`,
+                    },
+                ]);
+            },
+        );
+
         it('reads JSX in a plain .js file, as the transform does', () => {
             const source = "const A = () => <div style={{ '--brand-js': 1 }} />;";
 

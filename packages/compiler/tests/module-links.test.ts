@@ -233,6 +233,39 @@ const page = '<style>.c {}</style>';`,
         expect(ts?.parseFailed).toBe(false);
     });
 
+    // The transform leaves a module nested past its limit unparsed, because
+    // the recursive parser overflows the stack well before a bundler does on
+    // native (SIGSEGV from about 9,000 objects) and throws on wasm from
+    // about 1,000. The link scan reads it the same way: no tree.
+    it.each([65, 20_000])('leaves a module nested %i deep unparsed', depth => {
+        const nested = `${'{a:'.repeat(depth)}1${'}'.repeat(depth)}`;
+        const source = `import './a.css';\nexport { b } from './b';\nexport const data = ${nested};\n`;
+        const [links] = scan([{ filename: '/p/deep.tsx', source }], {
+            moduleFacts: true,
+            registryEntries: true,
+            styleTexts: true,
+        });
+
+        expect(links).toEqual({
+            cssImports: [],
+            forwards: [],
+            registryEntries: [],
+            moduleSyntax: false,
+            loads: [],
+            styleCss: [],
+            styleMarkup: [],
+            parseFailed: true,
+        });
+    });
+
+    it('parses a module nested exactly to the limit', () => {
+        const source = `import './a.css';\nexport const data = ${'['.repeat(63)}${']'.repeat(63)};\n`;
+        const [links] = scan([{ filename: '/p/edge.tsx', source }], { moduleFacts: true });
+
+        expect(links?.parseFailed).toBe(false);
+        expect(links?.cssImports).toEqual(['./a.css']);
+    });
+
     it('reads JSX in a plain JavaScript file, as the transform does', () => {
         const [links] = scan(
             [{ filename: '/p/a.js', source: "export const A = () => <style>{'.a {}'}</style>;" }],
