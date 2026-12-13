@@ -56,9 +56,11 @@ export interface ModuleLinks {
     /**
      * Every module the source loads: its imports and re-exports, then each
      * `import()`, `require()` or TypeScript `import … = require()` with a
-     * literal specifier; type-only statements are left out. Three groups,
-     * each in source order: static loads that read a name, `bare` loads
-     * (`import 'x'`), then calls. Empty unless asked for.
+     * literal specifier; type-only statements are left out. Three groups:
+     * static loads that read a name, `bare` loads (`import 'x'`), then
+     * calls. The first follows the module record (imports, then named
+     * re-exports and `export * as`, then `export *`); the other two are in
+     * source order. Empty unless asked for.
      */
     loads: ModuleLoad[];
     /** The text of every string inside a `<style>` element, escapes decoded. */

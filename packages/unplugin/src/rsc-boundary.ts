@@ -518,9 +518,10 @@ function isWholeRuntimeModuleForbidden(source: string): boolean {
  *
  * Cost: one parse, `O(n)` time and space for `n` source bytes; the worst
  * case is the largest module, read once, and once more by the lexer when
- * the parser stops on it. Total on any text. Deterministic: the engine lists
- * loads in source order. Both artifacts answer through `scanModuleLinks`,
- * held to TypeScript's parser by `tests/fixtures/source-reading-cases.json`.
+ * the parser stops on it. Total on any text. Deterministic: specifiers in
+ * the order the engine lists its loads. Both artifacts answer through
+ * `scanModuleLinks`, held to TypeScript's parser by
+ * `tests/fixtures/source-reading-cases.json`.
  *
  * @param source - Module source.
  * @param module - Where the module comes from.
