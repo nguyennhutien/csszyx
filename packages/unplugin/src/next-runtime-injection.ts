@@ -9,7 +9,7 @@ import {
 import { insertAfterUseDirective } from './directive-prologue.js';
 import { moduleFormatOf } from './module-syntax.js';
 import { moduleIdPath } from './path-normalization.js';
-import { importsRuntimeHelper, reachesAuthorRuntimeCall } from './runtime-import-scan.js';
+import { reachesAuthorRuntimeCall } from './runtime-import-scan.js';
 
 /** Runtime helpers emitted by csszyx compiler transforms. */
 export type NextRuntimeHelper =
@@ -204,7 +204,7 @@ export function registerRuntimeClassPrefix(
 }
 
 /**
- * Inject missing `@csszyx/runtime` helper imports while preserving directives.
+ * Inject the `@csszyx/runtime` helper imports while preserving directives.
  *
  * @param code Transformed source code.
  * @param usage Runtime helper usage flags.
@@ -230,7 +230,12 @@ export function injectNextRuntimeImports(
 }
 
 /**
- * Inject the helper imports a module is missing.
+ * Write the import of each helper a module's compiled code calls, the slim
+ * merge helpers from their compiler-free entry.
+ *
+ * Each import is a statement of its own and no import the module already has
+ * is read: the engine calls a helper by a name the source does not spell
+ * (`helper_names.rs`), so nothing in its output binds that name.
  *
  * @param code Transformed source code.
  * @param groups The runtime helpers the module uses.
@@ -242,49 +247,16 @@ function injectHelperImports(
     groups: RuntimeHelperGroups,
     aliases: readonly string[] = [],
 ): NextRuntimeImportInjectionResult {
-    const helpers = groups.all;
-    if (helpers.length === 0) {
-        return { code, injected: [] };
-    }
-
-    const hasRuntimeImport = code.includes('@csszyx/runtime');
-    const missing = hasRuntimeImport
-        ? helpers.filter(
-              helper => !importsRuntimeHelper(code, helper, helperAlias(helper, aliases)),
-          )
-        : helpers;
-    const specifiers = (names: readonly NextRuntimeHelper[]): string =>
-        names.map(helper => helperSpecifier(helper, aliases)).join(', ');
-    if (missing.length === 0) {
-        return { code, injected: [] };
-    }
-
+    const statement = (names: readonly NextRuntimeHelper[], entry: string): string =>
+        `import { ${names.map(helper => helperSpecifier(helper, aliases)).join(', ')} } from '${entry}';\n`;
+    let next = code;
     if (groups.merge.length > 0) {
-        const mergeHelpers = missing.filter(helper => groups.merge.includes(helper));
-        const barrelHelpers = missing.filter(helper => groups.barrel.includes(helper));
-        let next =
-            mergeHelpers.length > 0
-                ? insertRuntimeImport(
-                      code,
-                      `import { ${specifiers(mergeHelpers)} } from '@csszyx/runtime/merge';\n`,
-                  )
-                : code;
-        if (barrelHelpers.length > 0) {
-            next = insertRuntimeImport(
-                next,
-                `import { ${specifiers(barrelHelpers)} } from '@csszyx/runtime';\n`,
-            );
-        }
-        return { code: next, injected: missing };
+        next = insertRuntimeImport(next, statement(groups.merge, '@csszyx/runtime/merge'));
     }
-
-    return {
-        code: insertRuntimeImport(
-            code,
-            `import { ${specifiers(missing)} } from '@csszyx/runtime';\n`,
-        ),
-        injected: missing,
-    };
+    if (groups.barrel.length > 0) {
+        next = insertRuntimeImport(next, statement(groups.barrel, '@csszyx/runtime'));
+    }
+    return { code: next, injected: groups.all };
 }
 
 /**

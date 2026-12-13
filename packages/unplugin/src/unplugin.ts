@@ -175,7 +175,6 @@ import {
     resetMangleSizeAccount,
 } from './mangle-size-report.js';
 import {
-    helperAlias,
     helperSpecifier,
     registerRuntimeClassPrefix,
     runtimeHelperGroupsFromUsage,
@@ -191,7 +190,6 @@ import {
     isRSCServerModule,
     type RSCModuleRecord,
 } from './rsc-boundary.js';
-import { findRuntimeImportClause, importsRuntimeHelper } from './runtime-import-scan.js';
 import { assertRuntimeMatchesPlugin } from './runtime-version.js';
 import { renderSafelistFile } from './safelist-format.js';
 import {
@@ -7892,7 +7890,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     }
 
     /**
-     * Inject compiler runtime helpers that are not already imported.
+     * Inject the compiler runtime helpers a module's compiled code calls.
      *
      * @param code Transformed source module.
      * @param output Pre-transform helper usage.
@@ -7925,7 +7923,12 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     }
 
     /**
-     * Inject the compiler runtime helper imports a module is missing.
+     * Write the import of each compiler runtime helper a module calls.
+     *
+     * Each is a statement of its own and no import the module already has is
+     * read or appended to: the engine calls a helper by a name the source
+     * does not spell (`helper_names.rs`), so nothing in its output binds that
+     * name, and a clause found by reading text may stand in JSX text.
      *
      * @param code Transformed source module.
      * @param output Pre-transform helper usage.
@@ -7933,43 +7936,20 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      */
     function injectRuntimeHelperImports(code: string, output: PreTransformOutput): string | null {
         const groups = requiredRuntimeHelpers(output);
-        let result: string | null = null;
-        let current = code;
         const aliases = output.helperAliases;
-        const specifiers = (names: readonly string[]): string =>
-            names.map(name => helperSpecifier(name, aliases)).join(', ');
-        // Each helper by the name the code calls it: a module's own import of
-        // `/merge` may bind other helpers, or the helper under the name the
-        // engine renamed it away from.
-        const missing = (names: readonly string[]): readonly string[] =>
-            current.includes('@csszyx/runtime')
-                ? names.filter(
-                      name => !importsRuntimeHelper(current, name, helperAlias(name, aliases)),
-                  )
-                : names;
-        const merge = missing(groups.merge);
-        if (merge.length > 0) {
-            current = insertRuntimeImport(
-                current,
-                `import { ${specifiers(merge)} } from '@csszyx/runtime/merge';\n`,
-            );
-            result = current;
+        const statement = (names: readonly string[], entry: string): string =>
+            `import { ${names.map(name => helperSpecifier(name, aliases)).join(', ')} } from '${entry}';\n`;
+        let result: string | null = null;
+        if (groups.merge.length > 0) {
+            result = insertRuntimeImport(code, statement(groups.merge, '@csszyx/runtime/merge'));
         }
-        const needed = missing(groups.barrel);
-        if (needed.length === 0) return result;
-
-        const existingImport = findRuntimeImportClause(current);
-        if (existingImport) {
-            // At the clause found, which a text search for the same statement
-            // could place in a comment above it.
-            return (
-                current.slice(0, existingImport.start) +
-                `${existingImport.prefixWithBody}${existingImport.needsComma ? ',' : ''} ${specifiers(needed)} } from '@csszyx/runtime'` +
-                current.slice(existingImport.start + existingImport.statement.length)
+        if (groups.barrel.length > 0) {
+            result = insertRuntimeImport(
+                result ?? code,
+                statement(groups.barrel, '@csszyx/runtime'),
             );
         }
-        const importStatement = `import { ${specifiers(needed)} } from '@csszyx/runtime';\n`;
-        return insertRuntimeImport(current, importStatement);
+        return result;
     }
 
     /**

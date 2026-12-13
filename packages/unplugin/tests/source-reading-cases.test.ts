@@ -1,7 +1,8 @@
 /**
- * The plugin reads two things from a module's text without a parse: which
- * runtime helpers it imports (to inject the missing ones) and whether it holds
- * an `sz` JSX attribute in code (the Next lanes' fail-closed guard). The cases
+ * The plugin reads a module's text without a parse for a few questions, among
+ * them whether it holds an `sz` JSX attribute in code (the Next lanes'
+ * fail-closed guard). Which runtime helpers it imports is no longer one: the
+ * cases stay as the modules the injector must leave as written. The cases
  * live in `fixtures/source-reading-cases.json` so that any reader, the
  * lexer today or the engine's own metadata later, is held to the same list.
  *
@@ -17,7 +18,6 @@ import { readDirectivePrologue } from '../src/directive-prologue.js';
 import { loadsCsszyxRuntime } from '../src/merge-registration.js';
 import { hasSzSyntax } from '../src/next-source-transformer.js';
 import { findLocalImportSources } from '../src/rsc-boundary.js';
-import { importsRuntimeHelper } from '../src/runtime-import-scan.js';
 import { loadsCsszyxDynamic } from '../src/variant-table-file.js';
 import { typescriptLoads } from './typescript-loads.js';
 
@@ -37,9 +37,6 @@ const cases = JSON.parse(
     directives: Array<Case & { directives: string[] }>;
     localImports: Array<Case & { sources: string[] }>;
 };
-
-/** Every name a case asks about, so a reader that adds one is caught. */
-const HELPERS = ['_sz', '_szMerge', 'cx', 'type'];
 
 /**
  * @param code - Module source.
@@ -154,14 +151,11 @@ describe('the local imports of the RSC module graph', () => {
 });
 
 describe('runtime imports read from a module', () => {
-    it.each(cases.runtimeImports)('$name', ({ code, imports, known }) => {
+    // No reader answers this one: the injector writes its own statement and
+    // `helper-imports-bound-once.test.ts` runs these cases through it. The
+    // fixture's answer is still held to TypeScript's.
+    it.each(cases.runtimeImports)('$name', ({ code, imports }) => {
         expect(typescriptImports(code)).toEqual([...imports].sort());
-        const read = HELPERS.filter(helper => importsRuntimeHelper(code, helper)).sort();
-        if (known) {
-            expect(read, `still wrong (${known})`).not.toEqual([...imports].sort());
-        } else {
-            expect(read).toEqual([...imports].sort());
-        }
     });
 });
 

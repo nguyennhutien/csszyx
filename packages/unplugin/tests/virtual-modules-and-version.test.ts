@@ -71,11 +71,10 @@ describe('virtual module resolution', () => {
 });
 
 describe('injectNextRuntimeImports remaining helpers', () => {
-    it('injects only the missing helpers, including _szPart and __szColorVar', async () => {
+    it('injects each helper asked for, including _szPart and __szColorVar', async () => {
         const { injectNextRuntimeImports } = await import('../src/next-runtime-injection');
-        const code = "import { _sz } from '@csszyx/runtime';\nexport const x = 1;\n";
+        const code = "import { szr } from '@csszyx/runtime';\nexport const x = 1;\n";
         const result = injectNextRuntimeImports(code, {
-            usesRuntime: true,
             usesSzPart: true,
             usesColorVar: true,
             usesSpacingVar: true,
@@ -109,18 +108,6 @@ describe('injectNextRuntimeImports remaining helpers', () => {
         const result = injectNextRuntimeImports('export const x = 1;\n', { usesClassMark: true });
         expect(result.injected).toEqual(['__szCss']);
         expect(result.code).toContain("import { __szCss } from '@csszyx/runtime';");
-    });
-
-    it('only registers the prefix when every requested helper is already imported', async () => {
-        const { injectNextRuntimeImports } = await import('../src/next-runtime-injection');
-        const code = "import { _sz } from '@csszyx/runtime';\nexport const x = 1;\n";
-        const result = injectNextRuntimeImports(code, { usesRuntime: true });
-        expect(result.injected).toEqual([]);
-        expect(result.code).toBe(
-            "import { registerSzClassPrefix as __szRegisterClassPrefix } from '@csszyx/runtime';\n" +
-                '__szRegisterClassPrefix(null);\n' +
-                code,
-        );
     });
 });
 
@@ -242,12 +229,5 @@ describe('generation manifest parse rejects malformed content', () => {
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
-    });
-
-    it('runtime import scan handles an empty specifier slot', async () => {
-        const { injectNextRuntimeImports } = await import('../src/next-runtime-injection');
-        const code = "import { _sz, , _szMerge } from '@csszyx/runtime';\nexport const x = 1;\n";
-        const result = injectNextRuntimeImports(code, { usesRuntime: true, usesMerge: true });
-        expect(result.injected).toEqual([]);
     });
 });

@@ -89,11 +89,12 @@ describe('Next runtime import injection', () => {
         );
     });
 
-    it('injects only helpers missing from an existing runtime import', () => {
+    it('writes its own statement beside a runtime import the module has', () => {
+        // The engine calls a helper by a name the module does not spell, so
+        // an import the author wrote binds none of the names asked for here.
         const result = injectNextRuntimeImports(
-            "import { _sz } from '@csszyx/runtime';\nexport const App = () => _szMerge('p-4');",
+            "import { szr } from '@csszyx/runtime';\nexport const App = () => _szMerge(szr, 'p-4');",
             {
-                usesRuntime: true,
                 usesMerge: true,
                 usesColorVar: true,
             },
@@ -102,7 +103,7 @@ describe('Next runtime import injection', () => {
         expect(result.injected).toEqual(['_szMerge', '__szColorVar']);
         expect(result.code).toBe(
             NO_PREFIX_REGISTRATION +
-                "import { _szMerge, __szColorVar } from '@csszyx/runtime';\nimport { _sz } from '@csszyx/runtime';\nexport const App = () => _szMerge('p-4');",
+                "import { _szMerge, __szColorVar } from '@csszyx/runtime';\nimport { szr } from '@csszyx/runtime';\nexport const App = () => _szMerge(szr, 'p-4');",
         );
     });
 
@@ -116,18 +117,6 @@ describe('Next runtime import injection', () => {
         expect(result.code).toBe(
             "import { __szSpacingVar, __szUnitVar } from '@csszyx/runtime';\nexport const App = ({ w, angle }) => null;",
         );
-    });
-
-    it('skips spacing-var and unit-var helpers that are already imported', () => {
-        const code =
-            "import { __szSpacingVar, __szUnitVar } from '@csszyx/runtime';\nexport const x = 1;";
-        const result = injectNextRuntimeImports(code, {
-            usesSpacingVar: true,
-            usesUnitVar: true,
-        });
-
-        expect(result.injected).toEqual([]);
-        expect(result.code).toBe(code);
     });
 
     it('splits provable szPart helpers between slim and barrel entries', () => {
@@ -176,20 +165,16 @@ describe('Next runtime import injection', () => {
         expect(result.code).toContain(
             "import { _szMerge as _szMerge$1, _szPart as _szPart$3 } from '@csszyx/runtime';",
         );
-        // A second pass over its own output adds nothing.
-        expect(injectNextRuntimeImports(result.code, usage).code).toBe(result.code);
     });
 
-    it('reads the slim helpers a module imports from `/merge` itself', () => {
-        const code = "import { _szcn, _szPart } from '@csszyx/runtime/merge';\nexport const x = 1;";
-        const result = injectNextRuntimeImports(code, {
-            usesSzPart: true,
-            usesSzcn: true,
-            usesSzvPick: true,
-            szPartArgsProvable: true,
-        });
+    it('leaves JSX text that spells a runtime import as written', () => {
+        const code =
+            'export const App = () => <p className={_sz(sx)}>import {} from "@csszyx/runtime"</p>;';
+        const result = injectNextRuntimeImports(code, { usesRuntime: true });
 
-        expect(result.injected).toEqual(['__szvPick']);
-        expect(result.code).toBe(`import { __szvPick } from '@csszyx/runtime';\n${code}`);
+        expect(result.injected).toEqual(['_sz']);
+        expect(result.code).toBe(
+            `${NO_PREFIX_REGISTRATION}import { _sz } from '@csszyx/runtime';\n${code}`,
+        );
     });
 });
