@@ -1,11 +1,14 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { type ModuleLinks, scanModuleLinks } from '@csszyx/compiler/engine';
 import type { CsszyxError } from '@csszyx/compiler/errors';
+import type { ParserMode } from '@csszyx/compiler/internal';
 import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { diagnosticError } from './diagnostic-message.js';
 import { readDirectivePrologue } from './directive-prologue.js';
-import { maskJsComments } from './js-lexer.js';
+import { maskJsComments, walkJsLiterals } from './js-lexer.js';
+import { loadsSpecifierAfter } from './merge-registration.js';
 import { moduleIdPath } from './path-normalization.js';
 import { namedSpecifiers } from './runtime-import-scan.js';
 
@@ -118,26 +121,103 @@ export function isRSCServerModule(code: string, id: string): boolean {
  *
  * @param code module source
  * @param id module ID/path
+ * @param parser the engine artifact the build names, if any
  * @returns violation details, or null when the module is allowed
  */
-export function findRSCBoundaryViolation(code: string, id: string): RSCBoundaryViolation | null {
+export function findRSCBoundaryViolation(
+    code: string,
+    id: string,
+    parser?: ParserMode,
+): RSCBoundaryViolation | null {
     if (!isRSCServerModule(code, id)) {
         return null;
     }
 
-    for (const imported of findRuntimeImports(code)) {
-        for (const symbol of imported.symbols) {
-            if (FORBIDDEN_SYMBOLS.has(symbol)) {
-                return {
-                    symbol,
-                    path: id,
-                    importChain: [id, imported.source],
-                };
-            }
-        }
-    }
+    const [imported] = forbiddenRuntimeImports(code, () =>
+        moduleFacts(code, { file: moduleIdPath(id), parser }),
+    );
+    return imported === undefined
+        ? null
+        : {
+              symbol: imported.symbols[0] as string,
+              path: id,
+              importChain: [id, imported.source],
+          };
+}
 
-    return null;
+/**
+ * The runtime imports of a module that bring in a forbidden helper.
+ *
+ * The text scan finds the candidates, and the engine's parse confirms each:
+ * a statement spelled in a string, a template, JSX text or a regular
+ * expression is in the text and not among the module's loads. The parse runs
+ * only for a module with a candidate, so a module that imports no forbidden
+ * helper costs the scan alone; the graph record parses every module for
+ * its local edges and hands that parse in. A source the parser stops on
+ * keeps the scan's answer.
+ *
+ * @param code - Module source.
+ * @param facts - The engine's module facts for `code`, read when needed.
+ * @returns Each import with its forbidden symbols, none empty.
+ */
+function forbiddenRuntimeImports(
+    code: string,
+    facts: () => ModuleLinks,
+): Array<{ source: string; symbols: string[] }> {
+    const candidates = findRuntimeImports(code)
+        .map(({ source, symbols }) => ({
+            source,
+            symbols: symbols.filter(symbol => FORBIDDEN_SYMBOLS.has(symbol)),
+        }))
+        .filter(({ symbols }) => symbols.length > 0);
+    if (candidates.length === 0) return candidates;
+    const { loads, parseFailed } = facts();
+    if (parseFailed) return candidates;
+    return candidates
+        .map(({ source, symbols }) => ({
+            source,
+            symbols: symbols.filter(symbol => loadsSymbol(loads, source, symbol)),
+        }))
+        .filter(({ symbols }) => symbols.length > 0);
+}
+
+/**
+ * Whether the parsed module loads `symbol` from `source`: by that name, as
+ * the default binding (the scan names a default import by its local name),
+ * with every name reachable (a namespace, `import()`), or in any form from an
+ * entry that is client-only as a whole.
+ *
+ * @param loads - What the module loads, from the engine.
+ * @param source - A runtime specifier.
+ * @param symbol - A forbidden helper name.
+ * @returns True when a load carries it.
+ */
+function loadsSymbol(loads: ModuleLinks['loads'], source: string, symbol: string): boolean {
+    const whole = isWholeRuntimeModuleForbidden(source);
+    return loads.some(
+        load =>
+            load.specifier === source &&
+            (whole ||
+                load.name === symbol ||
+                load.name === 'default' ||
+                (load.name == null && !load.bare)),
+    );
+}
+
+/**
+ * The engine's module facts for one source.
+ *
+ * @param source - Module source.
+ * @param module - Where the module comes from.
+ * @param module.file - Its path, which picks the parser dialect.
+ * @param module.parser - The engine artifact the build names, if any.
+ * @returns What the parse lists.
+ */
+function moduleFacts(source: string, module: { file?: string; parser?: ParserMode }): ModuleLinks {
+    return scanModuleLinks([{ filename: module.file ?? 'module.tsx', source }], {
+        moduleFacts: true,
+        parser: module.parser,
+    })[0] as ModuleLinks;
 }
 
 /**
@@ -145,20 +225,25 @@ export function findRSCBoundaryViolation(code: string, id: string): RSCBoundaryV
  *
  * @param code module source
  * @param id module ID/path
+ * @param parser the engine artifact the build names, if any
  * @returns graph metadata for the module
  */
-export function createRSCModuleRecord(code: string, id: string): RSCModuleRecord {
+export function createRSCModuleRecord(
+    code: string,
+    id: string,
+    parser?: ParserMode,
+): RSCModuleRecord {
     const normalized = normalizeModuleId(id);
+    // One parse serves both halves of the record.
+    const facts = moduleFacts(code, { file: normalized, parser });
     return {
         id: normalized,
         isServer: isRSCServerModule(code, normalized),
         isClient: hasUseClientDirective(code),
-        imports: findLocalImportSources(code)
+        imports: localSpecifiers(facts, code)
             .map(source => resolveLocalModule(normalized, source))
             .filter((resolved): resolved is string => resolved !== null),
-        runtimeImports: findRuntimeImports(code).filter(imported =>
-            imported.symbols.some(symbol => FORBIDDEN_SYMBOLS.has(symbol)),
-        ),
+        runtimeImports: forbiddenRuntimeImports(code, () => facts),
     };
 }
 
@@ -268,9 +353,10 @@ function isNextAppRouterEntry(id: string): boolean {
  *
  * @param code module source
  * @param id module ID/path
+ * @param parser the engine artifact the build names, if any
  */
-export function assertNoRSCBoundaryViolation(code: string, id: string): void {
-    const violation = findRSCBoundaryViolation(code, id);
+export function assertNoRSCBoundaryViolation(code: string, id: string, parser?: ParserMode): void {
+    const violation = findRSCBoundaryViolation(code, id, parser);
     if (!violation) {
         return;
     }
@@ -609,236 +695,138 @@ function readRuntimeImportSymbols(source: string, clause: string): string[] {
 }
 
 /**
- * Finds relative static, re-export, and dynamic imports.
+ * The local (`.` or `/`) modules a source loads, as the engine's parse lists
+ * them: imports and re-exports whose statement is not type-only, a statement
+ * that reads no value (`import './x'`, and `import { type T } from './x'`,
+ * which `verbatimModuleSyntax` keeps), `import()` and `require()` with a
+ * literal specifier. A statement spelled in a comment, a string, a template
+ * or JSX text is not one, and a clause may span any number of lines.
  *
- * @param code module source
- * @returns local import specifiers
- */
-/**
- * Extract relative/absolute local module specifiers from `code`. Exported for
- * the linear-scan equivalence test; the module graph consumes it via
- * {@link createRSCModuleRecord}.
+ * For a source the parser stops on, the lexer's reading of the whole text is
+ * added ({@link lexedLoadSpecifiers}), which skips type-only statements and
+ * cannot tell JSX text from code.
+ *
+ * Cost: one parse, `O(n)` time and space for `n` source bytes; the worst
+ * case is the largest module, read once, and once more by the lexer when
+ * the parser stops on it. Total on any text. Deterministic: the engine lists
+ * loads in source order. Both artifacts answer through `scanModuleLinks`,
+ * held to TypeScript's parser by `tests/fixtures/source-reading-cases.json`.
  *
  * @param source - Module source.
- * @returns Local (`.`/`/`) import specifiers, in the legacy pass order.
+ * @param module - Where the module comes from.
+ * @param module.file - Its path, which picks the parser dialect.
+ * @param module.parser - The engine artifact the build names, if any.
+ * @returns Each local specifier once, in the engine's order.
  */
-export function findLocalImportSources(source: string): string[] {
-    // A commented-out import is no edge: comments are blanked first, offsets
-    // and lines kept, as for the runtime import scan.
-    const code = maskJsComments(source);
+export function findLocalImportSources(
+    source: string,
+    module: { file?: string; parser?: ParserMode } = {},
+): string[] {
+    return localSpecifiers(moduleFacts(source, module), source);
+}
+
+/**
+ * `import` or `export` opening a statement that is erased with its types, in
+ * the code that ends where the specifier starts. `type` is a default import's
+ * name before a comma (`import type, { a } from`) and before a `from` that
+ * ends the code (`import type from`).
+ */
+const TYPE_ONLY_STATEMENT_RE = /^(?:import|export)\s+type(?:of)?(?![\w$])(?!\s*,)(?!\s+from\s*$)/;
+
+/**
+ * `import` or `export` as a word of its own, not a part of a name or a
+ * member, or a character no import or re-export clause holds.
+ */
+const STATEMENT_KEYWORD_RE = /[;=()]|(?<![\w$.])(?:import|export)(?![\w$])/g;
+
+/** The code before a quoted name in a clause: `{ 'a' as b, c as 'd' }`, `* as 'ns'`. */
+const CLAUSE_NAME_RE = /(?:[{,]|(?:^|[^\w$.])as)$/;
+
+/**
+ * Every specifier a text loads, as the lexer reads it: a string, or a
+ * template with no placeholder, that follows `from`, `import`, `import(` or
+ * `require(` in code. For a source no parser accepts.
+ *
+ * A specifier after `from` or `import` counts when a statement is open for
+ * it: an `import` or `export` keyword stands in the code since the literal
+ * before, with no `;`, `=`, `(` or `)` after it, which no clause holds. The
+ * statement stays open across a quoted name in its clause
+ * (`import { 'a-b' as x } from`). A type-only statement (`import type`,
+ * `export type`, Flow's `import typeof`) opens none, since a bundler erases
+ * it. Comments are masked first, so none is read as code. The lexer has no
+ * JSX text state, so `import x from "./x"` in text still counts.
+ *
+ * `O(n)` time and space for `n` source bytes: one pass to mask comments and
+ * one over the literals, each reading the code back to the literal before
+ * it once. Total on any text. Deterministic: source order.
+ *
+ * @param code - Module source.
+ * @returns The specifiers, in source order.
+ */
+export function lexedLoadSpecifiers(code: string): string[] {
     const out: string[] = [];
-    // Static `import … '<spec>'` and `export … from '<spec>'` are line-scoped:
-    // the old regexes used `.`, which never crosses a newline. Scanning each
-    // line with indexOf keeps that scope while dropping the `\S(?:.*\S)?` run
-    // that made the regexes quadratic-by-search. Order (all static, then all
-    // export) matches the previous two-regex pass.
-    //
-    // Behaviour is identical for the universal one-statement-per-line case. For
-    // the rare (formatter-discouraged) multiple-imports-on-one-line case, the
-    // old greedy `.*` collapsed them into a single match anchored on the LAST
-    // `from`, silently dropping the earlier specifiers; this scanner reports
-    // every one. That is the safe direction for the dependency graph — it can
-    // only ever find MORE edges, never miss one the old code caught.
-    for (const line of code.split('\n')) {
-        for (const spec of staticImportSpecifiers(line)) {
-            pushIfLocal(out, spec);
+    const text = maskJsComments(code);
+    let lastEnd = 0;
+    let open = false;
+    walkJsLiterals(text, ({ kind, start, end, previous }) => {
+        open = opensValueStatement(text.slice(lastEnd, start), open);
+        lastEnd = end;
+        const called = text.charAt(previous) === '(';
+        if (
+            kind !== 'regex' &&
+            end - start >= 2 &&
+            text.charAt(end - 1) === text.charAt(start) &&
+            (called || open) &&
+            loadsSpecifierAfter(text, previous)
+        ) {
+            out.push(text.slice(start + 1, end - 1));
         }
-    }
-    for (const line of code.split('\n')) {
-        for (const spec of exportFromSpecifiers(line)) {
-            pushIfLocal(out, spec);
-        }
-    }
-    // Dynamic `import( '<spec>' )` can span lines; this regex has no open run
-    // and is already linear.
-    for (const match of code.matchAll(/import\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
-        pushIfLocal(out, match[1]);
-    }
+        open &&= CLAUSE_NAME_RE.test(text.slice(Math.max(0, previous - 2), previous + 1));
+        return false;
+    });
     return out;
 }
 
 /**
- * Push `spec` when it is a relative/absolute local specifier.
+ * Whether a statement that loads a module at run time is open where the
+ * code between two literals ends.
  *
- * @param out - Accumulator.
- * @param spec - A module specifier, or null to skip.
+ * @param between - The code from the end of one literal to the next, comments masked.
+ * @param open - Whether one was open where that code starts.
+ * @returns True when the last `import` or `export` keyword after the last
+ *          `;`, `=`, `(` or `)` does not open a type-only statement, or when
+ *          the code holds neither and a statement was open.
  */
-function pushIfLocal(out: string[], spec: string | null): void {
-    if (spec !== null && (spec.startsWith('.') || spec.startsWith('/'))) {
-        out.push(spec);
+function opensValueStatement(between: string, open: boolean): boolean {
+    let keyword = open ? 0 : -1;
+    for (const { 0: word, index } of between.matchAll(STATEMENT_KEYWORD_RE)) {
+        keyword = word.length > 1 ? index : -1;
     }
+    return keyword !== -1 && !TYPE_ONLY_STATEMENT_RE.test(between.slice(keyword));
 }
 
 /**
- * Every quoted specifier from `import` statements on a single line, matching
- * `import\s+(?!type\b)(?:\S(?:.*\S)?\s+from\s+)?['"]([^'"]+)['"]/g`: side-effect
- * `import '<spec>'` or `import … from '<spec>'`, but never `import type …`. The
- * old regex had no leading word boundary, so this keys only on `import` being
- * followed by whitespace (the `\s+`), not on the character before it.
+ * Each local (`.` or `/`) specifier a module loads, once.
  *
- * @param line - One source line (no newline).
- * @returns The specifiers, in order of appearance.
- */
-function staticImportSpecifiers(line: string): string[] {
-    const specs: string[] = [];
-    for (const kw of allOccurrences(line, 'import')) {
-        const afterKw = skipSpaces(line, kw + 'import'.length);
-        // `import` must be followed by whitespace (\s+) then a non-`type` token.
-        if (afterKw === kw + 'import'.length || startsWithWord(line, afterKw, 'type')) {
-            continue;
-        }
-        // Side-effect form: a quote immediately follows `import `.
-        if (line[afterKw] === '"' || line[afterKw] === "'") {
-            const spec = readQuoted(line, afterKw);
-            if (spec !== null) {
-                specs.push(spec);
-            }
-            continue;
-        }
-        // Clause form: `import <clause> from '<spec>'`.
-        const spec = specifierAfterFrom(line, afterKw);
-        if (spec !== null) {
-            specs.push(spec);
-        }
-    }
-    return specs;
-}
-
-/**
- * Every quoted specifier from `export … from` statements on a single line,
- * matching `export\s+(?!type\b)\S(?:.*\S)?\s+from\s+['"]([^'"]+)['"]/g` — a
- * re-export with a clause, never `export type …`.
+ * A parse that stopped lists only what stands before the error, and a
+ * bundler that strips the syntax the engine does not read (Flow in a `.js`
+ * file) still builds the module. The lexer's reading of the whole text is
+ * added then. An edge too few hides a module from the walk and a build that
+ * should stop stays green; an edge too many widens the walk, which can stop
+ * a build on a module the bundle never loads, so the lexer leaves out the
+ * statements a bundler erases.
  *
- * @param line - One source line (no newline).
- * @returns The specifiers, in order of appearance.
+ * @param facts - The module's facts.
+ * @param source - Its text.
+ * @returns The specifiers, the engine's first.
  */
-function exportFromSpecifiers(line: string): string[] {
-    const specs: string[] = [];
-    for (const kw of allOccurrences(line, 'export')) {
-        const afterKw = skipSpaces(line, kw + 'export'.length);
-        // Requires `\s+` after export, a non-`type` non-empty clause, then from.
-        if (afterKw === kw + 'export'.length || startsWithWord(line, afterKw, 'type')) {
-            continue;
-        }
-        const spec = specifierAfterFrom(line, afterKw);
-        if (spec !== null) {
-            specs.push(spec);
-        }
+function localSpecifiers(facts: ModuleLinks, source: string): string[] {
+    const out = new Set<string>();
+    const lexed = facts.parseFailed ? lexedLoadSpecifiers(source) : [];
+    for (const specifier of [...facts.loads.map(load => load.specifier), ...lexed]) {
+        if (specifier.startsWith('.') || specifier.startsWith('/')) out.add(specifier);
     }
-    return specs;
-}
-
-/**
- * From position `from` on a line, require a ` from ` keyword (whitespace on
- * both sides) followed by a quoted specifier, and a non-empty clause before it.
- *
- * @param line - The line.
- * @param clauseStart - Index where the import/export clause begins.
- * @returns The specifier, or null.
- */
-function specifierAfterFrom(line: string, clauseStart: number): string | null {
-    const fromAt = findKeywordFrom(line, clauseStart);
-    if (fromAt === -1) {
-        return null;
-    }
-    // A clause must sit between the keyword and `from` (the old `\S(?:.*\S)?`).
-    if (skipSpaces(line, clauseStart) >= fromAt) {
-        return null;
-    }
-    const afterFrom = skipSpaces(line, fromAt + 'from'.length);
-    return readQuoted(line, afterFrom);
-}
-
-/**
- * Index of the first word-boundaried `from` at/after `at` that has whitespace
- * before it, or -1.
- *
- * @param line - The line.
- * @param at - Search start.
- * @returns The `from` index, or -1.
- */
-function findKeywordFrom(line: string, at: number): number {
-    let i = line.indexOf('from', at);
-    while (i !== -1) {
-        const before = line[i - 1];
-        const after = line[i + 'from'.length];
-        if (before !== undefined && /\s/.test(before) && after !== undefined && /\s/.test(after)) {
-            return i;
-        }
-        i = line.indexOf('from', i + 1);
-    }
-    return -1;
-}
-
-/**
- * Read a `'…'` / `"…"` string starting at `at` (which must be the opening
- * quote), returning its inner text with no quotes — mirroring `['"]([^'"]+)['"]`
- * (at least one non-quote character; a backslash is an ordinary char here).
- *
- * @param line - The line.
- * @param at - Index of the opening quote.
- * @returns The inner text, or null when not a non-empty quoted string.
- */
-function readQuoted(line: string, at: number): string | null {
-    const quote = line[at];
-    if (quote !== '"' && quote !== "'") {
-        return null;
-    }
-    const close = line.indexOf(quote, at + 1);
-    if (close <= at + 1) {
-        return null;
-    }
-    return line.slice(at + 1, close);
-}
-
-/**
- * All indices where `word` appears. The old regexes had no leading word
- * boundary before `import`/`export`, so every occurrence is a candidate; the
- * `\s+`-after check in the callers does the real filtering.
- *
- * @param line - The line.
- * @param word - The keyword.
- * @returns Start indices in order.
- */
-function allOccurrences(line: string, word: string): number[] {
-    const positions: number[] = [];
-    let i = line.indexOf(word);
-    while (i !== -1) {
-        positions.push(i);
-        i = line.indexOf(word, i + 1);
-    }
-    return positions;
-}
-
-/**
- * Whether `word` starts at `at` as a whole word (followed by a non-word char).
- *
- * @param line - The line.
- * @param at - Index to test.
- * @param word - The word.
- * @returns True on a whole-word match.
- */
-function startsWithWord(line: string, at: number, word: string): boolean {
-    if (!line.startsWith(word, at)) {
-        return false;
-    }
-    const after = line[at + word.length];
-    return after === undefined || !/\w/.test(after);
-}
-
-/**
- * First index at/after `at` that is not an ASCII space or tab on this line.
- *
- * @param line - The line.
- * @param at - Search start.
- * @returns The first non-space index.
- */
-function skipSpaces(line: string, at: number): number {
-    let i = at;
-    while (i < line.length && /\s/.test(line[i] as string)) {
-        i++;
-    }
-    return i;
+    return [...out];
 }
 
 /**

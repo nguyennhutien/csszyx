@@ -145,6 +145,26 @@ describe.each(LINK_SCANNERS)('the %s artifact', (_name, scan) => {
         ]);
     });
 
+    it('marks a statement that names nothing as a bare load', () => {
+        const [links] = scan(
+            [
+                {
+                    filename: '/p/m.ts',
+                    source: "import './a';\nimport {} from './b';\nexport {} from './c';\nimport { type T } from './d';\nimport { e } from './e';",
+                },
+            ],
+            { moduleFacts: true },
+        );
+
+        expect(links?.loads).toEqual([
+            { specifier: './e', name: 'e' },
+            { specifier: './a', bare: true },
+            { specifier: './b', bare: true },
+            { specifier: './c', bare: true },
+            { specifier: './d', bare: true },
+        ]);
+    });
+
     it('reads every string inside a style element, escapes decoded', () => {
         const [links] = scan(
             [

@@ -204,6 +204,14 @@ describe('injectNextRuntimeImports with a prefix', () => {
         );
     });
 
+    it('registers nothing for an import of the runtime that reads no name', () => {
+        const source = "import '@csszyx/runtime';\nimport {} from 'csszyx';\nexport const x = 1;\n";
+
+        expect(injectNextRuntimeImports(source, {}, 'tw').code).not.toContain(
+            '__szRegisterClassPrefix',
+        );
+    });
+
     it('registers nothing for a module that imports only string helpers', () => {
         const strings = "import { szcn } from '@csszyx/runtime';\nexport const x = szcn('p-4');\n";
 

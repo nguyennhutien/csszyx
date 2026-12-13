@@ -622,3 +622,129 @@ describe('RSC audit regressions and known issues', () => {
         }
     });
 });
+
+describe.each(['rust', 'wasm'] as const)(
+    'the graph of a module the parser stops on, %s artifact',
+    parser => {
+        /**
+         * A Flow page and a component that needs the runtime, on disk so the
+         * record resolves the edge.
+         *
+         * @param imports - The page's import of `./Button`.
+         * @returns The graph violation, if any.
+         */
+        function violationOf(imports: string): ReturnType<typeof findRSCGraphViolation> {
+            const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'csszyx-rsc-flow-'));
+            try {
+                const page = path.join(tmp, 'app', 'page.js');
+                const button = path.join(tmp, 'app', 'Button.js');
+                fs.mkdirSync(path.dirname(page));
+                const pageSource = `// @flow\ntype Local = {| a: number |};\n${imports}\nexport default function Page() { return null; }\n`;
+                const buttonSource =
+                    "import { _sz } from '@csszyx/runtime';\nexport const Button = () => _sz({});\n";
+                fs.writeFileSync(page, pageSource);
+                fs.writeFileSync(button, buttonSource);
+                const records = new Map<string, RSCModuleRecord>();
+                for (const [file, source] of [
+                    [page, pageSource],
+                    [button, buttonSource],
+                ] as const) {
+                    const record = createRSCModuleRecord(source, file, parser);
+                    records.set(record.id, record);
+                }
+                return findRSCGraphViolation(records);
+            } finally {
+                fs.rmSync(tmp, { force: true, recursive: true });
+            }
+        }
+
+        it.each([
+            ['an import', "import { Button } from './Button';"],
+            ['a quoted import name', "import { 'Button' as B } from './Button';"],
+            ['a default import named type', "import type, { Button } from './Button';"],
+            [
+                'a comment that spells a type-only one',
+                "import B /* export type */ from './Button';",
+            ],
+        ])('follows %s that stands after the error', (_name, imports) => {
+            expect(violationOf(imports)?.symbol).toBe('_sz');
+        });
+
+        it.each([
+            ['a type-only import', "import type { Props } from './Button';"],
+            ['a Flow typeof import', "import typeof B from './Button';"],
+            ['a type-only re-export', "export type { Props } from './Button';"],
+            [
+                'a type-only import of a name that starts with export',
+                "import type { exportProps } from './Button';",
+            ],
+        ])('does not follow %s, which the bundler erases', (_name, imports) => {
+            expect(violationOf(imports)).toBeNull();
+        });
+    },
+);
+
+describe.each(['rust', 'wasm'] as const)(
+    'a runtime import that is only text, %s artifact',
+    parser => {
+        const page = (body: string): string =>
+            `${body}\nexport default function Page() { return null; }\n`;
+        const PAGE = '/repo/app/page.tsx';
+
+        it.each([
+            ['a string', `const s = "import { _sz } from '@csszyx/runtime'";`],
+            ['a template', "const s = `\nimport { _sz } from '@csszyx/runtime';\n`;"],
+            ['JSX text', "const s = <pre>import x from '@csszyx/dynamic';</pre>;"],
+            ['JSX text of a call', "const s = <pre>import('@csszyx/runtime')</pre>;"],
+            ['a regular expression', "const s = /import { _sz } from '@csszyx\\/runtime'/;"],
+            ['a string of a call', `const s = "import('@csszyx/runtime')";`],
+        ])('is no violation in %s', (_name, body) => {
+            expect(findRSCBoundaryViolation(page(body), PAGE, parser)).toBeNull();
+            expect(createRSCModuleRecord(page(body), PAGE, parser).runtimeImports).toEqual([]);
+        });
+
+        it('is no violation beside a real import of an allowed name', () => {
+            const code = page(
+                `import { szr } from '@csszyx/runtime';\nconst s = "import { _sz } from '@csszyx/runtime'";`,
+            );
+
+            expect(findRSCBoundaryViolation(code, PAGE, parser)).toBeNull();
+        });
+
+        it.each([
+            ['a named import', "import { _sz } from '@csszyx/runtime';", '_sz'],
+            ['a renamed import', "import { _szMerge as m } from '@csszyx/runtime';", '_szMerge'],
+            [
+                'a clause over several lines',
+                "import {\n  szr,\n  _sz2,\n} from '@csszyx/runtime';",
+                '_sz2',
+            ],
+            ['a namespace', "import * as rt from '@csszyx/runtime';", '_sz'],
+            ['a default import named as a helper', "import _sz from '@csszyx/runtime';", '_sz'],
+            ['a dynamic import', "const m = import('@csszyx/runtime');", '_sz'],
+            ['a client-only entry', "import { dynamic } from '@csszyx/dynamic';", '_sz'],
+            ['a side-effect import of a client-only entry', "import 'csszyx/browser';", '_sz'],
+            // `verbatimModuleSyntax` keeps this as `import {} from 'csszyx/browser'`.
+            [
+                'inline types from a client-only entry',
+                "import { type B } from 'csszyx/browser';",
+                '_sz',
+            ],
+            [
+                'an import after a statement the parser stops on',
+                "const x = = 1;\nimport { _sz } from '@csszyx/runtime';",
+                '_sz',
+            ],
+        ])('still stops on %s', (_name, body, symbol) => {
+            expect(findRSCBoundaryViolation(page(body), PAGE, parser)?.symbol).toBe(symbol);
+        });
+
+        it.each([
+            ['a re-export of the whole runtime', "export * from 'csszyx';"],
+            ['a type-only import', "import type { SzInput } from '@csszyx/runtime';"],
+            ['an allowed name', "import { szr } from '@csszyx/runtime';"],
+        ])('stays quiet on %s', (_name, body) => {
+            expect(findRSCBoundaryViolation(page(body), PAGE, parser)).toBeNull();
+        });
+    },
+);

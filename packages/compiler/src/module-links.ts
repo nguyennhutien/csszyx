@@ -56,8 +56,9 @@ export interface ModuleLinks {
     /**
      * Every module the source loads: its imports and re-exports, then each
      * `import()`, `require()` or TypeScript `import … = require()` with a
-     * literal specifier, in source order; type-only ones are left out. Empty
-     * unless asked for.
+     * literal specifier; type-only statements are left out. Three groups,
+     * each in source order: static loads that read a name, `bare` loads
+     * (`import 'x'`), then calls. Empty unless asked for.
      */
     loads: ModuleLoad[];
     /** The text of every string inside a `<style>` element, escapes decoded. */
@@ -80,6 +81,14 @@ export interface ModuleLoad {
      * `export *`, an `import()` or a `require()`.
      */
     name?: string | null;
+    /**
+     * True when the statement reads no value, so the module is loaded for
+     * its side effects only: `import 'x'`, `import {} from 'x'`,
+     * `export {} from 'x'`, and `import { type T } from 'x'`, which
+     * `verbatimModuleSyntax` keeps. One per statement, so a specifier may
+     * appear more than once and beside a load that reads a name.
+     */
+    bare?: boolean | null;
 }
 
 /** One module handed to the scan. */

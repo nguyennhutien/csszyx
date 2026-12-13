@@ -81,6 +81,9 @@ pub struct NativeModuleLoad {
     pub specifier: String,
     /// The name read, or none when every name is reachable.
     pub name: Option<String>,
+    /// Whether the statement reads no name, so the module is loaded for its
+    /// side effects only; absent when false.
+    pub bare: Option<bool>,
 }
 
 /// Which optional answers a scan computes, as JavaScript passes them.
@@ -200,6 +203,7 @@ pub fn scan_module_links_native(
                 .map(|load| NativeModuleLoad {
                     specifier: load.specifier,
                     name: load.name,
+                    bare: load.bare.then_some(true),
                 })
                 .collect(),
             style_css: links.style_css,

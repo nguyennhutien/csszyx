@@ -8419,7 +8419,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                 if (!readTransformedSourceFacts(id, code)) return null;
 
                 if (matchesScriptExtension(id, SOURCE_MODULE_EXTENSIONS)) {
-                    assertNoRSCBoundaryViolation(code, id);
+                    assertNoRSCBoundaryViolation(code, id, activeParser().parser);
                 }
 
                 if (matchesScriptExtension(id, ['.css'])) {
@@ -8463,9 +8463,13 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     applyInjection(output, injectVariantTable(output.code, id));
 
                     if (matchesScriptExtension(id, SOURCE_MODULE_EXTENSIONS)) {
-                        assertNoRSCBoundaryViolation(output.code, id);
+                        assertNoRSCBoundaryViolation(output.code, id, activeParser().parser);
                         if (!skipRscRecords) {
-                            const record = createRSCModuleRecord(output.code, id);
+                            const record = createRSCModuleRecord(
+                                output.code,
+                                id,
+                                activeParser().parser,
+                            );
                             state.rscModules.set(record.id, record);
                         }
                     }

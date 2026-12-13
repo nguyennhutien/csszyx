@@ -235,10 +235,14 @@ export function callsSzcn(source: string, usage: { usesSzcn?: boolean }): boolea
 }
 
 /** Whether a text names the csszyx runtime through any of its entries, quoted. */
-const NAMES_RUNTIME_RE = /['"](?:csszyx|@csszyx\/runtime)(?:\/[\w-]+)?['"]/;
+const NAMES_RUNTIME_RE = /['"`](?:csszyx|@csszyx\/runtime)(?:\/[\w-]+)?['"`]/;
 
-/** A string literal that is the csszyx runtime's specifier, quotes included. */
-const RUNTIME_SPECIFIER_RE = /^['"](?:csszyx|@csszyx\/runtime)(?:\/[\w-]+)?['"]$/;
+/**
+ * A string literal that is the csszyx runtime's specifier, quotes included,
+ * or a template that is nothing else: a placeholder ends the piece before a
+ * closing backtick.
+ */
+const RUNTIME_SPECIFIER_RE = /^(['"`])(?:csszyx|@csszyx\/runtime)(?:\/[\w-]+)?\1$/;
 
 /** The longest runtime specifier, quoted: `'@csszyx/runtime/'` and an entry name. */
 const MAX_SPECIFIER_LENGTH = 48;
@@ -258,7 +262,7 @@ const LOADING_WORD_RE = /(?:^|[^\w$.])(?:from|import)$/;
  * @param previous - Index of the last code character before the specifier.
  * @returns True for a load.
  */
-function loadsSpecifierAfter(code: string, previous: number): boolean {
+export function loadsSpecifierAfter(code: string, previous: number): boolean {
     if (code.charAt(previous) !== '(') {
         return LOADING_WORD_RE.test(code.slice(Math.max(0, previous - 6), previous + 1));
     }
@@ -293,7 +297,7 @@ export function loadsCsszyxRuntime(code: string): boolean {
         walkJsLiterals(
             code,
             literal =>
-                literal.kind === 'string' &&
+                literal.kind !== 'regex' &&
                 literal.end - literal.start <= MAX_SPECIFIER_LENGTH &&
                 RUNTIME_SPECIFIER_RE.test(code.slice(literal.start, literal.end)) &&
                 loadsSpecifierAfter(code, literal.previous),

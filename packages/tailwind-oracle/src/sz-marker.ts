@@ -81,6 +81,23 @@ export function hasJsxAttribute(text: string, attribute: RegExp): boolean {
 }
 
 /**
+ * What {@link moduleMayHoldSz} reads in one pass: the attribute `sz` or `szs`
+ * as {@link JSX_SZ_ATTRIBUTE} reads it, or either name with a comment after
+ * it, whatever follows the comment. JSX allows a comment between an
+ * attribute's name and its `=` (`sz /* why *\/ = {…}`), the engine lowers
+ * that attribute, and the attribute patterns do not read it. A gate must
+ * never pass over a module the engine would lower, so it lets every such
+ * name through and the engine decides.
+ *
+ * Linear: after the name, one run of whitespace, then fixed characters, with
+ * nothing to backtrack into. Measured 2026-12-12 against the two attribute
+ * patterns run one after the other: on a real application of 1,582 modules
+ * the same 314 pass, on this repository 6 more of 1,570 (tests that spell
+ * the comment).
+ */
+const SZ_GATE = /(?<![\p{Alphabetic}\p{N}\p{Join_Control}_$-])szs?\s*(?:=\s*(?=[{"'</])|\/[/*])/u;
+
+/**
  * Whether a module may hold an `sz` value or an `szr()` call, read cheaply
  * before the compiler runs.
  *
@@ -94,8 +111,7 @@ export function hasJsxAttribute(text: string, attribute: RegExp): boolean {
  */
 export function moduleMayHoldSz(code: string): boolean {
     return (
-        hasJsxAttribute(code, JSX_SZ_ATTRIBUTE) ||
-        hasJsxAttribute(code, JSX_SZS_ATTRIBUTE) ||
+        SZ_GATE.test(code) ||
         /\bsz\s*:\s*["'{]/.test(code) ||
         code.includes('sz: "') ||
         code.includes('szr(')

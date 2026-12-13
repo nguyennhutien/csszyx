@@ -139,10 +139,10 @@ export function variantTableWriteWarning(reason: string, readsEarlier: boolean):
 }
 
 /** A text naming `@csszyx/dynamic` or `csszyx/dynamic`, quoted. */
-const NAMES_DYNAMIC_RE = /['"](?:@csszyx\/dynamic|csszyx\/dynamic)(?:\/[\w-]+)?['"]/;
+const NAMES_DYNAMIC_RE = /['"`](?:@csszyx\/dynamic|csszyx\/dynamic)(?:\/[\w-]+)?['"`]/;
 
 /** One of those specifiers, quotes included, and nothing else. */
-const DYNAMIC_SPECIFIER_RE = /^['"](?:@csszyx\/dynamic|csszyx\/dynamic)(?:\/[\w-]+)?['"]$/;
+const DYNAMIC_SPECIFIER_RE = /^(['"`])(?:@csszyx\/dynamic|csszyx\/dynamic)(?:\/[\w-]+)?\1$/;
 
 /**
  * Whether a module loads `@csszyx/dynamic`, so it is the one that imports the
@@ -159,7 +159,7 @@ export function loadsCsszyxDynamic(code: string): boolean {
         walkJsLiterals(
             code,
             literal =>
-                literal.kind === 'string' &&
+                literal.kind !== 'regex' &&
                 DYNAMIC_SPECIFIER_RE.test(code.slice(literal.start, literal.end)),
         )
     );
