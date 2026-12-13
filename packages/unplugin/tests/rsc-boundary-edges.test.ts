@@ -1,7 +1,7 @@
 /**
  * Branch-level edge cases for the RSC boundary detector: directive-prologue
  * lexing (BOM, escaped/unterminated strings, unterminated comments), the
- * App-Router entry filename guard, the import scanner's malformed-input paths,
+ * App-Router entry filename guard, runtime imports in malformed input,
  * graph-walk cycle/diamond/dangling-edge handling, and record deletion across
  * path spellings. These reach the defensive branches the happy-path suite skips.
  */
@@ -89,7 +89,7 @@ describe('Next App Router entry detection', () => {
     });
 });
 
-describe('runtime import scanner malformed inputs', () => {
+describe('runtime imports of malformed inputs', () => {
     it.each([
         "import 'unterminated",
         'import { x }',
@@ -121,9 +121,16 @@ describe('runtime import scanner malformed inputs', () => {
         },
 
         {
-            label: 'a malformed import before a real import',
+            // The parser stops on `import foo;`, and which names a statement
+            // reads from a helper entry is read from the parse alone.
+            label: 'a helper import after a malformed import',
             code: "'use server';\nimport foo;\nimport { _szMerge } from '@csszyx/runtime';",
-            symbol: '_szMerge',
+            symbol: undefined,
+        },
+        {
+            label: 'a client-only entry after a malformed import',
+            code: "'use server';\nimport foo;\nimport { dynamic } from '@csszyx/dynamic';",
+            symbol: '@csszyx/dynamic',
         },
         {
             label: 'an unquoted import specifier',
@@ -144,16 +151,15 @@ describe('runtime import scanner malformed inputs', () => {
         if (emptyImports) expect(record.imports).toEqual([]);
     });
 
-    it('flags a forbidden default import whose name contains a digit', () => {
-        // `_sz2` exercises the digit branch of the ASCII identifier scanner.
-        const code = "'use server';\nimport _sz2 from '@csszyx/runtime';";
+    it('flags a helper whose name contains a digit', () => {
+        const code = "'use server';\nimport { _sz2 } from '@csszyx/runtime';";
         const violation = findRSCBoundaryViolation(code, '/repo/app/x.ts');
         expect(violation?.symbol).toBe('_sz2');
     });
 
     it('returns null for an import specifier broken across a newline', () => {
-        // The quoted specifier is never closed on its line; the scanner bails
-        // instead of treating the newline as part of the string.
+        // The quoted specifier is never closed on its line, so no statement
+        // loads a module there.
         const record = createRSCModuleRecord(
             'import y from "unterminated\nfrom \'./a\'";\n',
             '/repo/app/x.ts',

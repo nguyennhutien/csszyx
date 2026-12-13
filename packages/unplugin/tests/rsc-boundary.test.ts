@@ -101,7 +101,11 @@ describe('RSC boundary guard', () => {
         expect(() => assertNoRSCBoundaryViolation(code, SERVER_FILE)).toThrow(
             expect.objectContaining({
                 code: 'rsc-boundary-violation',
-                args: { symbol: '_sz', chain: ['/app/actions.tsx', '@csszyx/runtime'] },
+                args: {
+                    form: 'helper',
+                    symbol: '_sz',
+                    chain: ['/app/actions.tsx', '@csszyx/runtime'],
+                },
                 message:
                     '[csszyx] rsc-boundary-violation: /app/actions.tsx\n' +
                     '  This Server Component reaches `_sz` through its imports, and `_sz` runs only on the client, so the build stops.\n' +
@@ -274,7 +278,7 @@ describe('RSC boundary guard', () => {
         `,
                 SERVER_FILE,
             )?.symbol,
-        ).toBe('_sz');
+        ).toBe('@csszyx/runtime');
 
         expect(
             findRSCBoundaryViolation(
@@ -286,7 +290,7 @@ describe('RSC boundary guard', () => {
         `,
                 SERVER_FILE,
             )?.symbol,
-        ).toBe('_sz');
+        ).toBe('@csszyx/runtime');
     });
 
     it('flags multiline namespace imports without regex backtracking', () => {
@@ -298,7 +302,7 @@ describe('RSC boundary guard', () => {
             export const action = async () => runtime._sz({ p: 4 });
         `;
 
-        expect(findRSCBoundaryViolation(source, '/app/actions.ts')?.symbol).toBe('_sz');
+        expect(findRSCBoundaryViolation(source, '/app/actions.ts')?.symbol).toBe('@csszyx/runtime');
     });
 
     it('fails when a server route imports a child module that imports a forbidden runtime helper', () => {
@@ -326,6 +330,7 @@ describe('RSC boundary guard', () => {
         ]);
 
         expect(findRSCGraphViolation(records)).toEqual({
+            form: 'helper',
             symbol: '_sz',
             path: '/repo/app/page.tsx',
             importChain: ['/repo/app/page.tsx', '/repo/app/ServerCard.tsx', '@csszyx/runtime'],
@@ -492,7 +497,9 @@ describe('RSC audit regressions and known issues', () => {
         );
     });
 
-    it('flags default imports of forbidden runtime symbols', () => {
+    it('leaves a default import to the bundler, whatever its local name', () => {
+        // No helper entry has a default export, so the bundler reports the
+        // statement; the engine's loads carry no local name to match.
         const code = `
             'use server';
             import _sz from '@csszyx/runtime';
@@ -500,15 +507,13 @@ describe('RSC audit regressions and known issues', () => {
                 return _sz({ p: 4 });
             }
         `;
-        expect(() => assertNoRSCBoundaryViolation(code, SERVER_FILE)).toThrow(
-            '[csszyx] rsc-boundary-violation:',
-        );
+        expect(() => assertNoRSCBoundaryViolation(code, SERVER_FILE)).not.toThrow();
     });
 
-    it('flags mixed default + named imports where the default is forbidden', () => {
+    it('flags the named helper beside a default import', () => {
         const code = `
             'use server';
-            import _sz, { other } from '@csszyx/runtime';
+            import rt, { _sz } from '@csszyx/runtime';
             export async function action() {
                 return _sz({ p: 4 });
             }
@@ -719,21 +724,28 @@ describe.each(['rust', 'wasm'] as const)(
                 "import {\n  szr,\n  _sz2,\n} from '@csszyx/runtime';",
                 '_sz2',
             ],
-            ['a namespace', "import * as rt from '@csszyx/runtime';", '_sz'],
-            ['a default import named as a helper', "import _sz from '@csszyx/runtime';", '_sz'],
-            ['a dynamic import', "const m = import('@csszyx/runtime');", '_sz'],
-            ['a client-only entry', "import { dynamic } from '@csszyx/dynamic';", '_sz'],
-            ['a side-effect import of a client-only entry', "import 'csszyx/browser';", '_sz'],
+            ['a namespace', "import * as rt from '@csszyx/runtime';", '@csszyx/runtime'],
+            ['a dynamic import', "const m = import('@csszyx/runtime');", '@csszyx/runtime'],
+            [
+                'a client-only entry',
+                "import { dynamic } from '@csszyx/dynamic';",
+                '@csszyx/dynamic',
+            ],
+            [
+                'a side-effect import of a client-only entry',
+                "import 'csszyx/browser';",
+                'csszyx/browser',
+            ],
             // `verbatimModuleSyntax` keeps this as `import {} from 'csszyx/browser'`.
             [
                 'inline types from a client-only entry',
                 "import { type B } from 'csszyx/browser';",
-                '_sz',
+                'csszyx/browser',
             ],
             [
-                'an import after a statement the parser stops on',
-                "const x = = 1;\nimport { _sz } from '@csszyx/runtime';",
-                '_sz',
+                'a client-only entry after a statement the parser stops on',
+                "const x = = 1;\nimport { dynamic } from '@csszyx/dynamic';",
+                '@csszyx/dynamic',
             ],
         ])('still stops on %s', (_name, body, symbol) => {
             expect(findRSCBoundaryViolation(page(body), PAGE, parser)?.symbol).toBe(symbol);

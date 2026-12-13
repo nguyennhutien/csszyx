@@ -1,5 +1,5 @@
 {
-    "about": "Source-reading questions the plugin answers about a module without a parse: which runtime helpers it imports, whether it holds an sz JSX attribute in code, whether it loads the csszyx runtime or @csszyx/dynamic, its directive prologue, and its local imports for the RSC graph. Every expected answer is TypeScript's parser's (tests/source-reading-cases.test.ts checks it). A case marked `known` is one the current reader gets wrong; the test asserts it still does, so the fix must drop the mark. Run the same cases against any new reader, the engine's metadata included (TASK-1.22).",
+    "about": "Source-reading questions the plugin answers about a module without a parse: which runtime helpers it imports (TypeScript's answer here; tests/helper-imports-bound-once.test.ts holds the injected module to it, since the injector reads no import), whether it holds an sz JSX attribute in code, whether it loads the csszyx runtime or @csszyx/dynamic, its directive prologue, and its local imports for the RSC graph. Every expected answer is TypeScript's parser's (tests/source-reading-cases.test.ts checks it). A case marked `known` is one the current reader gets wrong; the test asserts it still does, so the fix must drop the mark. Run the same cases against any new reader, the engine's metadata included (TASK-1.22).",
     "runtimeImports": [
         {
             "name": "a named import",
@@ -94,8 +94,7 @@
         {
             "name": "JSX text that spells an import",
             "code": "export const A = () => <pre>import { _sz } from '@csszyx/runtime'</pre>;",
-            "imports": [],
-            "known": "TASK-1.20"
+            "imports": []
         }
     ],
     "szAttribute": [

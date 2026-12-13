@@ -193,17 +193,16 @@ describe('transform hook branch edges', () => {
         expect(result?.code).not.toContain('__szSpacingVar');
     });
 
-    it('appends the spacing-var helper to an existing @csszyx/runtime import', async () => {
+    it('imports the spacing-var helper beside an existing @csszyx/runtime import', async () => {
         const { root, transform } = await boot({ build: {} });
         const result = (await transform(
             "import { _sz } from '@csszyx/runtime';\nconst A = ({w}) => <div sz={{ w }} />;",
             path.join(root, 'src/DynSpacing2.tsx'),
         )) as { code: string } | null;
         expect(result).not.toBeNull();
-        // The helper is merged into the existing import clause, not a new line.
-        expect(result?.code).toMatch(
-            /import\s*\{[^}]*_sz[^}]*__szSpacingVar[^}]*\}\s*from\s*'@csszyx\/runtime'/,
-        );
+        // A statement of its own: the clause the module wrote is not read.
+        expect(result?.code).toContain("import { __szSpacingVar } from '@csszyx/runtime';\n");
+        expect(result?.code).toMatch(/import \{ _sz \} from '@csszyx\/runtime(?:\/core)?';/);
     });
 
     it('imports a helper the module spells once more, under the name its calls use', async () => {
@@ -214,11 +213,12 @@ describe('transform hook branch edges', () => {
         )) as { code: string } | null;
         expect(result).not.toBeNull();
         // The module spells the helper's name, so the compiled call goes
-        // through an alias, merged into the clause the module already has.
+        // through an alias, imported by a statement of its own.
         expect(result?.code).toContain('__szUnitVar$1(ms, ');
         expect(result?.code).not.toContain('__szUnitVar(');
         expect(result?.code.match(/import\s*\{[^}]*__szUnitVar[^}]*\}/g)).toEqual([
-            'import { __szUnitVar , __szUnitVar as __szUnitVar$1 }',
+            'import { __szUnitVar as __szUnitVar$1 }',
+            'import { __szUnitVar }',
         ]);
     });
 
@@ -233,17 +233,16 @@ describe('transform hook branch edges', () => {
         expect(result?.code).toContain('_szPart');
     });
 
-    it('appends the color-var helper to an existing @csszyx/runtime import', async () => {
+    it('imports the color-var helper beside an existing @csszyx/runtime import', async () => {
         const { root, transform } = await boot();
         const result = (await transform(
             "import { _sz } from '@csszyx/runtime';\nconst A = () => <div sz={{ color: dynamicColor }} />;",
             path.join(root, 'src/Dyn2.tsx'),
         )) as { code: string } | null;
         expect(result).not.toBeNull();
-        // The helper is merged into the existing import clause, not a new line.
-        expect(result?.code).toMatch(
-            /import\s*\{[^}]*_sz[^}]*__szColorVar[^}]*\}\s*from\s*'@csszyx\/runtime'/,
-        );
+        // A statement of its own: the clause the module wrote is not read.
+        expect(result?.code).toContain("import { __szColorVar } from '@csszyx/runtime';\n");
+        expect(result?.code).toMatch(/import \{ _sz \} from '@csszyx\/runtime(?:\/core)?';/);
     });
 
     it('extracts classes from a non-sz className expression without rewriting the code', async () => {
