@@ -139,9 +139,27 @@ describe.each(LINK_SCANNERS)('the %s artifact', (_name, scan) => {
 
         expect(links?.loads).toEqual([
             { specifier: '@csszyx/runtime', name: 'szr' },
-            { specifier: 'csszyx' },
+            { specifier: 'csszyx', reexport: true },
             { specifier: 'r' },
             { specifier: 'q' },
+        ]);
+    });
+
+    it('marks a re-export, which binds nothing in the module', () => {
+        const [links] = scan(
+            [
+                {
+                    filename: '/p/m.ts',
+                    source: "import * as ns from 'n';\nexport { b } from 'r';\nexport * from 's';",
+                },
+            ],
+            { moduleFacts: true },
+        );
+
+        expect(links?.loads).toEqual([
+            { specifier: 'n' },
+            { specifier: 'r', name: 'b', reexport: true },
+            { specifier: 's', reexport: true },
         ]);
     });
 

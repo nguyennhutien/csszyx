@@ -102,6 +102,11 @@ pub struct ModuleLoad {
     /// out of the JSON when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub bare: bool,
+    /// Whether a re-export reads the name, or every name (`export * from`):
+    /// it passes them on and binds nothing in the module. Left out of the
+    /// JSON when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reexport: bool,
 }
 
 /// The provider name standing for a module's default slot.
@@ -227,6 +232,7 @@ fn static_loads(record: &ModuleRecord<'_>) -> Vec<ModuleLoad> {
                 ImportImportName::NamespaceObject => None,
             },
             bare: false,
+            reexport: false,
         });
     let exports = record
         .indirect_export_entries
@@ -243,6 +249,7 @@ fn static_loads(record: &ModuleRecord<'_>) -> Vec<ModuleLoad> {
                 specifier,
                 name,
                 bare: false,
+                reexport: true,
             })
         });
     imports.chain(exports).collect()
@@ -287,6 +294,7 @@ fn push_unnamed(loads: &mut Vec<ModuleLoad>, specifier: &str, bare: bool) {
         specifier: specifier.to_owned(),
         name: None,
         bare,
+        reexport: false,
     });
 }
 
@@ -1176,6 +1184,32 @@ mod tests {
         );
     }
 
+    /// A re-export passes a name on and binds nothing in the module, which
+    /// the mark tells apart from an import that reaches the same names.
+    #[test]
+    fn a_re_export_that_reads_a_name_carries_the_mark() {
+        let links = facts(
+            "import { a } from 'i';\nimport * as ns from 'n';\nexport { b } from 'r';\nexport * from 's';\nexport * as all from 't';\nimport('d');",
+            "/p/x.js",
+        );
+        let read: Vec<(&str, Option<&str>, bool)> = links
+            .loads
+            .iter()
+            .map(|load| (load.specifier.as_str(), load.name.as_deref(), load.reexport))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("i", Some("a"), false),
+                ("n", None, false),
+                ("r", Some("b"), true),
+                ("t", None, true),
+                ("s", None, true),
+                ("d", None, false),
+            ]
+        );
+    }
+
     #[test]
     fn a_comment_or_string_loads_nothing() {
         assert!(
@@ -1258,6 +1292,7 @@ mod tests {
                 specifier: "r".to_owned(),
                 name: None,
                 bare: false,
+                reexport: false,
             }]
         );
         assert!(!links.module_syntax);
@@ -1339,6 +1374,7 @@ mod tests {
                     specifier: "@csszyx/runtime".to_owned(),
                     name: Some("szr".to_owned()),
                     bare: false,
+                    reexport: false,
                 }],
                 "{filename}"
             );

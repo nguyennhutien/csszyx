@@ -10,7 +10,6 @@ import { readDirectivePrologue } from './directive-prologue.js';
 import { maskJsComments, walkJsLiterals } from './js-lexer.js';
 import { loadsSpecifierAfter } from './merge-registration.js';
 import { moduleIdPath } from './path-normalization.js';
-import { namedSpecifiers } from './runtime-import-scan.js';
 
 const SERVER_DIRECTIVE_RE = /^['"]use server['"];?$/;
 const CLIENT_DIRECTIVE_RE = /^['"]use client['"];?$/;
@@ -145,63 +144,77 @@ export function findRSCBoundaryViolation(
           };
 }
 
+/** Every forbidden helper, for a load that reaches them all. */
+const EVERY_FORBIDDEN_SYMBOL: readonly string[] = Array.from(FORBIDDEN_SYMBOLS);
+
 /**
- * The runtime imports of a module that bring in a forbidden helper.
+ * The runtime entries a module loads a forbidden helper from, as the
+ * engine's parse lists what the module loads: an import, a re-export, an
+ * `import()`, a `require()`, in any spelling the parser reads. A statement
+ * spelled in a comment, a string, a template, JSX text or a regular
+ * expression is not among them.
  *
- * The text scan finds the candidates, and the engine's parse confirms each:
- * a statement spelled in a string, a template, JSX text or a regular
- * expression is in the text and not among the module's loads. The parse runs
- * only for a module with a candidate, so a module that imports no forbidden
- * helper costs the scan alone; the graph record parses every module for
- * its local edges and hands that parse in. A source the parser stops on
- * keeps the scan's answer.
+ * A source the parser stops on has no whole list. The lexer's reading of its
+ * specifiers ({@link lexedLoadSpecifiers}) is added for the entries that are
+ * client-only in any form; which names a statement reads from a helper
+ * entry is a question for the parse alone, so a helper import written by
+ * hand after the error is not reported.
+ *
+ * Cost: `O(n)` for `n` source bytes to look for a text that can name a
+ * csszyx entry at all (the name itself, or a backslash, which an escaped
+ * specifier needs), then `O(L)` for `L` loads, each one map operation. The
+ * parse is read only past that search; the graph record parses every module
+ * for its local edges and hands that parse in. The worst case is a barrel of
+ * `L` re-exports, read once. Total on any text. Deterministic: entries in
+ * the order the engine first lists them, helpers in the order it lists them.
+ * Both artifacts answer through `scanModuleLinks`, held to TypeScript's
+ * parser by `tests/rsc-runtime-loads.test.ts`.
  *
  * @param code - Module source.
  * @param facts - The engine's module facts for `code`, read when needed.
- * @returns Each import with its forbidden symbols, none empty.
+ * @returns Each entry with its forbidden helpers, none empty.
  */
 function forbiddenRuntimeImports(
     code: string,
     facts: () => ModuleLinks,
 ): Array<{ source: string; symbols: string[] }> {
-    const candidates = findRuntimeImports(code)
-        .map(({ source, symbols }) => ({
-            source,
-            symbols: symbols.filter(symbol => FORBIDDEN_SYMBOLS.has(symbol)),
-        }))
-        .filter(({ symbols }) => symbols.length > 0);
-    if (candidates.length === 0) return candidates;
+    if (!code.includes('csszyx') && !code.includes('\\')) return [];
     const { loads, parseFailed } = facts();
-    if (parseFailed) return candidates;
-    return candidates
-        .map(({ source, symbols }) => ({
-            source,
-            symbols: symbols.filter(symbol => loadsSymbol(loads, source, symbol)),
-        }))
-        .filter(({ symbols }) => symbols.length > 0);
+    const found = new Map<string, Set<string>>();
+    const add = (source: string, symbols: readonly string[]): void => {
+        if (symbols.length === 0) return;
+        const known = found.get(source);
+        if (known === undefined) found.set(source, new Set(symbols));
+        else for (const symbol of symbols) known.add(symbol);
+    };
+    for (const load of loads) add(load.specifier, forbiddenSymbolsOf(load));
+    if (parseFailed) {
+        for (const specifier of lexedLoadSpecifiers(code)) {
+            if (isWholeRuntimeModuleForbidden(specifier)) add(specifier, EVERY_FORBIDDEN_SYMBOL);
+        }
+    }
+    return Array.from(found, ([source, symbols]) => ({ source, symbols: Array.from(symbols) }));
 }
 
 /**
- * Whether the parsed module loads `symbol` from `source`: by that name, as
- * the default binding (the scan names a default import by its local name),
- * with every name reachable (a namespace, `import()`), or in any form from an
- * entry that is client-only as a whole.
+ * The forbidden helpers one load brings into a server module.
  *
- * @param loads - What the module loads, from the engine.
- * @param source - A runtime specifier.
- * @param symbol - A forbidden helper name.
- * @returns True when a load carries it.
+ * An entry that is client-only as a whole is forbidden in any form, a
+ * statement that reads no value included. From a helper entry: a forbidden
+ * name read by an import or a re-export, and every helper for a namespace
+ * import, an `import()` or a `require()`, which reach them all. A re-export
+ * of the whole entry (`export * from 'csszyx'`) passes the names on and
+ * calls none. A default import reads an export no helper entry has, which
+ * the bundler reports.
+ *
+ * @param load - One load, from the engine.
+ * @returns The helpers it brings, none for an allowed load.
  */
-function loadsSymbol(loads: ModuleLinks['loads'], source: string, symbol: string): boolean {
-    const whole = isWholeRuntimeModuleForbidden(source);
-    return loads.some(
-        load =>
-            load.specifier === source &&
-            (whole ||
-                load.name === symbol ||
-                load.name === 'default' ||
-                (load.name == null && !load.bare)),
-    );
+function forbiddenSymbolsOf(load: ModuleLinks['loads'][number]): readonly string[] {
+    if (isWholeRuntimeModuleForbidden(load.specifier)) return EVERY_FORBIDDEN_SYMBOL;
+    if (!isRuntimeImportSource(load.specifier) || load.bare) return [];
+    if (load.name == null) return load.reexport ? [] : EVERY_FORBIDDEN_SYMBOL;
+    return FORBIDDEN_SYMBOLS.has(load.name) ? [load.name] : [];
 }
 
 /**
@@ -428,228 +441,6 @@ function walkRSCGraph(
 }
 
 /**
- * Finds static and dynamic imports from csszyx runtime entrypoints.
- *
- * @param code module source
- * @returns runtime import sources and imported symbols
- */
-function findRuntimeImports(code: string): Array<{ source: string; symbols: string[] }> {
-    const imports: Array<{ source: string; symbols: string[] }> = [];
-    const scanCode = maskJsComments(code);
-    const dynamicImportRe = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-
-    for (const { clause, source } of findStaticImports(scanCode)) {
-        if (!isRuntimeImportSource(source)) {
-            continue;
-        }
-        if (clause === null) {
-            imports.push({
-                source,
-                symbols: isWholeRuntimeModuleForbidden(source) ? Array.from(FORBIDDEN_SYMBOLS) : [],
-            });
-        } else {
-            imports.push({ source, symbols: readRuntimeImportSymbols(source, clause) });
-        }
-    }
-
-    for (const match of scanCode.matchAll(dynamicImportRe)) {
-        const source = match[1];
-        if (isRuntimeImportSource(source)) {
-            imports.push({ source, symbols: Array.from(FORBIDDEN_SYMBOLS) });
-        }
-    }
-
-    return imports;
-}
-
-/**
- * Static import clause and module source.
- */
-interface StaticImport {
-    clause: string | null;
-    source: string;
-}
-
-/** Result of scanning one import keyword. */
-interface StaticImportScanResult {
-    nextCursor: number;
-    value?: StaticImport;
-}
-
-/**
- * Finds static imports with a linear lexical scan that supports multiline clauses.
- *
- * @param code Module source with comments removed.
- * @returns Discovered static imports.
- */
-function findStaticImports(code: string): StaticImport[] {
-    const imports: StaticImport[] = [];
-    let cursor = 0;
-    while (cursor < code.length) {
-        const importStart = code.indexOf('import', cursor);
-        if (importStart === -1) break;
-        const result = scanStaticImport(code, importStart);
-        cursor = result.nextCursor;
-        if (result.value) imports.push(result.value);
-    }
-    return imports;
-}
-
-/**
- * Scans one import keyword and separates static imports from dynamic calls.
- *
- * @param code - Module source with comments removed.
- * @param importStart - Offset of the import keyword.
- * @returns Next scan cursor and an optional static import.
- */
-function scanStaticImport(code: string, importStart: number): StaticImportScanResult {
-    const afterKeyword = importStart + 6;
-    if (
-        (importStart > 0 && isIdentifierPart(readCodePoint(code, importStart - 1))) ||
-        isIdentifierPart(readCodePoint(code, afterKeyword))
-    ) {
-        return { nextCursor: afterKeyword };
-    }
-
-    const clauseStart = skipAsciiWhitespace(code, afterKeyword);
-    const opener = code.charAt(clauseStart);
-    if (opener === '(') return { nextCursor: afterKeyword };
-    if (opener === '"' || opener === "'") {
-        return scanSideEffectImport(code, clauseStart, afterKeyword);
-    }
-    return scanImportClause(code, clauseStart, afterKeyword);
-}
-
-/**
- * Reads a side-effect-only static import.
- *
- * @param code - Module source.
- * @param literalStart - Opening quote offset.
- * @param fallbackCursor - Cursor used for a malformed literal.
- * @returns Import scan result.
- */
-function scanSideEffectImport(
-    code: string,
-    literalStart: number,
-    fallbackCursor: number,
-): StaticImportScanResult {
-    const literal = readQuotedString(code, literalStart);
-    return literal
-        ? { nextCursor: literal.end, value: { clause: null, source: literal.value } }
-        : { nextCursor: fallbackCursor };
-}
-
-/**
- * Reads a static import clause and its source literal.
- *
- * @param code - Module source.
- * @param clauseStart - First non-whitespace offset after import.
- * @param fallbackCursor - Cursor used when the clause is incomplete.
- * @returns Import scan result.
- */
-function scanImportClause(
-    code: string,
-    clauseStart: number,
-    fallbackCursor: number,
-): StaticImportScanResult {
-    const fromStart = findImportFromKeyword(code, clauseStart);
-    if (fromStart === -1) return { nextCursor: fallbackCursor };
-
-    const clause = code.slice(clauseStart, fromStart).trim();
-    if (splitAsciiWhitespace(clause)[0] === 'type') {
-        return { nextCursor: fromStart + 4 };
-    }
-
-    const literalStart = skipAsciiWhitespace(code, fromStart + 4);
-    const literal = readQuotedString(code, literalStart);
-    return literal
-        ? { nextCursor: literal.end, value: { clause, source: literal.value } }
-        : { nextCursor: fallbackCursor };
-}
-
-/**
- * Finds the standalone `from` keyword before an import terminator.
- *
- * @param code - Module source.
- * @param clauseStart - Import clause start offset.
- * @returns Keyword offset, or -1 when absent.
- */
-function findImportFromKeyword(code: string, clauseStart: number): number {
-    for (let position = clauseStart; position < code.length; position += 1) {
-        if (code.charAt(position) === ';') return -1;
-        if (
-            code.startsWith('from', position) &&
-            (position === clauseStart || !isIdentifierPart(readCodePoint(code, position - 1))) &&
-            !isIdentifierPart(readCodePoint(code, position + 4))
-        ) {
-            return position;
-        }
-    }
-    return -1;
-}
-
-/**
- * Reads a single- or double-quoted JavaScript string literal.
- *
- * @param code Module source.
- * @param start Opening quote offset.
- * @returns Decoded string and ending offset, or null when malformed.
- */
-function readQuotedString(code: string, start: number): { end: number; value: string } | null {
-    const quote = code.charAt(start);
-    if (quote !== '"' && quote !== "'") {
-        return null;
-    }
-    let value = '';
-    for (let index = start + 1; index < code.length; index += 1) {
-        const char = code.charAt(index);
-        if (char === '\\') {
-            if (index + 1 >= code.length) {
-                return null;
-            }
-            value += code.charAt(index + 1);
-            index += 1;
-        } else if (char === quote) {
-            return { end: index + 1, value };
-        } else if (char === '\n' || char === '\r') {
-            return null;
-        } else {
-            value += char;
-        }
-    }
-    return null;
-}
-
-/**
- * Advances past JavaScript ASCII whitespace.
- *
- * @param code Module source.
- * @param start Initial offset.
- * @returns First non-whitespace offset.
- */
-function skipAsciiWhitespace(code: string, start: number): number {
-    let index = start;
-    while (index < code.length) {
-        const charCode = readCodePoint(code, index);
-        if (charCode !== 9 && charCode !== 10 && charCode !== 13 && charCode !== 32) {
-            break;
-        }
-        index += 1;
-    }
-    return index;
-}
-
-/**
- * Returns whether a character code can continue an ASCII identifier.
- *
- * @param code Character code.
- * @returns Whether the character can continue an identifier.
- */
-function isIdentifierPart(code: number): boolean {
-    return isIdentifierStart(code) || (code >= 48 && code <= 57);
-}
-
-/**
  * Returns true for csszyx runtime entrypoints that cannot cross into an RSC
  * server module.
  *
@@ -678,20 +469,6 @@ function isWholeRuntimeModuleForbidden(source: string): boolean {
         CLIENT_RUNTIME_MODULES.has(source) ||
         CLIENT_RUNTIME_MODULE_ROOTS.some(root => source === root || source.startsWith(`${root}/`))
     );
-}
-
-/**
- * Reads the symbols to enforce for a runtime import source.
- *
- * @param source import source
- * @param clause static import clause
- * @returns imported symbols relevant to the RSC guard
- */
-function readRuntimeImportSymbols(source: string, clause: string): string[] {
-    if (isWholeRuntimeModuleForbidden(source)) {
-        return Array.from(FORBIDDEN_SYMBOLS);
-    }
-    return readImportedSymbols(clause);
 }
 
 /**
@@ -924,139 +701,4 @@ function pruneRSCModulePathCaches(moduleIds: Set<string>): void {
             resolvedLocalModuleCache.delete(key);
         }
     }
-}
-
-/**
- * Extract runtime source names from a named import block.
- *
- * @param clause Static import clause.
- * @returns Imported source symbols.
- */
-function readNamedImportedSymbols(clause: string): string[] {
-    const openBrace = clause.indexOf('{');
-    const closeBrace = openBrace === -1 ? -1 : clause.indexOf('}', openBrace);
-    if (openBrace === -1 || closeBrace === -1) {
-        return [];
-    }
-    return namedSpecifiers(clause.slice(openBrace + 1, closeBrace))
-        .filter(specifier => !specifier.typeOnly)
-        .map(specifier => specifier.imported);
-}
-
-/**
- * Extract a forbidden default import symbol from a clause.
- *
- * @param clause Static import clause.
- * @returns Forbidden default symbol or null.
- */
-function readForbiddenDefaultSymbol(clause: string): string | null {
-    const braceStart = clause.indexOf('{');
-    const braceEnd = clause.indexOf('}', braceStart);
-    const stripped =
-        braceStart !== -1 && braceEnd !== -1
-            ? clause.slice(0, braceStart) + clause.slice(braceEnd + 1)
-            : clause;
-    const candidate = (stripped.trimStart().split(',', 1)[0] as string).trim();
-    return isIdentifier(candidate) && FORBIDDEN_SYMBOLS.has(candidate) ? candidate : null;
-}
-
-/**
- * Test whether a clause contains a valid namespace import.
- *
- * @param clause Static import clause.
- * @returns Whether the clause imports a namespace.
- */
-function hasNamespaceImport(clause: string): boolean {
-    const parts = splitAsciiWhitespace(clause);
-    return (
-        parts.length >= 3 &&
-        parts[0] === '*' &&
-        parts[1] === 'as' &&
-        isIdentifier(parts[2] as string)
-    );
-}
-
-/**
- * Extracts source symbol names from an import clause.
- *
- * @param clause static import clause
- * @returns imported source symbols
- */
-function readImportedSymbols(clause: string): string[] {
-    const symbols = readNamedImportedSymbols(clause);
-    if (hasNamespaceImport(clause)) {
-        symbols.push(...FORBIDDEN_SYMBOLS);
-    }
-    const defaultSymbol = readForbiddenDefaultSymbol(clause);
-    if (defaultSymbol) {
-        symbols.push(defaultSymbol);
-    }
-
-    return symbols;
-}
-
-/**
- * Checks whether a token is a JavaScript identifier accepted in import
- * clauses. Import parsing only needs ASCII because csszyx runtime helper names
- * are ASCII.
- *
- * @param value Candidate import token.
- * @returns Whether the token is an identifier.
- */
-function isIdentifier(value: string): boolean {
-    if (value.length === 0 || !isIdentifierStart(readCodePoint(value, 0))) {
-        return false;
-    }
-    for (let index = 1; index < value.length; index += 1) {
-        const code = readCodePoint(value, index);
-        if (!isIdentifierStart(code) && (code < 48 || code > 57)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-/**
- * Returns whether a character code can start an ASCII identifier.
- *
- * @param code Character code.
- * @returns Whether the character can start an identifier.
- */
-function isIdentifierStart(code: number): boolean {
-    return code === 36 || code === 95 || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
-}
-
-/**
- * Read a Unicode code point while preserving the scanner's UTF-16 offsets.
- *
- * @param value Source text.
- * @param index UTF-16 offset.
- * @returns The code point, or a non-identifier sentinel outside the string.
- */
-function readCodePoint(value: string, index: number): number {
-    return value.codePointAt(index) ?? -1;
-}
-
-/**
- * Splits import syntax on JavaScript ASCII whitespace in linear time.
- *
- * @param value Import syntax fragment.
- * @returns Non-empty tokens.
- */
-function splitAsciiWhitespace(value: string): string[] {
-    const parts: string[] = [];
-    let start = -1;
-    for (let index = 0; index <= value.length; index += 1) {
-        const code = index < value.length ? readCodePoint(value, index) : 32;
-        const whitespace = code === 9 || code === 10 || code === 13 || code === 32;
-        if (whitespace) {
-            if (start !== -1) {
-                parts.push(value.slice(start, index));
-                start = -1;
-            }
-        } else if (start === -1) {
-            start = index;
-        }
-    }
-    return parts;
 }

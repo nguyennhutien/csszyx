@@ -642,9 +642,6 @@ const TRANSFORM_MEMORY_CACHE_MAX_CODE_CHARS = 32_000_000;
 const MAX_SAFELIST_CLASSES = 100_000;
 const DEFAULT_VAR_MANGLE_MAP_MAX_BYTES = 100 * 1024;
 const GLOBAL_VAR_ALIAS_MAP_OWNER = '\0csszyx:global-var-aliases';
-// Runtime-helper import detection now lives in runtime-import-scan.ts as a
-// linear forward scan — the previous `\{[^{}]*\bNAME\b[^{}]*\}` regexes were
-// quadratic-by-search (two open runs around the needle).
 
 /** Byte span of an opening tag `<name …>` inside a source string. */
 interface OpeningTagSpan {

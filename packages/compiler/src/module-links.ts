@@ -89,6 +89,12 @@ export interface ModuleLoad {
      * appear more than once and beside a load that reads a name.
      */
     bare?: boolean | null;
+    /**
+     * True when a re-export reads the name (`export { a } from 'x'`) or
+     * every name (`export * from 'x'`): it passes them on and binds nothing
+     * in this module.
+     */
+    reexport?: boolean | null;
 }
 
 /** One module handed to the scan. */

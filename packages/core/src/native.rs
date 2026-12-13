@@ -84,6 +84,8 @@ pub struct NativeModuleLoad {
     /// Whether the statement reads no name, so the module is loaded for its
     /// side effects only; absent when false.
     pub bare: Option<bool>,
+    /// Whether a re-export reads the name, or every name; absent when false.
+    pub reexport: Option<bool>,
 }
 
 /// Which optional answers a scan computes, as JavaScript passes them.
@@ -204,6 +206,7 @@ pub fn scan_module_links_native(
                     specifier: load.specifier,
                     name: load.name,
                     bare: load.bare.then_some(true),
+                    reexport: load.reexport.then_some(true),
                 })
                 .collect(),
             style_css: links.style_css,
