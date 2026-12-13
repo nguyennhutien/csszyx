@@ -3367,7 +3367,8 @@ export const DIAGNOSTICS = [
     },
     {
         id: 'rsc-boundary-violation',
-        summary: 'A client-only csszyx export imported into a Server Component.',
+        summary:
+            'A client-only csszyx export loaded by a Server Component: imported, re-exported, required or loaded with `import()`.',
         surfaces: { error: { host: 'node' } },
         position: 'file',
         args: { symbol: STRING, chain: { type: 'string[]', joiner: '` -> `' } },

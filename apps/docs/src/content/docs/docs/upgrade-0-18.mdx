@@ -120,6 +120,7 @@ which you search for.
 | [Logical keys need Tailwind 4.2](#logical-block-and-inline-keys-need-tailwind-42) | `[csszyx] dead-class:` on `pbs-4` | the build, `csszyx check` | you |
 | [`migrate` asks your Tailwind](#migrate-leaves-classes-your-tailwind-does-not-serve) | more entries under `Unrecognized classes` | `csszyx migrate` | you |
 | [Config edits apply without a restart](#csszyxconfig-sets-how-loudly-each-finding-is-reported) | findings printed again at their new level | dev and watch lanes | nothing |
+| [Server Component loads](#a-server-component-stops-on-every-way-it-loads-client-only-csszyx) | `[csszyx] rsc-boundary-violation:` on a re-export, `require()` or `import()` of client-only csszyx | the build | you |
 
 ## Classes carry your Tailwind prefix
 
@@ -893,6 +894,68 @@ try {
     throw err;
 }
 ```
+
+## A Server Component stops on every way it loads client-only csszyx
+
+Since 0.18.1. The build stops with `rsc-boundary-violation` when a Server
+Component reaches code that runs only in the browser. Up to 0.18.0 the check
+read `import` statements only, so a re-export, a `require()` or an `import()`
+whose specifier is a template literal passed it. From 0.18.1 it reads every
+module the source loads, in the Server Component and in each module it imports
+that has no `'use client'`:
+
+| The module loads | 0.18.0 | 0.18.1 |
+| --- | --- | --- |
+| `import { _sz } from '@csszyx/runtime'` | stops | stops |
+| `export { _sz } from '@csszyx/runtime'` | builds | stops |
+| `export { dynamic } from '@csszyx/dynamic'` | builds | stops |
+| `require('@csszyx/runtime')` | builds | stops |
+| ``import(`@csszyx/runtime`)`` | builds | stops |
+| `export * from 'csszyx'` | builds | builds |
+| `import { szr } from 'csszyx'` | builds | builds |
+
+From `@csszyx/dynamic`, `csszyx/dynamic`, `csszyx/browser` and any
+`@csszyx/runtime/<entry>`, every form that loads the module at run time stops
+the build, a side-effect `import 'csszyx/browser'` included. From `csszyx`,
+`csszyx/lite` and `@csszyx/runtime`, these forms do: a helper csszyx inserts
+(`_sz`, `_sz2`, `_sz3`, `_szMerge`, `__csszyx_runtime__`) imported or
+re-exported by name, a namespace import, `import()` and `require()`. A
+type-only import or re-export never does.
+
+**You are affected** when a module your Server Components import re-exports
+from one of those entries and has no `'use client'`, most often a barrel:
+
+```ts
+// components/index.ts
+export { Button } from './button';
+export { dynamic } from '@csszyx/dynamic';
+```
+
+```text
+[csszyx] rsc-boundary-violation: /app/app/page.tsx
+  This Server Component reaches `_sz` through its imports, and `_sz` runs only on the client, so the build stops.
+  help: add `'use client'` to the module of `/app/app/page.tsx` -> `/app/components/index.ts` -> `@csszyx/dynamic` that uses `_sz`, or keep that module out of server code; csszyx inserts `_sz` where an `sz` prop's value is known only at runtime.
+  docs: https://csszyx.com/e/rsc-boundary-violation
+```
+
+The last entry of the chain is the csszyx entry the module loads, and the one
+before it is the module that loads it.
+
+**The edit.** Move the re-export of client-only csszyx into a module of its own
+that only client components import, or add `'use client'` to the barrel when
+every export in it is meant for the client:
+
+```ts
+// components/index.ts
+export { Button } from './button';
+
+// components/client.ts, imported from 'use client' modules only
+export { dynamic } from '@csszyx/dynamic';
+```
+
+`import _sz from '@csszyx/runtime'` in a Server Component is no longer reported
+by csszyx: no csszyx entry has a default export, so the bundler stops on it
+instead (Vite: `MISSING_EXPORT`).
 
 ## The recovery mode reaches the DOM as data-sz-recover
 

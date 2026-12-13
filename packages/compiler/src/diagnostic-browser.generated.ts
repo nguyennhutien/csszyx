@@ -437,7 +437,7 @@ export const GITIGNORED_SZ: SzBrowserDiagnostic<SzDiagnosticArgs['gitignored-sz'
 /** `css-source-unstable`: A CSS source that kept changing while csszyx read it. */
 export const CSS_SOURCE_UNSTABLE: SzBrowserDiagnostic<SzDiagnosticArgs['css-source-unstable']> = {"id":"css-source-unstable","args":"","text":"This CSS file changed on every read, so the build stops.","help":"stop the tool that rewrites it during the build, such as a formatter or a second watcher."};
 
-/** `rsc-boundary-violation`: A client-only csszyx export imported into a Server Component. */
+/** `rsc-boundary-violation`: A client-only csszyx export loaded by a Server Component: imported, re-exported, required or loaded with `import()`. */
 export const RSC_BOUNDARY_VIOLATION: SzBrowserDiagnostic<SzDiagnosticArgs['rsc-boundary-violation']> = {"id":"rsc-boundary-violation","args":"symbol chain","joiners":{"chain":"` -> `"},"text":"This Server Component reaches `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops.","help":"add `'use client'` to the module of `{chain}` that uses `{symbol}`, or keep that module out of server code; csszyx inserts `{symbol}` where an `sz` prop's value is known only at runtime."};
 
 /** `next-prefix-unread`: A Next lane that runs before the Tailwind prefix was read. */
