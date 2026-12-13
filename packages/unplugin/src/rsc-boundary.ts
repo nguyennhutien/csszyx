@@ -727,57 +727,81 @@ export function findLocalImportSources(
 
 /**
  * `import` or `export` opening a statement that is erased with its types, in
- * the code that ends where the specifier starts: `import type from` and
- * nothing more is a default import named `type`.
+ * the code that ends where the specifier starts. `type` is a default import's
+ * name before a comma (`import type, { a } from`) and before a `from` that
+ * ends the code (`import type from`).
  */
-const TYPE_ONLY_STATEMENT_RE = /^(?:import|export)\s+type(?:of)?(?![\w$])(?!\s+from\s*$)/;
+const TYPE_ONLY_STATEMENT_RE = /^(?:import|export)\s+type(?:of)?(?![\w$])(?!\s*,)(?!\s+from\s*$)/;
+
+/**
+ * `import` or `export` as a word of its own, not a part of a name or a
+ * member, or a character no import or re-export clause holds.
+ */
+const STATEMENT_KEYWORD_RE = /[;=()]|(?<![\w$.])(?:import|export)(?![\w$])/g;
+
+/** The code before a quoted name in a clause: `{ 'a' as b, c as 'd' }`, `* as 'ns'`. */
+const CLAUSE_NAME_RE = /(?:[{,]|(?:^|[^\w$.])as)$/;
 
 /**
  * Every specifier a text loads, as the lexer reads it: a string, or a
  * template with no placeholder, that follows `from`, `import`, `import(` or
  * `require(` in code. For a source no parser accepts.
  *
- * A specifier after `from` or `import` counts when its statement's keyword
- * stands between the literal before it and itself, and the statement is not
- * type-only (`import type`, `export type`, Flow's `import typeof`), which a
- * bundler erases. The lexer has no JSX text state, so `from "./x"` in text
- * right after an `import` or `export` keyword still counts.
+ * A specifier after `from` or `import` counts when a statement is open for
+ * it: an `import` or `export` keyword stands in the code since the literal
+ * before, with no `;`, `=`, `(` or `)` after it, which no clause holds. The
+ * statement stays open across a quoted name in its clause
+ * (`import { 'a-b' as x } from`). A type-only statement (`import type`,
+ * `export type`, Flow's `import typeof`) opens none, since a bundler erases
+ * it. Comments are masked first, so none is read as code. The lexer has no
+ * JSX text state, so `import x from "./x"` in text still counts.
  *
- * One forward pass, `O(n)`: each literal looks back only as far as the
- * literal before it.
+ * `O(n)` time and space for `n` source bytes: one pass to mask comments and
+ * one over the literals, each reading the code back to the literal before
+ * it once. Total on any text. Deterministic: source order.
  *
  * @param code - Module source.
  * @returns The specifiers, in source order.
  */
 export function lexedLoadSpecifiers(code: string): string[] {
     const out: string[] = [];
+    const text = maskJsComments(code);
     let lastEnd = 0;
-    walkJsLiterals(code, ({ kind, start, end, previous }) => {
-        const before = lastEnd;
+    let open = false;
+    walkJsLiterals(text, ({ kind, start, end, previous }) => {
+        open = opensValueStatement(text.slice(lastEnd, start), open);
         lastEnd = end;
+        const called = text.charAt(previous) === '(';
         if (
             kind !== 'regex' &&
             end - start >= 2 &&
-            code.charAt(end - 1) === code.charAt(start) &&
-            loadsSpecifierAfter(code, previous) &&
-            (code.charAt(previous) === '(' || opensValueStatement(code.slice(before, start)))
+            text.charAt(end - 1) === text.charAt(start) &&
+            (called || open) &&
+            loadsSpecifierAfter(text, previous)
         ) {
-            out.push(code.slice(start + 1, end - 1));
+            out.push(text.slice(start + 1, end - 1));
         }
+        open &&= CLAUSE_NAME_RE.test(text.slice(Math.max(0, previous - 2), previous + 1));
         return false;
     });
     return out;
 }
 
 /**
- * Whether the code between two literals holds an `import` or `export`
- * keyword whose statement loads a module at run time.
+ * Whether a statement that loads a module at run time is open where the
+ * code between two literals ends.
  *
- * @param between - The code from the end of one literal to the next.
- * @returns True when the last such keyword does not open a type-only statement.
+ * @param between - The code from the end of one literal to the next, comments masked.
+ * @param open - Whether one was open where that code starts.
+ * @returns True when the last `import` or `export` keyword after the last
+ *          `;`, `=`, `(` or `)` does not open a type-only statement, or when
+ *          the code holds neither and a statement was open.
  */
-function opensValueStatement(between: string): boolean {
-    const keyword = Math.max(between.lastIndexOf('import'), between.lastIndexOf('export'));
+function opensValueStatement(between: string, open: boolean): boolean {
+    let keyword = open ? 0 : -1;
+    for (const { 0: word, index } of between.matchAll(STATEMENT_KEYWORD_RE)) {
+        keyword = word.length > 1 ? index : -1;
+    }
     return keyword !== -1 && !TYPE_ONLY_STATEMENT_RE.test(between.slice(keyword));
 }
 

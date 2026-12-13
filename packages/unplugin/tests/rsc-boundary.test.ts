@@ -658,14 +658,26 @@ describe.each(['rust', 'wasm'] as const)(
             }
         }
 
-        it('follows an import that stands after the error', () => {
-            expect(violationOf("import { Button } from './Button';")?.symbol).toBe('_sz');
+        it.each([
+            ['an import', "import { Button } from './Button';"],
+            ['a quoted import name', "import { 'Button' as B } from './Button';"],
+            ['a default import named type', "import type, { Button } from './Button';"],
+            [
+                'a comment that spells a type-only one',
+                "import B /* export type */ from './Button';",
+            ],
+        ])('follows %s that stands after the error', (_name, imports) => {
+            expect(violationOf(imports)?.symbol).toBe('_sz');
         });
 
         it.each([
             ['a type-only import', "import type { Props } from './Button';"],
             ['a Flow typeof import', "import typeof B from './Button';"],
             ['a type-only re-export', "export type { Props } from './Button';"],
+            [
+                'a type-only import of a name that starts with export',
+                "import type { exportProps } from './Button';",
+            ],
         ])('does not follow %s, which the bundler erases', (_name, imports) => {
             expect(violationOf(imports)).toBeNull();
         });

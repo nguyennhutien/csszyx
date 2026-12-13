@@ -906,7 +906,7 @@ export const SIZE_BUDGETS = [
         // Raised to 610,950 on 2026-12-07, measured 610,898 (+167): a scope ends before its end offset, a namespace body holds its own declarations, a write through a TS wrapper counts, and each write is matched to its binding in one pass over the bindings. A sorted list with a binary search would be linear in declarators too, at 1.8 KB more for `sort_unstable`.
         // Raised to 615,170 on 2026-12-08, measured 614,866 on CI (612,935 on `main`, +1,931): the `serde_json` release that patches RUSTSEC-2026-0649 and 0650.
         // Lowered to 612,800 on 2026-12-08, measured 612,511 without `wasm-opt` as CI builds it (614,913 on `main` the same way): the scope and resolver work above, on top of the patched `serde_json`.
-        // Raised to 613,120 on 2026-12-12, measured 612,821 the same way (612,588 at the merge base): module facts list a statement that names nothing (`import './x'`) as a bare load, which the RSC module graph reads in place of its line scanner. Reading the module record's request map and sorting it measured +2,907; the loop over top-level statements is the +233 kept.
+        // Raised to 613,120 on 2026-12-12, measured 612,821 the same way (612,588 at the merge base): module facts list a statement that names nothing (`import './x'`) as a bare load, which the RSC module graph reads in place of its line scanner. Reading the module record's request map and sorting it measured +2,907; the loop over top-level statements is the +233 kept. Measured 612,870 with a clause of inline types only (`import { type T } from './x'`) read as a bare load too (+49).
         maxGzipBytes: 613_120,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`

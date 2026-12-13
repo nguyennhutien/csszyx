@@ -161,6 +161,58 @@ describe('lexedLoadSpecifiers', () => {
         expect(lexedLoadSpecifiers(code)).toEqual([]);
     });
 
+    it.each([
+        // A quoted name in the clause is a literal that stands before the specifier.
+        ['a quoted import name', "import { 'a-b' as x } from './yes';"],
+        ['a quoted export name', "export { x as 'y' } from './yes';"],
+        ['two quoted export names', 'export { "a" as "b" } from \'./yes\';'],
+        ['a quoted namespace name', "export * as 'ns' from './yes';"],
+        ['a default import named type beside a clause', "import type, { a } from './yes';"],
+        ['a default import named type beside a namespace', "import type, * as n from './yes';"],
+        ['a comment after a default import named type', "import type /* c */ from './yes';"],
+        ['a comment before the specifier', "import type from /* c */ './yes';"],
+        ['a comment that spells a type-only statement', "import B /* export type */ from './yes';"],
+        ['a line comment that spells one', "import {\n  // export type\n  a,\n} from './yes';"],
+        ['a comment that spells a Flow typeof', "import x /* import typeof */ from './yes';"],
+        [
+            'a type-only statement with no semicolon before it',
+            "export type { A }\nimport b from './yes';",
+        ],
+    ])('reads the specifier of %s', (_name, code) => {
+        expect(lexedLoadSpecifiers(code)).toEqual(['./yes']);
+    });
+
+    it.each([
+        [
+            'a type-only import of a name that starts with export',
+            "import type { exportOptions } from './no';",
+        ],
+        [
+            'a type-only import of a name that starts with import',
+            "import type { importMap } from './no';",
+        ],
+        ['a type-only import with a quoted name', "import type { 'a-b' as x } from './no';"],
+        [
+            'JSX text after an exported value',
+            'export const a = \'x\';\nconst A = () => <p>copied from "./no"</p>;',
+        ],
+        [
+            'JSX text after an exported component',
+            'export const A = () => <p>copied from "./no"</p>;',
+        ],
+    ])('reads nothing from %s', (_name, code) => {
+        expect(lexedLoadSpecifiers(code)).toEqual([]);
+    });
+
+    it('stays linear on statement keywords with no specifier', () => {
+        const unit = 'import ';
+        const ratio =
+            cpuMsPerCall(() => lexedLoadSpecifiers(`${unit.repeat(80_000)}'./x'`)) /
+            cpuMsPerCall(() => lexedLoadSpecifiers(`${unit.repeat(10_000)}'./x'`));
+
+        expect(ratio).toBeLessThan(24);
+    });
+
     it('reads the word from as a statement only after its import or export', () => {
         const code =
             "import a from './a';\nconst A = () => <p>copied from \"./no\"</p>;\nexport { b } from './b';";
