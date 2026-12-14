@@ -4750,8 +4750,8 @@
     "fallbackNote": "What an `sz` fallback that missed CSS cost, from the same matrix.",
     "earlier": "The classes and `sz` of the sides before the last, as a reader names them.",
     "example": "The items of the one `sz` array that replaces them.",
-    "spreadPlace": "Where that array goes: after the spread named by `spread`, or \"the spread\".",
-    "spellingHint": "A `suggestion` as \"write `…` if you meant it\", or \"check the spelling\" without one.",
+    "spreadPlace": "Where that array goes: after the spread named by `spread`, or its `none` words.",
+    "spellingHint": "A `suggestion` in its `suggested` words, or the `none` words without one.",
     "parserMessage": "The parser's `message`, without a closing period of its own.",
     "groupLiteral": "`groupValue` as a JS literal: `true` bare, otherwise quoted.",
     "valueLiteral": "`value` as the JS literal it was written as: a string quoted, a number or boolean bare."

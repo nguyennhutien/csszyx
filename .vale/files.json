@@ -1,0 +1,23 @@
+[
+  "README.md",
+  "docs/specs",
+  "scripts/diagnostics/copy.generated.md",
+  "scripts/diagnostics/fallback-copy.generated.md",
+  "apps/docs/src/content/docs",
+  "packages/cli/README.md",
+  "packages/compiler/README.md",
+  "packages/core/README.md",
+  "packages/csszyx/README.md",
+  "packages/dynamic/README.md",
+  "packages/e2e/README.md",
+  "packages/mcp-server/README.md",
+  "packages/runtime/README.md",
+  "packages/svelte-adapter/README.md",
+  "packages/tooling-metadata/README.md",
+  "packages/ts-plugin/README.md",
+  "packages/types/README.md",
+  "packages/unplugin/README.md",
+  "packages/vars/README.md",
+  "packages/vscode/README.md",
+  "packages/vue-adapter/README.md"
+]

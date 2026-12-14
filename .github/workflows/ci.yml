@@ -182,6 +182,10 @@ jobs:
   # network at lint time. Measured 2026-08-29: the full docs carry 711
   # warnings and 0 errors; the ratchet is what keeps those numbers from
   # growing. The rule set and its reasons: .agent/rules/categories/prose-style.md.
+  # The paths Vale reads are listed once, in .vale/files.json. Two of them are
+  # the diagnostic copy as Markdown (scripts/diagnostics/*.generated.md, from
+  # gen-diagnostic-codes.mjs and gen-sz-fallback-matrix.mjs), so a changed
+  # message is an added line here too.
   prose:
     name: Prose (Vale, added lines)
     needs: detect-changes
@@ -193,12 +197,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Vale reads a directory that does not exist as empty input and reports
+      # 0 errors, so a renamed docs folder would turn the gate off without a
+      # word. Every listed path must exist before Vale runs.
+      - name: Read the paths Vale reads
+        id: vale-files
+        run: |
+          missing=0
+          while IFS= read -r file; do
+            if [ ! -e "$file" ]; then
+              echo "::error file=.vale/files.json::$file does not exist"
+              missing=1
+            fi
+          done < <(jq -r '.[]' .vale/files.json)
+          [ "$missing" -eq 0 ]
+          echo "list=$(jq -c . .vale/files.json)" >> "$GITHUB_OUTPUT"
+
       - name: Run Vale on added lines
         uses: errata-ai/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
         with:
           version: 3.19.0
           sync: false
-          files: '["README.md", "docs/specs", "apps/docs/src/content/docs", "packages/cli/README.md", "packages/compiler/README.md", "packages/core/README.md", "packages/csszyx/README.md", "packages/dynamic/README.md", "packages/e2e/README.md", "packages/mcp-server/README.md", "packages/runtime/README.md", "packages/svelte-adapter/README.md", "packages/tooling-metadata/README.md", "packages/ts-plugin/README.md", "packages/types/README.md", "packages/unplugin/README.md", "packages/vars/README.md", "packages/vscode/README.md", "packages/vue-adapter/README.md"]'
+          files: ${{ steps.vale-files.outputs.list }}
           filter_mode: added
           fail_level: error
           reporter: github-pr-annotations

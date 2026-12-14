@@ -9,5 +9,10 @@
 # reason; this is the matching half.
 CHANGELOG.md
 
+# Written by scripts/gen-diagnostic-codes.mjs and gen-sz-fallback-matrix.mjs,
+# whose --check compares them byte for byte. Prettier wraps a bare URL in `<>`
+# and moves an indented line; .markdownlintignore lists them too.
+scripts/diagnostics/*.generated.md
+
 # Machine-written, and huge.
 pnpm-lock.yaml

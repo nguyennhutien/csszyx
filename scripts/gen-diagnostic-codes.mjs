@@ -13,8 +13,13 @@
  * - the compiler's Node-only registry module (summaries, surfaces, arguments);
  * - the compiler's browser module: one plain object per id a console line or a
  *   throw words, which the development renderer `szReport` fills;
- * - the constants module: the engine limits a sentence names, for both;
- * - the docs site's data, from which every `/e/<code>` page is built.
+ * - the constants module: the engine limits a sentence names, for both, and
+ *   the words each computed value writes around what it reads;
+ * - the docs site's data, from which every `/e/<code>` page is built;
+ * - one Markdown file of every sentence it publishes (group, entry and
+ *   computed summaries, `text`, `help`, `note`, computed words, migration
+ *   notes), which CI's Vale step reads, so new copy meets the same prose gate
+ *   as the docs.
  *
  * `--check` fails CI when a written file is stale or the registry breaks a rule
  * (see {@link validateRegistry}).
@@ -60,6 +65,7 @@ const editorTemplatesPath = path.join(
     'packages/compiler/src/editor-diagnostic-templates.generated.ts',
 );
 const nativeWordsPath = path.join(repoRoot, 'packages/core/native/diagnostic-words.generated.js');
+const copyPath = path.join(repoRoot, 'scripts/diagnostics/copy.generated.md');
 
 /**
  * The codes the VS Code extension reports, from the keys it reads in a static
@@ -169,6 +175,23 @@ export function casingProblems(field, template, computed = new Set()) {
 }
 
 /**
+ * Where a sentence holds an HTML tag outside a code span. The copy file Vale
+ * reads writes each sentence as it is, and Vale skips the words after an
+ * unclosed `<code>`, `<kbd>`, `<pre>` and the like up to the end of the
+ * paragraph, so such a tag would hide the rest of the sentence from the gate.
+ *
+ * @param {string} template - A template or a summary.
+ * @returns {string[]} One message, or none.
+ */
+export function markupProblems(template) {
+    return /<[A-Za-z/!]/.test(template.replace(CODE_SPAN, CODE_MARK))
+        ? [
+              'has an HTML tag outside a code span; Vale skips the words after it, so put it in backticks',
+          ]
+        : [];
+}
+
+/**
  * The placeholder names a template uses, in order of first use.
  *
  * @param {string} template - A template.
@@ -222,6 +245,9 @@ function validateEntry(entry, groups, problems, computed = new Map(), browserFil
     } else if (/[\r\n]/.test(entry.summary)) {
         // It becomes one rustdoc line in the generated enum.
         problems.push(`${at}: summary spans more than one line`);
+    }
+    for (const problem of markupProblems(entry.summary ?? '')) {
+        problems.push(`${at}: summary ${problem}`);
     }
     for (const source of entry.sources ?? []) {
         // A line anchor goes stale with the next edit above it, and nothing reads it.
@@ -464,6 +490,9 @@ function validateTemplates(entry, at, problems, computed = new Map()) {
         problems.push(`${at}: varies by ${entry.variesBy}, which is not one of its enum args`);
     }
     for (const { field, form, template } of templates) {
+        for (const problem of markupProblems(template)) {
+            problems.push(`${at}: ${field}${form ? ` (${form})` : ''}: ${problem}`);
+        }
         for (const problem of casingProblems(field, template, new Set(computed.keys()))) {
             problems.push(`${at}: ${field}${form ? ` (${form})` : ''}: ${problem}`);
         }
@@ -489,6 +518,30 @@ function validateTemplates(entry, at, problems, computed = new Map()) {
 }
 
 /**
+ * Check a computed value's `words`: each a string, naming only what the value
+ * reads, with no tag that would hide words from Vale.
+ *
+ * @param {string} name - The computed value.
+ * @param {{ reads: string[], words?: Record<string, unknown> }} value - Its entry.
+ * @param {string[]} problems - Where problems are collected.
+ */
+function validateWords(name, value, problems) {
+    for (const [form, words] of Object.entries(value.words ?? {})) {
+        const at = `computed ${name}: words (${form})`;
+        if (typeof words !== 'string') {
+            problems.push(`${at} is not a string`);
+            continue;
+        }
+        for (const placeholder of placeholdersOf(words)) {
+            if (!value.reads.includes(placeholder)) {
+                problems.push(`${at} names {${placeholder}}, which it does not read`);
+            }
+        }
+        for (const problem of markupProblems(words)) problems.push(`${at} ${problem}`);
+    }
+}
+
+/**
  * Every rule the registry must keep. An id is public once it ships, so these
  * hold for ids, not for wording.
  *
@@ -509,6 +562,17 @@ export function validateRegistry(input, browserFiles = undefined) {
         if (!ID_PATTERN.test(group.id))
             problems.push(`group ${JSON.stringify(group.id)} is not a kebab id`);
         claim(group.id, 'group');
+    }
+    for (const group of input.GROUPS) {
+        for (const problem of markupProblems(group.summary)) {
+            problems.push(`group ${JSON.stringify(group.id)}: summary ${problem}`);
+        }
+    }
+    for (const [name, value] of Object.entries(input.COMPUTED ?? {})) {
+        for (const problem of markupProblems(value.summary)) {
+            problems.push(`computed ${name}: summary ${problem}`);
+        }
+        validateWords(name, value, problems);
     }
     const groups = new Set(input.GROUPS.map(group => group.id));
     const passNamed = new Set();
@@ -1348,8 +1412,9 @@ function argsTypeOf(entry) {
 }
 
 /**
- * Render the constants module: the engine limits a sentence names, in a
- * module of their own, so the helpers that print them load no template.
+ * Render the constants module: the engine limits a sentence names and the
+ * words each computed value writes around what it reads, in a module of their
+ * own, so the helpers that print them load no template.
  *
  * @param {typeof registry} input - The registry module.
  * @returns {string} TypeScript source.
@@ -1358,11 +1423,19 @@ export function renderConstantsModule(input) {
     const constants = Object.fromEntries(
         Object.entries(input.CONSTANTS ?? {}).map(([name, { value }]) => [name, value]),
     );
+    const words = Object.fromEntries(
+        Object.entries(input.COMPUTED ?? {})
+            .filter(([, value]) => value.words !== undefined)
+            .map(([name, value]) => [name, value.words]),
+    );
     return `// @generated by scripts/gen-diagnostic-codes.mjs
 // Do not edit by hand. Edit scripts/diagnostics/registry.mjs instead.
 
 /** Engine limits a sentence names, from the registry the engine reads too. */
 export const SZ_DIAGNOSTIC_CONSTANTS = ${JSON.stringify(constants)} as const;
+
+/** The words a computed value writes around what it reads, by value and case. */
+export const SZ_DIAGNOSTIC_WORDS = ${JSON.stringify(words)} as const;
 `;
 }
 
@@ -1514,6 +1587,52 @@ ${exports.join('\n\n')}
 }
 
 /**
+ * Render every sentence the registry publishes as Markdown, one paragraph each,
+ * in registry order: each group's summary; each entry's summary, `text`,
+ * `help` and `note`; each computed value's summary; and the migration notes
+ * the `note` value fills. Vale reads only Markdown, so this file is how that
+ * copy reaches CI's prose gate; a changed sentence is a changed line there.
+ * Code spans stay code spans, so Vale skips them as it does in the docs.
+ *
+ * @param {typeof registry} input - The registry module.
+ * @param {Readonly<Record<string, string>>} [migrationNotes] - `MIGRATION_NOTES`,
+ *   from {@link readLookupTables}.
+ * @returns {string} Markdown source.
+ */
+export function renderCopyMarkdown(input, migrationNotes = {}) {
+    const lines = [
+        '<!-- @generated by scripts/gen-diagnostic-codes.mjs. Edit scripts/diagnostics/registry.mjs instead. -->',
+        '',
+        '# Diagnostic copy',
+        '',
+    ];
+    const section = (heading, paragraphs) => {
+        lines.push(`## ${heading}`, '');
+        for (const [label, text] of paragraphs) lines.push(`${label}: ${text}`, '');
+    };
+    for (const group of input.GROUPS) section(`group ${group.id}`, [['summary', group.summary]]);
+    for (const entry of input.DIAGNOSTICS) {
+        section(entry.id, [
+            ['summary', entry.summary],
+            ...templatesOf(entry).map(({ field, form, template }) => [
+                form === undefined ? field : `${field} (${form})`,
+                template,
+            ]),
+        ]);
+    }
+    for (const [name, value] of Object.entries(input.COMPUTED ?? {})) {
+        section(`computed ${name}`, [
+            ['summary', value.summary],
+            ...Object.entries(value.words ?? {}).map(([form, words]) => [`words (${form})`, words]),
+        ]);
+    }
+    for (const [key, note] of Object.entries(migrationNotes)) {
+        section(`migration note ${key}`, [['note', note]]);
+    }
+    return lines.join('\n');
+}
+
+/**
  * Run rustfmt over generated source so the file matches the repo's Rust style.
  *
  * @param {string} source - Unformatted Rust source.
@@ -1576,13 +1695,15 @@ export function main(check) {
     const problems = validateRegistry(registry, browserSourceFiles());
     for (const problem of problems) console.error(`[gen-diagnostic-codes] ${problem}`);
     if (problems.length > 0) return 1;
+    const tables = readLookupTables();
     const outputs = [
         [rustPath, formatRust(renderRust(registry))],
+        [copyPath, renderCopyMarkdown(registry, tables.migrationNotes)],
         ...formatWithBiome([
             [tsPath, renderTypeScript(registry)],
             [registryTsPath, renderRegistryModule(registry)],
             [specTsPath, renderSpecModule(registry)],
-            [docsDataPath, `${JSON.stringify(docsData(registry, readLookupTables()), null, 2)}\n`],
+            [docsDataPath, `${JSON.stringify(docsData(registry, tables), null, 2)}\n`],
             [browserPath, renderBrowserModule(registry)],
             [constantsPath, renderConstantsModule(registry)],
             [reportPath, renderReportEntry(registry)],

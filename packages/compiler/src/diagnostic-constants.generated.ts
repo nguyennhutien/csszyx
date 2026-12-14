@@ -3,3 +3,6 @@
 
 /** Engine limits a sentence names, from the registry the engine reads too. */
 export const SZ_DIAGNOSTIC_CONSTANTS = {"maxNestingDepth":64,"mergeTableFormat":1} as const;
+
+/** The words a computed value writes around what it reads, by value and case. */
+export const SZ_DIAGNOSTIC_WORDS = {"earlier":{"one":"the classes of an earlier `sz`","many":"the classes of {szCount} earlier `sz`"},"spreadPlace":{"none":"the spread"},"spellingHint":{"suggested":"write `{suggestion}` if you meant it","none":"check the spelling"}} as const;

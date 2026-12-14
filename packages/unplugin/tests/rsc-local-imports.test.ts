@@ -123,6 +123,26 @@ describe('the two artifacts', () => {
     });
 });
 
+/**
+ * How much the lexer's CPU time per call grows when its input grows 8 times.
+ * Both inputs are built before any timing, so the timed call is the lexer
+ * alone, and the smaller one runs first, so the larger is not the call that
+ * warms the JIT (the CPU-time-per-call rule for cost tests).
+ *
+ * @param text - The input for a repeat count.
+ * @returns The ratio, and both times for the assertion message.
+ */
+function growthOf(text: (count: number) => string): { ratio: number; times: string } {
+    const small = text(10_000);
+    const large = text(80_000);
+    const smallMs = cpuMsPerCall(() => lexedLoadSpecifiers(small));
+    const largeMs = cpuMsPerCall(() => lexedLoadSpecifiers(large));
+    return {
+        ratio: largeMs / smallMs,
+        times: `${largeMs.toFixed(3)} ms at 80,000 repeats, ${smallMs.toFixed(3)} ms at 10,000`,
+    };
+}
+
 describe('lexedLoadSpecifiers', () => {
     it('reads the specifier after from, import, import( and require(', () => {
         const code = [
@@ -206,12 +226,9 @@ describe('lexedLoadSpecifiers', () => {
     });
 
     it('stays linear on statement keywords with no specifier', () => {
-        const unit = 'import ';
-        const ratio =
-            cpuMsPerCall(() => lexedLoadSpecifiers(`${unit.repeat(80_000)}'./x'`)) /
-            cpuMsPerCall(() => lexedLoadSpecifiers(`${unit.repeat(10_000)}'./x'`));
+        const { ratio, times } = growthOf(count => `${'import '.repeat(count)}'./x'`);
 
-        expect(ratio).toBeLessThan(24);
+        expect(ratio, times).toBeLessThan(24);
     });
 
     it('reads the word from as a statement only after its import or export', () => {
@@ -222,11 +239,8 @@ describe('lexedLoadSpecifiers', () => {
     });
 
     it('stays linear on literals that follow from with no statement', () => {
-        const unit = ' from "./x"';
-        const ratio =
-            cpuMsPerCall(() => lexedLoadSpecifiers(unit.repeat(80_000))) /
-            cpuMsPerCall(() => lexedLoadSpecifiers(unit.repeat(10_000)));
+        const { ratio, times } = growthOf(count => ' from "./x"'.repeat(count));
 
-        expect(ratio).toBeLessThan(24);
+        expect(ratio, times).toBeLessThan(24);
     });
 });

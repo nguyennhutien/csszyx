@@ -19,13 +19,25 @@ import {
     CLOSED_ENUM_CLASSES,
     CLOSED_ENUM_VALUE_MOVES,
 } from './closed-enum-tables.js';
-import { SZ_DIAGNOSTIC_CONSTANTS } from './diagnostic-constants.generated.js';
+import { SZ_DIAGNOSTIC_CONSTANTS, SZ_DIAGNOSTIC_WORDS } from './diagnostic-constants.generated.js';
 import type { SzDiagnosticComputed } from './diagnostic-template.js';
 import { GLOBAL_KEYWORD_GROUPS } from './keyword-families.js';
 import { MIGRATION_NOTES, SUGGESTION_MAP } from './sz-key-tables.js';
 
 /** One arg value, as the wire carries it. */
 type Args = Parameters<SzDiagnosticComputed>[0];
+
+/**
+ * Registry words with their one `{name}` filled.
+ *
+ * @param words - The words.
+ * @param name - The placeholder's name.
+ * @param value - What it becomes, taken as written.
+ * @returns The filled words.
+ */
+function fill(words: string, name: string, value: string): string {
+    return words.split(`{${name}}`).join(value);
+}
 
 /**
  * A text arg, or `''` when the issue has none.
@@ -89,8 +101,8 @@ function earlierOf(args: Args): string {
     if (count > 0) {
         const named =
             count === 1
-                ? 'the classes of an earlier `sz`'
-                : `the classes of ${count} earlier \`sz\``;
+                ? SZ_DIAGNOSTIC_WORDS.earlier.one
+                : fill(SZ_DIAGNOSTIC_WORDS.earlier.many, 'szCount', String(count));
         items.splice(typeof args.szAt === 'number' ? args.szAt : 0, 0, named);
     }
     return items.join(' and ');
@@ -129,11 +141,13 @@ export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDi
         earlier: earlierOf,
         example: args => [...(Array.isArray(args.parts) ? args.parts : []), '{ … }'].join(', '),
         spreadPlace: args =>
-            typeof args.spread === 'string' ? `\`{...${args.spread}}\`` : 'the spread',
+            typeof args.spread === 'string'
+                ? `\`{...${args.spread}}\``
+                : SZ_DIAGNOSTIC_WORDS.spreadPlace.none,
         spellingHint: args =>
             typeof args.suggestion === 'string'
-                ? `write \`${args.suggestion}\` if you meant it`
-                : 'check the spelling',
+                ? fill(SZ_DIAGNOSTIC_WORDS.spellingHint.suggested, 'suggestion', args.suggestion)
+                : SZ_DIAGNOSTIC_WORDS.spellingHint.none,
         parserMessage: args => textArg(args, 'message').replace(/\.$/, ''),
         groupLiteral: args => literal(textArg(args, 'groupValue')),
         valueLiteral: args =>
