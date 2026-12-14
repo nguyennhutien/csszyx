@@ -90,3 +90,18 @@ pub const fn nesting_past_limit(source: &str) -> Option<usize> {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_limit_itself_is_parsed_and_one_past_it_is_not() {
+        let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        assert_eq!(nesting_past_limit(&nested(MAX_SOURCE_NESTING_DEPTH)), None);
+        assert_eq!(
+            nesting_past_limit(&nested(MAX_SOURCE_NESTING_DEPTH + 1)),
+            Some(MAX_SOURCE_NESTING_DEPTH + 1)
+        );
+    }
+}

@@ -6,7 +6,9 @@
  * `@import "tailwindcss"` line. A walk over the project's `.css` files never
  * finds it, so the style model would read no prefix for a project that has
  * one. The imports come from the engine's own parser, so a commented-out or
- * string-embedded import is not read as one.
+ * string-embedded import is not read as one. A module the engine could not
+ * parse (a syntax error, or nesting past its limit) is read by the shared
+ * lexer instead, as the RSC boundary reads its loads.
  *
  * @module
  */
@@ -17,6 +19,7 @@ import path from 'node:path';
 import type { ModuleLinks } from '@csszyx/compiler';
 import { scanModuleLinks } from '@csszyx/compiler/engine';
 import type { ParserMode } from '@csszyx/compiler/internal';
+import { lexedLoadSpecifiers } from './lexed-load-specifiers.js';
 import { sortStrings } from './sort.js';
 import { aliasedSpecifierBases, type SpecifierAlias } from './specifier-aliases.js';
 
@@ -40,6 +43,35 @@ export interface ScannedSource {
  */
 export function mayImportStylesheet(content: string): boolean {
     return content.includes('.css') || (content.includes('\\') && content.includes('import'));
+}
+
+/** A request whose path, up to the first `?`, ends in `.css`. */
+const STYLESHEET_REQUEST_RE = /^[^?]*\.css(?:\?|$)/;
+
+/**
+ * Whether a module request names a stylesheet: its path, query removed, ends
+ * in `.css`. The engine applies the same test to the requests it parses.
+ *
+ * @param specifier - A module request, query included.
+ * @returns True for a stylesheet request.
+ */
+function namesStylesheet(specifier: string): boolean {
+    return STYLESHEET_REQUEST_RE.test(specifier);
+}
+
+/**
+ * The stylesheet requests of one module: the engine's, or the lexer's when
+ * the engine could not parse it.
+ *
+ * Cost: `O(n)` for `n` source bytes, read again only when the parse failed.
+ *
+ * @param links - The engine's facts for the module.
+ * @param content - Module text.
+ * @returns Stylesheet requests, query included.
+ */
+function stylesheetRequests(links: ModuleLinks, content: string): readonly string[] {
+    if (!links.parseFailed) return links.cssImports;
+    return lexedLoadSpecifiers(content).filter(namesStylesheet);
 }
 
 /**
@@ -94,7 +126,7 @@ export function stylesheetsImportedBy(
     const found = new Set<string>();
     importing.forEach((source, index) => {
         // The engine answers once per module, in the order it was handed them.
-        for (const request of (links[index] as ModuleLinks).cssImports) {
+        for (const request of stylesheetRequests(links[index] as ModuleLinks, source.content)) {
             const [specifier = '', query = ''] = request.split('?');
             if (new URLSearchParams(query).has('raw')) continue;
             const file = resolveImportedStylesheet(specifier, source.filePath, aliases);

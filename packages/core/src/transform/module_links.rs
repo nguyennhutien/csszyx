@@ -756,8 +756,8 @@ mod tests {
         }
         let at_limit = format!(
             "import './a.css';\nexport const d = {}{};",
-            "[".repeat(MAX_SOURCE_NESTING_DEPTH - 1),
-            "]".repeat(MAX_SOURCE_NESTING_DEPTH - 1)
+            "[".repeat(MAX_SOURCE_NESTING_DEPTH),
+            "]".repeat(MAX_SOURCE_NESTING_DEPTH)
         );
         assert_eq!(links(&at_limit, "/p/edge.tsx").css_imports, ["./a.css"]);
     }

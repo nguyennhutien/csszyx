@@ -266,6 +266,20 @@ describe('Next source transformer', () => {
             expect(result.issues).toEqual([]);
         });
 
+        it('stops a module over the AST budget that holds an sz attribute', () => {
+            expect(() =>
+                transformNextSource(
+                    input({
+                        parserMode,
+                        compilerOptions: { classPrefix: null, astBudget: 1 },
+                        // A dynamic value takes the parser path; a static
+                        // object is read without a parse and no budget applies.
+                        source: 'export const A = ({ x }) => <div sz={{ w: x }} />;\n',
+                    }),
+                ),
+            ).toThrow(/^\[csszyx\] next-sz-untransformed: /);
+        });
+
         it('stops a module nested past the limit that holds an sz attribute', () => {
             expect(() =>
                 transformNextSource(

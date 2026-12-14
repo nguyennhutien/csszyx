@@ -259,7 +259,7 @@ const page = '<style>.c {}</style>';`,
     });
 
     it('parses a module nested exactly to the limit', () => {
-        const source = `import './a.css';\nexport const data = ${'['.repeat(63)}${']'.repeat(63)};\n`;
+        const source = `import './a.css';\nexport const data = ${'['.repeat(64)}${']'.repeat(64)};\n`;
         const [links] = scan([{ filename: '/p/edge.tsx', source }], { moduleFacts: true });
 
         expect(links?.parseFailed).toBe(false);
