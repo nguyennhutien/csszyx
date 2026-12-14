@@ -1454,7 +1454,8 @@ export const SIZE_BUDGETS = [
         // 77,450 on 2026-12-07, measured 77,141 (76,721 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
         // 78,100 on 2026-12-08, measured 77,799: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
         // 78,480 on 2026-12-12, measured 78,181 (77,799 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
-        maxGzipBytes: 78_480,
+        // 79,050 on 2026-12-14, measured 78,761 (78,283 before, same container): a module the engine could not parse (a syntax error, or nesting past 64 levels) still hands the style model its stylesheet imports, read by the shared lexer the RSC boundary already falls back to. Node-side only.
+        maxGzipBytes: 79_050,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',

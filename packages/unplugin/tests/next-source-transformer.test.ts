@@ -248,6 +248,68 @@ describe('Next source transformer', () => {
         },
     );
 
+    // The guard stops a module only when two readers agree: the engine handed
+    // it back unchanged because it could not read it (`parse-error`,
+    // `nesting-depth`, `ast-budget`), and the text holds an `sz` attribute in
+    // code. Either alone can be wrong.
+    describe.each(['wasm', 'rust'] as const)('the two signals (%s)', parserMode => {
+        const nested = `export const d = ${'['.repeat(70)}${']'.repeat(70)};\n`;
+
+        it('builds a module the engine read in full whose text only looks like an attribute', () => {
+            // A backtick in JSX text opens a template for the lexer, so the
+            // `sz` inside the real template reads as code. Next builds it.
+            const source =
+                'export const A = () => <p>a`b</p>;\nexport const t = `<i sz={{ p: 4 }} />`;\n';
+            const { result } = transformNextSource(input({ parserMode, source }));
+
+            expect(result.code).toBe(source);
+            expect(result.issues).toEqual([]);
+        });
+
+        it('stops a module over the AST budget that holds an sz attribute', () => {
+            expect(() =>
+                transformNextSource(
+                    input({
+                        parserMode,
+                        compilerOptions: { classPrefix: null, astBudget: 1 },
+                        // A dynamic value takes the parser path; a static
+                        // object is read without a parse and no budget applies.
+                        source: 'export const A = ({ x }) => <div sz={{ w: x }} />;\n',
+                    }),
+                ),
+            ).toThrow(/^\[csszyx\] next-sz-untransformed: /);
+        });
+
+        it('stops a module nested past the limit that holds an sz attribute', () => {
+            expect(() =>
+                transformNextSource(
+                    input({
+                        parserMode,
+                        source: `${nested}export const A = () => <div sz={{ p: 4 }} />;\n`,
+                    }),
+                ),
+            ).toThrow(/^\[csszyx\] next-sz-untransformed: /);
+        });
+
+        it('builds a nested module whose only sz is in a string, and keeps the issue', () => {
+            const source = `${nested}export const s = '<i sz={{ p: 4 }} />';\n`;
+            const { result } = transformNextSource(input({ parserMode, source }));
+
+            expect(result.code).toBe(source);
+            expect(result.issues?.map(issue => issue.code)).toEqual(['nesting-depth']);
+        });
+
+        // The lexer reads the `/` of `</b>` as a regular expression, so it
+        // misses the attribute after it. The engine's issue still names the
+        // file, so the miss is printed, not silent.
+        it('keeps the issue when the lexer misses an attribute after a closing tag', () => {
+            const source = `${nested}export const A = () => <p><b>Hi</b> <i sz={{ p: 4 }}>x</i></p>;\n`;
+            const { result } = transformNextSource(input({ parserMode, source }));
+
+            expect(result.issues?.map(issue => issue.code)).toEqual(['nesting-depth']);
+        });
+    });
+
     it('will not serve a file the output built against a different table', () => {
         // The registry slice a file compiled against is part of its identity.
         // Sharing one key across two tables serves an importer the output built

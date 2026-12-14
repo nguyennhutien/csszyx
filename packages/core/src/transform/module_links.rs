@@ -23,6 +23,7 @@ use oxc_syntax::module_record::{
 use super::lone_surrogate::scan_text;
 use super::parser::source_type_for_path;
 use super::registry_entries::{registry_entries, RegistryEntry};
+use super::source_nesting::nesting_past_limit;
 use super::source_walk::SourceWalk;
 use super::TransformFile;
 use crate::js_text::is_js_whitespace;
@@ -146,6 +147,14 @@ fn links_of(file: &TransformFile, query: ModuleLinksQuery) -> ModuleLinks {
     let wants_styles = query.style_texts && contains_ignoring_case(source, "<style");
     if !wants_css && !wants_forwards && !wants_entries && !wants_facts && !wants_styles {
         return ModuleLinks::default();
+    }
+    // Nested past the transform's limit, the parser would overflow the stack
+    // and kill the process; the module answers as one with no tree.
+    if nesting_past_limit(source).is_some() {
+        return ModuleLinks {
+            parse_failed: true,
+            ..ModuleLinks::default()
+        };
     }
     // The arena lives for this call only, so every file's parse is freed
     // before the next one starts. The dialect is the one the transform reads
@@ -689,6 +698,7 @@ fn skip_trivia(source: &str, start: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transform::generated::diagnostic_codes::MAX_SOURCE_NESTING_DEPTH;
     use oxc_span::SourceType;
 
     #[test]
@@ -715,6 +725,41 @@ mod tests {
             scan_module_links(&files, query).remove(0).style_css,
             [r".a\u{ {} .b {}"]
         );
+    }
+
+    /// A module nested past the transform's limit is not parsed: the
+    /// recursive parser would overflow the stack (native SIGSEGV from about
+    /// 9,000 objects). It answers as a module with no tree.
+    #[test]
+    fn a_module_nested_past_the_limit_is_not_parsed() {
+        let query = ModuleLinksQuery {
+            registry_entries: true,
+            module_facts: true,
+            style_texts: true,
+        };
+        for depth in [MAX_SOURCE_NESTING_DEPTH + 1, 20_000] {
+            let nested = format!("{}1{}", "{a:".repeat(depth), "}".repeat(depth));
+            let files = [TransformFile {
+                filename: "/p/deep.tsx".to_owned(),
+                source: format!(
+                    "import './a.css';\nexport {{ b }} from './b';\nexport const d = {nested};\n<style>{{''}}</style>;"
+                ),
+            }];
+            assert_eq!(
+                scan_module_links(&files, query).remove(0),
+                ModuleLinks {
+                    parse_failed: true,
+                    ..ModuleLinks::default()
+                },
+                "depth {depth}"
+            );
+        }
+        let at_limit = format!(
+            "import './a.css';\nexport const d = {}{};",
+            "[".repeat(MAX_SOURCE_NESTING_DEPTH),
+            "]".repeat(MAX_SOURCE_NESTING_DEPTH)
+        );
+        assert_eq!(links(&at_limit, "/p/edge.tsx").css_imports, ["./a.css"]);
     }
 
     fn links(source: &str, filename: &str) -> ModuleLinks {

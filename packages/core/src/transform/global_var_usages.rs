@@ -20,9 +20,11 @@ use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
 use serde::{Serialize, Serializer};
 
+use super::generated::diagnostic_codes::MAX_SOURCE_NESTING_DEPTH;
 use super::lone_surrogate::scan_text;
 use super::parser::{parse_errors, source_type_for_path};
 use super::recovery::SourceLines;
+use super::source_nesting::nesting_past_limit;
 use super::source_walk::SourceWalk;
 use super::TransformFile;
 use crate::js_text::is_js_whitespace;
@@ -129,14 +131,23 @@ fn usages_of(file: &TransformFile, tokens: Option<&HashSet<&str>>) -> Vec<Global
     if !source.contains("--") && !source.contains("var(") {
         return Vec::new();
     }
-    let allocator = Allocator::default();
-    let parsed = Parser::new(&allocator, source, source_type_for_path(&file.filename)).parse();
     let mut records = Records {
         file,
         tokens,
         lines: SourceLines::new(&file.source),
         found: Vec::new(),
     };
+    // Nested past the transform's limit, the parser would overflow the stack
+    // and kill the process, so the file is not parsed.
+    if let Some(depth) = nesting_past_limit(source) {
+        let message = format!(
+            "the file is nested {depth} levels deep, past the limit of {MAX_SOURCE_NESTING_DEPTH}, so its global custom-property usages cannot be checked."
+        );
+        records.push_record(GlobalVarUsageKind::ParseError, String::new(), 0, message);
+        return records.found;
+    }
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, source, source_type_for_path(&file.filename)).parse();
     if let Some((start, error)) = parse_errors(&parsed).into_iter().next() {
         let message = format!(
             "the file could not be parsed ({error}), so its global custom-property usages cannot be checked."
@@ -428,6 +439,27 @@ mod tests {
         scan_global_var_usages(&[file], &query)
             .pop()
             .expect("one answer per file")
+    }
+
+    /// A file nested past the transform's limit is not parsed, so the
+    /// recursive parser cannot overflow the stack; one record says why.
+    #[test]
+    fn a_file_nested_past_the_limit_is_one_record_unparsed() {
+        for depth in [65_usize, 20_000] {
+            let source = format!(
+                "const t = {}'--brand'{};\nel.style.setProperty(t, 'red');",
+                "(".repeat(depth),
+                ")".repeat(depth)
+            );
+            let usages = scan("/p/deep.ts", &source, Some(&["--other"]));
+            assert_eq!(usages.len(), 1, "depth {depth}");
+            assert_eq!(usages[0].kind, GlobalVarUsageKind::ParseError);
+            assert_eq!((usages[0].location.line, usages[0].location.column), (1, 1));
+            assert_eq!(
+                usages[0].message,
+                format!("the file is nested {depth} levels deep, past the limit of 64, so its global custom-property usages cannot be checked.")
+            );
+        }
     }
 
     fn found(source: &str) -> Vec<(&'static str, String, u32, u32)> {

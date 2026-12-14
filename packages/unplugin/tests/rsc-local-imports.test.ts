@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { cpuMsPerCall } from '../../core/tests/helpers/cpu-time.js';
-import { findLocalImportSources, lexedLoadSpecifiers } from '../src/rsc-boundary.js';
+import { lexedLoadSpecifiers } from '../src/lexed-load-specifiers.js';
+import { findLocalImportSources } from '../src/rsc-boundary.js';
 import { typescriptLoads } from './typescript-loads.js';
 
 const CORPUS = [

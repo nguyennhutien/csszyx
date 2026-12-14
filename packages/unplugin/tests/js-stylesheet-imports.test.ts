@@ -98,6 +98,50 @@ describe('stylesheetsImportedBy', () => {
         ).toEqual([join(root, 'src/theme.css')]);
     });
 
+    // A module the engine leaves unparsed (nested past its limit, or counted
+    // that deep) still names its stylesheets: the shared lexer reads them.
+    describe.each(['wasm', 'rust'] as const)('a module the engine could not read (%s)', parser => {
+        it.each([
+            ['nested past the limit', `export const d = ${'['.repeat(70)}${']'.repeat(70)};`],
+            [
+                'counted past the limit by regex brackets',
+                Array.from({ length: 70 }, (_, i) => `export const r${i} = /\\(/;`).join('\n'),
+            ],
+        ])('still names the stylesheets of a module %s', (_case, tail) => {
+            const root = project({
+                'src/a.css': '',
+                'src/b.css': '',
+                'src/c.css': '',
+                'src/x.css.ts': '',
+                'node_modules/@fixture/ui/package.json': JSON.stringify({
+                    name: '@fixture/ui',
+                    exports: { './globals.css': './globals.css' },
+                }),
+                'node_modules/@fixture/ui/globals.css': '',
+            });
+            const content = [
+                "import '@fixture/ui/globals.css';",
+                "import './a.css';",
+                "import url from './b.css?url';",
+                "import raw from './c.css?raw';",
+                "import x from './x.css.ts';",
+                tail,
+            ].join('\n');
+
+            expect(
+                stylesheetsImportedBy(
+                    [{ filePath: join(root, 'src/main.tsx'), content }],
+                    [],
+                    parser,
+                ),
+            ).toEqual([
+                join(root, 'node_modules/@fixture/ui/globals.css'),
+                join(root, 'src/a.css'),
+                join(root, 'src/b.css'),
+            ]);
+        });
+    });
+
     it('answers nothing, without reading, when no module names a stylesheet', () => {
         expect(
             stylesheetsImportedBy(
