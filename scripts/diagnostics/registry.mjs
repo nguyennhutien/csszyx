@@ -25,9 +25,9 @@ export const REGISTRY_FORMAT = 1;
 /**
  * Values a template may name beside its args, each with the args it reads, and
  * the `words` it writes around them (a `{name}` there is one of its reads), so
- * every sentence a reader sees is written here, where the prose gate reads it. Each is derived from data both
- * engines read from one source, or a constant, never by running engine logic
- * again: the renderer's helper for each lives in
+ * those words reach the copy file the prose gate reads. Each is derived from
+ * data both engines read from one source, or a constant, never by running
+ * engine logic again: the renderer's helper for each lives in
  * `packages/compiler/src/diagnostic-render-helpers.ts`, and a test there holds
  * the two lists equal.
  */

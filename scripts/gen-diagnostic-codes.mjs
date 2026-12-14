@@ -13,11 +13,13 @@
  * - the compiler's Node-only registry module (summaries, surfaces, arguments);
  * - the compiler's browser module: one plain object per id a console line or a
  *   throw words, which the development renderer `szReport` fills;
- * - the constants module: the engine limits a sentence names, for both;
+ * - the constants module: the engine limits a sentence names, for both, and
+ *   the words each computed value writes around what it reads;
  * - the docs site's data, from which every `/e/<code>` page is built;
- * - one Markdown file of every sentence it publishes (summaries, `text`,
- *   `help`, `note`, migration notes), which CI's Vale step reads, so new
- *   copy meets the same prose gate as the docs.
+ * - one Markdown file of every sentence it publishes (group, entry and
+ *   computed summaries, `text`, `help`, `note`, computed words, migration
+ *   notes), which CI's Vale step reads, so new copy meets the same prose gate
+ *   as the docs.
  *
  * `--check` fails CI when a written file is stale or the registry breaks a rule
  * (see {@link validateRegistry}).
