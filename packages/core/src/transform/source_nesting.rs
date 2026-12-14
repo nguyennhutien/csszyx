@@ -29,7 +29,7 @@ use super::generated::diagnostic_codes::MAX_SOURCE_NESTING_DEPTH;
 /// literal counts as nesting, and a quote inside one opens a span. Operates on bytes;
 /// multi-byte UTF-8 sequences never match an ASCII bracket/quote and are simply
 /// stepped over.
-pub const fn max_source_nesting_depth(source: &str) -> usize {
+pub fn max_source_nesting_depth(source: &str) -> usize {
     let bytes = source.as_bytes();
     let len = bytes.len();
     let mut i = 0;
@@ -63,9 +63,7 @@ pub const fn max_source_nesting_depth(source: &str) -> usize {
             }
         } else if c == b'{' || c == b'[' || c == b'(' {
             depth += 1;
-            if depth > max_depth {
-                max_depth = depth;
-            }
+            max_depth = max_depth.max(depth);
             i += 1;
         } else if c == b'}' || c == b']' || c == b')' {
             depth = depth.saturating_sub(1);
@@ -82,7 +80,7 @@ pub const fn max_source_nesting_depth(source: &str) -> usize {
 ///
 /// `O(n)` time in source bytes, `O(1)` space, no recursion, so it answers on
 /// the input that would overflow the parser's stack.
-pub const fn nesting_past_limit(source: &str) -> Option<usize> {
+pub fn nesting_past_limit(source: &str) -> Option<usize> {
     let depth = max_source_nesting_depth(source);
     if depth > MAX_SOURCE_NESTING_DEPTH {
         Some(depth)
