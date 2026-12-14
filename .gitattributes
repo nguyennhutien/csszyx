@@ -1,9 +1,13 @@
+# Every text file is checked out with `\n`. Each generator's --check compares
+# the committed file byte for byte against what it writes, and a generator
+# writes `\n`: without this a Windows checkout converts a file to CRLF and its
+# check reports it stale, whatever it contains. One rule covers every generated
+# file, so a new generator needs no line here. The font licence is stored with
+# CRLF as its upstream ships it, and stays that way.
+* text=auto eol=lf
+apps/docs/src/assets/fonts/OFL-IBM-Plex-Sans.txt -text
+
 # Generated files: collapse diffs on GitHub and exclude from language stats.
-#
-# `eol=lf` is what makes their gates work on Windows: each is compared
-# byte-for-byte against what its generator produces, and a generator writes
-# `\n`. Without the attribute a Windows checkout converts the committed file to
-# CRLF and every such check reports it as stale, whatever it contains.
 packages/tooling-metadata/src/tooling.generated.ts linguist-generated=true text eol=lf
 apps/docs/public/llms.txt linguist-generated=true text eol=lf
 apps/docs/public/llms-full.txt linguist-generated=true text eol=lf

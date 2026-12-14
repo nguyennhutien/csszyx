@@ -2,7 +2,37 @@
 
 # Diagnostic copy
 
+## group sz-diagnostic
+
+summary: Every diagnostic the engine reports while it lowers sz.
+
+## group dead-class
+
+summary: Emitted classes this project's Tailwind generates no CSS for.
+
+## group broken-opacity
+
+summary: Opacity modifiers on a colour whose theme value color-mix() cannot dim.
+
+## group sibling-keyword
+
+summary: Values that emit a class setting another property than their key sets.
+
+## group theme-collision
+
+summary: Theme tokens whose name a built-in utility also uses.
+
+## group merge-covered-key
+
+summary: sz keys the build removed because a later key in the same object covers them.
+
+## group merge-covered-class
+
+summary: className classes the build removed because an sz class on the element covers them.
+
 ## unknown-key
+
+summary: A key no sz table knows, likely a typo.
 
 text: `{key}` is not an sz property.
 
@@ -11,6 +41,8 @@ help: {spellingHint}; for a custom utility, define it with Tailwind's `@utility`
 note: the class is still emitted, and it styles nothing unless Tailwind serves that utility.
 
 ## canonical-key
+
+summary: An alias of a key, with the canonical spelling to write.
 
 text (alias): `{key}` is an alias of `{canonical}`, and nothing is emitted for it.
 
@@ -25,6 +57,8 @@ help (font): write `weight` for the font weight, or `fontFamily` for the font fa
 help (scrollbar-color): write `scrollbarThumb` for the thumb colour, or `scrollbarTrack` for the track colour.
 
 ## removed-key
+
+summary: A key that was removed or replaced, with what to write instead.
 
 text (runtime-alias): `{key}` is an alias of `{canonical}`, and nothing is emitted for its runtime value.
 
@@ -48,11 +82,15 @@ help (replaced): write `{ {replacement} }` instead, or run `csszyx migrate`.
 
 ## numeric-key
 
+summary: A numeric key, the mark of an array or spread passed as an sz object.
+
 text: `sz` received a numeric key `{key}`, and its value is ignored.
 
 help: pass an object of sz keys here; a numeric key usually means an array or a spread was passed in its place.
 
 ## closed-enum-value
+
+summary: A value a closed-enum key does not take.
 
 text (sibling-group): `{key}: '{value}'` is not a `{key}` value; its class `{bare}` belongs to `{ {groupKey}: {groupLiteral} }`.
 
@@ -86,6 +124,8 @@ note (flag): the class is still emitted, and only the CSS that Tailwind or your 
 
 ## slash-opacity-string
 
+summary: A colour or shadow key given its opacity in a string; the object form is the one spelling of it.
+
 text: `{key}: '{color}/{opacity}{important}'` puts the opacity in a string; the object form takes it in `op`.
 
 help (same-key): write `{ {member}: '{color}{important}', op: {op} }`.
@@ -95,6 +135,8 @@ help (colour-key): write `{owner}: { color: '{color}{important}', op: {op} }`; `
 note: the class is still emitted as written; a theme colour serves it, and a hex, a colour function or a variable before the slash writes a value no browser takes.
 
 ## color-slash-opacity
+
+summary: A colour or shadow size object with a slash opacity in its value; the object takes it in `op`.
 
 text (op-given): `{key}: { {member}: '{base}/{opacity}{important}', op: {op} }` sets opacity twice; the object takes its opacity in `op`, not in `{member}`.
 
@@ -108,6 +150,8 @@ note: the class is still emitted as written; a theme colour serves it, and a hex
 
 ## off-scale-value
 
+summary: A spacing value off Tailwind's quarter-step scale, or a fraction on a key that takes none.
+
 text (step): `{key}: {value}` is not on Tailwind's spacing scale, so the class produces no CSS.
 
 text (fraction): `{key}: '{value}'` is a fraction, and `{key}` has no fraction utilities, so the class produces no CSS.
@@ -118,17 +162,23 @@ help (fraction): write it with a unit: `{key}: '{percent}%'` where `{key}` takes
 
 ## per-side-border-style
 
+summary: A border style on one side, which Tailwind cannot express.
+
 text: `{key}: '{value}'` emits nothing: Tailwind has no per-side border style.
 
 help: use `borderStyle: '{value}'` for every side, or a number on `{key}` for the width.
 
 ## property-object
 
+summary: An object on a key that names a property, not a variant.
+
 text: `{key}` sets a property and is not a variant, so its object `{ {nestedKeys} }` emits `{key}:*` classes that produce no CSS.
 
 help: move the nested keys up a level; for an opacity, write `{ color: '…', op: … }`, or `{ size: '…', op: … }` on a shadow key.
 
 ## has-argument-variant
+
+summary: A variant Tailwind cannot test inside `:has()`, given as a `has` argument.
 
 text (has): `has: { {key}: … }` asks for an element matching `{key}`, which Tailwind cannot test inside `:has()`, so the class matches nothing.
 
@@ -148,6 +198,8 @@ help (not): put the condition around it, `{key}: { not: { has: { … } } }`, and
 
 ## has-nested-state
 
+summary: A state nested under a `has` argument, which applies to the element carrying `sz`.
+
 text (has): `{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.
 
 text (group): `{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.
@@ -166,17 +218,23 @@ help (not): for the `{argument}`, write `not: { has: { '{argument}:{state}': …
 
 ## non-variant-object
 
+summary: An object on a csszyx-owned key that is not a variant.
+
 text: `{key}` is not a variant, so its object emits `{key}:` classes that produce no CSS.
 
 help: a `--*` key takes a declaration value; `container` takes `true`.
 
 ## unknown-field
 
+summary: A field a structured value (a mask layer, a colour object) does not take.
+
 text: `{owner}` has no field `{member}`, and nothing is emitted for it.
 
 help: `{owner}` takes `{ {allowed} }`.
 
 ## runtime-value
+
+summary: A runtime value on a key with no CSS-variable utility.
 
 text: `{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.
 
@@ -186,6 +244,8 @@ note: no class or variable is emitted for `{key}`.
 
 ## unresolvable-spread
 
+summary: A spread in an sz object the build cannot resolve.
+
 text: This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.
 
 help: use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.
@@ -194,11 +254,15 @@ note: the classes of the spread value were not collected, so they produce no CSS
 
 ## style-override
 
+summary: A props spread that may override the style sz emits.
+
 text: This element spreads props that may carry `style`, and the `style` that `sz` writes can replace it.
 
 help: move the spread `style` to an explicit `style` prop, so csszyx merges both values.
 
 ## szs-slot-map
+
+summary: An szs slot map the build cannot read, or one on a host element.
 
 text (host-element): `szs` has no effect on a host element; it maps the slot names of a custom component.
 
@@ -212,6 +276,8 @@ note: the attribute is left unchanged.
 
 ## sz-recover
 
+summary: An szRecover value the build cannot read.
+
 text (non-literal): `szRecover` takes only a string literal.
 
 text (unknown-mode): `szRecover` has an unknown mode `"{mode}"`.
@@ -224,17 +290,23 @@ note: no `data-sz-recovery-token` is written for this element.
 
 ## class-precedence
 
+summary: A runtime className beside sz, which sz overrides.
+
 text: `sz` wins over the runtime `className` on this element in any attribute order, so a caller's `className` cannot override these styles.
 
 help: state the order in one `sz` array: `sz={[{ … }, className]}` for the caller to win, `sz={[className, { … }]}` for these styles to win.
 
 ## duplicate-sz
 
+summary: An element with more than one sz attribute, merged in order.
+
 text: `<{elementName}>` carries {count} `sz` attributes, merged in order as `sz={[first, …, last]}`: the later one wins for each property.
 
 help: fold them into one `sz` array, so the order is written down.
 
 ## spread-split-class
+
+summary: Class names and sz on more than one side of a spread.
 
 text: `<{elementName}>` has class names or `sz` on more than one side of a spread; in React, Preact, Solid and Qwik the last class attribute replaces the others, so {earlier} will not apply there.
 
@@ -243,6 +315,8 @@ help: write them in one `sz` array after {spreadPlace}, in the order that should
 note: in Vue JSX every class is merged, so every side applies there.
 
 ## moved-value
+
+summary: A value that moved to another key, with the key to write.
 
 text (value): `{key}: '{value}'` moved to `{movedKey}`, and nothing is emitted for it.
 
@@ -254,6 +328,8 @@ help (mask-layer): write this layer on `{layerKey}`; `mask` takes only `none`, a
 
 ## global-before-group
 
+summary: A stand-alone keyword written before a group key that replaces it.
+
 text: `{global}: {valueLiteral}` comes before `{group}` in one sz object, so `{group}` replaces it and the `{global}` value styles nothing.
 
 help: to override the group, layer it: `sz={[base, { {global}: {valueLiteral} }]}`.
@@ -262,6 +338,8 @@ note: a spread such as `{ ...base, {global}: {valueLiteral} }` keeps the same ke
 
 ## runtime-family-conflict
 
+summary: A runtime value beside the other side of its key family.
+
 text: `{key}` takes a runtime value beside `{other}` in one sz object, so both classes can be emitted and Tailwind's stylesheet order decides which applies, whatever the object's order.
 
 help (key-first): layer them, later wins: `sz={[{ {key}: … }, { {other}: … }]}`.
@@ -269,6 +347,8 @@ help (key-first): layer them, later wins: `sz={[{ {key}: … }, { {other}: … }
 help (other-first): layer them, later wins: `sz={[{ {other}: … }, { {key}: … }]}`.
 
 ## fallback-missing-css
+
+summary: A runtime fallback whose classes were never collected.
 
 text (sz): `sz` falls back to the runtime: {fallbackReason}.
 
@@ -294,6 +374,8 @@ note (szv): none of its variant classes were collected, so they produce no CSS u
 
 ## fallback-nudge
 
+summary: A runtime fallback whose classes were still collected.
+
 text (sz): `sz` falls back to the runtime: {fallbackReason}.
 
 text (sz-array-element): This `sz` array element is an object literal with a runtime value, so the whole element is resolved at runtime.
@@ -308,6 +390,8 @@ note (sz-array-element): its classes are still collected, best-effort.
 
 ## merge-classifier-unavailable
 
+summary: A merge table this engine cannot read, so nothing merged.
+
 text (unreadable): The merge table is not one this engine reads ({error}), so the build removes no class that a later sz key covers.
 
 text (format-mismatch): The merge table is in format {tableFormat}, and this csszyx version reads format {mergeTableFormat}, so the build removes no class that a later sz key covers.
@@ -317,6 +401,8 @@ help: install the same csszyx version of every `@csszyx` package, then rebuild; 
 note: every class is kept, as before 0.18, so `{ pb: 2, p: 4 }` emits both and the stylesheet order decides.
 
 ## parse-error
+
+summary: A file the parser rejected, which contributes no classes.
 
 text (syntax): Syntax error: {parserMessage}.
 
@@ -350,6 +436,8 @@ note (prescan): its classes produce no CSS unless another source names them.
 
 ## nesting-depth
 
+summary: A file nested deeper than the parser guard allows.
+
 text: Source nesting exceeds {maxNestingDepth} levels (found {depth}).
 
 help: flatten the structure; nesting this deep usually comes from `sz` or JSX over-nested by hand or by generated code.
@@ -358,6 +446,8 @@ note: the file is left unchanged and contributes no classes.
 
 ## unsupported-dynamic-sz
 
+summary: An sz attribute whose value the engine cannot read.
+
 text: This `sz` attribute has no value, or a JSX element as its value.
 
 help: give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.
@@ -365,6 +455,8 @@ help: give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.
 note: the attribute is left as written; the rest of the file is still transformed.
 
 ## ast-budget
+
+summary: A file over the AST budget, left unchanged.
 
 text (transform): This file exceeds the AST node budget.
 
@@ -378,6 +470,8 @@ note (prescan): its classes produce no CSS unless another source names them.
 
 ## mangle-vars-hoist-skipped
 
+summary: A CSS variable mangleVars could not hoist to a component.
+
 text (no-lca): `mangleVars` did not hoist `{name}`: its {usageCount} usages share no common JSX ancestor.
 
 text (non-host-ancestor): `mangleVars` did not hoist `{name}`: the common ancestor of its {usageCount} usages cannot take a `style` prop.
@@ -389,6 +483,8 @@ help (max-depth): raise `production.mangleVarHoistMaxDepth` to hoist it.
 note: each element that uses it keeps its own scoped variable, and every class is still emitted.
 
 ## bracketed-value
+
+summary: A value in brackets or parentheses that `sz` does not take for it.
 
 text (unwrap): `{key}: '{value}'` puts its value in brackets or parentheses that `sz` does not take here, so nothing is emitted for it.
 
@@ -404,17 +500,23 @@ help (type-hint): write the declaration in `css: { … }`, or the class in `clas
 
 ## variable-shadow-opacity
 
+summary: A shadow size held in a variable, which `op` may not reach.
+
 text: `{key}: { size: '{size}', op }` sets the shadow's alpha, which `{size}` uses only if it reads `--tw-shadow-alpha`.
 
 help: use a theme size or a `[…]` shadow.
 
 ## redundant-bracket
 
+summary: A value in brackets that writes the class its value without them writes.
+
 text: `{key}: '{value}'` writes the class that `{key}: '{inner}'` writes; csszyx adds the brackets itself.
 
 help: write `{key}: '{inner}'`.
 
 ## opacity-value
+
+summary: An `op` that is not a number from 0 to 100, or one below 1 that reads as a fraction.
 
 text (range): `{key}: { op: {op} }` is not a number from 0 to 100, so the colour is written without an opacity.
 
@@ -426,6 +528,8 @@ help (fraction): write `op: {percent}` for {percent}%.
 
 ## underscore-space
 
+summary: An `_` in an `sz` value that this project's Tailwind reads as a space.
+
 text: `{key}: {literal}` emits `{className}`, and this project's Tailwind reads its `_` as a space.
 
 help: write `{key}: {spaced}` for a space; for an underscore, write `{key}: {escaped}`.
@@ -433,6 +537,8 @@ help: write `{key}: {spaced}` for a space; for an underscore, write `{key}: {esc
 note: the class is still emitted.
 
 ## unsigned-value
+
+summary: A negative value on a key Tailwind serves no negative utility for.
 
 text: `{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.
 
@@ -442,6 +548,8 @@ note: the class is still emitted, and it styles nothing.
 
 ## inert-keyword
 
+summary: A CSS-wide keyword on a served class that no property it sets takes.
+
 text: `{className}` sets no property to `{keyword}`: this project's Tailwind writes the keyword into a custom property or inside another value.
 
 help: set the CSS property to `'{keyword}'` in `css: { … }`; `csszyx check --rule inert-keyword` lists every one.
@@ -450,6 +558,8 @@ note: the class is still emitted, and it styles nothing.
 
 ## dead-class
 
+summary: An emitted class this project's Tailwind generates no CSS for.
+
 text: `{className}` produces no CSS: this project's Tailwind serves no such utility.
 
 help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
@@ -457,6 +567,8 @@ help: fix the sz key or value: where the property takes a plain number (a font w
 note: the class is still emitted, and it styles nothing.
 
 ## prefix-disagreement
+
+summary: Tailwind entries in one project that set different prefixes.
 
 text: The Tailwind stylesheets of this project set different prefixes ({entries}), so no class csszyx emits is served by all of them.
 
@@ -474,6 +586,8 @@ note (check): the dead-class check did not run.
 
 ## sibling-keyword
 
+summary: A value that emits a class setting another property than its key sets.
+
 text: `{key}: '{value}'` emits `{className}`, which sets {sets}, not the property `{key}` sets.
 
 help: move the value to the key that sets {sets}, or declare a theme token named `{value}` if the spelling was deliberate.
@@ -482,11 +596,15 @@ note: `{className}` produces CSS, so no other check reports it.
 
 ## broken-opacity
 
+summary: An opacity modifier on a colour whose theme value color-mix() cannot dim.
+
 text: `{className}` carries an opacity modifier that does not apply: its theme token resolves to the bare comma triplet `{value}`, which `color-mix()` cannot dim.
 
 help: wrap the token's variable in a colour function, such as `rgb(var(--your-triplet))`.
 
 ## unserved-variant
+
+summary: A bare variant name Tailwind serves no variant for, on a utility it serves.
 
 text: `{className}` produces no CSS: Tailwind serves no `{variant}` variant.
 
@@ -502,6 +620,8 @@ note: the class is still emitted, and it styles nothing unless the project defin
 
 ## theme-collision
 
+summary: A theme token whose name a built-in utility also uses.
+
 text (classes): Theme token `{name}` also names `{classes}`, so Tailwind compiles both meanings into one rule, which sets the token's property and the built-in's.
 
 text (utility-keyword): Theme token `{name}` shadows a built-in utility keyword, so Tailwind compiles both meanings into one class, which sets the token's property and the built-in's.
@@ -514,17 +634,23 @@ note: a later class that sets only one of them does not replace it in `szcn`, so
 
 ## merge-covered-key
 
+summary: An sz key the build removed because a later key in the same object covers it.
+
 text: The build removes `{className}`, written as `{key}`, because a later key in the same sz object sets every property it sets.
 
 help: delete `{key}` from the object; to keep every covered class, set `build.mergeCoveredClasses: false` in the plugin options.
 
 ## merge-covered-class
 
+summary: A className class the build removed because an sz class on the element covers it.
+
 text: The build removes `{className}` from `className`, because an `sz` class on the same element sets every property it sets.
 
 help: delete `{className}` from `className`; to keep every covered class, set `build.mergeCoveredClasses: false` in the plugin options.
 
 ## recovery-manifest-unreadable
+
+summary: A recovery manifest that is not valid JSON or not in the recovery format.
 
 text (json): The recovery manifest on this page is not valid JSON, so it is ignored.
 
@@ -544,6 +670,8 @@ note (parse): the parser reported: {error}.
 
 ## mangle-map-unreadable
 
+summary: A mangle map on the page that is not a plain map of class names, so it is ignored.
+
 text (schema): The class census on this page (`__CSSZYX_MANGLE_MAP__`) is not a map of class names to class names, so it is ignored.
 
 text (json): The class census on this page (`__CSSZYX_MANGLE_MAP__`) is not valid JSON, so it is ignored.
@@ -554,11 +682,15 @@ note (json): the browser reported: {error}.
 
 ## mangle-census-unreadable
 
+summary: A mangle census on the page that is not a valid map, so nothing was verified.
+
 text: The class census on this page could not be read, so the mangle checksum was not verified.
 
 help: serve the HTML as the build wrote it; the line before this one says what is wrong with the census.
 
 ## mangle-checksum-mismatch
+
+summary: A mangle map whose hash differs from the checksum it was built with.
 
 text: The mangle map on this page hashes to `{computed}`, and the checksum it was built with is `{expected}`, so the check fails.
 
@@ -568,11 +700,15 @@ note: this detects a damaged or stale page, not an attacker; the checksum is not
 
 ## mangle-map-unavailable
 
+summary: A page with a mangle checksum but no census or map to recompute it from.
+
 text: This page carries the checksum `{checksum}` but neither a class census nor a bundled mangle map to recompute it from, so nothing was verified.
 
 help: keep `production.hydrationCensus` on, its default, when the build sets `production.mangleVars` without `production.mangle`, since such a build bundles no map; otherwise, load the bundle that registers the map on this page.
 
 ## web-crypto-unavailable
+
+summary: A page without Web Crypto, so the mangle checksum cannot be recomputed.
 
 text: Web Crypto is unavailable, so csszyx cannot recompute the mangle checksum.
 
@@ -581,6 +717,8 @@ help: serve the page over HTTPS, or from `localhost`.
 note: `crypto.subtle` exists only in a secure context; `verifyMangleChecksumAsync` answers `false` without checking.
 
 ## hydration-aborted
+
+summary: A hydration check that threw on an element and stopped.
 
 text (checksum-mismatch): The HTML, the bundle and the recovery manifest do not all come from one build, so csszyx aborted hydration at `<{tagName}>`.
 
@@ -602,11 +740,15 @@ note (invalid-token): the caller reported: {message}; csszyx only marks the elem
 
 ## csr-recovery-unmarked
 
+summary: A hydration mismatch on an element without an szRecover directive.
+
 text: This element has a hydration mismatch but no `szRecover` directive, so it is not recovered on the client.
 
 help: add `szRecover="csr"` to recover it, or `szRecover="dev-only"` to recover it in development only.
 
 ## csr-recovery-dev-only
+
+summary: An szRecover="dev-only" element in a production build, where its recovery is off.
 
 text (runtime): This element has `szRecover="dev-only"`, which is off in production, so its hydration mismatch is not recovered.
 
@@ -620,17 +762,23 @@ note (stripped): this is expected in a production build; the tokens are at {site
 
 ## csr-recovery-used
 
+summary: A hydration mismatch the runtime recovered by rendering on the client.
+
 text: The hydration-abort marks on this element were cleared, so your code can render it on the client.
 
 help: fix the cause of the mismatch; with `szRecover="csr"`, this recovery also runs in production.
 
 ## merge-table-format-skew
 
+summary: A merge table in a format this runtime does not read, so szcn merges nothing.
+
 text: The merge table was written in format {format}, and this csszyx version reads format {expected}, so `szcn` ignores the table and removes only exact repeats.
 
 help: run the build, or `csszyx next prebuild` on Next.js, with the installed csszyx to write it again.
 
 ## merge-table-missing
+
+summary: A run with no merge table, so szcn removes only exact repeats.
 
 text: `szcn` has no merge table in this run, so it removes only exact repeats: `szcn('p-2', 'p-4')` keeps both classes.
 
@@ -640,6 +788,8 @@ note: the csszyx plugin registers no table under esbuild, Rspack, Rsbuild, Rolld
 
 ## uncompiled-sz
 
+summary: A raw sz object that reached the runtime because its file was not compiled.
+
 text: A raw `sz` object reached the runtime because its file was not compiled, so it produces no CSS.
 
 help: add the package directory to `compileSources` when the file lives in a workspace package; otherwise, check that the bundler does not skip the file.
@@ -648,6 +798,8 @@ note: csszyx dropped the object, so the DOM does not get `sz="[object Object]"`.
 
 ## register-szcn-groups-ignored
 
+summary: A registerSzcnGroups call, which no longer changes what szcn merges.
+
 text: `registerSzcnGroups` no longer changes what `szcn` merges: `szcn` merges on the CSS your Tailwind compiles, and the groups you register only name the property that `classify` and `splitBox` read.
 
 help: declare the tokens under `@theme` (`--color-*`, `--text-*`, `--font-*`, `--font-weight-*`), delete the CSS rules you wrote for those classes, and use a csszyx integration that supplies a merge table.
@@ -655,6 +807,8 @@ help: declare the tokens under `@theme` (`--color-*`, `--text-*`, `--font-*`, `-
 note: `szcn` never removes a class from `@utility`, a plugin or plain CSS; without a table it removes only exact repeats.
 
 ## theme-token-ambiguous
+
+summary: A theme token defined under two namespaces that share one class prefix.
 
 text (color-text-size): Theme token `{name}` is defined as both a colour and a text size, so `classify` cannot name the property of `text-{name}`, and Tailwind compiles that class for only one of them.
 
@@ -667,6 +821,8 @@ note (color-text-size): a `text:color` or `text:size` placement in `splitBox` do
 note (font-family-weight): a `font:family` or `font:weight` placement in `splitBox` does not match `font-{name}`; `szcn` merges on the compiled CSS and is not affected.
 
 ## split-box-selector-invalid
+
+summary: A has/pick/omit selector that can never match a token.
 
 text (array): `has`, `pick` and `omit` take one selector, so an array matches nothing.
 
@@ -690,6 +846,8 @@ help (sz-qualified): pass `{name}`.
 
 ## split-box-unknown-category
 
+summary: A selector name that is no category or class prefix csszyx knows.
+
 text: `{name}` is not a category or class prefix csszyx knows, so it matches nothing.
 
 help (no-hint): call `classify('<a class>')` to see the category a class belongs to.
@@ -700,17 +858,23 @@ help (property-hint): use the category `{hint}`, or `{hint}:{name}` to match tha
 
 ## split-box-placement-variant
 
+summary: A splitBox placement written with a variant or marker, which never matches.
+
 text: A `splitBox` placement list names a class by its base, so `{selector}` never matches: the variant prefix and the `!` or `-` marker are stripped before the comparison.
 
 help: write `{ {side}: ['{base}'] }`; it places every variant of `{base}`.
 
 ## split-box-peer-on-frame
 
+summary: A peer class splitBox kept on the frame although its base belongs inside.
+
 text: `splitBox` keeps `{token}` on the frame although `{base}` belongs inside, because a peer rule reaches siblings and the content node is a child of the frame, where it could never match.
 
 help: target the content from the frame instead: `{reaching}`.
 
 ## split-box-unclassified
+
+summary: A class or raw CSS splitBox cannot classify, placed on the fallback node.
 
 text (class): `{token}` is not a utility csszyx knows, so it went to the {node} node with everything else it could not classify.
 
@@ -722,11 +886,15 @@ help (raw-css): if its declarations belong on the other node, place it yourself 
 
 ## split-box-unbounded-scroll
 
+summary: A scrolling content node whose height nothing bounds, so it grows instead.
+
 text: `splitBox` put `{scroller}` on the content node, but nothing bounds the height of either node, so the content grows instead of scrolling.
 
 help: give the className a height bound such as `h-64`, `max-h-96` or `h-full`, or put `flex flex-col min-h-0` on the frame and `flex-1 min-h-0` on the content.
 
 ## split-box-unclipped-corners
+
+summary: A rounded frame that does not clip its scrolling content.
 
 text: The `splitBox` frame is rounded and the content scrolls, but the frame does not clip, so scrolled content paints over the corners.
 
@@ -734,11 +902,15 @@ help: add `overflow-hidden` to the frame.
 
 ## split-box-hidden-content
 
+summary: A hiding class placed on the content node, which leaves the frame visible.
+
 text: `splitBox` put `{hidden}` on the content node, so the frame keeps its background, border and size and stays visible.
 
 help: pass `{ outer: ['hidden'] }` if the whole box should disappear.
 
 ## szv-config-invalid
+
+summary: A part of an szv config that does not have the shape szv reads.
 
 text (config): The `szv` config is not an object (got {got}), so `szv` returns an empty sz object.
 
@@ -766,6 +938,8 @@ help (variant-value): make it an sz object, such as `{ p: 4 }`, or `null` to add
 
 ## sz-object-depth
 
+summary: An sz object at runtime nested deeper than the depth limit.
+
 text (value): This `sz` value nests deeper than {maxDepth} levels, so csszyx rejects it.
 
 text (szv-config): `{where}` in the `szv` config nests deeper than {maxDepth} levels, so `szv` rejects it at render.
@@ -776,17 +950,23 @@ help (szv-config): flatten `{where}`; nesting this deep usually means the config
 
 ## szv-forbidden-key
 
+summary: A key in an szv config that csszyx never reads, such as __proto__.
+
 text: `{where}` in the `szv` config has the forbidden key `{key}`, so it is ignored.
 
 help: remove the key; csszyx never reads `__proto__`, `constructor` or `prototype`.
 
 ## szv-unknown-variant
 
+summary: A selection that names a variant the szv config does not declare.
+
 text: The `szv` selection names the variant `{key}`, which `variants` does not declare, so it is ignored.
 
 help: declare `variants.{key}`, or remove `{key}` from the selection.
 
 ## szv-unknown-variant-value
+
+summary: A selection that gives a variant a value it has no styles for.
 
 text: The `szv` selection sets `{key}` to `{value}`, which `variants.{key}` does not define, so it adds no class.
 
@@ -796,6 +976,8 @@ help (none): add `{value}` to `variants.{key}`, which defines no value yet.
 
 ## szv-object-as-string
 
+summary: An sz object from szv() used as a class string, which renders "[object Object]".
+
 text: An sz object from `szv()` was used as a class string, such as `className={someSzv({ … })}`, which renders `[object Object]` in a production build.
 
 help: pass it to an `sz` prop, or turn it into a class string with `szr(…)` first.
@@ -804,11 +986,15 @@ note: a development build renders an empty string in its place.
 
 ## dynamic-injection-growth
 
+summary: A session in which dynamic() has injected so many classes the CSSOM keeps growing.
+
 text: `dynamic()` has injected {count} or more unique classes this session, and injected CSS rules are never removed, so the CSSOM keeps growing and style recalculation slows.
 
 help: drive continuously changing values, such as a width that changes every animation frame, through a CSS variable instead.
 
 ## dynamic-unsafe-arbitrary
+
+summary: An arbitrary value dynamic() dropped because it could inject CSS.
 
 text: The arbitrary value in `{utility}` could inject CSS, so `dynamic()` omits the class.
 
@@ -817,6 +1003,8 @@ help: keep untrusted data out of arbitrary values, or validate it before it reac
 note: each utility is printed once, up to a limit; `__csszyx_dev.reports()` lists the session's reports.
 
 ## dynamic-unsupported
+
+summary: A class dynamic() writes no rule for: a variant it has no selector for, a `css:` declaration, or a class it has no rule for.
 
 text (variant): `dynamic()` has no selector for the `{variant}` variant, so `{className}` writes no rule.
 
@@ -834,6 +1022,8 @@ note: each variant or class is printed once, up to a limit; `__csszyx_dev.report
 
 ## dynamic-rule-inert
 
+summary: A rule dynamic() injected that does not apply: the browser dropped a declaration, or it reads a theme variable the page does not define.
+
 text (declaration): The browser dropped `{property}` from the rule `dynamic()` injected for `{className}`, so it does not apply.
 
 text (theme-variable): `{className}` reads `{variable}`, which the page does not define, so it does not apply.
@@ -846,11 +1036,15 @@ note: each class or variable is printed once, up to a limit; `__csszyx_dev.repor
 
 ## dynamic-non-boolean
 
+summary: A runtime value that is not a boolean on a key only a boolean can toggle.
+
 text: The runtime value of `{key}` has type `{valueType}`, and only a boolean toggles this class, so it is omitted.
 
 help: pass `true` or `false`; write other values as literals, or use `dynamic()` for a responsive object.
 
 ## dynamic-unresolvable
+
+summary: A runtime value of a type no CSS value can be resolved from.
 
 text: The runtime value of `{key}` has type `{valueType}`, which cannot be resolved to CSS, so the property is omitted.
 
@@ -858,11 +1052,15 @@ help: pass a number, a token or a CSS length; for a responsive object, use `dyna
 
 ## dev-warnings-partial
 
+summary: A development warning with no source location; csszyx check names the file and key.
+
 text: The `sz` key warning above has no source location, so it does not name the file that triggered it.
 
 help: run `npx @csszyx/cli check` to list every file and key at once; set `CSSZYX_NO_PROJECT_SCAN_HINT=1` to hide this line.
 
 ## diagnostics-capped
+
+summary: More findings of one kind than a run lists; the rest are counted, not printed.
 
 text (dev-warnings): This session has printed as many distinct development warnings as the console takes, so further ones are not printed.
 
@@ -882,6 +1080,8 @@ help (console): `__csszyx_dev.reports()` lists the session's reports.
 
 ## sz-attribute-syntax
 
+summary: An sz attribute string that does not parse.
+
 text (char): The `sz` attribute `{input}` has an unexpected `{char}` at offset {index}, so the element gets no classes from it.
 
 text (end): The `sz` attribute `{input}` ends at offset {index} before a key or value is complete, so the element gets no classes from it.
@@ -891,6 +1091,8 @@ help (char): write it as an object literal with commas between keys, such as `sz
 help (end): give every key a `:` and a value, and close every `[` and quote, such as `sz="p: 4, [&>span]: { m: 2 }"`.
 
 ## options-object-required
+
+summary: An options argument that is not the one object the call takes.
 
 text (transform): `transform` takes its options in one object, so a second argument that is not an object, or a third argument, is refused.
 
@@ -926,11 +1128,15 @@ help (engine-call): move every argument after the first into one object, as in `
 
 ## lowering-not-loaded
 
+summary: An sz object passed to a string helper before the lowering module is loaded.
+
 text: A string helper received an sz object, but the module that turns sz objects into class names is not loaded, so it cannot produce class names for it.
 
 help: add `import '@csszyx/runtime/lowering';` once at startup when the code runs outside the csszyx bundler plugin, such as in unit tests or scripts; the plugin loads it for files that can pass objects at runtime.
 
 ## lite-sz-object
+
+summary: An sz object passed to a lite-runtime helper, which cannot lower objects.
 
 text: `{fnName}()` takes class strings and received the plain object `{received}`, because the compiler could not resolve this `sz` prop at build time.
 
@@ -940,6 +1146,8 @@ note: a production build skips this check: `_sz` returns the object, or `[object
 
 ## split-box-sz-string
 
+summary: A class string passed to splitBoxSz, which takes sz objects.
+
 text: `splitBoxSz` partitions sz objects, not class strings, so it cannot split `{value}`.
 
 help: use `splitBox()` for a class string.
@@ -947,6 +1155,8 @@ help: use `splitBox()` for a class string.
 note: a production build drops the string instead of throwing.
 
 ## runtime-prefix-conflict
+
+summary: Two builds sharing one runtime that registered different Tailwind prefixes.
 
 text (prefixes): Two builds sharing one JavaScript runtime registered the Tailwind prefixes `{first}` and `{second}`, so csszyx cannot tell which prefix their classes take.
 
@@ -956,6 +1166,8 @@ help: keep independently configured applications on separate `@csszyx/runtime` i
 
 ## dynamic-manifest-unreachable
 
+summary: A dynamic manifest the browser could not fetch.
+
 text: The `dynamic()` manifest could not be fetched (HTTP status {status}), so every class is treated as new and injected at runtime.
 
 help: serve the manifest at the URL `setManifestUrl` names, or turn `build.emitManifest` on.
@@ -963,6 +1175,8 @@ help: serve the manifest at the URL `setManifestUrl` names, or turn `build.emitM
 note: the error is caught and nothing is printed; csszyx does not fetch it again this session until you call `resetManifest`.
 
 ## native-engine-unavailable
+
+summary: A native engine that is missing, cannot load, or predates this compiler.
 
 text (no-platform-package): No prebuilt native engine covers `{platform}`, so the `rust` parser cannot run.
 
@@ -992,6 +1206,8 @@ note: the wasm engine produces the same output; only parsing is slower.
 
 ## wasm-engine-unavailable
 
+summary: A wasm engine that failed to load.
+
 text: The wasm engine in `@csszyx/core` did not load, so the `wasm` parser cannot run.
 
 help: reinstall `@csszyx/core`; the wasm engine ships inside it as `parser-wasm`.
@@ -999,6 +1215,8 @@ help: reinstall `@csszyx/core`; the wasm engine ships inside it as `parser-wasm`
 note: the loader reported: {detail}.
 
 ## native-migrate-unavailable
+
+summary: A native engine csszyx migrate needs and cannot load; migrate has no wasm lane.
 
 text (no-platform-package): No prebuilt native engine covers `{platform}`, so migrate cannot run.
 
@@ -1024,6 +1242,8 @@ note: no file was changed; migrate runs on the native engine only, and builds an
 
 ## engine-version-skew
 
+summary: An engine built from other source than the compiler that loads it.
+
 text (version): `@csszyx/compiler` {expectedVersion} loaded the {artifact} engine {foundVersion}, and the two must come from the same release, so csszyx stops.
 
 text (platform-package): `@csszyx/compiler` {expectedVersion} loaded the native engine {foundVersion} from `{platformPackage}`, and the two must come from the same release, so csszyx stops.
@@ -1042,17 +1262,23 @@ help (source): rebuild the engine from this checkout: `pnpm --filter @csszyx/cor
 
 ## runtime-version-skew
 
+summary: A @csszyx/runtime at another version than the plugin that lowers for it.
+
 text: `@csszyx/unplugin` {pluginVersion} found `@csszyx/runtime` {runtimeVersion} at `{runtimeDir}`, and the two must come from the same release, so the build stops.
 
 help: install `@csszyx/runtime@{pluginVersion}`.
 
 ## peer-module-unresolved
 
+summary: A peer package csszyx needs that does not resolve from the project.
+
 text: `{requiredBy}` reads templates with `{request}`, which does not resolve from it, so no template is read.
 
 help: install `{install}` in the project.
 
 ## tailwind-v3-unavailable
+
+summary: A project where generate-types finds no loadable Tailwind CSS v3.
 
 text (absent): `csszyx generate-types` reads a Tailwind v3 config, and this project has no Tailwind installed.
 
@@ -1064,7 +1290,7 @@ help (absent): install `tailwindcss@3` as a dev dependency, such as `npm install
 
 help (wrong-major): declare the theme in CSS under `@theme`, which needs no generated types; to type a v3 config left over from a migration, run `npx -p tailwindcss@3 -p @csszyx/cli csszyx generate-types --config ./tailwind.config.js`.
 
-help (broken-entry): reinstall it, such as `npm install --force tailwindcss@3`; if the error stays, report this csszyx bug at <https://github.com/nguyennhutien/csszyx/issues> with this message.
+help (broken-entry): reinstall it, such as `npm install --force tailwindcss@3`; if the error stays, report this csszyx bug at https://github.com/nguyennhutien/csszyx/issues with this message.
 
 note (absent): `@csszyx/cli` lists Tailwind v3 as an optional peer, so installing the CLI does not install it.
 
@@ -1073,6 +1299,8 @@ note (wrong-major): `tailwind.config.js` and the `resolveConfig` helper this com
 note (broken-entry): loading the entry reported: {reason}.
 
 ## explain-input-invalid
+
+summary: An input to csszyx explain that is not one sz expression the build lowers.
 
 text (not-one-expression): `{input}` is not one sz expression, so `csszyx explain` has nothing to resolve.
 
@@ -1084,11 +1312,15 @@ help (runtime-only): write its values as literals to see the classes the build e
 
 ## template-sz-invalid
 
+summary: A Vue or Svelte file whose template sz has errors, each reported with its own code.
+
 text: This file has {count} `sz` error(s), so the build stops.
 
 help: fix each error listed below.
 
 ## template-runtime-value
+
+summary: A template sz value only known at runtime, which a template cannot resolve.
 
 text: This `sz` value is only known at runtime, and a template has no csszyx runtime to resolve it, so it gets no class.
 
@@ -1097,6 +1329,8 @@ help: write the value as a literal, such as `{ p: 4 }`, or bind `class` or `styl
 note: the attribute is left as written.
 
 ## template-unparsable
+
+summary: A Vue or Svelte file its own compiler cannot parse, so no sz in it gets a class.
 
 text (vue): Vue cannot parse this file, so no `sz` attribute in it gets a class.
 
@@ -1118,11 +1352,15 @@ note (svelte-preprocess): the Svelte compiler reported: {parserMessage}.
 
 ## template-lang-unsupported
 
+summary: A Vue template in a language other than HTML, which csszyx does not read.
+
 text: This template is `<template lang="{lang}">`, and csszyx reads `sz` in HTML templates only, so no `sz` attribute in it gets a class.
 
 help: write the template in HTML, or bind `class` yourself in it.
 
 ## svelte-version-unsupported
+
+summary: An installed Svelte older than 5, whose markup csszyx does not read.
 
 text: Svelte {version} resolves here, and csszyx reads Svelte 5 markup only, so no `sz` attribute in this file gets a class.
 
@@ -1130,19 +1368,25 @@ help: install `svelte@5`.
 
 ## ignore-package-incompatible
 
+summary: An installed `ignore` package that no longer reads .gitignore the way csszyx needs.
+
 text: The installed `ignore` package lacks the internal matcher csszyx calls, so csszyx cannot read `.gitignore` and stops.
 
 help: remove any override or resolution that forces another version of `ignore`, so csszyx gets `ignore@{pinned}`, the version it pins.
 
 ## internal-error
 
+summary: A state csszyx should never reach: a csszyx bug to report.
+
 text: An internal check failed in `{where}`, so csszyx stops.
 
-help: report this csszyx bug at <https://github.com/nguyennhutien/csszyx/issues> with this message, the csszyx version and the bundler or command you ran.
+help: report this csszyx bug at https://github.com/nguyennhutien/csszyx/issues with this message, the csszyx version and the bundler or command you ran.
 
 note: the check that failed: {detail}.
 
 ## engine-call-failed
+
+summary: A call into the engine that threw.
 
 text: The prescan could not transform `{file}`, so none of its classes reached the safelist.
 
@@ -1152,27 +1396,35 @@ note: the transform reported: {detail}.
 
 ## config-invalid
 
+summary: A csszyx.config with problems, each reported with its own code.
+
 text (partly-applied): This file has {count} problem(s); each one is ignored, and the rest of the file applies.
 
 text (not-applied): This file has {count} problem(s), so it is not applied and the `recommended` levels apply.
 
-help: <https://csszyx.com/docs/reference/config/#csszyxconfig> describes every field; a dev server, a watch build and `csszyx next watch` read it again when it or a module it imports is saved.
+help: https://csszyx.com/docs/reference/config/#csszyxconfig describes every field; a dev server, a watch build and `csszyx next watch` read it again when it or a module it imports is saved.
 
 ## unknown-rule-id
+
+summary: A rule id no diagnostic, kind or group has, likely a typo.
 
 text (config): No rule or diagnostic is named `{ids}`, so a level set under that name applies to nothing.
 
 text (cli): No rule or diagnostic is named `{ids}`, so the selection would match nothing and `csszyx check` stops.
 
-help: {spellingHint}; <https://csszyx.com/docs/reference/warnings/> lists every id.
+help: {spellingHint}; https://csszyx.com/docs/reference/warnings/ lists every id.
 
 ## config-id-not-settable
+
+summary: A rule id for a runtime line or a throw, whose level csszyx.config cannot set.
 
 text: `{id}` is printed to the console or thrown, so `csszyx.config` sets no level for it.
 
 help: remove it; `rules` sets the level of engine diagnostics and `csszyx check` findings only.
 
 ## removed-rule-id
+
+summary: A rule id csszyx no longer reports, with the id that replaced it.
 
 text: `{id}` is no longer reported, so a `csszyx.config` level or a `--rule` or `--ignore-rule` flag naming it applies to nothing.
 
@@ -1182,17 +1434,23 @@ help (removed): remove it.
 
 ## config-level-invalid
 
+summary: A rule set to something other than off, info, warn or error.
+
 text: `{id}` is set to `{level}`, which is not a level, so that setting is ignored.
 
 help: use `'off'`, `'info'`, `'warn'` or `'error'`.
 
 ## config-preset-unknown
 
+summary: A diagnostics preset other than recommended or atomic.
+
 text: `{preset}` is not a preset, so the `recommended` levels apply.
 
 help: use `'recommended'` or `'atomic'`.
 
 ## config-field-unknown
+
+summary: A field csszyx.config does not read.
 
 text (top-level): `{key}` is not read at the top level, so nothing under it applies.
 
@@ -1215,6 +1473,8 @@ help (diagnostics): use `preset`, `rules`, `allow` or `overrides`.
 help (allow): use `classes` or `tokens`.
 
 ## config-field-invalid
+
+summary: A csszyx.config field whose value does not have the shape it takes.
 
 text (config-object): The default export is not an object, so nothing in this file applies.
 
@@ -1250,17 +1510,23 @@ help (boolean): write `{field}: false` to turn it off, or leave it out for the d
 
 ## config-glob-unmatchable
 
+summary: An override glob that is absolute or steps out of the root, so it never matches.
+
 text: `{glob}` is absolute or steps out of the project root with `..`, so it matches no file.
 
 help: write it relative to the project root, such as `src/legacy/**`; csszyx matches each file by its path from there.
 
 ## config-file-duplicate
 
+summary: A second csszyx.config file beside the one csszyx reads.
+
 text: `{read}` is read first, so this file is not read and nothing in it applies.
 
 help: keep one config file: move what this file sets into `{read}`, then delete this file.
 
 ## config-unloadable
+
+summary: A csszyx.config that could not be loaded, so the default levels apply.
 
 text (load): This file could not be loaded, so the `recommended` levels apply.
 
@@ -1282,11 +1548,15 @@ note: the loader reported: {reason}.
 
 ## config-no-default-export
 
+summary: A csszyx.config with no default export.
+
 text: This file has no default export, so nothing in it applies.
 
 help: write `export default defineConfig({ … })`, importing `defineConfig` from `csszyx`.
 
 ## policy-state-format-skew
+
+summary: A saved diagnostic policy in a format this version does not read.
 
 text: This policy file was written in format {format}, and this csszyx version reads format {expected}, so the levels in it are not used.
 
@@ -1296,6 +1566,8 @@ note: until then csszyx loads the config file itself, in a child process, or app
 
 ## safelist-shard-format-skew
 
+summary: A Next safelist shard in a format this version does not read.
+
 text: This safelist shard was written in format {format}, and this csszyx version reads format {expected}, so its classes are left out of the safelist.
 
 help: run `csszyx next prebuild` with the installed csszyx to write every shard again.
@@ -1303,6 +1575,8 @@ help: run `csszyx next prebuild` with the installed csszyx to write every shard 
 note: until then a class only this shard lists gets no CSS.
 
 ## diagnostics-held
+
+summary: Findings at info a production build counted instead of listing.
 
 text: This build held back {count} finding(s) at `info` and listed none of them.
 
@@ -1312,6 +1586,8 @@ note: they are every finding at `info`: by default the ones csszyx handles itsel
 
 ## merge-covered-held
 
+summary: Classes a build removed by merging, counted instead of listed.
+
 text: The build removed {classes} class(es) in {files} file(s), because another class on the same element sets every property they set.
 
 help: `csszyx check --rule {kinds}` lists them; `build.mergeCoveredClasses: false` in the plugin options keeps every one.
@@ -1319,6 +1595,8 @@ help: `csszyx check --rule {kinds}` lists them; `build.mergeCoveredClasses: fals
 note: this line stays until each id after `--rule` is `'off'` in `diagnostics.rules` of `{configFile}`.
 
 ## removed-option
+
+summary: A plugin option that was removed and is no longer read.
 
 text (inject-checksum): `production.injectChecksum` was removed and was never read: every production build carries the hydration checksum and the census, whatever it is set to.
 
@@ -1328,11 +1606,13 @@ help (inject-checksum): delete the option.
 
 help (mangle-map-delivery): delete the option.
 
-note (inject-checksum): the census lists no classes when `production.mangle` is off, and the browser runs neither the checksum nor the census as script; see <https://csszyx.com/docs/security/>.
+note (inject-checksum): the census lists no classes when `production.mangle` is off, and the browser runs neither the checksum nor the census as script; see https://csszyx.com/docs/security/.
 
 note (mangle-map-delivery): a strict `script-src 'self'` policy needs no exception; `window.__csszyx` is opt-in through `production.mangleDebugGlobal`.
 
 ## transform-cache-disabled
+
+summary: A build without its transform cache, because package versions did not resolve.
 
 text: The build could not read the installed version of `@csszyx/unplugin` or `@csszyx/compiler`, so the transform cache is off and every build transforms each file again.
 
@@ -1342,6 +1622,8 @@ note: the build output is the same; only rebuilds are slower.
 
 ## active-parser
 
+summary: The parser a build runs, and whether it fell back from the native engine.
+
 text (native): This build parses with the native engine.
 
 text (wasm): This build parses with the wasm engine.
@@ -1349,6 +1631,8 @@ text (wasm): This build parses with the wasm engine.
 text (degraded): This build parses with the wasm engine in place of the default native engine.
 
 ## project-reload
+
+summary: A project-wide input that changed, so a dev server recompiled every module.
 
 text (config): This file changed, so csszyx read its levels again, recompiled every module and reloaded the page.
 
@@ -1362,6 +1646,8 @@ text (prefix-removed): This file removed the Tailwind prefix `{before}`, so cssz
 
 ## watch-prefix-changed
 
+summary: A Tailwind prefix that changed during a watch build, which needs a restart.
+
 text (changed): `{changed}` changed the Tailwind prefix from `{before}` to `{after}`, and this watch session compiled its modules under the old one, so their classes would style nothing.
 
 text (added): `{changed}` set the Tailwind prefix `{after}`, and this watch session compiled its modules without one, so their classes would style nothing.
@@ -1374,6 +1660,8 @@ note: every rebuild fails with this error until the restart, or until the prefix
 
 ## watch-merge-groups-changed
 
+summary: A stylesheet edit during a watch build that changed which sz keys cover each other.
+
 text: `{changed}` changed which sz keys cover each other, and this watch session merged its modules under the old stylesheet, so an sz object may keep a class a later key now covers, or lack one a later key no longer covers.
 
 help: restart the watch session.
@@ -1381,6 +1669,8 @@ help: restart the watch session.
 note: this rebuild finished, and only sz objects that use those keys are stale until the restart.
 
 ## safelist-unwritable
+
+summary: A generated safelist csszyx could not write, so Tailwind misses its classes.
 
 text: The generated safelist could not be written, so the CSS Tailwind generates is missing the classes csszyx found.
 
@@ -1390,6 +1680,8 @@ note: the file system reported: {reason}.
 
 ## safelist-capped
 
+summary: A safelist that hit its class cap, so the classes past it were left out.
+
 text: The safelist reached its cap of {max} classes, so the build left out every class it found after that.
 
 help: look for `sz` values that write a different arbitrary value per element, such as `w-[137px]`, and replace them with theme values.
@@ -1397,6 +1689,8 @@ help: look for `sz` values that write a different arbitrary value per element, s
 note: the classes left out produce no CSS unless another source names them; the cap is fixed, and no option raises it.
 
 ## utility-collision
+
+summary: An @utility whose name another utility also claims, so Tailwind merges both.
 
 text (declared-twice): `@utility {name}` is declared twice, so Tailwind merges both declarations into one class, and no single place in your CSS shows what `{name}` sets.
 
@@ -1410,11 +1704,15 @@ note: every use of `{name}` gets both, including a class an `sz` prop emits, and
 
 ## theme-scan-without-typescript
 
+summary: Theme auto-scan turned on in a project without TypeScript configured.
+
 text: `{tsconfig}` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.
 
 help: add `"{includePath}"` to its `include` array.
 
 ## esbuild-mangle-unsupported
+
+summary: production.mangle on the esbuild adapter, which turns mangling off.
 
 text: The esbuild adapter does not support `production.mangle`, so class mangling is off for this build.
 
@@ -1424,6 +1722,8 @@ note: emitted JS and CSS keep the original class names, so they still match.
 
 ## mangle-selector-unparsable
 
+summary: A CSS selector the class mangler could not parse, left unmangled.
+
 text: The class mangler could not parse the selector `{selector}`, so this rule keeps the original class names, which the mangled markup no longer carries.
 
 help: add the classes of this selector to `production.manglePreserve`, which keeps them unmangled in the markup and the CSS; if your CSS wrote the selector, fix its syntax.
@@ -1431,6 +1731,8 @@ help: add the classes of this selector to `production.manglePreserve`, which kee
 note: the parser reported: {error}.
 
 ## mangle-preserve-invalid
+
+summary: A production.manglePreserve entry that is not a class name or a prefix.
 
 text (entry): `production.manglePreserve[{index}]` is not a class name or a prefix (got {got}), so the build stops.
 
@@ -1441,6 +1743,8 @@ help (entry): write an exact class name, such as `bg-tag-red`, or a prefix endin
 help (lone-star): name a prefix, such as `bg-tag-*`, or set `production.mangle: false` to turn mangling off.
 
 ## mangle-global-vars-options-invalid
+
+summary: production.mangleGlobalVars options csszyx cannot apply.
 
 text (schema): The `production.mangleGlobalVars` options break the rules listed below, so the build stops.
 
@@ -1454,25 +1758,33 @@ help (tokens-required): list the custom properties to alias in `tokens`, such as
 
 help (auto-prefix): remove `autoPrefix` and list the custom properties in `tokens`.
 
-note (schema): the problems: - {errors}
+note (schema): the problems:
+    - {errors}
 
 note (tokens-required): csszyx aliases only the custom properties listed in `tokens`.
 
 ## mangle-global-vars-plan-invalid
 
+summary: A global-variable alias plan that renames a variable unsafely.
+
 text: `production.mangleGlobalVars` cannot alias every listed property safely, so the build stops.
 
 help: fix each usage listed below, or take that property out of `tokens`.
 
-note: the findings: - {findings}
+note: the findings:
+    - {findings}
 
 ## mangle-map-too-large
+
+summary: A CSS variable mangle map larger than its safety cap.
 
 text: The CSS variable mangle map is {size} bytes, over its safety cap of {maxBytes} bytes, so the build stops.
 
 help: turn `production.mangleVars` off or split the bundle; to accept this size, raise the `CSSZYX_VAR_MANGLE_MAP_MAX_BYTES` environment variable above {size}.
 
 ## mangle-census-late
+
+summary: Classes that appeared after the mangle map was frozen.
 
 text (classes): `{classes}` appeared after the mangle map was frozen, so the CSS emitted before then used another map, and the build stops.
 
@@ -1484,6 +1796,8 @@ help (census-changed): let the prescan read every file that uses csszyx: keep it
 
 ## mangle-mark-missed
 
+summary: Class strings csszyx marked that the bundle pass could not rename, renamed in the browser instead.
+
 text: The build could not read {count} class string(s) csszyx marked for renaming, so the browser renames them through the mangle map instead.
 
 help: nothing breaks; to rename them in the build, run csszyx before any plugin that rewrites calls to `__szCss`, or report the bundler and its version.
@@ -1491,6 +1805,8 @@ help: nothing breaks; to rename them in the build, run csszyx before any plugin 
 note: the build renames a class string only where csszyx marked it with a call to `__szCss`; a call it cannot read stays a call that renames at runtime.
 
 ## mangle-hybrid-hazard
+
+summary: A production mangle that collides with, or breaks, CSS csszyx did not write.
 
 text (collision): Mangling renamed classes to {count} token(s) that CSS outside csszyx also uses as class names, such as `{names}`, so the renamed elements pick up that CSS and the elements it was written for pick up the csszyx rules.
 
@@ -1518,6 +1834,8 @@ note (orphan): a class that no stylesheet styles had no CSS before the rename ei
 
 ## merge-hook-late
 
+summary: A rule selecting on a class the build had already merged away.
+
 text: `{className}` was removed from this file before csszyx read a rule that selects on it, so the page would lose that class, and the build stops.
 
 help: set `build.mergeCoveredClasses: false` to keep every class, or restart the watch session.
@@ -1526,13 +1844,17 @@ note: csszyx reads such rules during the prescan, before it merges; this one cam
 
 ## merge-origin-unreadable
 
+summary: A Tailwind stylesheet csszyx cannot recompile without its own classes, so the build merges no class.
+
 text: This Tailwind stylesheet did not compile once csszyx took out its `@utility` blocks and plugin classes, so csszyx cannot tell Tailwind's classes from the project's and merges no class in this build.
 
-help: report this csszyx bug at <https://github.com/nguyennhutien/csszyx/issues> with this message and the plugin or `@utility` block the stylesheet uses.
+help: report this csszyx bug at https://github.com/nguyennhutien/csszyx/issues with this message and the plugin or `@utility` block the stylesheet uses.
 
 note: every class is kept, so `{ pb: 2, p: 4 }` emits `pb-2 p-4`, a `className` class stays beside the `sz` classes, and `szcn` removes only exact repeats; the compile reported: {reason}.
 
 ## tailwind-stylesheet-missing
+
+summary: A configured Tailwind stylesheet that does not exist.
 
 text: The stylesheet(s) `{missing}` named by {setting} do not exist under `{root}`, so the build stops.
 
@@ -1540,20 +1862,26 @@ help: list the Tailwind stylesheet this build loads, relative to the project roo
 
 ## tailwind-stylesheet-absent
 
+summary: A build that emitted classes for `sz` props and processed no Tailwind stylesheet.
+
 text: This build emitted {count} class(es) for `sz` props and processed no Tailwind stylesheet, so none of those classes produces CSS.
 
 help: add `@import "tailwindcss";` to a stylesheet the app loads; csszyx adds the `@source` for its safelist there itself.
 
 ## tailwind-stylesheet-broken
 
+summary: A stylesheet reaching Tailwind that does not compile, so the prefix is unknown.
+
 text: A Tailwind stylesheet did not compile, so csszyx cannot read the Tailwind prefix and transforms no module.
 
 help: fix the stylesheet; if this build does not load it, list the stylesheets it does load with {setting}.
 
 note: each failure, as Tailwind reported it:
-{stylesheets}
+    {stylesheets}
 
 ## tailwind-config-missing
+
+summary: A Tailwind config path that does not exist, or a directory with no config.
 
 text (path): This Tailwind config does not exist, so `csszyx generate-types` cannot read the theme.
 
@@ -1565,6 +1893,8 @@ note (not-found): the search looks in this directory only, for `tailwind.config.
 
 ## tailwind-config-unloadable
 
+summary: A Tailwind config that threw while loading.
+
 text: This Tailwind config threw while loading, so `csszyx generate-types` cannot read the theme.
 
 help: fix the error below so that Node can import the config.
@@ -1572,6 +1902,8 @@ help: fix the error below so that Node can import the config.
 note: the import failed with: {reason}.
 
 ## legacy-source-directive
+
+summary: An @source line naming the old safelist file, which csszyx no longer writes.
 
 text: `@source "{target}"` names the old safelist, which csszyx no longer writes, so the build stops.
 
@@ -1581,17 +1913,23 @@ note: csszyx adds the `@source` for `.csszyx/csszyx-classes.txt` itself: the Vit
 
 ## postcss-plugin-order
 
+summary: The csszyx PostCSS plugin listed after Tailwind, which then never reads the safelist.
+
 text: `@csszyx/unplugin/postcss` is listed after `@tailwindcss/postcss`, so Tailwind compiles the stylesheet before csszyx adds the safelist, and the build stops.
 
 help: list `'@csszyx/unplugin/postcss'` before `'@tailwindcss/postcss'` in `postcss.config`.
 
 ## postcss-plugin-missing
 
+summary: A Next.js PostCSS config that does not list the csszyx plugin, so Tailwind never reads the safelist.
+
 text: The PostCSS config Next.js reads does not list `@csszyx/unplugin/postcss`, so Tailwind never reads the safelist and no `sz` class produces CSS.
 
 help: add `@csszyx/unplugin/postcss` to its plugins, before `@tailwindcss/postcss`.
 
 ## ignore-pattern-negated
+
+summary: A negated pattern in an ignore list, which can only add paths.
 
 text: The ignore pattern `{pattern}` is negated, and an ignore list cannot take one, so csszyx stops.
 
@@ -1601,23 +1939,29 @@ note: each pattern only adds paths to leave out.
 
 ## compile-sources-unresolved
 
+summary: A `compileSources` path that does not resolve to a directory.
+
 text: The `compileSources` path(s) `{paths}` do not resolve to a directory from `{root}`, so the build compiles nothing from them and adds none of their classes to the safelist.
 
 help: point each path at a directory, relative to the project root or absolute, such as `compileSources: ['../../packages/vui']`.
 
 ## compile-sources-skipped
 
+summary: Files under `packages/` that use csszyx and that the build skips, since `compileSources` does not list them.
+
 text: The build skipped {count} file(s) under `packages/` that use csszyx, so it compiles none of their `sz` props and none of their classes reach the safelist.
 
 help: add the package directory to `compileSources`, such as `compileSources: ['packages/ui']`, or move the files out of `packages/`.
 
 note (sz): the skipped files:
-{files}
+    {files}
 
 note (szv-exports): of these, {szvCount} may export `szv` factories, so another module that calls one runs it at runtime instead of getting its classes compiled in; the skipped files:
-{files}
+    {files}
 
 ## gitignored-sz
+
+summary: Files with `sz` that the bundler lowers, which `.gitignore` covers and no stylesheet names with `@source`.
 
 text: The build lowered {count} file(s) with `sz` that `.gitignore` covers and the safelist scan did not read, so Tailwind may generate no CSS for their classes.
 
@@ -1628,15 +1972,19 @@ help (project-root): name them in the Tailwind stylesheet, with paths from its f
 help (no-scanner): csszyx could not load Tailwind's Scanner to read the stylesheets' `@source` rules: add the Tailwind integration the build runs, such as `@tailwindcss/vite` or `@tailwindcss/postcss`, to the project's dependencies; or move them where git keeps them.
 
 note: the files:
-{files}
+    {files}
 
 ## css-source-unstable
+
+summary: A CSS source that kept changing while csszyx read it.
 
 text: This CSS file changed on every read, so the build stops.
 
 help: stop the tool that rewrites it during the build, such as a formatter or a second watcher.
 
 ## rsc-boundary-violation
+
+summary: A client-only csszyx export loaded by a Server Component: imported, re-exported, required or loaded with `import()`.
 
 text (helper): This Server Component reaches `{symbol}` through its imports, and `{symbol}` runs only on the client, so the build stops.
 
@@ -1652,6 +2000,8 @@ help (whole): add `'use client'` to the module of `{chain}` that loads `{symbol}
 
 ## next-prefix-unread
 
+summary: A Next lane that runs before the Tailwind prefix was read.
+
 text (prebuild): The Next prebuild has no Tailwind prefix for `{root}` ({reason}), so it stops.
 
 text (turbopack-loader): The Turbopack loader has no Tailwind prefix for `{root}` ({reason}), so it stops.
@@ -1666,6 +2016,8 @@ note (turbopack-loader): this module was not transformed.
 
 ## next-safelist-locked
 
+summary: A Next safelist state another live process holds the lock on.
+
 text: Process {pid} on `{host}` holds the csszyx safelist lock for `{root}` in {mode} mode, so this process cannot write the safelist.
 
 help: stop that process, such as a running `csszyx next watch`, or wait for it to finish; a lock not refreshed for 30 seconds is taken over by the next run.
@@ -1673,6 +2025,8 @@ help: stop that process, such as a running `csszyx next watch`, or wait for it t
 note: the lock was last refreshed at {updatedAt}.
 
 ## next-mangle-vars-unsupported
+
+summary: production.mangleVars on a Next lane that cannot mangle CSS variables.
 
 text (prebuild): The Next prebuild cannot mangle CSS variables in production, and `config.mangleVars` is on, so it stops.
 
@@ -1684,6 +2038,8 @@ help (turbopack): set `config: { mangleVars: false }` in `csszyxTurbopack`, or b
 
 ## next-turbo-cache-unseeded
 
+summary: A Turbopack production build whose safelist was not seeded by csszyx next prebuild.
+
 text: The Turbopack production build of `{root}` has no current safelist from `csszyx next prebuild`, so it stops.
 
 help: run `csszyx next prebuild` before `next build`, such as `"build": "csszyx next prebuild 'app/**/*.tsx' && next build"` in `package.json`.
@@ -1692,11 +2048,15 @@ note: the safelist check reported: {reason}.
 
 ## next-sz-untransformed
 
+summary: A Next module that still holds sz syntax after the csszyx transform.
+
 text: This module still holds `sz` syntax after the csszyx transform, so the build stops.
 
 help: fix the warning reported for this file, such as a syntax error or an `ast-budget` warning for a file too large to transform; if this `sz` attribute is not the csszyx prop, such as a prop of a component from another library, rename it or leave this file out of the files csszyx reads.
 
 ## next-watcher-unclosed
+
+summary: A Next safelist watcher that threw while closing.
 
 text: The Next safelist watcher failed while closing, so `csszyx next watch` exits with code 1.
 
@@ -1706,11 +2066,15 @@ note: the watcher reported: {detail}; a file saved after its last finished cycle
 
 ## no-source-files
 
+summary: A source pattern that matched no file under the root.
+
 text: No source file under `{root}` matches `{pattern}`, so there is nothing to scan for classes.
 
 help: pass a glob, relative to `{root}`, that matches your sources as the `[pattern]` argument, or point `--root` at the Next app; files under an `--ignore` pattern do not count, and with the default glob neither do files `.gitignore` covers.
 
 ## cli-option-invalid
+
+summary: A CLI option value outside the values the command takes.
 
 text (mode): `--mode {value}` is not a mode this command takes, so the command did not run.
 
@@ -1733,3 +2097,103 @@ help (framework): pass `vite-react`, `vite-vue`, `vite-svelte`, `nextjs-app` or 
 help (fail-on): pass `--fail-on info`, `--fail-on warn` or `--fail-on error`, or leave it out for `error`.
 
 note (framework): `nuxt`, `sveltekit` and `astro` are accepted too; for them `csszyx init` prints the Vite plugin lines to add by hand.
+
+## computed canonical
+
+summary: The canonical key of `key` (SUGGESTION_MAP).
+
+## computed note
+
+summary: The migration note of `key` (MIGRATION_NOTES).
+
+## computed enumAllowed
+
+summary: The values closed-enum `key` takes, joined by ", " (CLOSED_ENUM_CLASSES).
+
+## computed canonicalAllowed
+
+summary: The values the canonical key of `key` takes, joined by ", " (SUGGESTION_MAP, CLOSED_ENUM_CLASSES).
+
+## computed bare
+
+summary: The class `key: value` emits without a table (CLOSED_ENUM_AFFIXES).
+
+## computed movedKey
+
+summary: The key `key: value` moved to (CLOSED_ENUM_VALUE_MOVES, SUGGESTION_MAP).
+
+## computed movedValue
+
+summary: The value it moved with, as a JS literal: `true` bare, otherwise quoted.
+
+## computed groups
+
+summary: The group keys of the canonical key of `key`, joined by ", " (GLOBAL_KEYWORD_GROUPS).
+
+## computed maxNestingDepth
+
+summary: The engine's source nesting limit (MAX_SOURCE_NESTING_DEPTH).
+
+## computed mergeTableFormat
+
+summary: The merge table format this engine reads (MERGE_TABLE_FORMAT).
+
+## computed fallbackReason
+
+summary: Why the value fell back, from the generated sz fallback matrix for `shape`.
+
+## computed fallbackSuggestion
+
+summary: What to write instead, from the same matrix.
+
+## computed fallbackNote
+
+summary: What an `sz` fallback that missed CSS cost, from the same matrix.
+
+## computed earlier
+
+summary: The classes and `sz` of the sides before the last, as a reader names them.
+
+## computed example
+
+summary: The items of the one `sz` array that replaces them.
+
+## computed spreadPlace
+
+summary: Where that array goes: after the spread named by `spread`, or "the spread".
+
+## computed spellingHint
+
+summary: A `suggestion` as "write `…` if you meant it", or "check the spelling" without one.
+
+## computed parserMessage
+
+summary: The parser's `message`, without a closing period of its own.
+
+## computed groupLiteral
+
+summary: `groupValue` as a JS literal: `true` bare, otherwise quoted.
+
+## computed valueLiteral
+
+summary: `value` as the JS literal it was written as: a string quoted, a number or boolean bare.
+
+## migration note maskFrom
+
+note: write the from stop on its layer: `maskLinear`, `maskRadial` or `maskConic` take `{ from }`
+
+## migration note maskTo
+
+note: write the to stop on its layer: `maskLinear`, `maskRadial` or `maskConic` take `{ to }`
+
+## migration note maskVia
+
+note: write `{ from, to }` on `maskLinear`, `maskRadial` or `maskConic`; Tailwind masks have no via stop
+
+## migration note maskShape
+
+note: write the shape on `maskRadial`: `{ shape: 'circle' }` or `{ shape: 'ellipse' }`
+
+## migration note fontVariant
+
+note: write one key per group: `numFigure`, `numSpacing`, `numFraction`, `numOrdinal`, `numSlashedZero`, or `nums: 'normal'`

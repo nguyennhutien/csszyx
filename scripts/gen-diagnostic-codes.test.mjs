@@ -11,6 +11,7 @@ import {
     casingProblems,
     docsData,
     EDITOR_IDS,
+    markupProblems,
     NATIVE_IDS,
     PLACEHOLDER_PATTERN,
     placeholdersOf,
@@ -1143,18 +1144,22 @@ test('a build form is one of the entry forms', () => {
     );
 });
 
-test('the copy file holds every text, help and note, one paragraph each, for Vale', () => {
+test('the copy file holds every sentence the registry publishes, one paragraph each, for Vale', () => {
     const copy = renderCopyMarkdown(
-        registryOf([
-            entry({ text: 'Key `{key}` is unknown.', help: 'write `p` instead' }),
-            entry({
-                id: 'mixed-forms',
-                forms: ['a', 'b'],
-                args: { form: { type: ['enum', 'a', 'b'] } },
-                text: { a: 'First form.', b: 'Second form.' },
-                note: 'one note',
-            }),
-        ]),
+        {
+            ...registryOf([
+                entry({ text: 'Key `{key}` is unknown.', help: 'write `p` instead' }),
+                entry({
+                    id: 'mixed-forms',
+                    forms: ['a', 'b'],
+                    args: { form: { type: ['enum', 'a', 'b'] } },
+                    text: { a: 'First form.', b: 'Second form.' },
+                    note: 'one note',
+                }),
+            ]),
+            COMPUTED: { canonical: { reads: ['key'], summary: 'The canonical key.' } },
+        },
+        { maskFrom: 'write the from stop on its layer' },
     );
     assert.equal(
         copy,
@@ -1163,7 +1168,13 @@ test('the copy file holds every text, help and note, one paragraph each, for Val
             '',
             '# Diagnostic copy',
             '',
+            '## group sz-diagnostic',
+            '',
+            'summary: Engine diagnostics.',
+            '',
             '## unknown-key',
+            '',
+            'summary: A key no sz table knows.',
             '',
             'text: Key `{key}` is unknown.',
             '',
@@ -1171,22 +1182,76 @@ test('the copy file holds every text, help and note, one paragraph each, for Val
             '',
             '## mixed-forms',
             '',
+            'summary: A key no sz table knows.',
+            '',
             'text (a): First form.',
             '',
             'text (b): Second form.',
             '',
             'note: one note',
             '',
+            '## computed canonical',
+            '',
+            'summary: The canonical key.',
+            '',
+            '## migration note maskFrom',
+            '',
+            'note: write the from stop on its layer',
+            '',
         ].join('\n'),
     );
-    const real = renderCopyMarkdown(registry);
+    const tables = readLookupTables();
+    const real = renderCopyMarkdown(registry, tables.migrationNotes);
+    const published = [
+        ...registry.GROUPS.map(group => group.summary),
+        ...Object.values(registry.COMPUTED).map(value => value.summary),
+        ...Object.values(tables.migrationNotes),
+    ];
     for (const item of registry.DIAGNOSTICS) {
+        published.push(item.summary);
         for (const field of ['text', 'help', 'note']) {
             const value = item[field];
             if (value === undefined) continue;
-            for (const template of typeof value === 'string' ? [value] : Object.values(value)) {
-                assert.ok(real.includes(`: ${template}\n`), `${item.id} ${field} is in the copy`);
-            }
+            published.push(...(typeof value === 'string' ? [value] : Object.values(value)));
         }
+    }
+    for (const sentence of published) {
+        assert.ok(real.includes(`: ${sentence}\n`), `the copy holds ${JSON.stringify(sentence)}`);
+    }
+});
+
+test('an HTML tag outside a code span is refused: Vale skips the words after <code>', () => {
+    assert.deepEqual(markupProblems('the value `<code>` is set'), []);
+    assert.deepEqual(markupProblems('a < b and 3<4'), []);
+    for (const template of ['the value <code> is crucial', 'see </b>', 'a <!-- c --> d']) {
+        assert.deepEqual(
+            markupProblems(template),
+            [
+                'has an HTML tag outside a code span; Vale skips the words after it, so put it in backticks',
+            ],
+            template,
+        );
+    }
+    const problems = validateRegistry(
+        registryOf([entry({ summary: 'A <kbd> key.', text: 'Key <pre> is unknown.' })]),
+    );
+    assert.ok(
+        problems.some(problem => problem.includes('summary has an HTML tag')),
+        problems.join('\n'),
+    );
+    assert.ok(
+        problems.some(problem => problem.includes('text: has an HTML tag')),
+        problems.join('\n'),
+    );
+    const outer = validateRegistry({
+        ...registryOf([entry()]),
+        GROUPS: [{ id: 'sz-diagnostic', summary: 'Engine <tt> diagnostics.' }],
+        COMPUTED: { canonical: { reads: ['key'], summary: 'The <pre> key.' } },
+    });
+    for (const owner of ['group "sz-diagnostic"', 'computed canonical']) {
+        assert.ok(
+            outer.some(problem => problem.startsWith(`${owner}: summary has an HTML tag`)),
+            outer.join('\n'),
+        );
     }
 });
