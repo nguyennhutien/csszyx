@@ -491,6 +491,36 @@ test('a computed value counts the args it reads, and may not share an arg name',
     );
 });
 
+test('a computed value keeps its words in the registry: only what it reads, and no tag', () => {
+    const input = registryOf([entry({ text: '{hint}.' })]);
+    input.COMPUTED = {
+        hint: {
+            reads: ['key'],
+            summary: 'A hint.',
+            words: { named: 'write `{key}` if you meant it', none: 'check the spelling' },
+        },
+    };
+    assert.deepEqual(validateRegistry(input), []);
+    assert.ok(
+        generator
+            .renderConstantsModule(input)
+            .includes(
+                'export const SZ_DIAGNOSTIC_WORDS = {"hint":{"named":"write `{key}` if you meant it","none":"check the spelling"}} as const;',
+            ),
+    );
+    assert.ok(
+        renderCopyMarkdown(input).includes(
+            '## computed hint\n\nsummary: A hint.\n\nwords (named): write `{key}` if you meant it\n\nwords (none): check the spelling\n',
+        ),
+    );
+    input.COMPUTED.hint.words = { named: 'write {value}', none: 'a <kbd> key', empty: 3 };
+    assert.deepEqual(validateRegistry(input), [
+        'computed hint: words (named) names {value}, which it does not read',
+        'computed hint: words (none) has an HTML tag outside a code span; Vale skips the words after it, so put it in backticks',
+        'computed hint: words (empty) is not a string',
+    ]);
+});
+
 test('an engine id has a place and declared args, and a list arg its joiner', () => {
     assert.match(
         validateRegistry(registryOf([entry({ position: 'none' })])).join('\n'),
@@ -820,7 +850,9 @@ test('a browser export is a plain literal holding what the dev renderer reads', 
     assert.equal(
         generator.renderConstantsModule?.(input).split('\n').slice(3).join('\n'),
         '/** Engine limits a sentence names, from the registry the engine reads too. */\n' +
-            'export const SZ_DIAGNOSTIC_CONSTANTS = {"maxNestingDepth":64} as const;\n',
+            'export const SZ_DIAGNOSTIC_CONSTANTS = {"maxNestingDepth":64} as const;\n\n' +
+            '/** The words a computed value writes around what it reads, by value and case. */\n' +
+            'export const SZ_DIAGNOSTIC_WORDS = {} as const;\n',
     );
     assert.ok(!source.includes('RUNTIME_VALUE'));
     // A bare `Object.freeze` survives a production build in esbuild, Vite and

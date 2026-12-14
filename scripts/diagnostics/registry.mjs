@@ -23,7 +23,9 @@
 export const REGISTRY_FORMAT = 1;
 
 /**
- * Values a template may name beside its args, each with the args it reads. Each is derived from data both
+ * Values a template may name beside its args, each with the args it reads, and
+ * the `words` it writes around them (a `{name}` there is one of its reads), so
+ * every sentence a reader sees is written here, where the prose gate reads it. Each is derived from data both
  * engines read from one source, or a constant, never by running engine logic
  * again: the renderer's helper for each lives in
  * `packages/compiler/src/diagnostic-render-helpers.ts`, and a test there holds
@@ -98,6 +100,10 @@ export const COMPUTED = {
     earlier: {
         reads: ['classes', 'szCount', 'szAt'],
         summary: 'The classes and `sz` of the sides before the last, as a reader names them.',
+        words: {
+            one: 'the classes of an earlier `sz`',
+            many: 'the classes of {szCount} earlier `sz`',
+        },
     },
     example: {
         reads: ['parts'],
@@ -105,12 +111,13 @@ export const COMPUTED = {
     },
     spreadPlace: {
         reads: ['spread'],
-        summary: 'Where that array goes: after the spread named by `spread`, or "the spread".',
+        summary: 'Where that array goes: after the spread named by `spread`, or its `none` words.',
+        words: { none: 'the spread' },
     },
     spellingHint: {
         reads: ['suggestion'],
-        summary:
-            'A `suggestion` as "write `…` if you meant it", or "check the spelling" without one.',
+        summary: 'A `suggestion` in its `suggested` words, or the `none` words without one.',
+        words: { suggested: 'write `{suggestion}` if you meant it', none: 'check the spelling' },
     },
     parserMessage: {
         reads: ['message'],

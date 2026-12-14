@@ -1231,7 +1231,10 @@ export const SIZE_BUDGETS = [
         // reports carry a note.
         // Raised to 32,350 on 2026-11-25, measured 32,062 (31,960 on `main`):
         // `{ size, op }` on the shadow keys and `variable-shadow-opacity`.
-        maxGzipBytes: 32_550,
+        // Raised to 32,750 on 2026-12-14, measured 32,568 (32,446 on `main`):
+        // the words computed values write around what they read moved from
+        // code into the registry, so the prose gate reads them (TASK-20).
+        maxGzipBytes: 32_750,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1593,7 +1596,9 @@ export const SIZE_BUDGETS = [
         // reports carry a note, which the migrate entry's words ship.
         // Raised to 29,600 on 2026-11-25, measured 29,316 (29,206 on `main`):
         // the shadow size object's words (see `./engine`).
-        maxGzipBytes: 29_800,
+        // Raised to 30,000 on 2026-12-14, measured 29,817 (29,693 on `main`):
+        // the computed values' words (see `./engine`).
+        maxGzipBytes: 30_000,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',
@@ -1619,7 +1624,9 @@ export const SIZE_BUDGETS = [
         // the `import` help names `csszyx.config` (ADR 0043).
         // 34,150 on 2026-12-13, measured 34,065: `rsc-boundary-violation`
         // names a client-only entry in its own `entry` form (TASK-56).
-        maxGzipBytes: 34_150,
+        // 34,350 on 2026-12-14, measured 34,240 (34,115 on `main`): the
+        // computed values' words (see `./engine`).
+        maxGzipBytes: 34_350,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

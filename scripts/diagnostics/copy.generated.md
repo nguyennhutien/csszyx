@@ -2154,17 +2154,27 @@ summary: What an `sz` fallback that missed CSS cost, from the same matrix.
 
 summary: The classes and `sz` of the sides before the last, as a reader names them.
 
+words (one): the classes of an earlier `sz`
+
+words (many): the classes of {szCount} earlier `sz`
+
 ## computed example
 
 summary: The items of the one `sz` array that replaces them.
 
 ## computed spreadPlace
 
-summary: Where that array goes: after the spread named by `spread`, or "the spread".
+summary: Where that array goes: after the spread named by `spread`, or its `none` words.
+
+words (none): the spread
 
 ## computed spellingHint
 
-summary: A `suggestion` as "write `…` if you meant it", or "check the spelling" without one.
+summary: A `suggestion` in its `suggested` words, or the `none` words without one.
+
+words (suggested): write `{suggestion}` if you meant it
+
+words (none): check the spelling
 
 ## computed parserMessage
 
