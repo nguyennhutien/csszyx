@@ -148,9 +148,9 @@ jobs:
               - 'scripts/**/*.ts'
               - 'scripts/**/*.mts'
               - 'scripts/**/*.mjs'
-              # Written by gen-diagnostic-codes.mjs; a hand edit is caught by
-              # its --check, which runs in the test job.
-              - 'scripts/diagnostics/copy.generated.md'
+              # Written by gen-diagnostic-codes.mjs and gen-sz-fallback-matrix.mjs;
+              # a hand edit is caught by their --check, which runs in the test job.
+              - 'scripts/diagnostics/*.generated.md'
               # Snippets are the source of truth for the per-sz-key test matrix
               # (scripts/gen-key-tests.mjs → sz-key-cases.json); a snippet edit
               # can make the committed fixture stale, so it must run the suite.

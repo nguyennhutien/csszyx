@@ -13,7 +13,7 @@ coverage
 **/.next
 **/.turbo
 CHANGELOG.md
-scripts/diagnostics/copy.generated.md
+scripts/diagnostics/*.generated.md
 LICENSE
 pnpm-lock.yaml
 **/pkg
