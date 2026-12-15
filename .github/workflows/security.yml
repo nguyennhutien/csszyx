@@ -1,4 +1,4 @@
-# Security scanning — runs on every PR and weekly on main.
+# Security scanning — runs on every PR, on pushes to main, and weekly.
 #
 # Three layers, zero cost for public repos:
 #
@@ -25,15 +25,11 @@ on:
       - ".agent/**"
       - "docs/**"
       - "**/*.md"
+  # No path filter on pull requests: the ruleset on `main` requires the
+  # `Security Status` check, and a workflow a filter does not start reports
+  # no check at all, so a docs-only pull request would wait for it forever.
   pull_request:
     branches: [main, develop]
-    paths-ignore:
-      - ".github/workflows/release.yml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/rust-check.yml"
-      - ".agent/**"
-      - "docs/**"
-      - "**/*.md"
   schedule:
     # Weekly Monday 06:00 UTC — catches new advisories on deps that
     # haven't changed (no PR trigger for those).
@@ -206,3 +202,24 @@ jobs:
           --config p/owasp-top-ten
           --config p/secrets
           --metrics=off
+
+  # Aggregator, the one check the ruleset on `main` requires. A ruleset matches
+  # a check by job name, and none of the jobs above is named after the
+  # workflow, so requiring "Security" waits for a check that never reports.
+  # `skipped` passes: `dependency review` skips outside pull requests.
+  security-status:
+    name: Security Status
+    needs: [codeql, npm-audit, dependency-review, cargo-audit, gitleaks, semgrep]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify upstream jobs
+        env:
+          RESULTS: ${{ toJson(needs) }}
+        run: |
+          echo "$RESULTS" | jq '.'
+          if echo "$RESULTS" | jq -e '.[] | select(.result == "failure" or .result == "cancelled")' > /dev/null; then
+            echo "::error::At least one security job failed or was cancelled"
+            exit 1
+          fi
