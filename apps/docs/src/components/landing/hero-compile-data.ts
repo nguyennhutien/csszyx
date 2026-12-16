@@ -56,7 +56,7 @@ export const compileData: CompileEntry[] = [
 
     // Arbitrary values and variants
     { sz: "{maxW: '1200px'}", tw: "max-w-[1200px]" },
-    { sz: "{w: 'calc(100vh-2rem)'}", tw: "w-[calc(100vh-2rem)]" },
+    { sz: "{w: 'calc(100vh - 2rem)'}", tw: "w-[calc(100vh_-_2rem)]" },
     { sz: "{gridCols: '200px minmax(900px, 1fr) 100px'}", tw: "grid-cols-[200px_minmax(900px,_1fr)_100px]" },
     { sz: "{bgImg: 'url(…)'}", tw: "bg-[url(…)]" },
     { sz: "{text: '#50d71e'}", tw: "text-[#50d71e]" },

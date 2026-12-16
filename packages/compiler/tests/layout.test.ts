@@ -25,8 +25,8 @@ describe('layout — aspect ratio', () => {
         expect(t({ aspect: '4/2.5' })).toBe('aspect-[4/2.5]');
     });
 
-    it('{ aspect: "calc(4*3+1)/3" } → aspect-[calc(4*3+1)/3] (arbitrary calc)', () => {
-        expect(t({ aspect: 'calc(4*3+1)/3' })).toBe('aspect-[calc(4*3+1)/3]');
+    it('{ aspect: "calc(4 * 3 + 1) / 3" } → aspect-[calc(4_*_3_+_1)_/_3] (arbitrary calc)', () => {
+        expect(t({ aspect: 'calc(4 * 3 + 1) / 3' })).toBe('aspect-[calc(4_*_3_+_1)_/_3]');
     });
 
     it('{ aspect: "--my-ratio" } → aspect-(--my-ratio) (css variable)', () => {

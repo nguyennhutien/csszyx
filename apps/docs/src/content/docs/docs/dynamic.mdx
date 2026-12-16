@@ -196,6 +196,14 @@ every theme variable written to fix it for the whole app:
 @import "tailwindcss" theme(static);
 ```
 
+**Math functions.** `dynamic()` writes a value inside a math function (`calc()`,
+`min()`, `max()`, `clamp()`, …) as you wrote it, so write it as a stylesheet would: a
+space on each side of `+` and `-`. `{ w: 'calc(100% - 2rem)' }` gets a rule the browser
+applies. `{ w: 'calc(100%-2rem)' }` gets a declaration the browser drops when `dynamic()`
+writes the rule, and in development the console names it (`dynamic-rule-inert`). `*` and
+`/` need no space. A build reads both spellings, because Tailwind adds the spaces to a
+class it compiles, so a value can work statically and fail once it reaches `dynamic()`.
+
 **Variants follow your stylesheet.** The csszyx plugin reads how your project's Tailwind
 writes each variant and hands that to `dynamic()`, so a rule it writes wraps the class
 the way your build does:

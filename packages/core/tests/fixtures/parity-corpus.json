@@ -361,7 +361,7 @@
     "runtime": "size-10"
   },
   {
-    "sz": "{\"w\":\"calc(100%-1rem)\"}",
+    "sz": "{\"w\":\"calc(100% - 1rem)\"}",
     "ir": {
       "properties": [
         {
@@ -372,12 +372,12 @@
           },
           "value": {
             "kind": "string",
-            "value": "calc(100%-1rem)"
+            "value": "calc(100% - 1rem)"
           }
         }
       ]
     },
-    "runtime": "w-[calc(100%-1rem)]"
+    "runtime": "w-[calc(100%_-_1rem)]"
   },
   {
     "sz": "{\"h\":\"[var(--h)]\"}",
