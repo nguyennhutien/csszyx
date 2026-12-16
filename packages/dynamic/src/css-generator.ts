@@ -103,7 +103,8 @@ function warnUnsafeArbitrary(utility: string, report = true): void {
  * name with the text before it (`1px_+_var(`), so a name ending in `_var`
  * counts. A backslash never reaches here: the sanitizer drops a value that
  * holds one, so `\_` needs no reading. Tailwind also spaces a math
- * function's operators (`calc(100%-2rem)`), which this does not do yet.
+ * function's operators (`calc(100%-2rem)`), which this does not do: a value
+ * given to `dynamic()` is written as CSS, spaces and all.
  *
  * Cost: one pass, O(n) in the value's length, holding one frame per open call;
  * the input is the text inside a class's brackets, which the sanitizer has

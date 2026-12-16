@@ -85,7 +85,7 @@ const corpus = [
     { minW: '3px' },
     { maxW: 'prose' },
     { size: 10 },
-    { w: 'calc(100%-1rem)' },
+    { w: 'calc(100% - 1rem)' },
     { h: '[var(--h)]' },
     { text: '--spacing(4)' },
     { text: '--spacing(calc(2 + 2)' },

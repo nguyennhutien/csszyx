@@ -90,6 +90,10 @@ font-variant-numeric groups (`numOrdinal`, `numSlashedZero`), default-or-value
 // line-height ratio) takes brackets; a length, percent, angle or time takes its unit.
 <div sz={{ grow: "[2.5]", weight: "[450]", p: "1.4rem", toPos: "12.5%" }} />
 // → className="grow-[2.5] font-[450] p-[1.4rem] to-[12.5%]"
+
+// Math as CSS writes it: a space on each side of + and - (* and / need none)
+<div sz={{ w: "calc(100% - 2rem)", maxW: "min(100%, 40rem)" }} />
+// → className="w-[calc(100%_-_2rem)] max-w-[min(100%,_40rem)]"
 ```
 
 ### CSS variables
@@ -244,6 +248,9 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 // ❌ `_` for a space — write the space; csszyx spells it `_` in the class
 { gridCols: '1fr_2fr' }      // Wrong → { gridCols: '1fr 2fr' }
 { content: "'a_b'" }         // Tailwind styles `a b`; for an underscore write "'a\\_b'"
+
+// ❌ `+` or `-` with no space in calc/min/max/clamp: a runtime value or dynamic() passes it as written, the browser drops it
+{ w: 'calc(100%-2rem)' }     // Wrong → { w: 'calc(100% - 2rem)' }
 
 // ❌ Tailwind class strings as values
 { p: 'p-4' }                 // Wrong → { p: 4 }

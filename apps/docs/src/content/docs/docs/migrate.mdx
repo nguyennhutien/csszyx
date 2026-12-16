@@ -239,6 +239,11 @@ custom number by hand: `font-[700]` becomes `{ weight: '[700]' }`. A class that 
 is listed as unrecognized: `text-[length:var(--x)]` is a font size, and
 `text: '--x'` would compile to the colour `text-(--x)`.
 
+Migrate keeps a math value as the class wrote it: `max-w-[calc(100%-2rem)]` becomes
+`{ maxW: 'calc(100%-2rem)' }`. The build compiles it as before. Add a space on each side of
+`+` and `-` before the value reaches `dynamic()` or a runtime `sz` value, which write it as CSS
+(see [What a generated rule covers](/docs/dynamic#what-a-generated-rule-covers)).
+
 ## Audit — Discover Unrecognized Classes
 
 Before migrating, run an audit to see what csszyx cannot automatically convert:

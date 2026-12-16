@@ -196,6 +196,14 @@ every theme variable written to fix it for the whole app:
 @import "tailwindcss" theme(static);
 ```
 
+**Math functions.** `dynamic()` writes a value inside a math function (`calc()`,
+`min()`, `max()`, `clamp()`, …) as you wrote it, so write it as a stylesheet would: a
+space on each side of `+` and `-`. `{ w: 'calc(100% - 2rem)' }` gets a rule the browser
+applies. `{ w: 'calc(100%-2rem)' }` gets a declaration the browser drops when `dynamic()`
+writes the rule, and in development the console names it (`dynamic-rule-inert`). `*` and
+`/` need no space. A build reads both spellings, because Tailwind adds the spaces to a
+class it compiles, so a value can work statically and fail once it reaches `dynamic()`.
+
 **Variants follow your stylesheet.** The csszyx plugin reads how your project's Tailwind
 writes each variant and hands that to `dynamic()`, so a rule it writes wraps the class
 the way your build does:
@@ -216,8 +224,8 @@ touch screen leaves no hover style on. Rules go in at the place Tailwind gives t
 `focus:` wins over `hover:` and `md:` over `sm:` whatever the order of your keys.
 
 **Built and runtime classes of one call** resolve as the build resolves them. In
-`dynamic({ p: size, md: { p: 8 } })` the build already has `md:p-8`, and the runtime
-`p-[13px]` still gives way to it from `md` up. A runtime class takes precedence over a
+`dynamic({ p: size, md: { p: 8 } })`, when another element already put `md:p-8` in the
+built stylesheet, the runtime `p-[13px]` still gives way to it from `md` up. A runtime class takes precedence over a
 built class of the same variant, and over a class from outside the call:
 `cn('md:p-8', dynamic({ p: size }))` keeps the runtime padding at every width. Keeping
 both in the one call keeps the breakpoint.
@@ -265,9 +273,10 @@ changes without a new one:
 
 ## Build-time extraction (Layer-1 prescan)
 
-When `dynamic()` receives a **static literal** or a **module-level `const` reference**,
-the compiler extracts all classes at build time and adds them to the Tailwind safelist.
-Tailwind pre-generates the CSS — no runtime injection needed.
+The compiler extracts the classes of a `dynamic()` call only when the **whole argument is
+static**: an object literal with no runtime value in it, or a module-level `const`. It adds
+them to the Tailwind safelist, so the CSS is in the built stylesheet and `dynamic()` injects
+nothing for them.
 
 ```tsx
 // Static literal — classes extracted at build time
@@ -282,8 +291,20 @@ This is especially useful in **Astro SSR** without `client:*` — the CSS is alr
 built stylesheet, so `dynamic()` finds the classes in the manifest and returns them with
 zero CSSOM work.
 
-For truly runtime-dynamic values (variables, API data), the standard browser injection
-path applies as normal.
+An argument with any runtime value in it, a spread included, has nothing extracted: every
+class it returns gets its rule from `dynamic()` in the browser. That is the shape most calls
+have, an object from your API with an override written in source:
+
+```tsx
+// Nothing extracted: dynamic() writes the rule for `w` too, as CSS
+const cls = dynamic({ ...purifySz(apiStyles), w: 'calc(100% - 2rem)' });
+```
+
+Put the override inside the call. A `dynamic()` rule is outside every cascade layer, so an
+`sz` on the same property somewhere else loses to it
+([Specificity](/docs/build-time-vs-runtime/#specificity-dynamic-vs-static)). A literal in
+the call is written as CSS, so it follows
+[what a generated rule covers](#what-a-generated-rule-covers).
 
 ## SSR safety
 
