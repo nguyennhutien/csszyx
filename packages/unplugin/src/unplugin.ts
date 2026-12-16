@@ -344,7 +344,6 @@ import { csszyxCacheDependencies, csszyxCacheVersion } from './webpack-cache-dep
 // The diagnostic gates moved to their own module so the Next Turbopack loader
 // shares them; they stay importable from here.
 export {
-    errorsNotStoppedMessage,
     type QuietMode,
     resolveQuietMode,
     shouldHoldAdvisories,
@@ -5301,6 +5300,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         );
         if (channel === 'held') state.suppressedAdvisories += 1;
         if (channel !== 'list') return;
+        // Through the limiter like every other finding: it is deduped, capped,
+        // and counted in the build's closing line when it is at `error`.
+        if (!diagnosticLimiter.admit({ id: code, file, key: 'prescan', level })) return;
         console.warn(diagnosticMessage(code, { form: 'prescan' }, file));
     }
 
@@ -9175,7 +9177,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             if (message) console.warn(message);
         }
         state.suppressedAdvisories = 0;
-        const closing = errorsNotStoppedMessage(errors);
+        // A dev server has no build end: closing it within the cap's window
+        // still lands here, with the count of what it listed.
+        const closing = serving ? null : errorsNotStoppedMessage(errors);
         if (closing) console.warn(closing);
     }
 

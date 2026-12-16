@@ -586,6 +586,19 @@ describe('the findings at error a build reports (TASK-13.104)', () => {
         expect(limiter.errors).toBe(0);
     });
 
+    it('counts an error still in an unchanged file again in the next build', () => {
+        // Watch rebuild, or client then SSR: the file version is the same, so
+        // the finding is not listed twice, but it is still in the source.
+        const limiter = createDiagnosticLimiter();
+        limiter.version('src/A.tsx', 'one');
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        limiter.flush();
+        limiter.version('src/A.tsx', 'one');
+        const routed = route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        expect([...routed.immediate, ...routed.spread]).toHaveLength(0);
+        expect(limiter.errors).toBe(1);
+    });
+
     it('forgets an error a new file version fixed, and every one on reset', () => {
         const limiter = createDiagnosticLimiter();
         limiter.version('src/A.tsx', 'one');

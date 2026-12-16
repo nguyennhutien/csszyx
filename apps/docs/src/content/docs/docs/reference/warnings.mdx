@@ -351,10 +351,11 @@ line that says so and names the gate:
 ```
 
 Printed last by a production build on Vite (after its asset table), Rollup and
-webpack, and by `csszyx next prebuild` for the findings it reports itself
-(`dead-class`, `underscore-space`). Each finding is counted once,
-also the ones past the per-id cap of ten lines ([`diagnostics-capped`](https://csszyx.com/e/diagnostics-capped)). The Turbopack loader reports
-each module on its own and has no build end to count at, and a dev server,
+webpack. Each finding is counted once, also the ones past the per-id cap of ten
+lines ([`diagnostics-capped`](https://csszyx.com/e/diagnostics-capped)), and the
+files the prescan could not read. A Next build does not print it yet:
+`csszyx next prebuild` runs before `next build`, and the Turbopack loader
+reports each module on its own with no build end to count at. A dev server,
 `csszyx next watch` and jest never print it. Silenced by `quiet: true`, which
 prints no finding either.
 

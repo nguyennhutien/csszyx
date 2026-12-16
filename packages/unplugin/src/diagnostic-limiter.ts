@@ -42,9 +42,10 @@ export interface LimitedFinding {
     key: string;
     /**
      * The level the policy gave it. Only `error` is read: the limiter counts
-     * those for the build's closing line (TASK-13.104).
+     * those for the build's closing line (TASK-13.104). Required, so a new
+     * caller cannot leave its errors out of the count without a type error.
      */
-    level?: SzDiagnosticLevel;
+    level: SzDiagnosticLevel;
 }
 
 /** The dedupe record and the cap of one lane. */
@@ -167,8 +168,10 @@ export function createDiagnosticLimiter(cap: number = DIAGNOSTIC_LINE_CAP): Diag
         admit(finding) {
             const record = recordOf(finding.file);
             const identity = identityOf(finding);
-            if (record.listed.has(identity)) return false;
+            // Counted before the repeat check: an error still in a file this
+            // build did not change is listed once, and counted in every build.
             if (finding.level === 'error') errorIds.set(`${finding.file}\0${identity}`, finding.id);
+            if (record.listed.has(identity)) return false;
             const listed = listedPerId.get(finding.id) ?? 0;
             if (listed >= cap) {
                 // Not recorded as listed: it was never shown, so the next start

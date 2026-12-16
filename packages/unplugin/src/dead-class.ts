@@ -666,7 +666,9 @@ export interface DeadClassReportInput {
 function firstListedSite(
     finding: DeadClassFinding,
     input: DeadClassReportInput,
-): { site: DeadClassSite | null; level?: SzDiagnosticLevel; heldAtSomeSite: boolean } {
+):
+    | { site: DeadClassSite; level: SzDiagnosticLevel; heldAtSomeSite: boolean }
+    | { site: null; heldAtSomeSite: boolean } {
     let heldAtSomeSite = false;
     const kind = findingId(finding);
     for (const site of [finding, ...(finding.others ?? [])]) {
@@ -714,11 +716,12 @@ export function reportDeadSzClasses(
     };
     for (const finding of findings) {
         if (input.policy.allowsClass(finding.className)) continue;
-        const { site, level, heldAtSomeSite } = firstListedSite(finding, input);
-        if (site === null) {
-            if (heldAtSomeSite) held++;
+        const listed = firstListedSite(finding, input);
+        if (listed.site === null) {
+            if (listed.heldAtSomeSite) held++;
             continue;
         }
+        const { site, level } = listed;
         const id = findingId(finding);
         const limited = {
             id,

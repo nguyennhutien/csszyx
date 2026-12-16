@@ -8,11 +8,8 @@
  * from such a log counted half the real number.
  */
 import { describe, expect, it } from 'vitest';
-import {
-    errorsNotStoppedMessage,
-    shouldHoldAdvisories,
-    suppressedAdvisoryMessage,
-} from '../src/unplugin.js';
+import { errorsNotStoppedMessage } from '../src/transform-diagnostics.js';
+import { shouldHoldAdvisories, suppressedAdvisoryMessage } from '../src/unplugin.js';
 
 describe('suppressedAdvisoryMessage', () => {
     it('says nothing when the list was complete', () => {
