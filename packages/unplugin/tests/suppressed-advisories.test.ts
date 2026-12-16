@@ -8,7 +8,11 @@
  * from such a log counted half the real number.
  */
 import { describe, expect, it } from 'vitest';
-import { shouldHoldAdvisories, suppressedAdvisoryMessage } from '../src/unplugin.js';
+import {
+    errorsNotStoppedMessage,
+    shouldHoldAdvisories,
+    suppressedAdvisoryMessage,
+} from '../src/unplugin.js';
 
 describe('suppressedAdvisoryMessage', () => {
     it('says nothing when the list was complete', () => {
@@ -78,5 +82,24 @@ describe('shouldHoldAdvisories', () => {
     it('holds them whenever a quiet mode was asked for', () => {
         expect(shouldHoldAdvisories('all', true, 'development')).toBe(true);
         expect(shouldHoldAdvisories('nudges', true, 'development')).toBe(true);
+    });
+});
+
+// A build never fails on a level (ADR 0011); dems read a log of errors and a
+// green exit as a build that had missed them (TASK-13.104). One closing line
+// says it is by design and names the gate.
+describe('errorsNotStoppedMessage', () => {
+    it('says nothing when no finding was at error', () => {
+        expect(errorsNotStoppedMessage(0)).toBeNull();
+    });
+
+    it('counts the findings and names csszyx check as the gate', () => {
+        expect(errorsNotStoppedMessage(2)).toBe(
+            '[csszyx] diagnostics-at-error:\n' +
+                '  This build reported 2 finding(s) at `error` and did not stop on them.\n' +
+                '  help: run `csszyx check` in CI to stop on them: it exits 1 on a finding at `error`, or at the level `--fail-on` names.\n' +
+                '  note: a build never fails on a level; the count includes the findings the per-id cap counted instead of listing.\n' +
+                '  docs: https://csszyx.com/e/diagnostics-at-error',
+        );
     });
 });

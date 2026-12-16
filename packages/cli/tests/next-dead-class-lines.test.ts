@@ -4,12 +4,14 @@
  * They are the Turbopack lane's build step, so they follow the switches every
  * other lane follows: `CSSZYX_QUIET_SZ_WARNINGS=1` mutes the findings, and a
  * production prebuild counts an `info` finding in one closing line rather than
- * dropping it without a word.
+ * dropping it without a word. A production prebuild that listed findings at
+ * `error` ends with one line saying it did not stop on them (TASK-13.104).
  */
 import {
     createDiagnosticLimiter,
     createDiagnosticPolicy,
     deadClassMessage,
+    errorsNotStoppedMessage,
     suppressedAdvisoryMessage,
     underscoreSpaceMessage,
     unsignedValueMessage,
@@ -21,11 +23,35 @@ import { nextDeadClassLines } from '../src/commands/next-diagnostic-policy.js';
 const DEAD = [{ className: 'break-bogus', file: 'app/page.tsx' }];
 
 describe('nextDeadClassLines', () => {
-    it('lists a dead class at the default level', () => {
+    it('lists a dead class at the default level, then closes a production prebuild', () => {
         expect(
             nextDeadClassLines(
                 { dead: DEAD },
                 createDiagnosticPolicy(),
+                createDiagnosticLimiter(),
+                false,
+                {},
+            ),
+        ).toEqual([deadClassMessage('break-bogus', 'app/page.tsx'), errorsNotStoppedMessage(1)]);
+    });
+
+    it('does not close a dev session with the error count', () => {
+        expect(
+            nextDeadClassLines(
+                { dead: DEAD },
+                createDiagnosticPolicy(),
+                createDiagnosticLimiter(),
+                true,
+                {},
+            ),
+        ).toEqual([deadClassMessage('break-bogus', 'app/page.tsx')]);
+    });
+
+    it('does not count a finding below error', () => {
+        expect(
+            nextDeadClassLines(
+                { dead: DEAD },
+                createDiagnosticPolicy({ rules: { 'dead-class': 'warn' } }),
                 createDiagnosticLimiter(),
                 false,
                 {},
@@ -66,7 +92,10 @@ describe('nextDeadClassLines', () => {
                 false,
                 {},
             ),
-        ).toEqual([unsignedValueMessage('hover:-p-2', 'p-2', 'app/page.tsx')]);
+        ).toEqual([
+            unsignedValueMessage('hover:-p-2', 'p-2', 'app/page.tsx'),
+            errorsNotStoppedMessage(1),
+        ]);
     });
 
     it('says an `_` read as a space after the dead classes, and counts both when held', () => {
@@ -93,6 +122,7 @@ describe('nextDeadClassLines', () => {
         expect(lines).toEqual([
             deadClassMessage('break-bogus', 'app/page.tsx'),
             underscoreSpaceMessage(underscore[0]),
+            errorsNotStoppedMessage(2),
         ]);
         const held = createDiagnosticPolicy({
             rules: { 'dead-class': 'info', 'underscore-space': 'info' },

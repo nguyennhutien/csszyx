@@ -49,6 +49,7 @@ import {
     szMergeGroupKeyStarts,
 } from '@csszyx/compiler';
 import { sortStrings } from '@csszyx/compiler/internal';
+import type { SzDiagnosticLevel } from '@csszyx/types';
 import type { DiagnosticLimiter, LimitedFinding } from './diagnostic-limiter.js';
 import { diagnosticMessage } from './diagnostic-message.js';
 import type { DiagnosticPolicy } from './diagnostic-policy.js';
@@ -665,13 +666,13 @@ export interface DeadClassReportInput {
 function firstListedSite(
     finding: DeadClassFinding,
     input: DeadClassReportInput,
-): { site: DeadClassSite | null; heldAtSomeSite: boolean } {
+): { site: DeadClassSite | null; level?: SzDiagnosticLevel; heldAtSomeSite: boolean } {
     let heldAtSomeSite = false;
     const kind = findingId(finding);
     for (const site of [finding, ...(finding.others ?? [])]) {
         const level = input.policy.levelOf({ rule: 'dead-class', kind, file: site.file });
         const channel = channelOfLevel(level, input.quiet, input.holdInfo);
-        if (channel === 'list') return { site, heldAtSomeSite };
+        if (channel === 'list') return { site, level, heldAtSomeSite };
         if (channel === 'held') heldAtSomeSite = true;
     }
     return { site: null, heldAtSomeSite };
@@ -713,7 +714,7 @@ export function reportDeadSzClasses(
     };
     for (const finding of findings) {
         if (input.policy.allowsClass(finding.className)) continue;
-        const { site, heldAtSomeSite } = firstListedSite(finding, input);
+        const { site, level, heldAtSomeSite } = firstListedSite(finding, input);
         if (site === null) {
             if (heldAtSomeSite) held++;
             continue;
@@ -725,6 +726,7 @@ export function reportDeadSzClasses(
             line: site.line,
             column: site.column,
             key: finding.className,
+            level,
         };
         present[id].push(limited);
         if (input.limiter.admit(limited)) lines.push(findingMessage(finding, site));

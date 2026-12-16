@@ -98,8 +98,10 @@ was.
 | Turbopack loader (`next dev` / `next build`) | silent | listed under `next dev`, dropped under `next build` | listed |
 | jest transform | silent | dropped | listed |
 
-A build never fails on a level; `csszyx check` is the gate. `quiet: true` mutes
-every level. `quiet: 'nudges'` holds `info` back and keeps `warn` and `error`.
+A build never fails on a level; `csszyx check` is the gate. A production build
+that reported findings at `error` says so in [one closing line](#a-production-build-that-reported-findings-at-error).
+`quiet: true` mutes every level. `quiet: 'nudges'` holds `info` back and keeps
+`warn` and `error`.
 
 The Turbopack loader cannot load the config file, so it reads the levels
 `csszyx next prebuild` or `csszyx next watch` resolved into
@@ -333,6 +335,28 @@ Because the list is partial, counting how many places fall back by reading the
 log undercounts — a component that only ever falls back at an `sz` prop never
 appears in it. Read sources when you need the real number.
 </Aside>
+
+### A production build that reported findings at `error`
+
+A build prints a finding at `error` and carries on: it never fails on a level,
+so a log of errors above a green build is the design. The build ends with one
+line that says so and names the gate:
+
+```text
+[csszyx] diagnostics-at-error:
+  This build reported {count} finding(s) at `error` and did not stop on them.
+  help: run `csszyx check` in CI to stop on them: it exits 1 on a finding at `error`, or at the level `--fail-on` names.
+  note: a build never fails on a level; the count includes the findings the per-id cap counted instead of listing.
+  docs: https://csszyx.com/e/diagnostics-at-error
+```
+
+Printed last by a production build on Vite (after its asset table), Rollup and
+webpack, and by `csszyx next prebuild` for the findings it reports itself
+(`dead-class`, `underscore-space`). Each finding is counted once,
+also the ones past the per-id cap of ten lines ([`diagnostics-capped`](https://csszyx.com/e/diagnostics-capped)). The Turbopack loader reports
+each module on its own and has no build end to count at, and a dev server,
+`csszyx next watch` and jest never print it. Silenced by `quiet: true`, which
+prints no finding either.
 
 ## sz — key and value warnings
 

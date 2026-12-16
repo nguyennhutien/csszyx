@@ -23,6 +23,7 @@
  */
 
 import { renderSzDiagnostic, SZ_DIAGNOSTIC_COMPUTED_VALUES } from '@csszyx/compiler';
+import type { SzDiagnosticLevel } from '@csszyx/types';
 
 /** Lines one id lists per start or build before the rest are only counted. */
 export const DIAGNOSTIC_LINE_CAP = 10;
@@ -39,6 +40,11 @@ export interface LimitedFinding {
     column?: number;
     /** What else tells two findings on one line apart, such as the message. */
     key: string;
+    /**
+     * The level the policy gave it. Only `error` is read: the limiter counts
+     * those for the build's closing line (TASK-13.104).
+     */
+    level?: SzDiagnosticLevel;
 }
 
 /** The dedupe record and the cap of one lane. */
@@ -71,6 +77,11 @@ export interface DiagnosticLimiter {
     readonly pending: boolean;
     /** Whether anything was listed or held since the last flush. */
     readonly counting: boolean;
+    /**
+     * The findings at `error` listed or held by the cap since the last flush,
+     * each once: what a build reported without stopping on it.
+     */
+    readonly errors: number;
     /** The lines saying how many each id held back; opens the next start or build. */
     flush(): string[];
 }
@@ -124,9 +135,13 @@ export function createDiagnosticLimiter(cap: number = DIAGNOSTIC_LINE_CAP): Diag
     // The findings held, not the attempts: a module compiled for two layers
     // reports the same held finding twice, and the closing line counts findings.
     const heldPerId = new Map<string, Set<string>>();
-    // A held finding that a new file version fixed or moved, or that a report
-    // no longer carries, is not one more to count.
+    // Findings at `error`, listed or held, by key with their id, keyed as held
+    // ones are: a repeat is one finding.
+    const errorIds = new Map<string, string>();
+    // A held or error finding that a new file version fixed or moved, or that
+    // a report no longer carries, is not one more to count.
     const forgetHeld = (drop: (heldKey: string, id: string) => boolean): void => {
+        for (const [errorKey, id] of errorIds) if (drop(errorKey, id)) errorIds.delete(errorKey);
         for (const [id, held] of heldPerId) {
             for (const heldKey of held) if (drop(heldKey, id)) held.delete(heldKey);
             if (held.size === 0) heldPerId.delete(id);
@@ -153,6 +168,7 @@ export function createDiagnosticLimiter(cap: number = DIAGNOSTIC_LINE_CAP): Diag
             const record = recordOf(finding.file);
             const identity = identityOf(finding);
             if (record.listed.has(identity)) return false;
+            if (finding.level === 'error') errorIds.set(`${finding.file}\0${identity}`, finding.id);
             const listed = listedPerId.get(finding.id) ?? 0;
             if (listed >= cap) {
                 // Not recorded as listed: it was never shown, so the next start
@@ -185,6 +201,7 @@ export function createDiagnosticLimiter(cap: number = DIAGNOSTIC_LINE_CAP): Diag
             files.clear();
             listedPerId.clear();
             heldPerId.clear();
+            errorIds.clear();
         },
         get pending() {
             return heldPerId.size > 0;
@@ -192,10 +209,14 @@ export function createDiagnosticLimiter(cap: number = DIAGNOSTIC_LINE_CAP): Diag
         get counting() {
             return listedPerId.size > 0 || heldPerId.size > 0;
         },
+        get errors() {
+            return errorIds.size;
+        },
         flush() {
             const lines = [...heldPerId].map(([id, held]) => capOverflowMessage(id, held.size));
             heldPerId.clear();
             listedPerId.clear();
+            errorIds.clear();
             return lines;
         },
     };

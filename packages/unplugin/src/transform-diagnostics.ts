@@ -103,6 +103,26 @@ export function suppressedAdvisoryMessage(count: number): string | null {
     });
 }
 
+/**
+ * The line that closes a build which reported findings at `error`: a build
+ * never fails on a level (ADR 0011), so a log of errors over a green build
+ * reads as a build that missed them unless one line says it is by design and
+ * names the gate (TASK-13.104). Its wording is the registry's
+ * `diagnostics-at-error`; the count is the limiter's, so it holds the findings
+ * the per-id cap counted as well as the ones listed.
+ *
+ * @param count - Findings at `error` the build reported.
+ * @returns The message, or null when there were none.
+ */
+export function errorsNotStoppedMessage(count: number): string | null {
+    if (count <= 0) return null;
+    return renderSzDiagnostic({
+        diagnostic: { code: 'diagnostics-at-error', args: { count } },
+        file: '',
+        computed: SZ_DIAGNOSTIC_COMPUTED_VALUES,
+    });
+}
+
 /** The first `[csszyx] <code>:` on a message's first line names its code. */
 const CODE_TOKEN = /\[csszyx\] ([a-z][a-z0-9]*(?:-[a-z0-9]+)*):/;
 
@@ -315,7 +335,7 @@ export function routeTransformDiagnostics(
         const key = coded
             ? szDiagnosticKey({ code: issue.code as SzDiagnosticCode, args: issue.args as never })
             : (message as string);
-        const finding = { id: kind, file, line: issue?.line, column: issue?.column, key };
+        const finding = { id: kind, file, line: issue?.line, column: issue?.column, key, level };
         if (limiter?.admit(finding) === false) {
             continue;
         }

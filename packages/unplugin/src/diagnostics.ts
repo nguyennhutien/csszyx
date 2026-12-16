@@ -71,6 +71,7 @@ export { cssWideKeywordOf, inertKeywordOf, inertUnderEveryRoot } from './inert-k
 export { keptSessionMessage } from './kept-session-message.js';
 export { loadCurrentDiagnosticPolicy } from './sync-lane-policy.js';
 export {
+    errorsNotStoppedMessage,
     type QuietMode,
     resolveQuietMode,
     shouldHoldAdvisories,

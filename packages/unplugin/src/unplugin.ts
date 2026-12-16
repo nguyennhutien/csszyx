@@ -276,6 +276,7 @@ import {
 import {
     channelOfLevel,
     codedWarning,
+    errorsNotStoppedMessage,
     hasFindings,
     type QuietMode,
     resolveQuietMode,
@@ -343,6 +344,7 @@ import { csszyxCacheDependencies, csszyxCacheVersion } from './webpack-cache-dep
 // The diagnostic gates moved to their own module so the Next Turbopack loader
 // shares them; they stay importable from here.
 export {
+    errorsNotStoppedMessage,
     type QuietMode,
     resolveQuietMode,
     shouldHoldAdvisories,
@@ -4471,6 +4473,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     file,
                     line: finding.line,
                     key: finding.className,
+                    level,
                 });
                 if (!admitted) continue;
                 console.warn(mergeRemovalLine(finding));
@@ -9151,8 +9154,10 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * that question, wedged between other `[csszyx]` lines. `closeBundle` runs
      * after the table.
      *
-     * Both halves stay quiet when there is nothing to disclose: a build that
-     * got what it paid for and held nothing back prints neither line.
+     * Every line stays quiet when there is nothing to disclose: a build that
+     * got what it paid for, held nothing back and reported nothing at `error`
+     * prints none of them. The `error` count closes the build, last: it is
+     * read before the cap flush, which starts the next count.
      */
     function reportBuildSummary(): void {
         reportMangleSize();
@@ -9160,6 +9165,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             console.warn(diagnosticMessage('mangle-mark-missed', { count: classMarksMissed }));
             classMarksMissed = 0;
         }
+        const errors = diagnosticLimiter.errors;
         capFlush.now();
         // Blunt mode asked for silence and gets it; `'nudges'` asked for a
         // calmer log, and one line saying how much was left out is the opposite
@@ -9169,6 +9175,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             if (message) console.warn(message);
         }
         state.suppressedAdvisories = 0;
+        const closing = errorsNotStoppedMessage(errors);
+        if (closing) console.warn(closing);
     }
 
     /**

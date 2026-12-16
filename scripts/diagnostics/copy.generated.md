@@ -1584,6 +1584,16 @@ help: run a development build with `quiet` unset to see each one with its file a
 
 note: they are every finding at `info`: by default the ones csszyx handles itself, such as an `sz` prop that falls back to the runtime or a class an `sz` class on the same element covers, and any finding `csszyx.config` sets to `info`.
 
+## diagnostics-at-error
+
+summary: Findings at error a build reported without stopping, counted in one closing line.
+
+text: This build reported {count} finding(s) at `error` and did not stop on them.
+
+help: run `csszyx check` in CI to stop on them: it exits 1 on a finding at `error`, or at the level `--fail-on` names.
+
+note: a build never fails on a level; the count includes the findings the per-id cap counted instead of listing.
+
 ## merge-covered-held
 
 summary: Classes a build removed by merging, counted instead of listed.

@@ -19,6 +19,7 @@ import {
     type DiagnosticPolicyInput,
     diagnosticConfigProblemsMessage,
     diagnosticPolicyInputs,
+    errorsNotStoppedMessage,
     loadCurrentDiagnosticPolicy,
     reportDeadSzClasses,
     reportUnderscoreSpaces,
@@ -85,7 +86,9 @@ export async function writeNextDiagnosticPolicy(
  * settle the merge table are where the question is asked, as the bundler
  * plugins ask it when they settle theirs. They follow the loader's switches:
  * `CSSZYX_QUIET_SZ_WARNINGS=1` mutes them, and a production prebuild counts an
- * `info` finding in one closing line, as a production build does.
+ * `info` finding in one closing line, as a production build does, and closes
+ * with the count of findings at `error` it listed and did not stop on, as a
+ * production build does (TASK-13.104); a dev session does not.
  *
  * @param found - What the registration found.
  * @param found.dead - The dead classes.
@@ -117,11 +120,14 @@ export function nextDeadClassLines(
     const dead = reportDeadSzClasses(found.dead, input);
     const underscore = reportUnderscoreSpaces(found.underscore ?? [], input);
     const closing = suppressedAdvisoryMessage(dead.held + underscore.held);
+    // Read before the flush, which starts the next count.
+    const errors = development ? null : errorsNotStoppedMessage(limiter.errors);
     return [
         ...dead.lines,
         ...underscore.lines,
         ...limiter.flush(),
         ...(closing === null ? [] : [closing]),
+        ...(errors === null ? [] : [errors]),
     ];
 }
 

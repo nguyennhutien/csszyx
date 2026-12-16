@@ -171,6 +171,7 @@ export interface SzDiagnosticArgs {
     'policy-state-format-skew': { readonly format: number; readonly expected: number };
     'safelist-shard-format-skew': { readonly format: number; readonly expected: number };
     'diagnostics-held': { readonly count: number };
+    'diagnostics-at-error': { readonly count: number };
     'merge-covered-held': { readonly classes: number; readonly files: number; readonly kinds: readonly string[]; readonly configFile: string };
     'removed-option': { readonly form: 'inject-checksum' | 'mangle-map-delivery' };
     'transform-cache-disabled': Readonly<Record<string, never>>;
@@ -513,6 +514,7 @@ export type SzDiagnosticId =
     | 'policy-state-format-skew'
     | 'safelist-shard-format-skew'
     | 'diagnostics-held'
+    | 'diagnostics-at-error'
     | 'merge-covered-held'
     | 'removed-option'
     | 'transform-cache-disabled'

@@ -387,6 +387,11 @@ export const SZ_NODE_DIAGNOSTIC_WORDS: Readonly<Record<string, SzDiagnosticWords
         "help": "run a development build with `quiet` unset to see each one with its file and position, or `csszyx check` to list the sz findings among them.",
         "note": "they are every finding at `info`: by default the ones csszyx handles itself, such as an `sz` prop that falls back to the runtime or a class an `sz` class on the same element covers, and any finding `csszyx.config` sets to `info`."
     },
+    "diagnostics-at-error": {
+        "text": "This build reported {count} finding(s) at `error` and did not stop on them.",
+        "help": "run `csszyx check` in CI to stop on them: it exits 1 on a finding at `error`, or at the level `--fail-on` names.",
+        "note": "a build never fails on a level; the count includes the findings the per-id cap counted instead of listing."
+    },
     "merge-covered-held": {
         "text": "The build removed {classes} class(es) in {files} file(s), because another class on the same element sets every property they set.",
         "help": "`csszyx check --rule {kinds}` lists them; `build.mergeCoveredClasses: false` in the plugin options keeps every one.",
