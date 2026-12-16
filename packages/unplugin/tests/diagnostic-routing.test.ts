@@ -550,6 +550,78 @@ describe('when the capped counts print', () => {
     });
 });
 
+describe('the findings at error a build reports (TASK-13.104)', () => {
+    const UNKNOWN = { code: 'unknown-key' as const, line: 3, column: 7 };
+
+    it('counts each finding at error once, listed or held by the cap', () => {
+        const limiter = createDiagnosticLimiter(1);
+        limiter.version('src/A.tsx', 'one');
+        route({
+            diagnostics: [UNKNOWN_KEY, UNKNOWN_KEY],
+            issues: [UNKNOWN, { ...UNKNOWN, line: 4 }],
+            limiter,
+        });
+        // A second pass over the same file version lists nothing new.
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        expect(limiter.errors).toBe(2);
+    });
+
+    it('does not count a finding at warn, info or off', () => {
+        const limiter = createDiagnosticLimiter();
+        const policy = createDiagnosticPolicy({ rules: { 'unknown-key': 'warn' } });
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter, policy });
+        expect(limiter.errors).toBe(0);
+    });
+
+    it('does not count what quiet: true drops', () => {
+        const limiter = createDiagnosticLimiter();
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter, quiet: 'all' });
+        expect(limiter.errors).toBe(0);
+    });
+
+    it('starts the count again at each flush, as each build does', () => {
+        const limiter = createDiagnosticLimiter();
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        limiter.flush();
+        expect(limiter.errors).toBe(0);
+    });
+
+    it('counts an error still in an unchanged file again in the next build', () => {
+        // Watch rebuild, or client then SSR: the file version is the same, so
+        // the finding is not listed twice, but it is still in the source.
+        const limiter = createDiagnosticLimiter();
+        limiter.version('src/A.tsx', 'one');
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        limiter.flush();
+        limiter.version('src/A.tsx', 'one');
+        const routed = route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        expect([...routed.immediate, ...routed.spread]).toHaveLength(0);
+        expect(limiter.errors).toBe(1);
+    });
+
+    it('forgets an error a new file version fixed, and every one on reset', () => {
+        const limiter = createDiagnosticLimiter();
+        limiter.version('src/A.tsx', 'one');
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        limiter.version('src/A.tsx', 'two');
+        expect(limiter.errors).toBe(0);
+        route({ diagnostics: [UNKNOWN_KEY], issues: [UNKNOWN], limiter });
+        limiter.reset();
+        expect(limiter.errors).toBe(0);
+    });
+
+    it('counts a dead class at error', () => {
+        const limiter = createDiagnosticLimiter();
+        reportDeadSzClasses([{ className: 'break-bogus', file: 'src/A.tsx' }], {
+            policy: createDiagnosticPolicy(),
+            quiet: 'off',
+            holdInfo: true,
+            limiter,
+        });
+        expect(limiter.errors).toBe(1);
+    });
+});
+
 describe('the dead-class report', () => {
     const findings = [{ className: 'break-bogus', file: 'src/A.tsx' }];
 

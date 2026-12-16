@@ -3565,6 +3565,22 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         }
     },
     {
+        "id": "diagnostics-at-error",
+        "summary": "Findings at error a build reported without stopping, counted in one closing line.",
+        "surfaces": {
+            "runtime": {
+                "production": false,
+                "host": "node"
+            }
+        },
+        "position": "none",
+        "args": {
+            "count": {
+                "type": "number"
+            }
+        }
+    },
+    {
         "id": "merge-covered-held",
         "summary": "Classes a build removed by merging, counted instead of listed.",
         "surfaces": {

@@ -962,6 +962,11 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
         "args": "count"
     },
     {
+        "id": "diagnostics-at-error",
+        "position": "none",
+        "args": "count"
+    },
+    {
         "id": "merge-covered-held",
         "position": "none",
         "args": "classes files kinds configFile",

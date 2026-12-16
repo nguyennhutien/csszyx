@@ -276,6 +276,7 @@ import {
 import {
     channelOfLevel,
     codedWarning,
+    errorsNotStoppedMessage,
     hasFindings,
     type QuietMode,
     resolveQuietMode,
@@ -4471,6 +4472,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     file,
                     line: finding.line,
                     key: finding.className,
+                    level,
                 });
                 if (!admitted) continue;
                 console.warn(mergeRemovalLine(finding));
@@ -5298,6 +5300,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         );
         if (channel === 'held') state.suppressedAdvisories += 1;
         if (channel !== 'list') return;
+        // Through the limiter like every other finding: it is deduped, capped,
+        // and counted in the build's closing line when it is at `error`.
+        if (!diagnosticLimiter.admit({ id: code, file, key: 'prescan', level })) return;
         console.warn(diagnosticMessage(code, { form: 'prescan' }, file));
     }
 
@@ -9151,8 +9156,10 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * that question, wedged between other `[csszyx]` lines. `closeBundle` runs
      * after the table.
      *
-     * Both halves stay quiet when there is nothing to disclose: a build that
-     * got what it paid for and held nothing back prints neither line.
+     * Every line stays quiet when there is nothing to disclose: a build that
+     * got what it paid for, held nothing back and reported nothing at `error`
+     * prints none of them. The `error` count closes the build, last: it is
+     * read before the cap flush, which starts the next count.
      */
     function reportBuildSummary(): void {
         reportMangleSize();
@@ -9160,6 +9167,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             console.warn(diagnosticMessage('mangle-mark-missed', { count: classMarksMissed }));
             classMarksMissed = 0;
         }
+        const errors = diagnosticLimiter.errors;
         capFlush.now();
         // Blunt mode asked for silence and gets it; `'nudges'` asked for a
         // calmer log, and one line saying how much was left out is the opposite
@@ -9169,6 +9177,10 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             if (message) console.warn(message);
         }
         state.suppressedAdvisories = 0;
+        // A dev server has no build end: closing it within the cap's window
+        // still lands here, with the count of what it listed.
+        const closing = serving ? null : errorsNotStoppedMessage(errors);
+        if (closing) console.warn(closing);
     }
 
     /**

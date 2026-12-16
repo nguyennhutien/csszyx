@@ -1289,7 +1289,9 @@ export const SIZE_BUDGETS = [
         // the numeric lowering (see `./engine`).
         // 34,400 on 2026-11-25, measured 34,139 (34,034 on `main`): the shadow
         // size object (see `./engine`).
-        maxGzipBytes: 34_650,
+        // 34,850 on 2026-12-17, measured 34,654: the `diagnostics-at-error`
+        // registry entry (see `./report`).
+        maxGzipBytes: 34_850,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     {
@@ -1412,7 +1414,10 @@ export const SIZE_BUDGETS = [
         // fragment lookup sits in `url-fragment.ts`, which only the main
         // entry loads (126 bytes less here than beside the other helpers).
         // 25,450 on 2026-12-07, measured 25,137 (24,977 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
-        maxGzipBytes: 25_450,
+        // 25,700 on 2026-12-17, measured 25,514: the limiter counts findings at
+        // `error` for the build's closing line, and the prescan's lines go
+        // through it. Node-side only.
+        maxGzipBytes: 25_700,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
@@ -1578,7 +1583,9 @@ export const SIZE_BUDGETS = [
         // plugin's `./postcss` use it without loading `./internal`. One more
         // file costs each compiler entry 126 or 127; the bin loads 4 modules
         // instead of 15, `./postcss` 20 instead of 26.
-        maxGzipBytes: 65_775,
+        // Raised to 66,025 on 2026-12-17, measured 65,828: the
+        // `diagnostics-at-error` registry entry (see `./report`).
+        maxGzipBytes: 66_025,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1626,7 +1633,9 @@ export const SIZE_BUDGETS = [
         // names a client-only entry in its own `entry` form (TASK-56).
         // 34,350 on 2026-12-14, measured 34,240 (34,115 on `main`): the
         // computed values' words (see `./engine`).
-        maxGzipBytes: 34_350,
+        // 34,575 on 2026-12-17, measured 34,375: `diagnostics-at-error`, the
+        // line that closes a build which reported findings at `error`.
+        maxGzipBytes: 34_575,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

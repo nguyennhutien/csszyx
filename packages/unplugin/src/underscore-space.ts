@@ -427,6 +427,7 @@ export function reportUnderscoreSpaces(
             line: finding.line,
             column: finding.column,
             key: `${finding.key}\0${finding.value}`,
+            level,
         };
         present.push(limited);
         if (input.limiter.admit(limited)) lines.push(underscoreSpaceMessage(finding));

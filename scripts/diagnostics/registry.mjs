@@ -2811,6 +2811,18 @@ export const DIAGNOSTICS = [
         sources: ['packages/unplugin/src/transform-diagnostics.ts'],
     },
     {
+        id: 'diagnostics-at-error',
+        summary:
+            'Findings at error a build reported without stopping, counted in one closing line.',
+        surfaces: { runtime: { production: false, host: 'node' } },
+        position: 'none',
+        args: { count: NUMBER },
+        text: 'This build reported {count} finding(s) at `error` and did not stop on them.',
+        help: 'run `csszyx check` in CI to stop on them: it exits 1 on a finding at `error`, or at the level `--fail-on` names.',
+        note: 'a build never fails on a level; the count includes the findings the per-id cap counted instead of listing.',
+        sources: ['packages/unplugin/src/transform-diagnostics.ts'],
+    },
+    {
         id: 'merge-covered-held',
         summary: 'Classes a build removed by merging, counted instead of listed.',
         surfaces: { runtime: { production: false, host: 'node' } },
