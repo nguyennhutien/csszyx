@@ -42,8 +42,8 @@ export interface LimitedFinding {
     key: string;
     /**
      * The level the policy gave it. Only `error` is read: the limiter counts
-     * those for the build's closing line (TASK-13.104). Required, so a new
-     * caller cannot leave its errors out of the count without a type error.
+     * those for the build's closing line (TASK-13.104). Required, so the type
+     * checker asks every path that reports through the limiter for its level.
      */
     level: SzDiagnosticLevel;
 }
@@ -79,8 +79,9 @@ export interface DiagnosticLimiter {
     /** Whether anything was listed or held since the last flush. */
     readonly counting: boolean;
     /**
-     * The findings at `error` listed or held by the cap since the last flush,
-     * each once: what a build reported without stopping on it.
+     * The findings at `error` reported since the last flush, each once:
+     * listed, held by the cap, or a repeat of one an earlier build listed.
+     * What a build reported without stopping on it.
      */
     readonly errors: number;
     /** The lines saying how many each id held back; opens the next start or build. */
@@ -136,8 +137,8 @@ export function createDiagnosticLimiter(cap: number = DIAGNOSTIC_LINE_CAP): Diag
     // The findings held, not the attempts: a module compiled for two layers
     // reports the same held finding twice, and the closing line counts findings.
     const heldPerId = new Map<string, Set<string>>();
-    // Findings at `error`, listed or held, by key with their id, keyed as held
-    // ones are: a repeat is one finding.
+    // Findings at `error` reported since the last flush, by key with their id,
+    // keyed as held ones are: a repeat is one finding.
     const errorIds = new Map<string, string>();
     // A held or error finding that a new file version fixed or moved, or that
     // a report no longer carries, is not one more to count.
