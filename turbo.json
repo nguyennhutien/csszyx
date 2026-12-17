@@ -47,7 +47,8 @@
         "*.config.ts",
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/tests/**",
-        "$TURBO_ROOT$/packages/*/test/**"
+        "$TURBO_ROOT$/packages/*/test/**",
+        "$TURBO_ROOT$/vitest.base.ts"
       ]
     },
     // The engine is a cargo workspace member: cargo reads the ROOT Cargo.toml
@@ -112,7 +113,8 @@
         // reports a diagnostic, not only its own; the shared lines cover it.
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/tests/**",
-        "$TURBO_ROOT$/packages/*/test/**"
+        "$TURBO_ROOT$/packages/*/test/**",
+        "$TURBO_ROOT$/vitest.base.ts"
       ]
     },
     // The runtime and dynamic suites pin each console line through the
@@ -132,7 +134,8 @@
         "*.config.ts",
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/tests/**",
-        "$TURBO_ROOT$/packages/*/test/**"
+        "$TURBO_ROOT$/packages/*/test/**",
+        "$TURBO_ROOT$/vitest.base.ts"
       ]
     },
     "@csszyx/dynamic#test": {
@@ -146,7 +149,8 @@
         "*.config.ts",
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/tests/**",
-        "$TURBO_ROOT$/packages/*/test/**"
+        "$TURBO_ROOT$/packages/*/test/**",
+        "$TURBO_ROOT$/vitest.base.ts"
       ]
     },
     // The umbrella's browser-entry test bundles the `csszyx` specifier itself,
@@ -169,7 +173,8 @@
         "*.config.ts",
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/tests/**",
-        "$TURBO_ROOT$/packages/*/test/**"
+        "$TURBO_ROOT$/packages/*/test/**",
+        "$TURBO_ROOT$/vitest.base.ts"
       ]
     },
     // The Jest transformer reads the Tailwind prefix in a child process, and a
@@ -190,7 +195,8 @@
         "*.config.ts",
         "$TURBO_ROOT$/packages/*/src/**",
         "$TURBO_ROOT$/packages/*/tests/**",
-        "$TURBO_ROOT$/packages/*/test/**"
+        "$TURBO_ROOT$/packages/*/test/**",
+        "$TURBO_ROOT$/vitest.base.ts"
       ]
     },
     "test:watch": {

@@ -24,6 +24,7 @@
         "tests/**/*",
         "playwright.config.ts",
         "vitest.config.ts",
+        "vitest.base.ts",
         "eslint.config.js"
     ]
 }

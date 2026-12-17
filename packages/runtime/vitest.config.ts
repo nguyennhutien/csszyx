@@ -1,10 +1,15 @@
 import wasm from 'vite-plugin-wasm';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
 
-export default defineConfig({
-    plugins: [wasm()],
-    test: {
-        environment: 'jsdom',
-        globals: true,
-    },
-});
+import { base } from '../../vitest.base';
+
+export default mergeConfig(
+    base,
+    defineConfig({
+        plugins: [wasm()],
+        test: {
+            environment: 'jsdom',
+            globals: true,
+        },
+    }),
+);
