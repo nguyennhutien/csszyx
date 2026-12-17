@@ -62,7 +62,9 @@ import { compareStrings } from './sort.js';
 // 28: every number lowers bare (`aspect-2.5`, `font-700`, `opacity-0.5`) and
 // `clamped-factor` is gone; a schema-27 entry replays the bracketed classes
 // and a removed diagnostic.
-const CACHE_SCHEMA_VERSION = 28;
+// 29: a group places a nested class at its own key and carries each key's
+// value; a schema-28 entry names the variant key and no value.
+const CACHE_SCHEMA_VERSION = 29;
 
 /** Parser implementation that produced a cache entry. */
 export type TransformCacheProducer = 'rust' | 'wasm';

@@ -1481,11 +1481,6 @@
             "key": "javascript:S9339",
             "rule": "sonarjs/prefer-native-axios-alternative",
             "scope": "MAIN"
-        },
-        {
-            "key": "javascript:S9382",
-            "rule": "no-await-in-loop",
-            "scope": "MAIN"
         }
     ]
 }

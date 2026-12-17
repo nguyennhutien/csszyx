@@ -175,8 +175,14 @@ describe('Next transform metadata', () => {
         const column = source.indexOf('break') + 1;
 
         expect(metadata.classSites).toEqual([
-            { className: 'break-bogus', line: 1, column, key: 'break' },
-            { className: 'p-4', line: 1, column: source.indexOf('p: 4') + 1, key: 'p' },
+            { className: 'break-bogus', line: 1, column, key: 'break', value: "'bogus'" },
+            {
+                className: 'p-4',
+                line: 1,
+                column: source.indexOf('p: 4') + 1,
+                key: 'p',
+                value: '4',
+            },
         ]);
         expect(createNextSafelistShardFromMetadata(metadata).classSites).toEqual(
             metadata.classSites,
@@ -193,6 +199,7 @@ describe('Next transform metadata', () => {
                 className: 'justify-safe-center',
                 line: 1,
                 column: source.indexOf('justify') + 1,
+                value: "'safe-center'",
                 key: 'justify',
             },
         ]);

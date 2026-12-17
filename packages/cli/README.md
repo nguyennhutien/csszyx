@@ -104,6 +104,7 @@ npx csszyx explain '{ p: 4, hover: { bg: "blue-500" } }'
 npx csszyx explain '{ z: 1.5 }'
 # → z-1.5
 # ⚠ dead-class: `z-1.5` produces no CSS: this project's Tailwind serves no such utility.
+#   help: the nearest this project serves: `z-1` and `z-2`; …
 ```
 
 ### `scan-collisions`

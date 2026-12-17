@@ -165,11 +165,13 @@ describe('keys read back from a non-ASCII source', () => {
             const result = transform(NON_ASCII[0] as string, { filename: '/p/t.tsx' });
             const [group] = result.mergeGroups ?? [];
 
-            expect(group?.keys).toEqual(['pb', 'p', 'md']);
+            // The nested class is placed at its own key, `m`, inside `md`.
+            expect(group?.keys).toEqual(['pb', 'p', 'm']);
+            expect(group?.values).toEqual(['2', '4', '1']);
             expect(group?.classes).toEqual(['pb-2', 'p-4', 'md:m-1']);
             const line = (NON_ASCII[0] as string).split('\n')[1] as string;
             expect(group?.positions.map(({ line, column }) => [line, column])).toEqual(
-                ['pb', "'p'", 'md'].map(key => [2, line.indexOf(key) + 1]),
+                ['pb', "'p'", 'm: 1'].map(key => [2, line.indexOf(key) + 1]),
             );
         },
     );

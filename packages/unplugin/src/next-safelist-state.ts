@@ -73,6 +73,10 @@ export interface NextShardClassSite {
     column: number;
     /** The `sz` key. */
     key: string;
+    /** The key's value as a JS literal; absent for an object. */
+    value?: string;
+    /** How many other keys of the source write the class; absent for none. */
+    more?: number;
 }
 
 /**
@@ -105,6 +109,10 @@ export interface NextClassOrigin {
     line?: number;
     column?: number;
     key?: string;
+    /** The key's value as a JS literal. */
+    value?: string;
+    /** How many other keys of the source write the class. */
+    more?: number;
 }
 // proper-lockfile floors `stale` to 2s and uses it to drive its (non
 // single-winner) internal recovery. A far-future value disables that recovery
@@ -509,6 +517,26 @@ function sameOptionalFields(left: Partial<ShardFile>, right: ShardFile): boolean
 }
 
 /**
+ * One source of a class, at the key that writes it when the shard placed it.
+ *
+ * @param sourcePath - The source.
+ * @param site - Where the shard placed the class, when it did.
+ * @returns The origin.
+ */
+function originOf(sourcePath: string, site: NextShardClassSite | undefined): NextClassOrigin {
+    if (site === undefined) return { sourcePath };
+    const { line, column, key, value, more } = site;
+    return {
+        sourcePath,
+        line,
+        column,
+        key,
+        ...(value === undefined ? {} : { value }),
+        ...(more === undefined ? {} : { more }),
+    };
+}
+
+/**
  * Every source of each class, in path order, at the key each writes it.
  *
  * @param records - The kept shards, in path order.
@@ -519,11 +547,7 @@ function collectClassOrigins(records: readonly ShardFile[]): Map<string, NextCla
     for (const { sourcePath, classes, classSites } of records) {
         const placed = new Map((classSites ?? []).map(site => [site.className, site]));
         for (const className of classes) {
-            const site = placed.get(className);
-            const origin: NextClassOrigin =
-                site === undefined
-                    ? { sourcePath }
-                    : { sourcePath, line: site.line, column: site.column, key: site.key };
+            const origin = originOf(sourcePath, placed.get(className));
             const list = origins.get(className);
             if (list === undefined) origins.set(className, [origin]);
             else list.push(origin);
@@ -548,7 +572,9 @@ function isClassSiteList(value: unknown): value is NextShardClassSite[] {
                 typeof site.className === 'string' &&
                 Number.isFinite(site.line) &&
                 Number.isFinite(site.column) &&
-                typeof site.key === 'string',
+                typeof site.key === 'string' &&
+                (site.value === undefined || typeof site.value === 'string') &&
+                (site.more === undefined || Number.isSafeInteger(site.more)),
         )
     );
 }

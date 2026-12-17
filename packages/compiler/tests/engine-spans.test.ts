@@ -302,6 +302,18 @@ describe('storeEngineSpans and restoreEngineSpans', () => {
         mergeOverrides: [{ start: 2, base: ['a'], over: ['b'] }],
     };
 
+    it('keeps the values of a group rebuilt around the positions the engine reported', () => {
+        const [located] = locateEngineSpans('x\ny', raw).mergeGroups;
+        const { keys, classes, positions } = located as SzMergeGroup;
+        const withValues = { keys, classes, positions, values: ['1', "'4'"] };
+        expect(storeEngineSpans({ mergeGroups: [withValues] }).mergeGroups).toEqual([
+            { keys, keyStarts: [0, 2], classes, values: ['1', "'4'"] },
+        ]);
+        expect(
+            storeEngineSpans({ mergeGroups: [{ keys, classes, positions }] }).mergeGroups,
+        ).toEqual([{ keys, keyStarts: [0, 2], classes }]);
+    });
+
     it('stores the offsets the engine reported, without resolving a position', () => {
         const { source, reads } = counted('x\ny');
         const stored = storeEngineSpans(locateEngineSpans(source, raw));

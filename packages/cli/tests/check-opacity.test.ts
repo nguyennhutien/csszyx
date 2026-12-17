@@ -69,7 +69,7 @@ describe('csszyx check — opacity modifiers judged from the compiled rule', () 
         const report = await reportFor(cwd);
 
         expect(report).toContain('Opacity modifiers that do not apply:');
-        expect(report).toMatch(/bg-broken\/30 +src\/Broken\.tsx\n/);
+        expect(report).toMatch(/bg-broken\/30 +src\/Broken\.tsx:1:35 \(key `bg`\)\n/);
         expect(report).toContain(
             '\n      `bg-broken/30` carries an opacity modifier that does not apply: its theme token resolves to the bare comma triplet `17, 119, 224`, which `color-mix()` cannot dim.\n' +
                 "      help: wrap the token's variable in a colour function, such as `rgb(var(--your-triplet))`.",

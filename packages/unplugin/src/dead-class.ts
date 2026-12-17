@@ -40,20 +40,21 @@
  * @module
  */
 import {
-    renderSzDiagnostic,
     type SourcePosition,
     type StateVariantForm,
-    SZ_DIAGNOSTIC_COMPUTED_VALUES,
+    type SzDiagnosticArgs,
     type SzMergeGroup,
     stateVariantForm,
     szMergeGroupKeyStarts,
 } from '@csszyx/compiler';
 import { sortStrings } from '@csszyx/compiler/internal';
 import type { SzDiagnosticLevel } from '@csszyx/types';
+import { splitHoistedSign } from './class-parts.js';
 import type { DiagnosticLimiter, LimitedFinding } from './diagnostic-limiter.js';
 import { diagnosticMessage } from './diagnostic-message.js';
 import type { DiagnosticPolicy } from './diagnostic-policy.js';
 import { cssWideKeywordOf } from './inert-keyword.js';
+import { type NumberFix, numberClassOf, numberFixes } from './number-fix.js';
 import type { ProjectStyleModel } from './project-style-model.js';
 import { channelOfLevel, type QuietMode } from './transform-diagnostics.js';
 
@@ -67,6 +68,10 @@ export interface DeadClassSite {
     column?: number;
     /** The `sz` key the class was lowered from. */
     key?: string;
+    /** The key's value as a JS literal (`1.5`, `'red-500'`). */
+    value?: string;
+    /** How many other keys of the file write the class; absent for none. */
+    more?: number;
 }
 
 /**
@@ -94,6 +99,11 @@ export interface DeadClassFinding extends DeadClassSite {
      * finding.
      */
     inert?: string;
+    /**
+     * What to write instead of the number the class ends in, when the
+     * project's Tailwind shows it ({@link numberFixes}).
+     */
+    fix?: NumberFix;
     /** Every later file that emits the class, in path order. */
     others?: readonly DeadClassSite[];
 }
@@ -120,6 +130,10 @@ export interface EmittedClassSite {
     column: number;
     /** The `sz` key the class was lowered from. */
     key: string;
+    /** The key's value as a JS literal; absent for an object. */
+    value?: string;
+    /** How many other keys of the file write the class; absent for none. */
+    more?: number;
 }
 
 /** What a transform result says about where its classes were written. */
@@ -147,6 +161,44 @@ interface Placement {
     readonly index: number;
     /** The key's byte offset, when every group of the result carries one. */
     readonly offset: number | undefined;
+    /** Every place the file writes the class, once there is a second one. */
+    readonly places: Set<number | string> | undefined;
+}
+
+/**
+ * What tells one place from another within a file: the key's offset, or its
+ * line and column for a group that carries no offsets.
+ *
+ * @param placement - An entry of a group.
+ * @returns The place.
+ */
+function placeOf(placement: Omit<Placement, 'places'>): number | string {
+    const { group, index, offset } = placement;
+    if (offset !== undefined) return offset;
+    const { line, column } = group.positions[index] as SourcePosition;
+    return `${line}:${column}`;
+}
+
+/**
+ * The value its key is written with, when the group carries one.
+ *
+ * @param placement - The class's placement.
+ * @returns `{ value }`, or nothing for an object value or an older group.
+ */
+function writtenValueOf(placement: Placement): { value?: string } {
+    const value = placement.group.values?.[placement.index];
+    return value ? { value } : {};
+}
+
+/**
+ * How many other places of the file write a placed class.
+ *
+ * @param placement - The class's placement.
+ * @returns `{ more }`, or nothing when it is written once.
+ */
+function moreOf(placement: Placement): { more?: number } {
+    const { places } = placement;
+    return places === undefined || places.size < 2 ? {} : { more: places.size - 1 };
 }
 
 /**
@@ -158,6 +210,10 @@ interface Placement {
  * names only the few that are dead. When a group was built elsewhere, with
  * positions only, every group is compared by line and column.
  *
+ * A class written at several keys keeps the set of them: one key can be read
+ * twice (an object lowered once per branch), and counts once. The cost is
+ * linear in the classes of the groups.
+ *
  * @param result - The first pass's result.
  * @returns Class to its entry.
  */
@@ -168,24 +224,43 @@ function placeClasses(result: EmittedClassPlacement): Map<string, Placement> {
     const placed = new Map<string, Placement>();
     for (const [at, group] of groups.entries()) {
         const starts = offsets[at];
-        const { classes } = group;
-        for (let index = 0; index < classes.length; index++) {
-            const className = classes[index] as string;
-            const offset = starts?.[index];
+        for (const [index, className] of group.classes.entries()) {
+            const entry = { group, index, offset: starts?.[index] };
             const held = placed.get(className);
-            if (held !== undefined) {
-                const earlier = byOffset
-                    ? (offset as number) < (held.offset as number)
-                    : writtenBefore(
-                          group.positions[index] as SourcePosition,
-                          held.group.positions[held.index] as SourcePosition,
-                      );
-                if (!earlier) continue;
-            }
-            placed.set(className, { group, index, offset });
+            placed.set(
+                className,
+                held === undefined
+                    ? { ...entry, places: undefined }
+                    : placeAgain(held, entry, byOffset),
+            );
         }
     }
     return placed;
+}
+
+/**
+ * A class met again at another entry: the entry written first, holding every
+ * place met so far.
+ *
+ * @param held - Where the class was placed until now.
+ * @param entry - The entry it is met at.
+ * @param byOffset - Whether every group carries key offsets.
+ * @returns Its placement now.
+ */
+function placeAgain(
+    held: Placement,
+    entry: Omit<Placement, 'places'>,
+    byOffset: boolean,
+): Placement {
+    const places = held.places ?? new Set([placeOf(held)]);
+    places.add(placeOf(entry));
+    const earlier = byOffset
+        ? (entry.offset as number) < (held.offset as number)
+        : writtenBefore(
+              entry.group.positions[entry.index] as SourcePosition,
+              held.group.positions[held.index] as SourcePosition,
+          );
+    return { ...(earlier ? entry : held), places };
 }
 
 /**
@@ -207,9 +282,17 @@ function placeClasses(result: EmittedClassPlacement): Map<string, Placement> {
  */
 export function emittedClassSites(result: EmittedClassPlacement): Map<string, EmittedClassSite> {
     const sites = new Map<string, EmittedClassSite>();
-    for (const [className, { group, index }] of placeClasses(result)) {
+    for (const [className, placement] of placeClasses(result)) {
+        const { group, index } = placement;
         const { line, column } = group.positions[index] as SourcePosition;
-        sites.set(className, { line, column, key: group.keys[index] as string });
+        const key = group.keys[index] as string;
+        sites.set(className, {
+            line,
+            column,
+            key,
+            ...writtenValueOf(placement),
+            ...moreOf(placement),
+        });
     }
     return sites;
 }
@@ -252,12 +335,15 @@ class PlacedClassSite implements DeadClassSite {
 
     /** @returns The site as plain fields, as {@link deadClassSite} hands it on. */
     resolved(): DeadClassSite {
-        if (!this.#placed().has(this.#className)) return { file: this.file };
+        const placement = this.#placed().get(this.#className);
+        if (placement === undefined) return { file: this.file };
         return {
             file: this.file,
             line: this.line as number,
             column: this.column as number,
             key: this.key as string,
+            ...writtenValueOf(placement),
+            ...moreOf(placement),
         };
     }
 
@@ -309,42 +395,6 @@ export function szClassSites(
         sites.set(className, new PlacedClassSite(file, className, placed));
     }
     return sites;
-}
-
-/**
- * Where a class's variants end: just past the last `:` outside brackets and
- * parentheses, or 0 when it has none.
- *
- * @param className - The class, as emitted.
- * @returns The index its utility starts at.
- */
-function utilityStart(className: string): number {
-    let depth = 0;
-    let start = 0;
-    for (let index = 0; index < className.length; index++) {
-        const char = className[index];
-        if (char === '[' || char === '(') depth++;
-        else if ((char === ']' || char === ')') && depth > 0) depth--;
-        else if (char === ':' && depth === 0) start = index + 1;
-    }
-    return start;
-}
-
-/**
- * A class split at the sign `sz` hoists in front of its utility, the way
- * Tailwind spells a negative: after every variant and the prefix (`hover:`,
- * `data-[state=open]:`, `tw:`), and after a leading `!`, `-<utility>`. A sign
- * inside a bracket (`mt-[-10px]`) is the value's own and not hoisted.
- *
- * @param className - The class, as emitted.
- * @returns What comes before the sign (variants, prefix, `!`) and the utility
- *          after it, or null when the class carries no hoisted sign.
- */
-function splitHoistedSign(className: string): { head: string; utility: string } | null {
-    let start = utilityStart(className);
-    if (className[start] === '!') start++;
-    if (!/^-[a-z]/i.test(className.slice(start))) return null;
-    return { head: className.slice(0, start), utility: className.slice(start + 1) };
 }
 
 /**
@@ -430,7 +480,7 @@ export function unservedVariantOf(
 }
 
 /** The ids the dead-class pass reports a class under. */
-type DeadClassId = 'dead-class' | 'inert-keyword' | 'unsigned-value' | 'unserved-variant';
+export type DeadClassId = 'dead-class' | 'inert-keyword' | 'unsigned-value' | 'unserved-variant';
 
 /**
  * The id a dead class is reported under.
@@ -440,7 +490,7 @@ type DeadClassId = 'dead-class' | 'inert-keyword' | 'unsigned-value' | 'unserved
  *          for a hoisted sign, `unserved-variant` for a variant the project
  *          does not serve, `dead-class` otherwise.
  */
-function findingId(finding: DeadClassFinding): DeadClassId {
+function findingId(finding: Omit<DeadClassFinding, 'file'>): DeadClassId {
     if (finding.inert !== undefined) return 'inert-keyword';
     if (finding.unsigned !== undefined) return 'unsigned-value';
     return finding.variant === undefined ? 'dead-class' : 'unserved-variant';
@@ -461,7 +511,8 @@ const verdicts = new WeakMap<object, Map<string, boolean>>();
  * together: with a hoisted sign, its {@link unsignedClass}, and `unsigned` is
  * set only when that one is served; with variants, each of its
  * {@link variantDroppedForms}, and `variant` is set when exactly one of them
- * is served and the sign is not the thing to name. A served class carrying a
+ * is served and the sign is not the thing to name. A class left plain dead
+ * that ends in a number gets its `fix` ({@link numberFixes}). A served class carrying a
  * CSS-wide keyword is asked once more, and is a finding with `inert` set when
  * no property it sets takes the keyword.
  *
@@ -471,7 +522,9 @@ const verdicts = new WeakMap<object, Map<string, boolean>>();
  * @returns The dead classes, sorted; empty without a design system.
  */
 export function findDeadSzClasses(
-    model: Pick<ProjectStyleModel, 'facts' | 'inert' | 'unserved'>,
+    model: Pick<ProjectStyleModel, 'cssPerRoot' | 'inert' | 'unserved'> & {
+        facts?: ProjectStyleModel['facts'];
+    },
     origins: ReadonlyMap<string, string | readonly DeadClassSite[]>,
 ): DeadClassFinding[] {
     if (model.facts === null || origins.size === 0) return [];
@@ -515,10 +568,18 @@ export function findDeadSzClasses(
         const variant = unservedVariantOf(className, served);
         return variant === null ? { className } : { className, variant };
     };
-    const findings = classes.filter(className => inert.has(className) || !served(className));
-    return findings.map(className => {
+    const details = classes
+        .filter(className => inert.has(className) || !served(className))
+        .map(detail);
+    const fixes = numberFixes(
+        details.filter(found => findingId(found) === 'dead-class').map(found => found.className),
+        questions => model.cssPerRoot(questions),
+    );
+    return details.map(described => {
+        const { className } = described;
         const origin = origins.get(className) as string | readonly DeadClassSite[];
-        const found = detail(className);
+        const fix = fixes.get(className);
+        const found = fix === undefined ? described : { ...described, fix };
         if (typeof origin === 'string') return { ...found, file: origin };
         // Resolved here, for the findings only.
         const [first, ...others] = (origin as readonly DeadClassSite[]).map(deadClassSite);
@@ -526,99 +587,62 @@ export function findDeadSzClasses(
     });
 }
 
-/**
- * The line a build prints for one dead class.
- *
- * @param className - The class, as emitted.
- * @param file - The file that emits it.
- * @param site - The line, column and key, when the engine recorded them.
- * @returns The warning, `[csszyx]`-prefixed.
- */
-export function deadClassMessage(
-    className: string,
-    file: string,
-    site: Omit<DeadClassSite, 'file'> = {},
-): string {
-    return diagnosticMessage('dead-class', { className }, siteOf(file, site));
+/** A dead-class finding as the registry words it: its id and its args. */
+export interface DeadClassDiagnostic {
+    code: DeadClassId;
+    args: Readonly<Record<string, string | string[]>>;
 }
 
 /**
- * The line a build prints for one dead class whose utility carries a hoisted
- * sign the project's Tailwind serves no negative form of.
+ * The id and the args of one finding: the one place a lane reads them, so a
+ * build line, `csszyx check`, `csszyx explain` and MCP `csszyx_validate` say
+ * the same words of one class.
  *
- * @param className - The class, as emitted.
- * @param utility - The utility it negates, without the sign.
- * @param file - The file that emits it.
- * @param site - The line, column and key, when the engine recorded them.
- * @returns The warning, `[csszyx]`-prefixed.
+ * @param finding - The finding; where it is written does not matter here.
+ * @returns The id and its args.
  */
-export function unsignedValueMessage(
-    className: string,
-    utility: string,
-    file: string,
-    site: Omit<DeadClassSite, 'file'> = {},
-): string {
-    return diagnosticMessage('unsigned-value', { className, utility }, siteOf(file, site));
+export function deadClassDiagnostic(finding: Omit<DeadClassFinding, 'file'>): DeadClassDiagnostic {
+    const { className, fix, inert, unsigned, variant } = finding;
+    const code = findingId(finding);
+    if (inert !== undefined) return { code, args: { className, keyword: inert } };
+    if (unsigned !== undefined) return { code, args: { className, utility: unsigned } };
+    if (variant !== undefined) {
+        const { form, name, query } = variant;
+        const args = { form, variant: name, className };
+        return { code, args: query === undefined ? args : { ...args, query } };
+    }
+    if (fix !== undefined) return { code, args: { className, ...fix } };
+    const form = numberClassOf(className) === null ? 'value' : 'number';
+    return { code, args: { form, className } };
 }
 
 /**
- * Where a build line points: the file, and the line and column when the
- * engine recorded them.
+ * Who writes a class, as the args every class finding shares.
  *
- * @param file - The file that emits the class.
- * @param site - The line and column, when known.
+ * @param site - The place named.
+ * @param more - How many other places write the class.
+ * @returns `key` and `morePlaces`, less what is absent.
+ */
+export function writtenByArgs(
+    site: DeadClassSite,
+    more: number,
+): { key?: string; writtenValue?: string; morePlaces?: number } {
+    return {
+        ...(site.key === undefined ? {} : { key: site.key }),
+        ...(site.value === undefined ? {} : { writtenValue: site.value }),
+        ...(more === 0 ? {} : { morePlaces: more }),
+    };
+}
+
+/**
+ * Where a line points: the file, and the line and column when the engine
+ * recorded them.
+ *
+ * @param site - The place named.
  * @returns `file`, or `file:line:column`.
  */
-function siteOf(file: string, site: Omit<DeadClassSite, 'file'>): string {
-    return [file, site.line, site.column].filter(part => part !== undefined).join(':');
-}
-
-/**
- * The line a build prints for one served class whose CSS-wide keyword no
- * property takes.
- *
- * @param className - The class, as emitted.
- * @param keyword - The keyword it carries.
- * @param file - The file that emits it.
- * @param site - The line, column and key, when the engine recorded them.
- * @returns The warning, `[csszyx]`-prefixed.
- */
-export function inertKeywordMessage(
-    className: string,
-    keyword: string,
-    file: string,
-    site: Omit<DeadClassSite, 'file'> = {},
-): string {
-    return diagnosticMessage('inert-keyword', { className, keyword }, siteOf(file, site));
-}
-
-/**
- * The line a build prints for one dead class served with one variant dropped,
- * in the registry's words.
- *
- * @param finding - The dead class and its variant.
- * @param site - Where it is named.
- * @returns The warning, headed by its code.
- */
-export function unservedVariantMessage(
-    finding: Pick<DeadClassFinding, 'className'> & { variant: UnservedVariant },
-    site: DeadClassSite,
-): string {
-    const { name, form, query } = finding.variant;
-    return renderSzDiagnostic({
-        diagnostic: {
-            code: 'unserved-variant',
-            args: {
-                form,
-                variant: name,
-                className: finding.className,
-                ...(query === undefined ? {} : { query }),
-            },
-            ...(site.line === undefined ? {} : { line: site.line, column: site.column }),
-        },
-        file: site.file,
-        computed: SZ_DIAGNOSTIC_COMPUTED_VALUES,
-    });
+export function deadClassPlace(site: DeadClassSite): string {
+    return [site.file, site.line, site.column].filter(part => part !== undefined).join(':');
 }
 
 /**
@@ -626,18 +650,20 @@ export function unservedVariantMessage(
  *
  * @param finding - The dead class.
  * @param site - Where it is named.
- * @returns The warning.
+ * @param more - How many other places write the class.
+ * @returns The warning, `[csszyx]`-prefixed.
  */
-function findingMessage(finding: DeadClassFinding, site: DeadClassSite): string {
-    if (finding.inert !== undefined) {
-        return inertKeywordMessage(finding.className, finding.inert, site.file, site);
-    }
-    if (finding.unsigned !== undefined) {
-        return unsignedValueMessage(finding.className, finding.unsigned, site.file, site);
-    }
-    return finding.variant === undefined
-        ? deadClassMessage(finding.className, site.file, site)
-        : unservedVariantMessage({ ...finding, variant: finding.variant }, site);
+export function deadClassMessage(
+    finding: Omit<DeadClassFinding, 'file'>,
+    site: DeadClassSite,
+    more = 0,
+): string {
+    const { code, args } = deadClassDiagnostic(finding);
+    return diagnosticMessage(
+        code,
+        { ...args, ...writtenByArgs(site, more) } as unknown as SzDiagnosticArgs[DeadClassId],
+        deadClassPlace(site),
+    );
 }
 
 /** How a lane reports dead classes. */
@@ -650,34 +676,40 @@ export interface DeadClassReportInput {
     limiter: DiagnosticLimiter;
 }
 
+/** The place a finding is named at, its level there, and what else writes it. */
+export interface ListedDeadClass {
+    site: DeadClassSite;
+    level: SzDiagnosticLevel;
+    /** How many other places write the class, files set `off` left out. */
+    more: number;
+}
+
 /**
  * The first file, in path order, whose level lists a dead class.
  *
- * A file an override turns off is passed over, and so is one that holds the
- * class at `info`: a later file an override raises to `warn` or `error` is
- * still listed.
+ * A file an override turns off is passed over, and so is one whose level the
+ * lane does not list: a later file an override raises to `warn` or `error` is
+ * still named. Every lane picks the place here: reading the level at the first
+ * file alone let one `off` file hide the class in every other.
  *
  * @param finding - The dead class and every file that emits it.
- * @param input - The policy and the run.
- * @returns The site to list, or null when none lists it, and whether any file
- *          before the listed one (or any file at all, when none lists it)
- *          held it back.
+ * @param levelOf - The level the policy gives the finding's id in one file.
+ * @param lists - Whether the lane lists a finding at this level.
+ * @returns The place, or null when no file lists it.
  */
-function firstListedSite(
+export function listedDeadClass(
     finding: DeadClassFinding,
-    input: DeadClassReportInput,
-):
-    | { site: DeadClassSite; level: SzDiagnosticLevel; heldAtSomeSite: boolean }
-    | { site: null; heldAtSomeSite: boolean } {
-    let heldAtSomeSite = false;
+    levelOf: (kind: DeadClassId, file: string) => SzDiagnosticLevel,
+    lists: (level: SzDiagnosticLevel) => boolean = () => true,
+): ListedDeadClass | null {
     const kind = findingId(finding);
-    for (const site of [finding, ...(finding.others ?? [])]) {
-        const level = input.policy.levelOf({ rule: 'dead-class', kind, file: site.file });
-        const channel = channelOfLevel(level, input.quiet, input.holdInfo);
-        if (channel === 'list') return { site, level, heldAtSomeSite };
-        if (channel === 'held') heldAtSomeSite = true;
-    }
-    return { site: null, heldAtSomeSite };
+    const heard = [finding, ...(finding.others ?? [])]
+        .map(site => ({ site, level: levelOf(kind, site.file) }))
+        .filter(({ level }) => level !== 'off');
+    const listed = heard.find(({ level }) => lists(level));
+    if (listed === undefined) return null;
+    const places = heard.reduce((total, { site }) => total + 1 + (site.more ?? 0), 0);
+    return { ...listed, more: places - 1 };
 }
 
 /**
@@ -716,12 +748,21 @@ export function reportDeadSzClasses(
     };
     for (const finding of findings) {
         if (input.policy.allowsClass(finding.className)) continue;
-        const listed = firstListedSite(finding, input);
-        if (listed.site === null) {
-            if (listed.heldAtSomeSite) held++;
+        let heldAtSomeSite = false;
+        const listed = listedDeadClass(
+            finding,
+            (kind, file) => input.policy.levelOf({ rule: 'dead-class', kind, file }),
+            level => {
+                const channel = channelOfLevel(level, input.quiet, input.holdInfo);
+                heldAtSomeSite ||= channel === 'held';
+                return channel === 'list';
+            },
+        );
+        if (listed === null) {
+            if (heldAtSomeSite) held++;
             continue;
         }
-        const { site, level } = listed;
+        const { site, level, more } = listed;
         const id = findingId(finding);
         const limited = {
             id,
@@ -732,7 +773,7 @@ export function reportDeadSzClasses(
             level,
         };
         present[id].push(limited);
-        if (input.limiter.admit(limited)) lines.push(findingMessage(finding, site));
+        if (input.limiter.admit(limited)) lines.push(deadClassMessage(finding, site, more));
     }
     for (const [id, retained] of Object.entries(present)) input.limiter.retain(id, retained);
     return { lines, held };

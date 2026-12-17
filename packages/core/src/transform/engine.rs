@@ -4078,6 +4078,7 @@ mod tests {
                 keys: vec!["pb".to_string(), "p".to_string()],
                 key_starts: vec![29, 36],
                 classes: vec!["pb-2".to_string(), "p-4".to_string()],
+                values: vec!["2".to_string(), "4".to_string()],
             }]
         );
 
@@ -4102,7 +4103,8 @@ mod tests {
 
     /// Each class of a merge group is placed at the key it was lowered from,
     /// on both lanes, so a report names the line of the removed key and not
-    /// the line the object starts on; a variant key owns its nested classes.
+    /// the line the object starts on; a class under a variant is placed at
+    /// its own nested key.
     #[test]
     fn a_merge_group_places_each_class_at_its_own_key() {
         let cases = [
@@ -4139,6 +4141,103 @@ mod tests {
             }
             assert_eq!(group.keys.len(), group.classes.len());
             assert_eq!(group.key_starts.len(), group.classes.len());
+        }
+    }
+
+    /// A class lowered under a variant key is placed at the key it was
+    /// written with, not at the variant: a report on `md: { hover: { z: 1.5 } }`
+    /// names `z` and its value, on its own line, through every nested arm.
+    #[test]
+    fn a_nested_class_is_placed_at_its_own_key_with_its_value() {
+        let source = concat!(
+            "const App = () => <div sz={{ m: 1,\n",
+            "  data: { open: {\n    grow: 2.5, bg: 'red-500' } },\n",
+            "  md: { hover: {\n    z: 1.5 } },\n",
+            "  aria: { expanded: { rotate: 12.5 } } }} />;",
+        );
+        let file = TransformFile {
+            filename: "/repo/src/Nested.tsx".to_string(),
+            source: source.to_string(),
+        };
+        let result = transform_file_with_options(&file, TransformOptions::default());
+        let [group] = result.merge_groups.as_slice() else {
+            panic!("one group: {:?}", result.merge_groups);
+        };
+        let placed: Vec<(&str, &str, &str)> = group
+            .classes
+            .iter()
+            .zip(&group.keys)
+            .zip(&group.values)
+            .map(|((class_name, key), value)| (class_name.as_str(), key.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("m-1", "m", "1"),
+                ("data-[open]:grow-2.5", "grow", "2.5"),
+                ("data-[open]:bg-red-500", "bg", "'red-500'"),
+                ("md:hover:z-1.5", "z", "1.5"),
+                ("aria-expanded:rotate-12.5", "rotate", "12.5"),
+            ]
+        );
+        for (key, &start) in group.keys.iter().zip(&group.key_starts) {
+            assert!(
+                source[start as usize..].starts_with(&format!("{key}:")),
+                "{key} is placed at {:?}",
+                &source[start as usize..]
+            );
+        }
+    }
+
+    /// A helper that lowers a stand-in property into a list of its own (a
+    /// shadow's `size`, a value in brackets) leaves no mark of its own: the
+    /// class stays at the key the author wrote, with that key's value, and a
+    /// value is escaped so a line break cannot reach a report.
+    #[test]
+    fn a_class_lowered_through_a_scratch_list_keeps_its_own_key() {
+        let source = concat!(
+            "const App = () => <div sz={{ m: 1,\n",
+            "  shadow: { size: 'bogus', op: 50 },\n",
+            "  grow: '[2.5]',\n",
+            "  hover: { p: '[4]' },\n",
+            "  pt: 'x\\ny',\n",
+            "  gap: \"it's\",\n",
+            "  ml: 'a\\\\b' }} />;",
+        );
+        let file = TransformFile {
+            filename: "/repo/src/Scratch.tsx".to_string(),
+            source: source.to_string(),
+        };
+        let result = transform_file_with_options(&file, TransformOptions::default());
+        let [group] = result.merge_groups.as_slice() else {
+            panic!("one group: {:?}", result.merge_groups);
+        };
+        let placed: Vec<(&str, &str, &str)> = group
+            .classes
+            .iter()
+            .zip(&group.keys)
+            .zip(&group.values)
+            .map(|((class_name, key), value)| (class_name.as_str(), key.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("m-1", "m", "1"),
+                ("shadow-bogus/50", "shadow", ""),
+                ("grow-[2.5]", "grow", "'[2.5]'"),
+                ("hover:p-[4]", "p", "'[4]'"),
+                ("pt-x_y", "pt", "\"x\\ny\""),
+                // A quote alone and a backslash alone are escaped too.
+                ("gap-it's", "gap", "\"it's\""),
+                ("ml-a\\b", "ml", "\"a\\\\b\""),
+            ]
+        );
+        for (key, &start) in group.keys.iter().zip(&group.key_starts) {
+            assert!(
+                source[start as usize..].starts_with(&format!("{key}:")),
+                "{key} is placed at {:?}",
+                &source[start as usize..]
+            );
         }
     }
 

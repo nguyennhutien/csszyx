@@ -135,8 +135,7 @@ pub(super) fn variant_chain_prefix(
             value: StaticSzValue::Number(0.0),
         }],
     };
-    let mut classes = Vec::with_capacity(1);
-    lower_object_into(&wrap(leaf), "", &mut classes);
+    let classes = lower_scratch(&wrap(leaf), "");
     // A space in an argument is `_`, as `finish_lowered_classes` writes it:
     // `supports-[display:_grid]:`, never two names in the class attribute.
     match classes.as_slice() {
@@ -277,41 +276,131 @@ pub(super) fn one_class(class_name: String) -> String {
     }
 }
 
+/// A property the recording lowering met, with how many classes came before
+/// it: each class belongs to the last property met at or before it, which is
+/// the innermost key that wrote it.
+struct PropertyMark {
+    at: usize,
+    key: String,
+    start: u32,
+    value: String,
+}
+
+thread_local! {
+    /// While [`lower_static_sz_object_recorded`] runs, every property the
+    /// lowering meets, nested ones included, in the order it meets them.
+    /// Every nested arm (`data`, `aria`, `group`, a plain variant) lowers
+    /// through [`lower_object_into`] into the one class list, so a mark there
+    /// indexes that list. `None` on any other pass, which pays one check.
+    static PROPERTY_MARKS: std::cell::RefCell<Option<Vec<PropertyMark>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Note a property the lowering is about to write classes for.
+fn mark_property(property: &StaticSzProperty, at: usize) {
+    PROPERTY_MARKS.with(|marks| {
+        if let Some(marks) = marks.borrow_mut().as_mut() {
+            marks.push(PropertyMark {
+                at,
+                key: property.key.clone(),
+                start: property.span.start,
+                value: value_literal(&property.value),
+            });
+        }
+    });
+}
+
+/// A value as csszyx reads it, written as a JS literal: a string quoted, a
+/// number or a boolean bare, an object as nothing (its nested keys are marked
+/// instead). A number is printed as JavaScript prints it (`1.50` reads `1.5`).
+fn value_literal(value: &StaticSzValue) -> String {
+    match value {
+        // A quote, a backslash or a control character is escaped, as JSON
+        // writes a string, so the report holds one line of valid JS.
+        StaticSzValue::String(text)
+            if text
+                .chars()
+                .any(|c| c == '\'' || c == '\\' || c.is_control()) =>
+        {
+            serde_json::to_string(text).unwrap_or_default()
+        }
+        StaticSzValue::String(text) => format!("'{text}'"),
+        StaticSzValue::Number(number) => format_number_literal(*number),
+        StaticSzValue::Boolean(flag) => flag.to_string(),
+        StaticSzValue::Object(_) => String::new(),
+    }
+}
+
+/// Lower an object into a list of its own, with [`PROPERTY_MARKS`] off: a
+/// helper that lowers a stand-in property (a shadow's `size`, a value in
+/// brackets, one leaf of a chain) is not where the author wrote a key, and a
+/// mark it left would own the class of the property it was called for. Every
+/// lowering into a list other than the caller's goes through here.
+fn lower_scratch(object: &StaticSzObject, prefix: &str) -> Vec<String> {
+    let outer = PROPERTY_MARKS.with(|marks| marks.replace(None));
+    let mut classes = Vec::new();
+    lower_object_into(object, prefix, &mut classes);
+    PROPERTY_MARKS.with(|marks| marks.replace(outer));
+    classes
+}
+
+/// Lower an object with [`PROPERTY_MARKS`] on, and hand back the classes and
+/// the marks. Restores what was there, so a nested call cannot lose them.
+fn lower_object_marked(object: &StaticSzObject) -> (Vec<String>, Vec<PropertyMark>) {
+    let outer = PROPERTY_MARKS.with(|marks| marks.replace(Some(Vec::new())));
+    let mut classes = Vec::with_capacity(object.properties.len());
+    lower_object_into(object, "", &mut classes);
+    let marks = PROPERTY_MARKS
+        .with(|marks| marks.replace(outer))
+        .unwrap_or_default();
+    (classes, marks)
+}
+
 /// [`lower_static_sz_object`] on a pass that collects what a merge would
 /// read: the object is recorded with the key behind each class and that key's
 /// offset, so a report can name the key and the line it is written on.
 ///
-/// Kept apart so a pass with a table pays nothing for the keys: each top-level
-/// property marks where its classes start, and the marks are read only here.
-fn lower_static_sz_object_recorded(object: &StaticSzObject) -> Vec<String> {
-    let mut classes = Vec::with_capacity(object.properties.len());
-    // The property behind each class, index-parallel to `classes`: each class
-    // belongs to the last property that started at or before it.
-    let mut owners: Vec<&StaticSzProperty> = Vec::with_capacity(object.properties.len());
-    let mut current: Option<usize> = None;
-    lower_object_into_marked(object, "", &mut classes, &mut |index, len| {
-        if let Some(owner) = current {
-            owners.resize(len, &object.properties[owner]);
+/// Kept apart so a pass with a table pays nothing for the keys: every
+/// property, nested ones included, marks where its classes start
+/// ([`PROPERTY_MARKS`]), and the marks are read only here.
+/// The property behind each class: the last one marked at or before it.
+/// Linear in marks plus classes.
+fn owners_of(marks: &[PropertyMark], count: usize) -> Vec<&PropertyMark> {
+    debug_assert!(
+        marks.windows(2).all(|pair| pair[0].at <= pair[1].at),
+        "a mark from a list of its own: lower it through `lower_scratch`"
+    );
+    let mut owners = Vec::with_capacity(count);
+    let mut next = 0;
+    for index in 0..count {
+        while next < marks.len() && marks[next].at <= index {
+            next += 1;
         }
-        current = Some(index);
-    });
+        // Every class is written after the property it belongs to is marked.
+        owners.push(&marks[next - 1]);
+    }
+    owners
+}
+
+fn lower_static_sz_object_recorded(object: &StaticSzObject) -> Vec<String> {
+    let (classes, marks) = lower_object_marked(object);
     let mut classes = one_class_each(classes);
     // A one-class object merges with nothing but is recorded all the same:
     // the group is where its key and offset travel to a dead-class report.
     if classes.is_empty() {
         return finish_lowered_classes(classes);
     }
-    if let Some(owner) = current {
-        owners.resize(classes.len(), &object.properties[owner]);
-    }
+    let owners = owners_of(&marks, classes.len());
     let consumed = fuse_text_size_and_leading(&mut classes);
     let mut keys = Vec::with_capacity(classes.len());
     let mut key_starts = Vec::with_capacity(classes.len());
+    let mut values = Vec::with_capacity(classes.len());
     let mut kept = Vec::with_capacity(classes.len());
     for (index, (owner, class_name)) in owners.into_iter().zip(classes).enumerate() {
         if !consumed.get(index).copied().unwrap_or(false) {
             keys.push(owner.key.clone());
-            key_starts.push(owner.span.start);
+            key_starts.push(owner.start);
+            values.push(owner.value.clone());
             kept.push(class_name);
         }
     }
@@ -320,6 +409,7 @@ fn lower_static_sz_object_recorded(object: &StaticSzObject) -> Vec<String> {
         keys,
         key_starts,
         classes: kept.clone(),
+        values,
     });
     super::merge::apply_active(kept)
 }
@@ -1701,25 +1791,16 @@ pub(crate) fn settle_global_keyword_properties(
     settlement
 }
 
+/// Lower an object's properties into `classes`. Every nested arm comes back
+/// here, so each property is marked once ([`mark_property`]) when a recording
+/// pass asks for marks.
 fn lower_object_into(object: &StaticSzObject, prefix: &str, classes: &mut Vec<String>) {
-    lower_object_into_marked(object, prefix, classes, &mut |_, _| {});
-}
-
-/// [`lower_object_into`], calling `mark` with each lowered property's index
-/// and the class count before it, so a caller can tell which property each
-/// class came from.
-fn lower_object_into_marked(
-    object: &StaticSzObject,
-    prefix: &str,
-    classes: &mut Vec<String>,
-    mark: &mut dyn FnMut(usize, usize),
-) {
     let settled = settle_global_keywords(object).skipped;
     for (index, property) in object.properties.iter().enumerate() {
         if is_removed_sz_key(&property.key) || settled.contains(&index) {
             continue;
         }
-        mark(index, classes.len());
+        mark_property(property, classes.len());
         // A style keyword on a per-side border key has no Tailwind utility
         // behind it, so emitting the class would leave the element naming a
         // rule nothing generates. `collect_border_side_styles` reports it.
@@ -3387,8 +3468,7 @@ fn format_value_object(key: &str, object: &StaticSzObject, prefix: &str) -> Opti
 /// The one class a shadow key writes for `size` as its string value, the
 /// lane a size takes when it is not in an object.
 fn size_class(key: &str, size: &str, prefix: &str) -> Option<String> {
-    let mut classes = Vec::new();
-    lower_object_into(
+    let mut classes = lower_scratch(
         &StaticSzObject {
             properties: vec![StaticSzProperty {
                 key: key.to_owned(),
@@ -3397,7 +3477,6 @@ fn size_class(key: &str, size: &str, prefix: &str) -> Option<String> {
             }],
         },
         prefix,
-        &mut classes,
     );
     (classes.len() == 1).then(|| classes.remove(0))
 }
@@ -4217,9 +4296,7 @@ fn lower_one_value(property: &StaticSzProperty, value: &str) -> Vec<String> {
             value: StaticSzValue::String(value.to_owned()),
         }],
     };
-    let mut classes = Vec::new();
-    lower_object_into(&plain, "", &mut classes);
-    classes
+    lower_scratch(&plain, "")
 }
 
 /// Whether a value is a type hint or a property before its value:
@@ -4485,8 +4562,7 @@ pub(crate) fn collect_underscore_values(object: &StaticSzObject, out: &mut Vec<U
                 let single = StaticSzObject {
                     properties: vec![property.clone()],
                 };
-                let mut classes = Vec::new();
-                lower_object_into(&single, "", &mut classes);
+                let classes = lower_scratch(&single, "");
                 for class_name in classes.into_iter().filter(|class| class.contains('[')) {
                     out.push(UnderscoreValue {
                         key: property.key.clone(),
@@ -8726,29 +8802,30 @@ mod tests {
     /// before it, a leading class folded into its text size dropped with its
     /// key, and the prefix on every kept class.
     fn recorded_by_marks(object: &StaticSzObject) -> (Vec<String>, Option<MergeGroup>) {
-        let mut classes = Vec::new();
-        let mut marks: Vec<(usize, usize)> = Vec::new();
-        super::lower_object_into_marked(object, "", &mut classes, &mut |index, len| {
-            marks.push((index, len));
-        });
+        let (mut classes, marks) = super::lower_object_marked(object);
         if classes.is_empty() {
             return (Vec::new(), None);
         }
+        // Each mark owns the classes up to the next mark that wrote one.
         let mut owners = Vec::new();
-        for (position, &(index, start)) in marks.iter().enumerate() {
-            let end = marks.get(position + 1).map_or(classes.len(), |next| next.1);
-            owners.extend((start..end).map(|_| &object.properties[index]));
+        for (position, mark) in marks.iter().enumerate() {
+            let end = marks
+                .get(position + 1)
+                .map_or(classes.len(), |next| next.at);
+            owners.extend((mark.at..end).map(|_| mark));
         }
         let consumed = super::fuse_text_size_and_leading(&mut classes);
         let mut group = MergeGroup {
             keys: Vec::new(),
             key_starts: Vec::new(),
             classes: Vec::new(),
+            values: Vec::new(),
         };
         for (index, (owner, class_name)) in owners.into_iter().zip(classes).enumerate() {
             if !consumed.get(index).copied().unwrap_or(false) {
                 group.keys.push(owner.key.clone());
-                group.key_starts.push(owner.span.start);
+                group.key_starts.push(owner.start);
+                group.values.push(owner.value.clone());
                 group.classes.push(super::with_class_prefix(class_name));
             }
         }

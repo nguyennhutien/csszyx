@@ -8,7 +8,7 @@
 // (a musl binary in an Alpine container, a cross-compiled one).
 
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -17,6 +17,13 @@ import { getHostNativePackage } from "./native-platforms.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const coreDir = path.resolve(__dirname, "..");
+
+// The number the spans text opens with, read from the engine's own source so a
+// change to the grammar is checked here without a second copy of the number.
+const SPANS_FORMAT = /pub const SPANS_FORMAT: u32 = (\d+);/.exec(
+  readFileSync(path.join(coreDir, "src/transform/spans.rs"), "utf8"),
+)?.[1];
+if (SPANS_FORMAT === undefined) throw new Error("spans.rs no longer declares SPANS_FORMAT");
 const repoRoot = path.resolve(coreDir, "../..");
 
 const binaryFlag = process.argv.indexOf("--binary");
@@ -353,7 +360,7 @@ function assertIdentifierFallbackDiagnostic(result, column, label, alsoExpect = 
     .map(([code], index) => `${code.length}:${code}${index === 0 ? column - 1 : "\\d+"},`)
     .join("");
   const args = `[${expected.map(([, json]) => json).join(",")}]`;
-  const opening = new RegExp(`^1,${expected.length},${issues}${args.length}:${escapeRegExp(args)}`);
+  const opening = new RegExp(`^${SPANS_FORMAT},${expected.length},${issues}${args.length}:${escapeRegExp(args)}`);
   if (typeof result.spans !== "string" || !opening.test(result.spans)) {
     fail(`Unexpected ${label} issues: ${JSON.stringify(result.spans)}`);
   }

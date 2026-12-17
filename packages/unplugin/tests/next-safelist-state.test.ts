@@ -106,6 +106,28 @@ describe('Next safelist state', () => {
         expect(classOrigins.get('only-B.tsx')).toEqual([{ sourcePath: join(root, 'src/B.tsx') }]);
     });
 
+    it('carries how many more keys of a source write the class', () => {
+        const root = tempRoot();
+        mkdirSync(join(root, 'src'), { recursive: true });
+        const paths = resolveNextSafelistStatePaths(root);
+        const sourcePath = join(root, 'src/A.tsx');
+        writeFileSync(sourcePath, 'export {}');
+        writeNextSafelistShard(
+            paths.shardsDir,
+            {
+                sourcePath,
+                sourceHash: 'h',
+                classes: ['p-8'],
+                classSites: [{ ...SITE_P8, more: 2 }],
+            },
+            { retryDelayMs: 0 },
+        );
+        const { classOrigins } = materializeNextSafelist(paths, { retryDelayMs: 0 });
+        expect(classOrigins.get('p-8')).toEqual([
+            { sourcePath, line: 3, column: 7, key: 'p', more: 2 },
+        ]);
+    });
+
     it('carries each `_` a source writes, sources in path order', () => {
         const root = tempRoot();
         mkdirSync(join(root, 'src'), { recursive: true });

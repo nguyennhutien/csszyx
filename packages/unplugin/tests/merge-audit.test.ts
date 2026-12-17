@@ -53,7 +53,7 @@ describe('the merge audit', () => {
         ]);
     }, 60_000);
 
-    it('places a removed key on its own line, and a nested one on its variant key', async () => {
+    it('places a removed key on its own line, a nested one included', async () => {
         const source =
             'export const A = () => <><b sz={{ m: 1,\n' +
             '    pb: 2,\n' +
@@ -77,7 +77,7 @@ describe('the merge audit', () => {
                 line: 5,
                 kind: 'merge-covered-key',
                 className: 'hover:pb-2',
-                key: 'hover',
+                key: 'pb',
             },
         ]);
     }, 60_000);

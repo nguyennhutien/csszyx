@@ -38,7 +38,7 @@ export const SZ_DIAGNOSTIC_REGISTRY_FORMAT = 1;
 export { SZ_DIAGNOSTIC_CONSTANTS } from './diagnostic-constants.generated.js';
 
 /** The computed values a template may name beside its args. */
-export const SZ_DIAGNOSTIC_COMPUTED: readonly string[] = ["canonical","note","enumAllowed","canonicalAllowed","bare","movedKey","movedValue","groups","maxNestingDepth","mergeTableFormat","fallbackReason","fallbackSuggestion","fallbackNote","earlier","example","spreadPlace","spellingHint","parserMessage","groupLiteral","valueLiteral"];
+export const SZ_DIAGNOSTIC_COMPUTED: readonly string[] = ["canonical","note","enumAllowed","canonicalAllowed","bare","movedKey","movedValue","groups","maxNestingDepth","mergeTableFormat","fallbackReason","fallbackSuggestion","fallbackNote","earlier","example","spreadPlace","spellingHint","parserMessage","groupLiteral","writtenBy","valueLiteral"];
 
 /** Every live id as the renderer reads it, in registry order. */
 export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
@@ -507,17 +507,20 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
     {
         "id": "unsigned-value",
         "position": "file",
-        "args": "className utility"
+        "args": "key? writtenValue? morePlaces? className utility"
     },
     {
         "id": "inert-keyword",
         "position": "file",
-        "args": "className keyword"
+        "args": "key? writtenValue? morePlaces? className keyword"
     },
     {
         "id": "dead-class",
         "position": "file",
-        "args": "className"
+        "args": "key? writtenValue? morePlaces? form className exact? bracket? unit? nearest?",
+        "joiners": {
+            "nearest": "` and `"
+        }
     },
     {
         "id": "prefix-disagreement",

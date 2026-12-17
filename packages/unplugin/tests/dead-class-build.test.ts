@@ -29,6 +29,7 @@ const BREAK_SITE = {
     line: 1,
     column: 'export const A = () => <div sz={{ '.length + 1,
     key: 'break',
+    value: "'bogus'",
 };
 
 // `p` covers `px`, so the build merges this object and lowers the file a
@@ -38,6 +39,7 @@ const JUSTIFY_SITE = {
     line: 2,
     column: 'export const B = () => <div className="my-own-class" sz={{ '.length + 1,
     key: 'justify',
+    value: "'safe-center'",
 };
 
 const SOURCE = [
@@ -97,13 +99,16 @@ describe('a Vite build', () => {
         // `justify-safe-center` is the only class of its object: the engine
         // places it through `singleClassGroups`, beside the merge groups.
         expect(lines).toEqual([
-            deadClassMessage('break-bogus', 'src/A.tsx', BREAK_SITE),
-            deadClassMessage('justify-safe-center', 'src/A.tsx', JUSTIFY_SITE),
+            deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx', ...BREAK_SITE }),
+            deadClassMessage(
+                { className: 'justify-safe-center' },
+                { file: 'src/A.tsx', ...JUSTIFY_SITE },
+            ),
         ]);
-        expect(deadClassMessage('break-bogus', 'src/A.tsx')).toBe(
+        expect(deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx' })).toBe(
             '[csszyx] dead-class: src/A.tsx\n' +
                 "  `break-bogus` produces no CSS: this project's Tailwind serves no such utility.\n" +
-                "  help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
+                "  help: fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
                 '  note: the class is still emitted, and it styles nothing.\n' +
                 '  docs: https://csszyx.com/e/dead-class',
         );
@@ -122,7 +127,12 @@ describe('a Vite build', () => {
         await viteBuild(
             project('export default { diagnostics: { allow: { classes: ["break-bogus"] } } };\n'),
         );
-        expect(lines).toEqual([deadClassMessage('justify-safe-center', 'src/A.tsx', JUSTIFY_SITE)]);
+        expect(lines).toEqual([
+            deadClassMessage(
+                { className: 'justify-safe-center' },
+                { file: 'src/A.tsx', ...JUSTIFY_SITE },
+            ),
+        ]);
     }, 60_000);
 
     it('applies an override to the file the class comes from', async () => {
@@ -189,11 +199,7 @@ describe('a Vite build', () => {
         const lines = deadLines();
         await viteBuild(root);
         expect(lines).toEqual([
-            deadClassMessage('break-bogus', 'src/b/B.tsx', {
-                line: 1,
-                column: BREAK_SITE.column,
-                key: 'break',
-            }),
+            deadClassMessage({ className: 'break-bogus' }, { ...BREAK_SITE, file: 'src/b/B.tsx' }),
         ]);
     }, 60_000);
 });
@@ -229,7 +235,7 @@ describe('a Vite build, for a sign the project serves no negative of', () => {
         // `-mt-2` is served: margins have negatives.
         expect(lines).toEqual([
             expect.stringContaining(
-                "`-p-2` produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.",
+                "`-p-2` (`p: -2`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.",
             ),
             expect.stringContaining('`data-[state=open]:-p-3`'),
             expect.stringContaining('`group-hover:-w-4`'),
@@ -246,7 +252,7 @@ describe('a Vite build, for a sign the project serves no negative of', () => {
         await viteBuild(root);
         expect(lines).toEqual([
             expect.stringContaining(
-                "`-p-medium` produces no CSS: this project's Tailwind serves no such utility.",
+                "`-p-medium` (`p: '-medium'`) produces no CSS: this project's Tailwind serves no such utility.",
             ),
         ]);
         expect(lines[0]).toMatch(/^\[csszyx\] dead-class: /);
@@ -290,8 +296,11 @@ describe('a webpack build', () => {
         });
         expect(readFileSync(join(root, 'dist/bundle.js'), 'utf8')).toContain('ready');
         expect(lines).toEqual([
-            deadClassMessage('break-bogus', 'src/A.tsx', BREAK_SITE),
-            deadClassMessage('justify-safe-center', 'src/A.tsx', JUSTIFY_SITE),
+            deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx', ...BREAK_SITE }),
+            deadClassMessage(
+                { className: 'justify-safe-center' },
+                { file: 'src/A.tsx', ...JUSTIFY_SITE },
+            ),
         ]);
     }, 120_000);
 });

@@ -35,7 +35,7 @@ use std::cell::RefCell;
 /// The compiler keeps its own number for what it reads
 /// (`ENGINE_SPANS_FORMAT`) and refuses any other; a test holds the two equal
 /// in one release. Change it with any change to the grammar.
-pub const SPANS_FORMAT: u32 = 1;
+pub const SPANS_FORMAT: u32 = 2;
 
 /// The spans of `result` as the text both artifacts hand to JavaScript.
 #[must_use]
@@ -108,12 +108,17 @@ fn write_lists(
         write_count(out, groups.len());
         for group in groups {
             write_count(out, group.keys.len());
-            for ((key, &start), class_name) in
-                group.keys.iter().zip(&group.key_starts).zip(&group.classes)
+            for (((key, &start), class_name), value) in group
+                .keys
+                .iter()
+                .zip(&group.key_starts)
+                .zip(&group.classes)
+                .zip(&group.values)
             {
                 write_string(out, key);
                 write_number(out, start);
                 write_string(out, class_name);
+                write_string(out, value);
             }
         }
     }
@@ -246,14 +251,15 @@ mod tests {
             (0..self.number()).map(|_| self.string()).collect()
         }
 
-        fn groups(&mut self) -> Vec<(Vec<String>, Vec<usize>, Vec<String>)> {
+        fn groups(&mut self) -> Vec<Group> {
             (0..self.number())
                 .map(|_| {
-                    let mut group = (Vec::new(), Vec::new(), Vec::new());
+                    let mut group = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
                     for _ in 0..self.number() {
                         group.0.push(self.string());
                         group.1.push(self.number());
                         group.2.push(self.string());
+                        group.3.push(self.string());
                     }
                     group
                 })
@@ -261,13 +267,16 @@ mod tests {
         }
     }
 
+    /// One group read back: keys, key offsets, classes and values.
+    type Group = (Vec<String>, Vec<usize>, Vec<String>, Vec<String>);
+
     /// The text read back: format, issues (code, start, args JSON), both
     /// group lists and the pairs.
     type Read = (
         usize,
         Vec<(String, usize, serde_json::Value)>,
-        Vec<(Vec<String>, Vec<usize>, Vec<String>)>,
-        Vec<(Vec<String>, Vec<usize>, Vec<String>)>,
+        Vec<Group>,
+        Vec<Group>,
         Vec<(usize, Vec<String>, Vec<String>)>,
     );
 
@@ -313,6 +322,7 @@ mod tests {
                     .map(|&start| start as usize)
                     .collect(),
                 group.classes.clone(),
+                group.values.clone(),
             )
         };
         (
@@ -362,6 +372,7 @@ mod tests {
             keys: (0..len).map(|_| text(rng)).collect(),
             key_starts: (0..len).map(|_| offset(rng)).collect(),
             classes: (0..len).map(|_| text(rng)).collect(),
+            values: (0..len).map(|_| text(rng)).collect(),
         }
     }
 
@@ -488,7 +499,7 @@ mod tests {
             assert_eq!(
                 spans_text(&result),
                 format!(
-                    "{SPANS_FORMAT},1,11:unknown-key{},{}:{args}1,3,2:pb{},4:pb-21:p{},3:p-49:wrokBreak{},12:wrok-break-10,0,",
+                    "{SPANS_FORMAT},1,11:unknown-key{},{}:{args}1,3,2:pb{},4:pb-21:21:p{},3:p-41:49:wrokBreak{},12:wrok-break-11:10,0,",
                     result.issues[0].start,
                     args.encode_utf16().count(),
                     at("pb"),

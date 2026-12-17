@@ -268,7 +268,7 @@ describe('csszyx next-watch command', () => {
             expect(
                 said.filter(line =>
                     line.includes(
-                        `[csszyx] dead-class: src/App.tsx:1:${column}\n  \`break-bogus\` produces no CSS`,
+                        `[csszyx] dead-class: src/App.tsx:1:${column}\n  \`break-bogus\` (\`break: 'bogus'\`) produces no CSS`,
                     ),
                 ),
             ).toHaveLength(1);

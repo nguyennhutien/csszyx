@@ -56,10 +56,10 @@ function thrownBy(text: string): unknown {
 describe('decodeEngineSpans', () => {
     it('reads each list of the text, located against the source', () => {
         const text =
-            '1,' +
+            '2,' +
             '1,11:unknown-key2,13:[{"key":"k"}]' +
-            '1,2,1:m0,3:m-11:p2,3:p-4' +
-            '1,1,1:m2,3:m-2' +
+            "1,2,1:m0,3:m-11:11:p2,3:p-43:'4'" +
+            '1,1,1:m2,3:m-20:' +
             '1,2,1,1:a1,1:b';
 
         expect(JSON.parse(JSON.stringify(decodeEngineSpans('x\ny', text)))).toEqual({
@@ -72,25 +72,38 @@ describe('decodeEngineSpans', () => {
                         { line: 2, column: 1 },
                     ],
                     classes: ['m-1', 'p-4'],
+                    values: ['1', "'4'"],
                 },
             ],
             singleClassGroups: [
-                { keys: ['m'], positions: [{ line: 2, column: 1 }], classes: ['m-2'] },
+                {
+                    keys: ['m'],
+                    positions: [{ line: 2, column: 1 }],
+                    classes: ['m-2'],
+                    values: [''],
+                },
             ],
             mergeOverrides: [{ line: 2, column: 1, base: ['a'], over: ['b'] }],
             underscoreValues: [],
         });
         expect(decoded(text)).toEqual({
             issues: [{ code: 'unknown-key', start: 2, args: { key: 'k' } }],
-            mergeGroups: [{ keys: ['m', 'p'], keyStarts: [0, 2], classes: ['m-1', 'p-4'] }],
-            singleClassGroups: [{ keys: ['m'], keyStarts: [2], classes: ['m-2'] }],
+            mergeGroups: [
+                {
+                    keys: ['m', 'p'],
+                    keyStarts: [0, 2],
+                    classes: ['m-1', 'p-4'],
+                    values: ['1', "'4'"],
+                },
+            ],
+            singleClassGroups: [{ keys: ['m'], keyStarts: [2], classes: ['m-2'], values: [''] }],
             mergeOverrides: [{ start: 2, base: ['a'], over: ['b'] }],
         });
     });
 
     it('reads a file with nothing to report as empty lists, never as absent ones', () => {
         // `mergeGroupsOf` reads an absent list as the whole file in one group.
-        expect(decodeEngineSpans('x', '1,0,0,0,0,')).toEqual({
+        expect(decodeEngineSpans('x', '2,0,0,0,0,')).toEqual({
             issues: [],
             mergeGroups: [],
             singleClassGroups: [],
@@ -100,17 +113,24 @@ describe('decodeEngineSpans', () => {
     });
 
     it('counts a length in UTF-16 units, as the engine writes it', () => {
-        const text = '1,0,1,2,3:😀é0,2:p:1:\uD8001,2:,,0,0,';
+        const text = '2,0,1,2,3:😀é0,2:p:0:1:\uD8001,2:,,2:é:0,0,';
 
         expect(decoded(text)).toEqual({
             ...EMPTY,
-            mergeGroups: [{ keys: ['😀é', '\uD800'], keyStarts: [0, 1], classes: ['p:', ',,'] }],
+            mergeGroups: [
+                {
+                    keys: ['😀é', '\uD800'],
+                    keyStarts: [0, 1],
+                    classes: ['p:', ',,'],
+                    values: ['', 'é:'],
+                },
+            ],
         });
     });
 
     it('tells apart two names that land in the same cache slot', () => {
         // `Aa` and `BB` hash alike; a third read of `Aa` must still be `Aa`.
-        const text = '1,0,1,3,1:a0,2:Aa1:b1,2:BB1:c2,2:Aa0,0,';
+        const text = '2,0,1,3,1:a0,2:Aa0:1:b1,2:BB0:1:c2,2:Aa0:0,0,';
 
         expect(decoded(text)).toMatchObject({
             mergeGroups: [{ classes: ['Aa', 'BB', 'Aa'] }],
@@ -122,8 +142,13 @@ describe('decodeEngineSpans', () => {
         const spans: WireSpans = {
             ...EMPTY,
             mergeGroups: [
-                { keys: classes.map(() => 'k'), keyStarts: classes.map(() => 0), classes },
-                { keys: ['k'], keyStarts: [0], classes: ['c-0'] },
+                {
+                    keys: classes.map(() => 'k'),
+                    keyStarts: classes.map(() => 0),
+                    classes,
+                    values: classes.map(() => ''),
+                },
+                { keys: ['k'], keyStarts: [0], classes: ['c-0'], values: [''] },
             ],
         };
 
@@ -157,28 +182,28 @@ describe('malformed spans text', () => {
     it.each([
         ['empty text', '', 'no format number'],
         ['a number with no end', '1', 'no format number'],
-        ['a missing list', '1,0,0,0,', 'no digit'],
-        ['an unterminated last count', '1,0,0,0,0', 'no `,` after a number'],
-        ['text after the last list', '1,0,0,0,0,0,', 'text after the last list'],
-        ['a sign', '1,-1,0,0,0,', 'no digit'],
-        ['a plus', '1,+1,0,0,0,', 'no digit'],
-        ['a letter for a digit', '1,0,x,0,0,', 'no digit'],
-        ['a count the text cannot hold', '1,0,4294967295,', 'a count the rest cannot hold'],
-        ['a count of a hundred million', '1,0,100000000,', 'a count the rest cannot hold'],
-        ['a number past 32 bits', '1,0,0,0,1,4294967296,0,0,', 'a number past 32 bits'],
+        ['a missing list', '2,0,0,0,', 'no digit'],
+        ['an unterminated last count', '2,0,0,0,0', 'no `,` after a number'],
+        ['text after the last list', '2,0,0,0,0,0,', 'text after the last list'],
+        ['a sign', '2,-1,0,0,0,', 'no digit'],
+        ['a plus', '2,+1,0,0,0,', 'no digit'],
+        ['a letter for a digit', '2,0,x,0,0,', 'no digit'],
+        ['a count the text cannot hold', '2,0,4294967295,', 'a count the rest cannot hold'],
+        ['a count of a hundred million', '2,0,100000000,', 'a count the rest cannot hold'],
+        ['a number past 32 bits', '2,0,0,0,1,4294967296,0,0,', 'a number past 32 bits'],
         [
             'a run of digits that would lose precision',
-            `1,0,0,0,1,${'9'.repeat(40)},0,0,`,
+            `2,0,0,0,1,${'9'.repeat(40)},0,0,`,
             'a number past 32 bits',
         ],
-        ['a string longer than the text', '1,0,1,1,5:ab', 'a string past the end'],
-        ['a string length with no colon', '1,0,1,1,1,a0,1:b0,0,', 'no `:` after a length'],
-        ['a group with no entries left', '1,0,1,2,1:a0,1:b0,0,', 'no `:` after a length'],
-        ['args that are not JSON', '1,1,1:x0,1:[0,0,0,', 'args that are not JSON'],
-        ['args that are not a list', '1,1,1:x0,2:{}0,0,0,', 'not one entry per issue'],
-        ['args one short', '1,1,1:x0,2:[]0,0,0,', 'not one entry per issue'],
-        ['args that are not objects', '1,1,1:x0,3:[1]0,0,0,', 'args that are not an object'],
-        ['null args', '1,1,1:x0,6:[null]0,0,0,', 'args that are not an object'],
+        ['a string longer than the text', '2,0,1,1,5:ab', 'a string past the end'],
+        ['a string length with no colon', '2,0,1,1,1,a0,1:b0,0,', 'no `:` after a length'],
+        ['a group with no entries left', '2,0,1,2,1:a0,1:b0,0,', 'no `:` after a length'],
+        ['args that are not JSON', '2,1,1:x0,1:[0,0,0,', 'args that are not JSON'],
+        ['args that are not a list', '2,1,1:x0,2:{}0,0,0,', 'not one entry per issue'],
+        ['args one short', '2,1,1:x0,2:[]0,0,0,', 'not one entry per issue'],
+        ['args that are not objects', '2,1,1:x0,3:[1]0,0,0,', 'args that are not an object'],
+        ['null args', '2,1,1:x0,6:[null]0,0,0,', 'args that are not an object'],
     ])('refuses %s', (_, text, why) => {
         const error = thrownBy(text);
 
@@ -187,9 +212,9 @@ describe('malformed spans text', () => {
     });
 
     it('reads a valid text after refusing a malformed one', () => {
-        expect(thrownBy('1,0,1,1,5:ab')).toBeInstanceOf(EngineSpansWireError);
-        expect(decoded('1,0,1,1,1:a0,1:b0,0,')).toMatchObject({
-            mergeGroups: [{ keys: ['a'], classes: ['b'] }],
+        expect(thrownBy('2,0,1,1,5:ab')).toBeInstanceOf(EngineSpansWireError);
+        expect(decoded('2,0,1,1,1:a0,1:b1:v0,0,')).toMatchObject({
+            mergeGroups: [{ keys: ['a'], classes: ['b'], values: ['v'] }],
         });
     });
 });

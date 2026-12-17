@@ -24,6 +24,7 @@ import {
     SZ_REMOVED_DIAGNOSTIC_IDS,
     SZ_SETTABLE_DIAGNOSTIC_IDS,
     type SzDiagnosticCode,
+    type SzDiagnosticComputed,
     type SzDiagnosticId,
     type SzDiagnosticIssue,
     type SzTypedDiagnostic,
@@ -55,25 +56,28 @@ import {
 } from '@csszyx/tailwind-oracle';
 import type { SzDiagnosticLevel } from '@csszyx/types';
 import {
-    cssWideKeywordOf,
+    type DeadClassFinding,
+    type DeadClassSite,
     type DiagnosticPolicy,
+    deadClassDiagnostic,
+    deadClassPlace,
     diagnosticConfigProblemsMessage,
     diagnosticPolicyInputs,
-    hoistedSignUtility,
+    emittedClassSites,
+    findDeadSzClasses,
     inertUnderEveryRoot,
     isAtLeastLevel,
     isCsszyxConfigFile,
     isRemovedRuleId,
+    listedDeadClass,
     loadCurrentDiagnosticPolicy,
     loadDiagnosticPolicy,
     removedRuleIdDiagnostic,
+    SZ_DIAGNOSTIC_LEVELS,
     type UnderscoreSite,
-    type UnservedVariant,
     underscoreFactsOf,
     underscoreSpaceFindings,
-    unservedVariantOf,
-    unsignedClass,
-    variantDroppedForms,
+    writtenByArgs,
 } from '@csszyx/unplugin/diagnostics';
 import {
     createRootIgnoreMatcher,
@@ -547,35 +551,6 @@ export async function settledPrefix(
 }
 
 /**
- * The served classes whose CSS-wide keyword no property they set takes
- * (`ring-[inherit]`, served as `--tw-ring-color: inherit`), by the same
- * consensus as the dead pass: one stylesheet setting a property to it is
- * enough. Asked of the served keyword classes only.
- *
- * @param oracles - Every compiled stylesheet.
- * @param origins - Emitted class mapped to the file that first emitted it.
- * @param skip - The dead classes and the ones the project vouched for.
- * @returns Each such class with its origin.
- */
-function inertKeywordClasses(
-    oracles: OpenedOracles['oracles'],
-    origins: ReadonlyMap<string, string>,
-    skip: ReadonlySet<string>,
-): Array<readonly [string, string]> {
-    const asked = [...origins.keys()].filter(
-        token => !skip.has(token) && cssWideKeywordOf(token) !== null,
-    );
-    if (asked.length === 0) return [];
-    const inert = new Set(
-        inertUnderEveryRoot(
-            asked,
-            oracles.map(oracle => oracle.cssFor(asked)),
-        ),
-    );
-    return [...origins].filter(([token]) => inert.has(token));
-}
-
-/**
  * Ask Tailwind which of the emitted classes produce no CSS, and report them.
  *
  * A class that styles nothing is the failure csszyx exists to prevent, and it
@@ -589,7 +564,8 @@ function inertKeywordClasses(
  *
  * @param out - Where this pass sends its prose and its findings.
  * @param opened - The project's compiled design systems.
- * @param origins - Emitted class mapped to the file that first emitted it.
+ * @param origins - Emitted class mapped to every place that writes it, files in
+ *        scan order.
  * @param allow - Classes the project vouched for.
  * @param wants - Whether the run reports findings of a rule.
  * @param disagreement - Each entry and the prefix it sets when they give no
@@ -601,7 +577,7 @@ function inertKeywordClasses(
 function reportDeadClasses(
     out: Reporter,
     opened: OpenedOracles,
-    origins: Map<string, string>,
+    origins: ClassOrigins,
     allow: readonly string[],
     wants: RuleSelection,
     disagreement: readonly string[] | null,
@@ -660,68 +636,54 @@ function reportDeadClasses(
     return false;
 }
 
+/** Each emitted class and every place that writes it, files in scan order. */
+type ClassOrigins = Map<string, DeadClassSite[]>;
+
 /** What the project's Tailwind says of each emitted class, before it is printed. */
-type ClassVerdicts = Omit<DeadClassReport, 'emittedCount' | 'wants' | 'failOn'>;
+type ClassVerdicts = Pick<DeadClassReport, 'acceptedCount' | 'broken' | 'found'>;
 
 /**
- * Sort the emitted classes by what the project's Tailwind does with them:
- * dead, dead with a hoisted sign it serves without, dead with a variant it
- * does not serve, served with an opacity modifier that does not apply, or
- * served with a CSS-wide keyword no property takes. The one place this is
- * decided: `csszyx check`, `csszyx explain` and MCP `csszyx_validate` read it.
+ * Sort the emitted classes by what the project's Tailwind does with them. The
+ * dead classes and the keywords no property takes are the build's own answer
+ * (`findDeadSzClasses`), so the two never disagree; an opacity modifier that
+ * does not apply is asked here. `csszyx check`, `csszyx explain` and MCP
+ * `csszyx_validate` all read it.
+ *
+ * Dead means dead under EVERY design system the project has. One that serves
+ * the class is enough for it to be real: the project ships that stylesheet
+ * too, and this command has no page-to-stylesheet mapping to narrow it
+ * further. Erring the other way would report live classes.
  *
  * @param oracles - Every compiled stylesheet; at least one.
- * @param origins - Emitted class mapped to the file that first emitted it.
+ * @param origins - Emitted class mapped to every place that writes it.
  * @param allow - Classes the project vouched for.
- * @returns Each kind's classes with their origin, and how many were vouched for.
+ * @returns The findings, in the order the scan met the classes, and how many
+ *          dead classes were vouched for.
  */
 function classVerdicts(
     oracles: OpenedOracles['oracles'],
-    origins: ReadonlyMap<string, string>,
+    origins: ClassOrigins,
     allow: readonly string[],
 ): ClassVerdicts {
     const vouched = new Set(allow);
-    // Dead means dead under EVERY design system the project has. One that
-    // serves the class is enough for it to be real — the project ships that
-    // stylesheet too, and this command has no page-to-stylesheet mapping to
-    // narrow it further. Erring the other way would report live classes.
+    const cssPerRoot = (classes: readonly string[]) =>
+        oracles.map(oracle => oracle.cssFor(classes));
+    const all = findDeadSzClasses(
+        {
+            cssPerRoot,
+            inert: classes => inertUnderEveryRoot(classes, cssPerRoot(classes)),
+            unserved: classes => {
+                const dead = oracles.map(oracle => new Set(oracle.findDead(classes)));
+                return classes.filter(className => dead.every(root => root.has(className)));
+            },
+        },
+        origins,
+    );
     const emitted = [...origins.keys()];
-    const deadPerOracle = oracles.map(oracle => new Set(oracle.findDead(emitted)));
-    // Carried as class-with-origin from here on. Splitting them and looking the
-    // origin up again at print time asks a question the map cannot answer for
-    // sure, when the answer was in hand all along.
-    const found = [...origins].filter(([token]) => deadPerOracle.every(dead => dead.has(token)));
-    const accepted = found.filter(([token]) => vouched.has(token));
-    const dead = found.filter(([token]) => !vouched.has(token));
-    // A dead class with a hoisted sign is `unsigned-value` only when the class
-    // without it is served, by the same consensus: `-p-medium` is dead
-    // unsigned too, and "drop the sign" would be wrong advice.
-    // A dead class is `unserved-variant` when the class with exactly one of
-    // its variants dropped is served, by the same consensus. Both questions
-    // are asked of the dead classes only, in one call per stylesheet.
-    const secondForms = [
-        ...new Set(
-            dead.flatMap(([token]) => [
-                ...[unsignedClass(token)].filter(form => form !== null),
-                ...variantDroppedForms(token).map(form => form.without),
-            ]),
-        ),
-    ];
-    const secondDeadPerOracle = oracles.map(oracle => new Set(oracle.findDead(secondForms)));
-    const served = (form: string): boolean =>
-        !secondDeadPerOracle.every(deadSet => deadSet.has(form));
-    const signed = (token: string): boolean => {
-        const form = unsignedClass(token);
-        return form !== null && served(form);
-    };
-    const variants = new Map<string, UnservedVariant>();
-    for (const [token] of dead) {
-        const variant = signed(token) ? null : unservedVariantOf(token, served);
-        if (variant !== null) variants.set(token, variant);
-    }
-    // The opacity verdict follows the dead-class consensus rule for the same
-    // reason: one stylesheet serving the modifier is enough for it to be real,
-    // and erring the other way would report working classes.
+    const place = new Map(emitted.map((className, index) => [className, index]));
+    const order = ({ className }: DeadClassFinding): number => place.get(className) as number;
+    // The opacity verdict follows the same consensus rule: one stylesheet
+    // serving the modifier is enough for it to be real.
     const brokenPerOracle = oracles.map(
         oracle =>
             new Map(oracle.findBrokenOpacity(emitted).map(entry => [entry.token, entry.value])),
@@ -731,28 +693,20 @@ function classVerdicts(
             ([token]) =>
                 !vouched.has(token) && brokenPerOracle.every(byToken => byToken.has(token)),
         )
-        .map(([token, origin]) => ({
-            token,
-            origin,
-            value: brokenPerOracle[0].get(token) as string,
+        .map(([token, [first, ...others]]) => ({
+            ...(first as DeadClassSite),
+            others,
+            className: token,
+            triplet: brokenPerOracle[0].get(token) as string,
         }));
     return {
-        inert: inertKeywordClasses(
-            oracles,
-            origins,
-            new Set([...found.map(([token]) => token), ...vouched]),
-        ),
-        dead: dead.filter(([token]) => !signed(token) && !variants.has(token)),
-        unsigned: dead.filter(([token]) => signed(token)),
-        variants: dead
-            .filter(([token]) => variants.has(token))
-            .map(([token, origin]) => ({
-                token,
-                origin,
-                variant: variants.get(token) as UnservedVariant,
-            })),
+        found: all
+            .filter(({ className }) => !vouched.has(className))
+            .sort((left, right) => order(left) - order(right)),
         broken,
-        acceptedCount: accepted.length,
+        acceptedCount: all.filter(
+            ({ className, inert }) => inert === undefined && vouched.has(className),
+        ).length,
     };
 }
 
@@ -778,24 +732,22 @@ export async function classFindings(
 ): Promise<ClassFinding[]> {
     const { policy } = await loadCurrentDiagnosticPolicy(cwd, diagnosticPolicyInputs(cwd));
     const origin = file === undefined ? undefined : relativePosix(cwd, path.resolve(cwd, file));
-    const origins = new Map(classes.map(token => [token, origin ?? '']));
+    const origins: ClassOrigins = new Map(classes.map(token => [token, [{ file: origin ?? '' }]]));
     const verdicts = classVerdicts(oracles, origins, policy.toJSON().config.allow.classes);
-    const found: RegistryFindingInput[] = [
-        ...verdicts.dead.map(kindFinding('dead-class')),
-        ...verdicts.unsigned.map(kindFinding('unsigned-value')),
-        ...verdicts.variants.map(entry => ({
-            rule: 'dead-class' as const,
-            code: 'unserved-variant' as const,
-            args: variantArgs(entry.token, entry.variant),
-        })),
-        ...verdicts.inert.map(kindFinding('inert-keyword')),
+    const reported: RegistryFindingInput[] = [
+        ...KIND_ORDER.flatMap(kind =>
+            verdicts.found
+                .map(deadClassDiagnostic)
+                .filter(({ code }) => code === kind)
+                .map(diagnostic => ({ rule: 'dead-class' as const, ...diagnostic })),
+        ),
         ...verdicts.broken.map(entry => ({
             rule: 'broken-opacity' as const,
             code: 'broken-opacity' as const,
             args: brokenArgs(entry),
         })),
     ];
-    return found.flatMap(input => {
+    return reported.flatMap(input => {
         const level = policy.levelOf({ rule: input.rule, kind: input.code, file: origin });
         if (level === 'off') return [];
         // An absent part stays `undefined`, which the JSON leaves out.
@@ -805,30 +757,19 @@ export async function classFindings(
     });
 }
 
-/** One emitted class the project serves with one of its variants dropped. */
-interface UnservedVariantFinding {
-    token: string;
-    origin: string;
-    variant: UnservedVariant;
-}
+/** The order `classFindings` lists the kinds in. */
+const KIND_ORDER = ['dead-class', 'unsigned-value', 'unserved-variant', 'inert-keyword'] as const;
 
 /** One emitted class that carries an opacity modifier the stylesheet drops. */
-interface BrokenOpacityFinding {
-    token: string;
-    origin: string;
-    value: string;
+interface BrokenOpacityFinding extends DeadClassFinding {
+    /** The theme value the modifier cannot dim; `value` is the key's own. */
+    triplet: string;
 }
 
 /** What the dead-class scan concluded, ready to print. */
 interface DeadClassReport {
-    /** The dead classes said as `dead-class`. */
-    dead: ReadonlyArray<readonly [string, string]>;
-    /** The dead classes with a hoisted sign whose unsigned form is served. */
-    unsigned: ReadonlyArray<readonly [string, string]>;
-    /** The served classes whose CSS-wide keyword no property takes. */
-    inert: ReadonlyArray<readonly [string, string]>;
-    /** The dead classes served with one variant dropped, with that variant. */
-    variants: readonly UnservedVariantFinding[];
+    /** The dead classes and the served ones that style nothing, each under its kind. */
+    found: readonly DeadClassFinding[];
     broken: readonly BrokenOpacityFinding[];
     acceptedCount: number;
     emittedCount: number;
@@ -879,55 +820,20 @@ function levelTag(level: SzDiagnosticLevel): string {
     return level === 'error' ? '' : `(${level}) `;
 }
 
-/** One dead-class kind listed under its own heading, in the registry's words. */
+/** One kind of class finding, as the report lists it. */
 interface KindList {
-    kind: 'inert-keyword' | 'unsigned-value';
+    rule: 'broken-opacity' | 'dead-class';
+    code: RegistryFindingInput['code'];
     /** The line above the list. */
     heading: string;
-    /** The classes, with their origin. */
-    entries: ReadonlyArray<readonly [string, string]>;
-    /** The registry arguments for one class. */
-    args: (token: string) => Record<string, string>;
+    /** The findings. */
+    entries: readonly DeadClassFinding[];
+    /** The registry arguments of one finding. */
+    args: (finding: DeadClassFinding) => RegistryFindingInput['args'];
+    /** What the report prints under one finding. */
+    under: (recorded: FindingInput, finding: DeadClassFinding) => string[];
     /** The summary's words after its count. */
     summary: string;
-}
-
-/** The registry arguments of each kind named by its class alone. */
-const KIND_ARGS = {
-    'dead-class': (token: string) => ({ className: token }),
-    // Only a class with a hoisted sign is sorted as this kind.
-    'unsigned-value': (token: string) => ({
-        className: token,
-        utility: hoistedSignUtility(token) as string,
-    }),
-    // Only a class carrying a keyword is sorted as this kind.
-    'inert-keyword': (token: string) => ({
-        className: token,
-        keyword: cssWideKeywordOf(token) as string,
-    }),
-} satisfies Record<string, (token: string) => Record<string, string>>;
-
-/**
- * A finding of a kind named by its class alone, as the pass records it.
- *
- * @param code - The kind.
- * @returns The finding for one class and its origin.
- */
-function kindFinding(
-    code: keyof typeof KIND_ARGS,
-): (entry: readonly [string, string]) => RegistryFindingInput {
-    return ([token]) => ({ rule: 'dead-class', code, args: KIND_ARGS[code](token) });
-}
-
-/**
- * The registry arguments of an `unserved-variant` finding.
- *
- * @param token - The class.
- * @param variant - The variant the project does not serve.
- * @returns The arguments.
- */
-function variantArgs(token: string, variant: UnservedVariant): Record<string, string> {
-    return { form: variant.form, variant: variant.name, className: token };
 }
 
 /**
@@ -937,16 +843,85 @@ function variantArgs(token: string, variant: UnservedVariant): Record<string, st
  * @returns The arguments.
  */
 function brokenArgs(entry: BrokenOpacityFinding): Record<string, string> {
-    return { className: entry.token, value: entry.value };
+    return { className: entry.className, value: entry.triplet };
 }
 
 /**
- * Print one dead-class kind: each class at its level, then a summary. Never
- * said again as `dead-class`, and a level or a `--rule` for either id reaches
- * it.
+ * The help under one class whose advice depends on the class.
+ *
+ * @param recorded - The finding, as recorded.
+ * @returns The line.
+ */
+const ownHelp = (recorded: FindingInput): string[] => [`      help: ${recorded.help}`];
+
+/**
+ * Who writes a class, in the words its sentence says it.
+ *
+ * @param args - The finding's args.
+ * @returns The words after the place, or nothing.
+ */
+const writtenBy = (args: Parameters<SzDiagnosticComputed>[0]): string =>
+    // The registry declares it, and a compiler test holds the two lists equal.
+    (SZ_DIAGNOSTIC_COMPUTED_VALUES.writtenBy as SzDiagnosticComputed)(args);
+
+/**
+ * Nothing under a class whose advice is the summary's.
+ *
+ * @returns No line.
+ */
+const noHelp = (): string[] => [];
+
+/**
+ * What the report says of each dead-class kind, in the order it lists them.
+ * Each kind is said once, and a level or a `--rule` for it or for
+ * `dead-class` reaches it.
+ */
+const DEAD_CLASS_LISTS: ReadonlyArray<
+    Pick<KindList, 'heading' | 'summary' | 'under'> & { code: (typeof KIND_ORDER)[number] }
+> = [
+    {
+        code: 'unsigned-value',
+        heading: "Negative values this project's Tailwind does not serve:",
+        under: noHelp,
+        summary:
+            "emitted class(es) produce no CSS: this project's Tailwind serves no negative form " +
+            "of their utility; drop the sign, write a gradient stop's negative with its unit (`fromPos: '-4%'`) or a mask stop's in brackets, or define the negative with Tailwind's `@utility`.",
+    },
+    {
+        code: 'unserved-variant',
+        heading: "Variants this project's Tailwind does not serve:",
+        under: ownHelp,
+        summary:
+            'emitted class(es) produce no CSS: each uses a variant this ' +
+            "project's Tailwind does not serve.",
+    },
+    {
+        code: 'inert-keyword',
+        heading: 'CSS-wide keywords no property takes:',
+        under: noHelp,
+        summary:
+            'emitted class(es) style nothing: no property they set takes their CSS-wide ' +
+            'keyword; set the property in `css: { … }`.',
+    },
+    {
+        code: 'dead-class',
+        heading: 'Classes that produce no CSS:',
+        // A class with a spelling of its own says it; the rest share the summary.
+        under: (recorded, { fix }) => (fix === undefined ? [] : ownHelp(recorded)),
+        summary:
+            'emitted class(es) produce no CSS: fix the sz key or value ' +
+            "(a plain number in brackets, `weight: '[450]'`; a length, percentage, angle or time with its unit, `toPos: '12.5%'`), " +
+            "or define the class with Tailwind's `@utility`.",
+    },
+];
+
+/**
+ * Print one kind: each class at the first file, in scan order, whose level
+ * is the loudest any file gives it, with its place, its key and how many more
+ * places write it, then a summary.
  *
  * @param out - Where this pass sends its prose and its findings.
- * @param list - The kind, its classes and its words.
+ * @param list - The kind, its findings and its words.
  * @param wants - The run's rule selection.
  * @param failOn - The quietest level that fails the run.
  */
@@ -956,149 +931,42 @@ function printKindList(
     wants: RuleSelection,
     failOn: SzDiagnosticLevel,
 ): void {
-    const { kind } = list;
-    if (!wants('dead-class', kind)) return;
-    const shown = list.entries
-        .map(([token, origin]) => ({
-            token,
-            origin,
-            level: out.levelOf({ rule: 'dead-class', kind, file: origin }),
-        }))
-        .filter(entry => entry.level !== 'off');
+    const { rule, code } = list;
+    if (!wants(rule, code)) return;
+    const levelOf = (_kind: string, file: string) => out.levelOf({ rule, kind: code, file });
+    const shown = list.entries.flatMap(finding => {
+        // `check` gates CI, so the loudest file decides: an override that holds
+        // one file at `warn` must not hide an `error` in the next one.
+        const loudest =
+            SZ_DIAGNOSTIC_LEVELS[
+                Math.max(
+                    ...[finding, ...(finding.others ?? [])].map(site =>
+                        SZ_DIAGNOSTIC_LEVELS.indexOf(levelOf(code, site.file)),
+                    ),
+                )
+            ];
+        const listed = listedDeadClass(finding, levelOf, level => level === loudest);
+        return listed === null ? [] : [{ finding, ...listed }];
+    });
     if (shown.length === 0) return;
     out.warn(`\n${list.heading}`);
-    for (const { token, origin, level } of shown) {
-        out.push(
-            registryFinding({
-                rule: 'dead-class',
-                code: kind,
-                file: origin,
-                args: list.args(token),
-            }),
+    for (const { finding, site, level, more } of shown) {
+        const { file, line, column } = site;
+        const args = { ...list.args(finding), ...writtenByArgs(site, more) };
+        const recorded = registryFinding({ rule, code, file, line, column, args });
+        out.push(recorded);
+        out.info(
+            [
+                `  ${levelTag(level)}${finding.className.padEnd(28)} ${deadClassPlace(site)}${writtenBy(args)}`,
+                ...list.under(recorded, finding),
+            ].join('\n'),
         );
-        out.info(`  ${levelTag(level)}${token.padEnd(28)} ${origin}`);
     }
     const { mark, below } = summaryMark(
         shown.map(entry => entry.level),
         failOn,
     );
     out.warn(`\n${mark} ${shown.length} ${list.summary}${belowNote(below, failOn)}`);
-}
-
-/**
- * Print the dead classes whose utility carries a hoisted sign: the project's
- * Tailwind serves no negative form of it (`{ p: -2 }` → `-p-2`), and serves
- * the class without the sign. Reported under the kind `unsigned-value`.
- *
- * @param out - Where this pass sends its prose and its findings.
- * @param unsigned - The dead classes with a hoisted sign, with their origin.
- * @param wants - The run's rule selection.
- * @param failOn - The quietest level that fails the run.
- */
-function printUnsignedValues(
-    out: Reporter,
-    unsigned: ReadonlyArray<readonly [string, string]>,
-    wants: RuleSelection,
-    failOn: SzDiagnosticLevel,
-): void {
-    printKindList(
-        out,
-        {
-            kind: 'unsigned-value',
-            heading: "Negative values this project's Tailwind does not serve:",
-            entries: unsigned,
-            args: KIND_ARGS['unsigned-value'],
-            summary:
-                "emitted class(es) produce no CSS: this project's Tailwind serves no negative form " +
-                "of their utility; drop the sign, write a gradient stop's negative with its unit (`fromPos: '-4%'`) or a mask stop's in brackets, or define the negative with Tailwind's `@utility`.",
-        },
-        wants,
-        failOn,
-    );
-}
-
-/**
- * Print the served classes whose CSS-wide keyword no property they set takes
- * (`{ ring: 'inherit' }` → `ring-inherit`, served as `--tw-ring-color:
- * inherit`). Reported under the kind `inert-keyword`.
- *
- * @param out - Where this pass sends its prose and its findings.
- * @param inert - The classes, with their origin.
- * @param wants - The run's rule selection.
- * @param failOn - The quietest level that fails the run.
- */
-function printInertKeywords(
-    out: Reporter,
-    inert: ReadonlyArray<readonly [string, string]>,
-    wants: RuleSelection,
-    failOn: SzDiagnosticLevel,
-): void {
-    printKindList(
-        out,
-        {
-            kind: 'inert-keyword',
-            heading: 'CSS-wide keywords no property takes:',
-            entries: inert,
-            args: KIND_ARGS['inert-keyword'],
-            summary:
-                'emitted class(es) style nothing: no property they set takes their CSS-wide ' +
-                'keyword; set the property in `css: { … }`.',
-        },
-        wants,
-        failOn,
-    );
-}
-
-/**
- * Print the dead classes the project serves with one variant dropped: its
- * Tailwind serves no such variant (`{ hidden: { p: 4 } }` → `hidden:p-4`).
- * Reported by the dead-class pass under the kind `unserved-variant`, in the
- * registry's words, and never also as `dead-class`.
- *
- * @param out - Where this pass sends its prose and its findings.
- * @param variants - The classes, each with its origin and variant.
- * @param wants - The run's rule selection.
- * @param failOn - The quietest level that fails the run.
- */
-function printUnservedVariants(
-    out: Reporter,
-    variants: readonly UnservedVariantFinding[],
-    wants: RuleSelection,
-    failOn: SzDiagnosticLevel,
-): void {
-    if (!wants('dead-class', 'unserved-variant')) return;
-    const shown = variants
-        .map(entry => ({
-            ...entry,
-            level: out.levelOf({
-                rule: 'dead-class',
-                kind: 'unserved-variant',
-                file: entry.origin,
-            }),
-        }))
-        .filter(entry => entry.level !== 'off');
-    if (shown.length === 0) return;
-    out.warn("\nVariants this project's Tailwind does not serve:");
-    for (const { token, origin, variant, level } of shown) {
-        const finding = registryFinding({
-            rule: 'dead-class',
-            code: 'unserved-variant',
-            file: origin,
-            args: variantArgs(token, variant),
-        });
-        out.push(finding);
-        out.info(`  ${levelTag(level)}${token.padEnd(28)} ${origin}`);
-        // The advice depends on the name, so each line carries its own.
-        out.info(`      help: ${finding.help}`);
-    }
-    const { mark, below } = summaryMark(
-        shown.map(entry => entry.level),
-        failOn,
-    );
-    out.warn(
-        `\n${mark} ${shown.length} emitted class(es) produce no CSS: each uses a variant this ` +
-            `project's Tailwind does not serve.${belowNote(below, failOn)}`,
-    );
 }
 
 /**
@@ -1111,19 +979,12 @@ function printUnservedVariants(
  * @param report - What the scan concluded.
  */
 function printDeadClassReport(out: Reporter, report: DeadClassReport): void {
-    const { dead, unsigned, inert, variants, broken, acceptedCount, emittedCount, wants, failOn } =
-        report;
+    const { found, broken, acceptedCount, emittedCount, wants, failOn } = report;
     // Say how many were waved through even on a clean run: an allow list that
     // silently covers a growing pile is the failure mode of every such list.
     const acceptedNote = acceptedCount > 0 ? `, ${acceptedCount} accepted` : '';
 
-    if (
-        dead.length === 0 &&
-        unsigned.length === 0 &&
-        inert.length === 0 &&
-        variants.length === 0 &&
-        broken.length === 0
-    ) {
+    if (found.length === 0 && broken.length === 0) {
         out.success(
             `Every one of the ${emittedCount} emitted class(es) produces CSS under this project's Tailwind${acceptedNote}.`,
         );
@@ -1132,85 +993,40 @@ function printDeadClassReport(out: Reporter, report: DeadClassReport): void {
 
     // Judged on every class before narrowing, so a run narrowed to one rule
     // never prints "every class produces CSS" over a finding it left out. A
-    // finding the config sets `off` is not reported at all. A dead class whose
-    // utility carries a hoisted sign, served without it, is said once, as
-    // `unsigned-value`.
-    printUnsignedValues(out, unsigned, wants, failOn);
-    printUnservedVariants(out, variants, wants, failOn);
-    printInertKeywords(out, inert, wants, failOn);
-    const shownDead = wants('dead-class', 'dead-class')
-        ? dead
-              .map(([token, origin]) => ({
-                  token,
-                  origin,
-                  level: out.levelOf({ rule: 'dead-class', file: origin }),
-              }))
-              .filter(entry => entry.level !== 'off')
-        : [];
-    const shownBroken = wants('broken-opacity', 'broken-opacity')
-        ? broken
-              .map(entry => ({
-                  ...entry,
-                  level: out.levelOf({ rule: 'broken-opacity', file: entry.origin }),
-              }))
-              .filter(entry => entry.level !== 'off')
-        : [];
-
-    if (shownDead.length > 0) {
-        out.warn('\nClasses that produce no CSS:');
-        for (const { token, origin, level } of shownDead) {
-            out.push(
-                registryFinding({
-                    rule: 'dead-class',
-                    code: 'dead-class',
-                    file: origin,
-                    args: KIND_ARGS['dead-class'](token),
-                }),
-            );
-            out.info(`  ${levelTag(level)}${token.padEnd(28)} ${origin}`);
-        }
-        const { mark, below } = summaryMark(
-            shownDead.map(entry => entry.level),
+    // finding the config sets `off` is not reported at all.
+    const diagnostics = found.map(finding => ({ finding, ...deadClassDiagnostic(finding) }));
+    for (const list of DEAD_CLASS_LISTS) {
+        const entries = diagnostics.filter(({ code }) => code === list.code);
+        printKindList(
+            out,
+            {
+                ...list,
+                rule: 'dead-class',
+                entries: entries.map(({ finding }) => finding),
+                args: finding => deadClassDiagnostic(finding).args,
+            },
+            wants,
             failOn,
         );
-        out.warn(
-            `\n${mark} ${shownDead.length} emitted class(es) produce no CSS: fix the sz key or value ` +
-                `(a plain number in brackets, \`weight: '[450]'\`; a length, percentage, angle or time with its unit, \`toPos: '12.5%'\`), ` +
-                `or define the class with Tailwind's \`@utility\`.${belowNote(below, failOn)}`,
-        );
     }
-
-    if (shownBroken.length > 0) {
-        // Judged from the compiled rule, never from the token's text: Tailwind
-        // v4 wraps the modifier in color-mix(), which dims any valid color, so
-        // the only broken shape is a var() chain ending in a bare comma
-        // triplet — invalid inside color-mix(), silently dropped by browsers.
-        out.warn('\nOpacity modifiers that do not apply:');
-        for (const entry of shownBroken) {
-            const finding = registryFinding({
-                rule: 'broken-opacity',
-                code: 'broken-opacity',
-                file: entry.origin,
-                args: brokenArgs(entry),
-            });
-            out.push(finding);
-            out.info(
-                [
-                    `  ${levelTag(entry.level)}${entry.token.padEnd(28)} ${entry.origin}`,
-                    `      ${finding.message}`,
-                    ...partLines(finding, '      '),
-                ].join('\n'),
-            );
-        }
-        const { mark, below } = summaryMark(
-            shownBroken.map(entry => entry.level),
-            failOn,
-        );
-        out.warn(
-            `\n${mark} ${shownBroken.length} emitted class(es) carry an opacity modifier that does ` +
-                `not apply.${belowNote(below, failOn)}`,
-        );
-    }
+    // Judged from the compiled rule, never from the token's text: Tailwind
+    // v4 wraps the modifier in color-mix(), which dims any valid color, so
+    // the only broken shape is a var() chain ending in a bare comma
+    // triplet — invalid inside color-mix(), silently dropped by browsers.
+    printKindList(
+        out,
+        {
+            rule: 'broken-opacity',
+            code: 'broken-opacity',
+            heading: 'Opacity modifiers that do not apply:',
+            entries: broken,
+            args: finding => brokenArgs(finding as BrokenOpacityFinding),
+            under: recorded => [`      ${recorded.message}`, ...partLines(recorded, '      ')],
+            summary: 'emitted class(es) carry an opacity modifier that does not apply.',
+        },
+        wants,
+        failOn,
+    );
 }
 
 /**
@@ -1316,8 +1132,8 @@ function issueLevel(out: Reporter, issue: ClassifiedIssue): SzDiagnosticLevel {
 /** What one scan pass learned about a project. */
 interface SzDiagnostics {
     issues: SzIssue[];
-    /** Class name to the first file that produced it. */
-    classOrigins: Map<string, string>;
+    /** Class name to every place that writes it, files in scan order. */
+    classOrigins: ClassOrigins;
     /** Literal sz pairs, keyed by project-relative file. */
     pairsByFile: Map<string, SzValuePair[]>;
     /** Files the engine threw on, each with the first line of its error. */
@@ -1371,9 +1187,7 @@ async function collectSzDiagnostics(
     modules: ProviderModuleCache,
 ): Promise<SzDiagnostics | EngineDown> {
     const issues: SzIssue[] = [];
-    // One origin per class is enough to point at: the report answers "where did
-    // this come from", not "everywhere it appears".
-    const classOrigins = new Map<string, string>();
+    const classOrigins: ClassOrigins = new Map();
     // Read from the same source text the lowering pass sees, so a file skipped
     // there is skipped here too rather than reported by only one of them.
     const pairsByFile = new Map<string, SzValuePair[]>();
@@ -1381,8 +1195,8 @@ async function collectSzDiagnostics(
     const underscoreSites: UnderscoreSite[] = [];
     const unfollowed: UnfollowedImport[] = [];
 
-    // Read ahead, then lowered in the order given: the first file to produce a
-    // class is the origin reported for it.
+    // Read ahead, then lowered in the order given: each class keeps its
+    // places in that order, which is the order a report picks one from.
     const sources = await mapConcurrent(files, FILE_READ_CONCURRENCY, readSzSource);
     for (const [index, source] of sources.entries()) {
         if (source === null) continue;
@@ -1428,7 +1242,7 @@ async function collectSzDiagnostics(
 }
 
 /**
- * Lower one file and note which classes it was the first to produce.
+ * Lower one file and note where it writes each class it produces.
  *
  * A syntax error comes back as a `parse-error` issue, so a throw is the engine
  * failing on this file. The file is left out and its reason returned, so the
@@ -1456,7 +1270,7 @@ function recordFileClasses(
     cwd: string,
     relativePath: string,
     sinks: {
-        classOrigins: Map<string, string>;
+        classOrigins: ClassOrigins;
         underscoreSites: UnderscoreSite[];
         unfollowed: UnfollowedImport[];
         classPrefix: string | null;
@@ -1481,8 +1295,13 @@ function recordFileClasses(
         for (const specifier of unfollowedSpecifiers(source, file, unaliased, issues)) {
             sinks.unfollowed.push({ file: relativePath, specifier });
         }
+        // Resolved now, as plain data: a site read later would hold the file.
+        const placed = emittedClassSites(result);
         for (const token of result.classes) {
-            if (!classOrigins.has(token)) classOrigins.set(token, relativePath);
+            const site = { file: relativePath, ...placed.get(token) };
+            const sites = classOrigins.get(token);
+            if (sites === undefined) classOrigins.set(token, [site]);
+            else sites.push(site);
         }
         for (const fact of underscoreFactsOf(result)) {
             underscoreSites.push({ ...fact, file: relativePath });
@@ -2245,7 +2064,7 @@ function openOraclesWhenAsked(cwd: string, scanned: SzDiagnostics): Promise<Open
  *
  * @param out - Where this pass sends its prose and its findings.
  * @param opened - The project's stylesheet oracles.
- * @param classOrigins - Each lowered class and the file it came from.
+ * @param classOrigins - Each lowered class and every place that writes it.
  * @param pass - What the run decided before this pass.
  * @param pass.allow - Classes the project allows anyway.
  * @param pass.wants - The run's rule selection.
@@ -2255,7 +2074,7 @@ function openOraclesWhenAsked(cwd: string, scanned: SzDiagnostics): Promise<Open
 function runDeadClassPass(
     out: Reporter,
     opened: OpenedOracles,
-    classOrigins: Map<string, string>,
+    classOrigins: ClassOrigins,
     pass: {
         allow: readonly string[];
         wants: RuleSelection;

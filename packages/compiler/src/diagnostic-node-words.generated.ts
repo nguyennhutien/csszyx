@@ -8,18 +8,25 @@ import type { SzDiagnosticWords } from './diagnostic-registry.generated.js';
 /** The words of each id Node renders that the engine does not report, by id. */
 export const SZ_NODE_DIAGNOSTIC_WORDS: Readonly<Record<string, SzDiagnosticWords>> = {
     "unsigned-value": {
-        "text": "`{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
+        "text": "`{className}`{writtenBy} produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
         "help": "drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
         "note": "the class is still emitted, and it styles nothing."
     },
     "inert-keyword": {
-        "text": "`{className}` sets no property to `{keyword}`: this project's Tailwind writes the keyword into a custom property or inside another value.",
+        "text": "`{className}`{writtenBy} sets no property to `{keyword}`: this project's Tailwind writes the keyword into a custom property or inside another value.",
         "help": "set the CSS property to `'{keyword}'` in `css: { … }`; `csszyx check --rule inert-keyword` lists every one.",
         "note": "the class is still emitted, and it styles nothing."
     },
     "dead-class": {
-        "text": "`{className}` produces no CSS: this project's Tailwind serves no such utility.",
-        "help": "fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+        "text": "`{className}`{writtenBy} produces no CSS: this project's Tailwind serves no such utility.",
+        "help": {
+            "value": "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+            "number": "fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+            "bracket": "write the value as `{bracket}`: the property takes a plain number, in brackets; or define the class with Tailwind's `@utility`.",
+            "unit": "write the value as `{exact}`, with its unit; or define the class with Tailwind's `@utility`.",
+            "unit-or-bracket": "write the value as `{exact}`: a bare number counts in `{unit}` here; for the number with no unit, a different size in CSS, write `{bracket}`.",
+            "nearest": "the nearest this project serves: `{nearest}`; use one of those values, set the exact one in `css: { … }`, or define the class with Tailwind's `@utility`."
+        },
         "note": "the class is still emitted, and it styles nothing."
     },
     "prefix-disagreement": {

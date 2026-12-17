@@ -540,7 +540,7 @@ note: the class is still emitted.
 
 summary: A negative value on a key Tailwind serves no negative utility for.
 
-text: `{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.
+text: `{className}`{writtenBy} produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.
 
 help: drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.
 
@@ -550,7 +550,7 @@ note: the class is still emitted, and it styles nothing.
 
 summary: A CSS-wide keyword on a served class that no property it sets takes.
 
-text: `{className}` sets no property to `{keyword}`: this project's Tailwind writes the keyword into a custom property or inside another value.
+text: `{className}`{writtenBy} sets no property to `{keyword}`: this project's Tailwind writes the keyword into a custom property or inside another value.
 
 help: set the CSS property to `'{keyword}'` in `css: { … }`; `csszyx check --rule inert-keyword` lists every one.
 
@@ -560,9 +560,19 @@ note: the class is still emitted, and it styles nothing.
 
 summary: An emitted class this project's Tailwind generates no CSS for.
 
-text: `{className}` produces no CSS: this project's Tailwind serves no such utility.
+text: `{className}`{writtenBy} produces no CSS: this project's Tailwind serves no such utility.
 
-help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+help (value): fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+
+help (number): fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
+
+help (bracket): write the value as `{bracket}`: the property takes a plain number, in brackets; or define the class with Tailwind's `@utility`.
+
+help (unit): write the value as `{exact}`, with its unit; or define the class with Tailwind's `@utility`.
+
+help (unit-or-bracket): write the value as `{exact}`: a bare number counts in `{unit}` here; for the number with no unit, a different size in CSS, write `{bracket}`.
+
+help (nearest): the nearest this project serves: `{nearest}`; use one of those values, set the exact one in `css: { … }`, or define the class with Tailwind's `@utility`.
 
 note: the class is still emitted, and it styles nothing.
 
@@ -2193,6 +2203,10 @@ summary: The parser's `message`, without a closing period of its own.
 ## computed groupLiteral
 
 summary: `groupValue` as a JS literal: `true` bare, otherwise quoted.
+
+## computed writtenBy
+
+summary: The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.
 
 ## computed valueLiteral
 

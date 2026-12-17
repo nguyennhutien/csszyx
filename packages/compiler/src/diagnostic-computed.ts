@@ -119,6 +119,24 @@ function codeSpan(value: string): string {
     return value.includes('`') ? `\`\` ${value} \`\`` : `\`${value}\``;
 }
 
+/**
+ * Who writes a class: `` (`z: 1.5`, 2 more places)``, `` (key `hover`)`` when
+ * the value is an object or not known, less what is not known.
+ *
+ * @param args - The issue's args.
+ * @returns The words, with the space before them, or `''`.
+ */
+function writtenByOf(args: Args): string {
+    const more = args.morePlaces;
+    const key = typeof args.key === 'string' ? args.key : null;
+    const value = typeof args.writtenValue === 'string' ? args.writtenValue : null;
+    const about = [
+        key !== null && (value === null ? `key ${codeSpan(key)}` : codeSpan(`${key}: ${value}`)),
+        typeof more === 'number' && `${more} more place${more === 1 ? '' : 's'}`,
+    ].filter(Boolean);
+    return about[0] ? ` (${about.join(', ')})` : '';
+}
+
 /** Every computed value a browser fills, by the name a template uses. */
 export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDiagnosticComputed>> =
     {
@@ -149,6 +167,7 @@ export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDi
                 ? fill(SZ_DIAGNOSTIC_WORDS.spellingHint.suggested, 'suggestion', args.suggestion)
                 : SZ_DIAGNOSTIC_WORDS.spellingHint.none,
         parserMessage: args => textArg(args, 'message').replace(/\.$/, ''),
+        writtenBy: writtenByOf,
         groupLiteral: args => literal(textArg(args, 'groupValue')),
         valueLiteral: args =>
             textArg(args, 'valueType') === 'string'

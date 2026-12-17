@@ -12,7 +12,6 @@ import {
     deadClassMessage,
     suppressedAdvisoryMessage,
     underscoreSpaceMessage,
-    unsignedValueMessage,
 } from '@csszyx/unplugin/diagnostics';
 import { describe, expect, it } from 'vitest';
 
@@ -30,7 +29,7 @@ describe('nextDeadClassLines', () => {
                 false,
                 {},
             ),
-        ).toEqual([deadClassMessage('break-bogus', 'app/page.tsx')]);
+        ).toEqual([deadClassMessage({ className: 'break-bogus' }, { file: 'app/page.tsx' })]);
     });
 
     it('is muted by CSSZYX_QUIET_SZ_WARNINGS, as the loader is', () => {
@@ -54,7 +53,7 @@ describe('nextDeadClassLines', () => {
         ).toEqual([suppressedAdvisoryMessage(1)]);
         expect(
             nextDeadClassLines({ dead: DEAD }, policy, createDiagnosticLimiter(), true, {}),
-        ).toEqual([deadClassMessage('break-bogus', 'app/page.tsx')]);
+        ).toEqual([deadClassMessage({ className: 'break-bogus' }, { file: 'app/page.tsx' })]);
     });
 
     it('says a dead class with a hoisted sign once, as unsigned-value', () => {
@@ -66,7 +65,12 @@ describe('nextDeadClassLines', () => {
                 false,
                 {},
             ),
-        ).toEqual([unsignedValueMessage('hover:-p-2', 'p-2', 'app/page.tsx')]);
+        ).toEqual([
+            deadClassMessage(
+                { className: 'hover:-p-2', unsigned: 'p-2' },
+                { file: 'app/page.tsx' },
+            ),
+        ]);
     });
 
     it('says an `_` read as a space after the dead classes, and counts both when held', () => {
@@ -91,7 +95,7 @@ describe('nextDeadClassLines', () => {
             {},
         );
         expect(lines).toEqual([
-            deadClassMessage('break-bogus', 'app/page.tsx'),
+            deadClassMessage({ className: 'break-bogus' }, { file: 'app/page.tsx' }),
             underscoreSpaceMessage(underscore[0]),
         ]);
         const held = createDiagnosticPolicy({

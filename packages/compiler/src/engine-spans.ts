@@ -74,16 +74,24 @@ export const UNDERSCORE_FACT = 'underscore-space';
  * @internal Read by the bundler plugin and `csszyx check`; not a stable shape.
  */
 export interface SzMergeGroup {
-    /** The key each class was lowered from, index-parallel to `classes`. */
+    /**
+     * The key each class was written with, index-parallel to `classes`: under
+     * a variant, the nested key (`z` in `md: { hover: { z: 1.5 } }`).
+     */
     keys: string[];
     /**
      * Where the key each class was lowered from is written, index-parallel to
-     * `classes`: a removed class is reported on its own key's line, and a
-     * variant key's nested classes on the variant key's.
+     * `classes`: a removed class is reported on its own key's line.
      */
     positions: SourcePosition[];
     /** The classes, as emitted. */
     classes: string[];
+    /**
+     * The value each key is written with, as a JS literal (`1.5`,
+     * `'red-500'`), index-parallel to `keys`; `''` for an object. Absent from
+     * a group built elsewhere.
+     */
+    values?: string[];
 }
 
 /**
@@ -449,18 +457,57 @@ class LocatedGroup implements SzMergeGroup {
     readonly #keyStarts: number[];
     readonly #locate: ByteOffsetLocator;
     #positions: SourcePosition[] | undefined;
+    /** The value of each key, once read. */
+    #values: string[] | undefined;
+    /**
+     * The spans text the group was read from, until its values are asked
+     * for. Fields of the group rather than an object or a map: a group is
+     * made on every transform, and either cost it 2 more collections in 100.
+     */
+    #valuesText: string | undefined;
+    /** Where the group's entries start in {@link #valuesText}. */
+    readonly #valuesAt: number = 0;
 
     /**
      * @param keys - The key behind each class.
      * @param keyStarts - The byte offset of each key, index-parallel.
      * @param classes - The classes.
+     * @param values - The value of each key, or the spans text that holds
+     *        them, read on the first call to `values`; absent from an older
+     *        store.
      * @param locate - The file's locator.
+     * @param valuesAt - Where the group's entries start in that spans text.
      */
-    constructor(keys: string[], keyStarts: number[], classes: string[], locate: ByteOffsetLocator) {
+    constructor(
+        keys: string[],
+        keyStarts: number[],
+        classes: string[],
+        values: string[] | string | undefined,
+        locate: ByteOffsetLocator,
+        valuesAt = 0,
+    ) {
         this.keys = keys;
         this.classes = classes;
+        if (typeof values === 'string') {
+            this.#valuesText = values;
+            this.#valuesAt = valuesAt;
+        } else this.#values = values;
         this.#keyStarts = keyStarts;
         this.#locate = locate;
+    }
+
+    /**
+     * @returns The value each key is written with, read from the spans text
+     *          on the first call: a report names a few classes of a build that
+     *          places them all, and decoding every value cost every transform
+     *          6 more young-generation collections in 100.
+     */
+    get values(): string[] | undefined {
+        if (this.#valuesText !== undefined) {
+            this.#values = readValuesAt(this.#valuesText, this.#valuesAt, this.keys.length);
+            this.#valuesText = undefined;
+        }
+        return this.#values;
     }
 
     /** @returns Where each class's key is written, index-parallel to `classes`. */
@@ -471,7 +518,12 @@ class LocatedGroup implements SzMergeGroup {
 
     /** @returns The group as plain data, positions resolved. */
     toJSON(): SzMergeGroup {
-        return { keys: this.keys, positions: this.positions, classes: this.classes };
+        return {
+            keys: this.keys,
+            positions: this.positions,
+            classes: this.classes,
+            ...(this.values === undefined ? {} : { values: this.values }),
+        };
     }
 
     /**
@@ -511,6 +563,8 @@ interface RawMergeGroup {
     keys: string[];
     keyStarts: number[];
     classes: string[];
+    /** Absent from a store written before values. */
+    values?: string[];
 }
 
 /** One merge pair as the engine reports it. */
@@ -545,7 +599,7 @@ export interface LocatedEngineSpans {
  * (`SPANS_FORMAT` in `packages/core/src/transform/spans.rs`); a test holds
  * the two equal in one release, and text in any other format is refused.
  */
-export const ENGINE_SPANS_FORMAT = 1;
+export const ENGINE_SPANS_FORMAT = 2;
 
 /**
  * Thrown when an engine's spans text cannot be read: it is in another format,
@@ -725,12 +779,41 @@ function readGroup(): SzMergeGroup {
     const keys = new Array<string>(size);
     const keyStarts = new Array<number>(size);
     const classes = new Array<string>(size);
+    const entries = at;
     for (let index = 0; index < size; index++) {
         keys[index] = readName();
         keyStarts[index] = readNumber(COMMA);
         classes[index] = readName();
+        // The value is read when it is asked for ({@link readValuesAt}).
+        const length = readLength();
+        at += length;
     }
-    return new LocatedGroup(keys, keyStarts, classes, wireLocate);
+    return new LocatedGroup(keys, keyStarts, classes, wire, wireLocate, entries);
+}
+
+/**
+ * The values of a group's entries, read again from the spans text that was
+ * checked when the group was read, so it cannot be malformed here. The reader's
+ * cursor is put back, so a read in the middle of another one loses nothing.
+ *
+ * @param text - The spans text.
+ * @param from - Where the group's entries start in it.
+ * @param size - How many entries the group has.
+ * @returns The value of each entry.
+ */
+function readValuesAt(text: string, from: number, size: number): string[] {
+    const outer = { wire, at };
+    wire = text;
+    at = from;
+    const values = new Array<string>(size);
+    for (let index = 0; index < size; index++) {
+        readName();
+        readNumber(COMMA);
+        readName();
+        values[index] = readName();
+    }
+    ({ wire, at } = outer);
+    return values;
 }
 
 /**
@@ -905,7 +988,7 @@ function locateIssue(issue: RawIssue, locate: ByteOffsetLocator): SzDiagnosticIs
  * @returns It located.
  */
 function locateGroup(group: RawMergeGroup, locate: ByteOffsetLocator): SzMergeGroup {
-    return new LocatedGroup(group.keys, group.keyStarts, group.classes, locate);
+    return new LocatedGroup(group.keys, group.keyStarts, group.classes, group.values, locate);
 }
 
 /**
@@ -953,11 +1036,21 @@ interface RawUnderscoreValue {
 function storeGroup(group: SzMergeGroup): RawMergeGroup | SzMergeGroup {
     const located = LocatedGroup.keyStartsOf(group);
     if (located !== undefined) {
-        return { keys: group.keys, keyStarts: [...located], classes: group.classes };
+        return {
+            keys: group.keys,
+            keyStarts: [...located],
+            classes: group.classes,
+            ...(group.values === undefined ? {} : { values: group.values }),
+        };
     }
     const keyStarts = group.positions.map(position => LocatedSpan.startOf(position));
     return keyStarts.every(start => start !== undefined)
-        ? { keys: group.keys, keyStarts: keyStarts as number[], classes: group.classes }
+        ? {
+              keys: group.keys,
+              keyStarts: keyStarts as number[],
+              classes: group.classes,
+              ...(group.values === undefined ? {} : { values: group.values }),
+          }
         : group;
 }
 

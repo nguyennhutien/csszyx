@@ -236,6 +236,15 @@ describe('the computed values', () => {
             'write `break` if you meant it',
         );
         expect(computed.spellingHint?.({})).toBe('check the spelling');
+        expect(computed.writtenBy?.({})).toBe('');
+        expect(computed.writtenBy?.({ key: 'z' })).toBe(' (key `z`)');
+        expect(computed.writtenBy?.({ morePlaces: 1 })).toBe(' (1 more place)');
+        expect(computed.writtenBy?.({ key: 'z', morePlaces: 2 })).toBe(' (key `z`, 2 more places)');
+        expect(computed.writtenBy?.({ key: 'z', writtenValue: '1.5', morePlaces: 1 })).toBe(
+            ' (`z: 1.5`, 1 more place)',
+        );
+        // A finding's own `value` (the triplet of `broken-opacity`) is not the key's.
+        expect(computed.writtenBy?.({ key: 'bg', value: '17, 119, 224' })).toBe(' (key `bg`)');
         expect(computed.parserMessage?.({ message: 'Unexpected token.' })).toBe('Unexpected token');
         expect(computed.parserMessage?.({ message: 'Unexpected token' })).toBe('Unexpected token');
         expect(computed.parserMessage?.({})).toBe('');
