@@ -106,7 +106,7 @@ describe('explain', () => {
         expect(lines).toEqual([
             'z-1.5 bg-blue-500',
             "⚠ dead-class: `z-1.5` produces no CSS: this project's Tailwind serves no such utility.\n" +
-                "  help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
+                "  help: the nearest this project serves: `z-1` and `z-2`; use one of those values, set the exact one in `css: { … }`, or define the class with Tailwind's `@utility`.\n" +
                 '  note: the class is still emitted, and it styles nothing.',
         ]);
         expect(process.exitCode).toBe(1);

@@ -17,7 +17,6 @@ import {
     deadClassMessage,
     findDeadSzClasses,
     reportDeadSzClasses,
-    unservedVariantMessage,
     variantDroppedForms,
 } from '../src/dead-class.js';
 import { createDiagnosticLimiter } from '../src/diagnostic-limiter.js';
@@ -32,8 +31,9 @@ import type { ProjectStyleModel } from '../src/project-style-model.js';
  */
 function modelServingAllBut(
     dead: readonly string[],
-): Pick<ProjectStyleModel, 'facts' | 'unserved'> {
+): Pick<ProjectStyleModel, 'cssPerRoot' | 'facts' | 'unserved'> {
     return {
+        cssPerRoot: classes => [classes.map(() => null)],
         facts: {} as ProjectStyleModel['facts'],
         unserved: classes => classes.filter(className => dead.includes(className)),
     };
@@ -147,7 +147,7 @@ describe('findDeadSzClasses', () => {
             },
         ]);
         expect(
-            unservedVariantMessage(
+            deadClassMessage(
                 {
                     className: '@md:sidebar:p-4',
                     variant: { name: 'sidebar', form: 'container-name', query: '@md' },
@@ -237,30 +237,31 @@ describe('the unserved-variant report', () => {
         }).lines;
 
     it('says each class once, in the registry words, at its site', () => {
-        const line = unservedVariantMessage(findings[0], findings[0]);
-        expect(run()).toEqual([line, deadClassMessage('break-bogus', 'src/A.tsx')]);
+        const line = deadClassMessage(findings[0], findings[0]);
+        expect(run()).toEqual([
+            line,
+            deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx' }),
+        ]);
         expect(line).toBe(
             renderSzDiagnostic({
                 diagnostic: {
                     code: 'unserved-variant',
                     args: { form: 'attribute-or-aria', variant: 'hidden', className: 'hidden:p-4' },
-                    line: 2,
-                    column: 30,
                 },
-                file: 'src/A.tsx',
+                file: 'src/A.tsx:2:30',
                 computed: SZ_DIAGNOSTIC_COMPUTED_VALUES,
             }),
         );
         expect(line).toMatch(/^\[csszyx\] unserved-variant: src\/A\.tsx:2:30\n/);
         // A class the engine did not place is named at its file.
-        expect(unservedVariantMessage(findings[0], { file: 'src/B.tsx' })).toMatch(
+        expect(deadClassMessage(findings[0], { file: 'src/B.tsx' })).toMatch(
             /^\[csszyx\] unserved-variant: src\/B\.tsx\n {2}`hidden:p-4` produces no CSS/,
         );
     });
 
     it('reads the level of unserved-variant, under the dead-class pass', () => {
         expect(run({ 'unserved-variant': 'off' })).toEqual([
-            deadClassMessage('break-bogus', 'src/A.tsx'),
+            deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx' }),
         ]);
         expect(run({ 'dead-class': 'off' })).toEqual([]);
         expect(run({ 'dead-class': 'off', 'unserved-variant': 'warn' })).toHaveLength(1);

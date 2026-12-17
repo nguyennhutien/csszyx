@@ -25,16 +25,14 @@ export {
 export {
     type DeadClassFinding,
     type DeadClassSite,
+    deadClassDiagnostic,
     deadClassMessage,
-    hoistedSignUtility,
-    inertKeywordMessage,
+    deadClassPlace,
+    emittedClassSites,
+    findDeadSzClasses,
+    listedDeadClass,
     reportDeadSzClasses,
-    type UnservedVariant,
-    unservedVariantMessage,
-    unservedVariantOf,
-    unsignedClass,
-    unsignedValueMessage,
-    variantDroppedForms,
+    writtenByArgs,
 } from './dead-class.js';
 export {
     capOverflowMessage,
@@ -67,7 +65,7 @@ export {
     diagnosticPolicyWatchFiles,
     isDiagnosticPolicyWatchFile,
 } from './diagnostic-policy-inputs.js';
-export { cssWideKeywordOf, inertKeywordOf, inertUnderEveryRoot } from './inert-keyword.js';
+export { inertKeywordOf, inertUnderEveryRoot } from './inert-keyword.js';
 export { keptSessionMessage } from './kept-session-message.js';
 export { loadCurrentDiagnosticPolicy } from './sync-lane-policy.js';
 export {

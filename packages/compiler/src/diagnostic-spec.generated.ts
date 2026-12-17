@@ -1446,6 +1446,14 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         },
         "position": "file",
         "args": {
+            "key": {
+                "type": "string",
+                "optional": true
+            },
+            "morePlaces": {
+                "type": "number",
+                "optional": true
+            },
             "className": {
                 "type": "string"
             },
@@ -1468,6 +1476,14 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         },
         "position": "file",
         "args": {
+            "key": {
+                "type": "string",
+                "optional": true
+            },
+            "morePlaces": {
+                "type": "number",
+                "optional": true
+            },
             "className": {
                 "type": "string"
             },
@@ -1489,9 +1505,53 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             }
         },
         "position": "file",
+        "forms": [
+            "value",
+            "number",
+            "bracket",
+            "unit",
+            "unit-or-bracket",
+            "nearest"
+        ],
         "args": {
+            "key": {
+                "type": "string",
+                "optional": true
+            },
+            "morePlaces": {
+                "type": "number",
+                "optional": true
+            },
+            "form": {
+                "type": [
+                    "enum",
+                    "value",
+                    "number",
+                    "bracket",
+                    "unit",
+                    "unit-or-bracket",
+                    "nearest"
+                ]
+            },
             "className": {
                 "type": "string"
+            },
+            "exact": {
+                "type": "string",
+                "optional": true
+            },
+            "bracket": {
+                "type": "string",
+                "optional": true
+            },
+            "unit": {
+                "type": "string",
+                "optional": true
+            },
+            "nearest": {
+                "type": "string[]",
+                "optional": true,
+                "joiner": "` and `"
             }
         }
     },

@@ -15,7 +15,6 @@ import {
     findDeadSzClasses,
     hoistedSignUtility,
     reportDeadSzClasses,
-    unsignedValueMessage,
 } from '../src/dead-class.js';
 import { createDiagnosticLimiter } from '../src/diagnostic-limiter.js';
 import { createDiagnosticPolicy } from '../src/diagnostic-policy.js';
@@ -165,28 +164,39 @@ describe('the unsigned-value report', () => {
 
     it('says each class once, under one id', () => {
         expect(run()).toEqual([
-            unsignedValueMessage('-p-2', 'p-2', 'src/A.tsx', SITE),
-            deadClassMessage('break-bogus', 'src/A.tsx'),
+            deadClassMessage(
+                { className: '-p-2', unsigned: 'p-2' },
+                { file: 'src/A.tsx', ...SITE },
+            ),
+            deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx' }),
         ]);
-        expect(unsignedValueMessage('-p-2', 'p-2', 'src/A.tsx', SITE)).toBe(
+        expect(
+            deadClassMessage(
+                { className: '-p-2', unsigned: 'p-2' },
+                { file: 'src/A.tsx', ...SITE },
+            ),
+        ).toBe(
             '[csszyx] unsigned-value: src/A.tsx:1:34\n' +
-                "  `-p-2` produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.\n" +
+                "  `-p-2` (key `p`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.\n" +
                 "  help: drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.\n" +
                 '  note: the class is still emitted, and it styles nothing.\n' +
                 '  docs: https://csszyx.com/e/unsigned-value',
         );
-        expect(unsignedValueMessage('-p-2', 'p-2', 'src/A.tsx')).toMatch(
-            /^\[csszyx\] unsigned-value: src\/A\.tsx\n/,
-        );
+        expect(
+            deadClassMessage({ className: '-p-2', unsigned: 'p-2' }, { file: 'src/A.tsx' }),
+        ).toMatch(/^\[csszyx\] unsigned-value: src\/A\.tsx\n/);
     });
 
     it('reads the level of unsigned-value, under the dead-class pass', () => {
         expect(run({ 'unsigned-value': 'off' })).toEqual([
-            deadClassMessage('break-bogus', 'src/A.tsx'),
+            deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx' }),
         ]);
         expect(run({ 'dead-class': 'off' })).toEqual([]);
         expect(run({ 'dead-class': 'off', 'unsigned-value': 'warn' })).toEqual([
-            unsignedValueMessage('-p-2', 'p-2', 'src/A.tsx', SITE),
+            deadClassMessage(
+                { className: '-p-2', unsigned: 'p-2' },
+                { file: 'src/A.tsx', ...SITE },
+            ),
         ]);
     });
 
@@ -201,7 +211,7 @@ describe('the unsigned-value report', () => {
         // The dead class left; the unsigned one stays said.
         expect(reportDeadSzClasses(findings.slice(0, 1), input).lines).toEqual([]);
         expect(reportDeadSzClasses(findings, input).lines).toEqual([
-            deadClassMessage('break-bogus', 'src/A.tsx'),
+            deadClassMessage({ className: 'break-bogus' }, { file: 'src/A.tsx' }),
         ]);
     });
 });

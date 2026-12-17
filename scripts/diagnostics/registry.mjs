@@ -127,6 +127,11 @@ export const COMPUTED = {
         reads: ['groupValue'],
         summary: '`groupValue` as a JS literal: `true` bare, otherwise quoted.',
     },
+    writtenBy: {
+        reads: ['key', 'morePlaces'],
+        summary:
+            'The sz `key` that writes the class and how many more places do, in parentheses after a space; nothing without either.',
+    },
     valueLiteral: {
         reads: ['value', 'valueType'],
         summary:
@@ -229,6 +234,13 @@ const OPAQUE = { type: 'string', opaque: true };
 const OPTIONAL_OPAQUE = { type: 'string', optional: true, opaque: true };
 
 /**
+ * The key that writes a class and how many more places do, when known. The
+ * two class ids a browser prints too (`unserved-variant`, `broken-opacity`)
+ * leave them out of their sentence: the browser knows neither.
+ */
+const WRITTEN_BY = { key: OPTIONAL_STRING, morePlaces: OPTIONAL_NUMBER };
+
+/**
  * The enum arg that selects a form.
  *
  * @param {readonly string[]} forms - The forms, in the order `forms` lists them.
@@ -248,6 +260,16 @@ const FALLBACK_SHAPES = /** @type {const} */ ([
     'other',
     'szv-factory',
     'variant',
+]);
+
+/** What a `dead-class` line can tell the author to write. */
+const DEAD_CLASS_FORMS = /** @type {const} */ ([
+    'value',
+    'number',
+    'bracket',
+    'unit',
+    'unit-or-bracket',
+    'nearest',
 ]);
 
 const ENGINE = 'packages/core/src/transform/engine.rs';
@@ -1161,8 +1183,8 @@ export const DIAGNOSTICS = [
         summary: 'A negative value on a key Tailwind serves no negative utility for.',
         surfaces: { check: { group: 'dead-class' }, runtime: { production: false, host: 'node' } },
         position: 'file',
-        args: { className: STRING, utility: STRING },
-        text: "`{className}` produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
+        args: { ...WRITTEN_BY, className: STRING, utility: STRING },
+        text: "`{className}`{writtenBy} produces no CSS: this project's Tailwind serves `{utility}` but no negative form of it.",
         help: "drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
@@ -1172,8 +1194,8 @@ export const DIAGNOSTICS = [
         summary: 'A CSS-wide keyword on a served class that no property it sets takes.',
         surfaces: { check: { group: 'dead-class' }, runtime: { production: false, host: 'node' } },
         position: 'file',
-        args: { className: STRING, keyword: STRING },
-        text: "`{className}` sets no property to `{keyword}`: this project's Tailwind writes the keyword into a custom property or inside another value.",
+        args: { ...WRITTEN_BY, className: STRING, keyword: STRING },
+        text: "`{className}`{writtenBy} sets no property to `{keyword}`: this project's Tailwind writes the keyword into a custom property or inside another value.",
         help: "set the CSS property to `'{keyword}'` in `css: { … }`; `csszyx check --rule inert-keyword` lists every one.",
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
@@ -1183,11 +1205,33 @@ export const DIAGNOSTICS = [
         summary: "An emitted class this project's Tailwind generates no CSS for.",
         surfaces: { check: { group: 'dead-class' }, runtime: { production: false, host: 'node' } },
         position: 'file',
-        args: { className: STRING },
-        text: "`{className}` produces no CSS: this project's Tailwind serves no such utility.",
-        // A number csszyx writes bare (ADR 0042) and Tailwind's scale lacks
-        // is fixed with brackets, not with another value.
-        help: "fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+        // `value` for a word; `number` for a number with no spelling found;
+        // the others name one read from the classes next to it
+        // (`packages/unplugin/src/number-fix.ts`).
+        forms: DEAD_CLASS_FORMS,
+        args: {
+            ...WRITTEN_BY,
+            form: formArg(DEAD_CLASS_FORMS),
+            className: STRING,
+            exact: OPTIONAL_STRING,
+            bracket: OPTIONAL_STRING,
+            unit: OPTIONAL_STRING,
+            nearest: { type: 'string[]', optional: true, joiner: '` and `' },
+        },
+        text: "`{className}`{writtenBy} produces no CSS: this project's Tailwind serves no such utility.",
+        help: {
+            value: "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+            // A number csszyx writes bare (ADR 0042) and Tailwind's scale lacks
+            // is fixed with brackets, not with another value.
+            number: "fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
+            bracket:
+                "write the value as `{bracket}`: the property takes a plain number, in brackets; or define the class with Tailwind's `@utility`.",
+            unit: "write the value as `{exact}`, with its unit; or define the class with Tailwind's `@utility`.",
+            'unit-or-bracket':
+                'write the value as `{exact}`: a bare number counts in `{unit}` here; for the number with no unit, a different size in CSS, write `{bracket}`.',
+            nearest:
+                "the nearest this project serves: `{nearest}`; use one of those values, set the exact one in `css: { … }`, or define the class with Tailwind's `@utility`.",
+        },
         note: 'the class is still emitted, and it styles nothing.',
         sources: [CHECK, 'packages/unplugin/src/dead-class.ts'],
     },

@@ -1417,7 +1417,10 @@ export const SIZE_BUDGETS = [
         // 25,700 on 2026-12-17, measured 25,514: the limiter counts findings at
         // `error` for the build's closing line, and the prescan's lines go
         // through it. Node-side only.
-        maxGzipBytes: 25_700,
+        // Raised to 27,100 on 2026-12-17, measured 26,890: the dead-class report says who writes a
+        // class and what to write instead (`number-fix.ts`), and `csszyx check`
+        // reads the same functions in place of its own copy.
+        maxGzipBytes: 27_100,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
@@ -1438,7 +1441,9 @@ export const SIZE_BUDGETS = [
         // 88,300 on 2026-12-07, measured 88,004 (87,799 before): the loader reads `importedStaticSz` from a state file of its own, so a change of level does not re-run every module that reads a provider, and says a conflict again only when the value changes. Node-side only.
         // 89,070 on 2026-12-08, measured 88,772: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
         // 89,830 on 2026-12-12, measured 89,528 (88,772 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
-        maxGzipBytes: 89_830,
+        // Raised to 90,975 on 2026-12-17, measured 90,771: the dead-class report (see
+        // `./diagnostics`).
+        maxGzipBytes: 90_975,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1463,7 +1468,9 @@ export const SIZE_BUDGETS = [
         // 78,100 on 2026-12-08, measured 77,799: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
         // 78,480 on 2026-12-12, measured 78,181 (77,799 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
         // 79,050 on 2026-12-14, measured 78,761 (78,283 before, same container): a module the engine could not parse (a syntax error, or nesting past 64 levels) still hands the style model its stylesheet imports, read by the shared lexer the RSC boundary already falls back to. Node-side only.
-        maxGzipBytes: 79_050,
+        // Raised to 80,450 on 2026-12-17, measured 80,252: the dead-class report (see
+        // `./diagnostics`).
+        maxGzipBytes: 80_450,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1498,7 +1505,9 @@ export const SIZE_BUDGETS = [
         // 68,500 on 2026-11-30, measured 68,184: the build reads the layer an `important` stylesheet's utilities sit in, writes the variant table on its own and warns once per state, and reads the table only once a module loads `dynamic()`. Node-side only.
         // 68,800 on 2026-12-07, measured 68,506 (68,351 before, same container): `importedStaticSz` is read from `csszyx.config` on every lane and by `check`, with a warning when a lane option disagrees (ADR 0043, TASK-37.1). Node-side only.
         // 69,470 on 2026-12-12, measured 69,168 (68,506 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
-        maxGzipBytes: 69_470,
+        // Raised to 70,525 on 2026-12-17, measured 70,313: the dead-class report (see
+        // `./diagnostics`).
+        maxGzipBytes: 70_525,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
@@ -1585,7 +1594,9 @@ export const SIZE_BUDGETS = [
         // instead of 15, `./postcss` 20 instead of 26.
         // Raised to 66,025 on 2026-12-17, measured 65,828: the
         // `diagnostics-at-error` registry entry (see `./report`).
-        maxGzipBytes: 66_025,
+        // Raised to 66,350 on 2026-12-17, measured 66,136: the `dead-class` forms and the
+        // `writtenBy` words (see `./report`).
+        maxGzipBytes: 66_350,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1635,7 +1646,9 @@ export const SIZE_BUDGETS = [
         // computed values' words (see `./engine`).
         // 34,575 on 2026-12-17, measured 34,375: `diagnostics-at-error`, the
         // line that closes a build which reported findings at `error`.
-        maxGzipBytes: 34_575,
+        // Raised to 34,900 on 2026-12-17, measured 34,690: the `dead-class` forms and the
+        // `writtenBy` words, read by the build only.
+        maxGzipBytes: 34_900,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

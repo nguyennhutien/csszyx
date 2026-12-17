@@ -119,6 +119,21 @@ function codeSpan(value: string): string {
     return value.includes('`') ? `\`\` ${value} \`\`` : `\`${value}\``;
 }
 
+/**
+ * Who writes a class: `` (key `z`, 2 more places)``, less what is not known.
+ *
+ * @param args - The issue's args.
+ * @returns The words, with the space before them, or `''`.
+ */
+function writtenByOf(args: Args): string {
+    const more = args.morePlaces;
+    const about = [
+        typeof args.key === 'string' && `key ${codeSpan(args.key)}`,
+        typeof more === 'number' && `${more} more place${more === 1 ? '' : 's'}`,
+    ].filter(Boolean);
+    return about[0] ? ` (${about.join(', ')})` : '';
+}
+
 /** Every computed value a browser fills, by the name a template uses. */
 export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDiagnosticComputed>> =
     {
@@ -149,6 +164,7 @@ export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDi
                 ? fill(SZ_DIAGNOSTIC_WORDS.spellingHint.suggested, 'suggestion', args.suggestion)
                 : SZ_DIAGNOSTIC_WORDS.spellingHint.none,
         parserMessage: args => textArg(args, 'message').replace(/\.$/, ''),
+        writtenBy: writtenByOf,
         groupLiteral: args => literal(textArg(args, 'groupValue')),
         valueLiteral: args =>
             textArg(args, 'valueType') === 'string'

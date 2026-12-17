@@ -224,10 +224,10 @@ describe('csszyx next-prebuild command', () => {
                 ) + 1;
             expect(lines).toHaveLength(2);
             expect(lines[0]).toContain(
-                `[csszyx] dead-class: app/page.tsx:1:${column('break')}\n  \`break-bogus\` produces no CSS: this project's Tailwind serves no such utility.`,
+                `[csszyx] dead-class: app/page.tsx:1:${column('break')}\n  \`break-bogus\` (key \`break\`) produces no CSS: this project's Tailwind serves no such utility.`,
             );
             expect(lines[1]).toContain(
-                `[csszyx] dead-class: app/page.tsx:1:${column('justify')}\n  \`justify-safe-center\` produces no CSS`,
+                `[csszyx] dead-class: app/page.tsx:1:${column('justify')}\n  \`justify-safe-center\` (key \`justify\`) produces no CSS`,
             );
         }, 60_000);
 

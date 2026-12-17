@@ -24,6 +24,7 @@ import {
     deadClassSite,
     emittedClassSites,
     findDeadSzClasses,
+    listedDeadClass,
     reportDeadSzClasses,
     szClassSites,
 } from '../src/dead-class.js';
@@ -659,6 +660,21 @@ describe('the dead-class report', () => {
         expect(reportDeadSzClasses(findings, input).lines).toHaveLength(1);
     });
 
+    it('counts the places of every file the level hears, and passes over a file that is off', () => {
+        const other = { file: 'src/b.tsx', line: 2, column: 5, key: 'z', more: 2 };
+        const finding = {
+            className: 'z-1.5',
+            file: 'src/a.tsx',
+            more: 1,
+            others: [other, { file: 'src/c.tsx' }],
+        };
+        const levelOf = (_kind: string, file: string) =>
+            file === 'src/a.tsx' ? ('off' as const) : ('error' as const);
+        // Three places in b, one in c; a is off and counts for nothing.
+        expect(listedDeadClass(finding, levelOf)).toEqual({ site: other, level: 'error', more: 3 });
+        expect(listedDeadClass(finding, () => 'off')).toBeNull();
+    });
+
     it('names the first file whose level reports the class', () => {
         const report = reportDeadSzClasses(
             [
@@ -678,7 +694,10 @@ describe('the dead-class report', () => {
             },
         );
         expect(report.lines).toEqual([
-            deadClassMessage('break-bogus', 'src/B.tsx', { line: 2, column: 5, key: 'break' }),
+            deadClassMessage(
+                { className: 'break-bogus' },
+                { file: 'src/B.tsx', line: 2, column: 5, key: 'break' },
+            ),
         ]);
     });
 
@@ -705,11 +724,12 @@ describe('the dead-class report', () => {
         );
         expect(report).toEqual({
             lines: [
-                deadClassMessage('break-bogus', 'src/new/b.tsx', {
-                    line: 2,
-                    column: 5,
-                    key: 'break',
-                }),
+                deadClassMessage(
+                    { className: 'break-bogus' },
+                    { file: 'src/new/b.tsx', line: 2, column: 5, key: 'break' },
+                    // The held file writes it too.
+                    1,
+                ),
             ],
             held: 0,
         });
@@ -745,11 +765,14 @@ describe('the dead-class report', () => {
 
     it('names the line and the key the engine placed the class at', () => {
         expect(
-            deadClassMessage('break-bogus', 'src/A.tsx', { line: 3, column: 9, key: 'break' }),
+            deadClassMessage(
+                { className: 'break-bogus' },
+                { file: 'src/A.tsx', line: 3, column: 9, key: 'break' },
+            ),
         ).toBe(
             '[csszyx] dead-class: src/A.tsx:3:9\n' +
-                "  `break-bogus` produces no CSS: this project's Tailwind serves no such utility.\n" +
-                "  help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
+                "  `break-bogus` (key `break`) produces no CSS: this project's Tailwind serves no such utility.\n" +
+                "  help: fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.\n" +
                 '  note: the class is still emitted, and it styles nothing.\n' +
                 '  docs: https://csszyx.com/e/dead-class',
         );
@@ -761,7 +784,8 @@ describe('asking the design system about emitted classes', () => {
         const unserved = vi.fn((classes: readonly string[]) =>
             classes.filter(name => name.startsWith('bogus')),
         );
-        const model = { facts: {} as never, unserved };
+        const cssPerRoot = (classes: readonly string[]) => [classes.map(() => null)];
+        const model = { cssPerRoot, facts: {} as never, unserved };
         const first = findDeadSzClasses(
             model,
             new Map([
@@ -782,7 +806,10 @@ describe('asking the design system about emitted classes', () => {
         expect(second.map(finding => finding.className)).toEqual(['bogus-1', 'bogus-2']);
         expect(unserved.mock.calls).toEqual([[['bogus-1', 'p-4']], [['bogus-2']]]);
         // A new model is a new design system: every class is asked again.
-        findDeadSzClasses({ facts: {} as never, unserved }, new Map([['p-4', 'src/A.tsx']]));
+        findDeadSzClasses(
+            { cssPerRoot, facts: {} as never, unserved },
+            new Map([['p-4', 'src/A.tsx']]),
+        );
         expect(unserved.mock.calls.at(-1)).toEqual([['p-4']]);
     });
 
@@ -840,7 +867,7 @@ describe('where a file emits each class', () => {
             ],
         });
         expect(resolved(sites)).toEqual([
-            ['break-bogus', { file: 'src/A.tsx', line: 2, column: 1, key: 'break' }],
+            ['break-bogus', { file: 'src/A.tsx', line: 2, column: 1, key: 'break', more: 1 }],
             ['p-4', { file: 'src/A.tsx', line: 2, column: 2, key: 'p' }],
             ['only-one', { file: 'src/A.tsx' }],
         ]);
@@ -918,20 +945,29 @@ describe('where a file emits each class', () => {
             emittedClassSites({ mergeGroups: [merged], singleClassGroups: [single(2, 8)] }).get(
                 'p-4',
             ),
-        ).toEqual({ line: 2, column: 8, key: 'p' });
+        ).toEqual({ line: 2, column: 8, key: 'p', more: 1 });
         // … on the same line too, by column …
         expect(
             emittedClassSites({ mergeGroups: [merged], singleClassGroups: [single(5, 1)] }).get(
                 'p-4',
             ),
-        ).toEqual({ line: 5, column: 1, key: 'p' });
+        ).toEqual({ line: 5, column: 1, key: 'p', more: 1 });
         // … and one written after it does not.
         expect(
             emittedClassSites({
                 mergeGroups: [merged],
                 singleClassGroups: [single(5, 20), single(9, 1)],
             }).get('p-4'),
-        ).toEqual({ line: 5, column: 3, key: 'p' });
+        ).toEqual({ line: 5, column: 3, key: 'p', more: 2 });
+    });
+
+    it('counts a key read twice once, as an object lowered once per branch is', () => {
+        const read = { keys: ['p'], classes: ['p-4'], positions: [{ line: 2, column: 4 }] };
+        expect(emittedClassSites({ singleClassGroups: [read, read] }).get('p-4')).toEqual({
+            line: 2,
+            column: 4,
+            key: 'p',
+        });
     });
 
     it('names the file alone for a result an older cache entry wrote without groups', () => {
@@ -964,6 +1000,7 @@ describe('where a file emits each class', () => {
             line: 1,
             column: first.indexOf('p: 4') + 1,
             key: 'p',
+            more: 2,
         });
         expect(deadClassSite(sites.get('m-2') as DeadClassSite)).toEqual({
             file: 'src/App.tsx',

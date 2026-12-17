@@ -73,6 +73,8 @@ export interface NextShardClassSite {
     column: number;
     /** The `sz` key. */
     key: string;
+    /** How many other keys of the source write the class; absent for none. */
+    more?: number;
 }
 
 /**
@@ -548,7 +550,8 @@ function isClassSiteList(value: unknown): value is NextShardClassSite[] {
                 typeof site.className === 'string' &&
                 Number.isFinite(site.line) &&
                 Number.isFinite(site.column) &&
-                typeof site.key === 'string',
+                typeof site.key === 'string' &&
+                (site.more === undefined || Number.isSafeInteger(site.more)),
         )
     );
 }
