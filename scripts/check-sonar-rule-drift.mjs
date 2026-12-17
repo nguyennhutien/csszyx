@@ -97,6 +97,11 @@ const FOREIGN_RULES = new Map([
     // `packages/*/src` the local rule flagged the line SonarCloud did, with its
     // sentence, the one open S7755 issue on `main`, and one line more.
     ['S7755', 'unicorn/prefer-at'],
+    // Reported on #557 (a private field set only in the constructor). On the
+    // file before the fix the local rule flags the same field with the same
+    // advice, and over `packages/*/src` on `main` it reports 0 lines, as
+    // SonarCloud has 0 open S2933 issues there (2026-12-17).
+    ['S2933', '@typescript-eslint/prefer-readonly'],
 ]);
 
 /**

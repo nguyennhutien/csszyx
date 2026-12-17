@@ -338,6 +338,11 @@
             "scope": "TEST"
         },
         {
+            "key": "typescript:S2933",
+            "rule": "@typescript-eslint/prefer-readonly",
+            "scope": "MAIN"
+        },
+        {
             "key": "typescript:S2970",
             "rule": "sonarjs/no-incomplete-assertions",
             "scope": "TEST"
@@ -1515,11 +1520,6 @@
         {
             "key": "typescript:S9339",
             "rule": "sonarjs/prefer-native-axios-alternative",
-            "scope": "MAIN"
-        },
-        {
-            "key": "typescript:S9382",
-            "rule": "no-await-in-loop",
             "scope": "MAIN"
         },
         {
