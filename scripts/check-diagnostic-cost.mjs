@@ -64,6 +64,14 @@
 // fields and 95 from 17 to 19. The lowering itself allocates nothing here.
 // Folding the helper flags into one field would win it back.
 //
+// Raised to 102 (clean) and 37 (lane) on 2026-12-17: each merge group carries
+// the value every key is written with (spans format 2), so a dead class is
+// named as `z: 1.5` at its own key. Clean measured 100 before, 106 with every
+// value decoded on read, 100 with the values skipped, and 102 with them read
+// only when a report asks (two fields on each group; an object or a WeakMap
+// per file measured 104). The lane difference is 36 with the values skipped
+// too: it is the longer spans text, not the reader. Eager stayed within 150.
+//
 // Reads `packages/compiler/dist` and needs the host native addon:
 // `pnpm --filter @csszyx/core native:build` and
 // `pnpm exec turbo run build --filter=@csszyx/compiler`.
@@ -77,10 +85,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** The most scavenges the clean control may reach: what every transform allocates. */
-export const CLEAN_SCAVENGE_CEILING = 100;
+export const CLEAN_SCAVENGE_CEILING = 102;
 
 /** The most scavenges each workload may run beyond the clean control. */
-export const SCAVENGE_DELTA_BUDGETS = { eager: 150, lane: 34 };
+export const SCAVENGE_DELTA_BUDGETS = { eager: 150, lane: 37 };
 
 /** V8 flags that make the scavenge count repeat: a fixed 1 MB nursery, one thread. */
 export const V8_FLAGS = [

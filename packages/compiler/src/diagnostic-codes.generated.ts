@@ -86,9 +86,9 @@ export interface SzDiagnosticArgs {
     'redundant-bracket': { readonly key: string; readonly value: string; readonly inner: string };
     'opacity-value': { readonly form: 'range' | 'fraction'; readonly key: string; readonly op: string; readonly percent?: string };
     'underscore-space': { readonly key: string; readonly value?: string; readonly className: string; readonly literal?: string; readonly spaced?: string; readonly escaped?: string };
-    'unsigned-value': { readonly key?: string; readonly morePlaces?: number; readonly className: string; readonly utility: string };
-    'inert-keyword': { readonly key?: string; readonly morePlaces?: number; readonly className: string; readonly keyword: string };
-    'dead-class': { readonly key?: string; readonly morePlaces?: number; readonly form: 'value' | 'number' | 'bracket' | 'unit' | 'unit-or-bracket' | 'nearest'; readonly className: string; readonly exact?: string; readonly bracket?: string; readonly unit?: string; readonly nearest?: readonly string[] };
+    'unsigned-value': { readonly key?: string; readonly writtenValue?: string; readonly morePlaces?: number; readonly className: string; readonly utility: string };
+    'inert-keyword': { readonly key?: string; readonly writtenValue?: string; readonly morePlaces?: number; readonly className: string; readonly keyword: string };
+    'dead-class': { readonly key?: string; readonly writtenValue?: string; readonly morePlaces?: number; readonly form: 'value' | 'number' | 'bracket' | 'unit' | 'unit-or-bracket' | 'nearest'; readonly className: string; readonly exact?: string; readonly bracket?: string; readonly unit?: string; readonly nearest?: readonly string[] };
     'prefix-disagreement': { readonly form: 'build' | 'next' | 'check'; readonly entries: readonly string[]; readonly setting?: string; readonly ignoreSetting?: string };
     'sibling-keyword': { readonly key: string; readonly value: string; readonly className: string; readonly sets: readonly string[] };
     'broken-opacity': { readonly className: string; readonly value: string };

@@ -19,11 +19,12 @@ export interface WireSpans {
     mergeOverrides: Array<{ start: number; base: string[]; over: string[] }>;
 }
 
-/** One group: index-parallel keys, key offsets and classes. */
+/** One group: index-parallel keys, key offsets, classes and values. */
 export interface WireGroup {
     keys: string[];
     keyStarts: number[];
     classes: string[];
+    values: string[];
 }
 
 /**
@@ -66,7 +67,8 @@ export function encodeSpansWire(spans: WireSpans, format: number): string {
                 out +=
                     str(key) +
                     int(group.keyStarts[index] as number) +
-                    str(group.classes[index] as string);
+                    str(group.classes[index] as string) +
+                    str(group.values[index] as string);
             });
         }
     }
@@ -124,7 +126,12 @@ export function randomWireSpans(seed: number): WireSpans {
         Array.from({ length: below(bound) }, item);
     const group = (): WireGroup => {
         const keys = list(5, text);
-        return { keys, keyStarts: keys.map(offset), classes: keys.map(text) };
+        return {
+            keys,
+            keyStarts: keys.map(offset),
+            classes: keys.map(text),
+            values: keys.map(text),
+        };
     };
     return {
         issues: list(4, () => ({
@@ -184,7 +191,8 @@ function smaller(spans: WireSpans): WireSpans[] {
         [...candidate.mergeGroups, ...candidate.singleClassGroups].every(
             group =>
                 group.keys.length === group.keyStarts.length &&
-                group.keys.length === group.classes.length,
+                group.keys.length === group.classes.length &&
+                group.keys.length === group.values.length,
         ),
     );
 }

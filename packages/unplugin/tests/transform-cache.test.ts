@@ -343,6 +343,7 @@ describe('transform cache', () => {
                 keys: ['justify'],
                 keyStarts: [Buffer.byteLength(source.slice(0, source.indexOf('justify')))],
                 classes: ['justify-safe-center'],
+                values: ["'safe-center'"],
             },
         ]);
 
@@ -356,6 +357,7 @@ describe('transform cache', () => {
             line: 2,
             column: 'export const B = () => <div sz={{ '.length + 1,
             key: 'justify',
+            value: "'safe-center'",
         });
     });
 
@@ -423,7 +425,7 @@ describe('transform cache', () => {
         expect(readdirSync(cacheRoot).sort()).toEqual(['.gitignore', `${key}.json`]);
         const content = readFileSync(entryFile(cacheRoot, key), 'utf8');
 
-        expect(content).toContain('"version":28');
+        expect(content).toContain('"version":29');
         expect(readTransformCache(cacheRoot, input())).not.toBeNull();
     });
 

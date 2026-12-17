@@ -1450,6 +1450,10 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
                 "type": "string",
                 "optional": true
             },
+            "writtenValue": {
+                "type": "string",
+                "optional": true
+            },
             "morePlaces": {
                 "type": "number",
                 "optional": true
@@ -1477,6 +1481,10 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         "position": "file",
         "args": {
             "key": {
+                "type": "string",
+                "optional": true
+            },
+            "writtenValue": {
                 "type": "string",
                 "optional": true
             },
@@ -1515,6 +1523,10 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         ],
         "args": {
             "key": {
+                "type": "string",
+                "optional": true
+            },
+            "writtenValue": {
                 "type": "string",
                 "optional": true
             },

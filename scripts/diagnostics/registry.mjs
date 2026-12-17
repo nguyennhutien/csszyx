@@ -128,9 +128,9 @@ export const COMPUTED = {
         summary: '`groupValue` as a JS literal: `true` bare, otherwise quoted.',
     },
     writtenBy: {
-        reads: ['key', 'morePlaces'],
+        reads: ['key', 'writtenValue', 'morePlaces'],
         summary:
-            'The sz `key` that writes the class and how many more places do, in parentheses after a space; nothing without either.',
+            'The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.',
     },
     valueLiteral: {
         reads: ['value', 'valueType'],
@@ -238,7 +238,11 @@ const OPTIONAL_OPAQUE = { type: 'string', optional: true, opaque: true };
  * two class ids a browser prints too (`unserved-variant`, `broken-opacity`)
  * leave them out of their sentence: the browser knows neither.
  */
-const WRITTEN_BY = { key: OPTIONAL_STRING, morePlaces: OPTIONAL_NUMBER };
+const WRITTEN_BY = {
+    key: OPTIONAL_STRING,
+    writtenValue: OPTIONAL_STRING,
+    morePlaces: OPTIONAL_NUMBER,
+};
 
 /**
  * The enum arg that selects a form.

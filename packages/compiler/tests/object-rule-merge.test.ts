@@ -224,9 +224,10 @@ describe('the groups a first pass reports', () => {
      * @param source - The module.
      * @param keys - The key behind each class, in order.
      * @param classes - The classes, in order.
+     * @param values - The value each key is written with, in order.
      * @returns The group as every engine reports it.
      */
-    function groupAt(source: string, keys: string[], classes: string[]) {
+    function groupAt(source: string, keys: string[], classes: string[], values: string[]) {
         let from = 0;
         let previous: string | undefined;
         const positions = keys.map(key => {
@@ -242,7 +243,7 @@ describe('the groups a first pass reports', () => {
             const before = source.slice(0, from).split('\n');
             return { line: before.length, column: (before.at(-1) ?? '').length + 1 };
         });
-        return { keys, classes, positions };
+        return { keys, classes, positions, values };
     }
 
     it.each([
@@ -258,7 +259,7 @@ describe('the groups a first pass reports', () => {
     ])('names the classes one merge would read, for %s', (_, jsx, keys, classes) => {
         const source = `export const A = () => ${jsx};`;
         const expected = keys.map((groupKeys, index) =>
-            groupAt(source, groupKeys, classes[index] ?? []),
+            groupAt(source, groupKeys, classes[index] ?? [], ['2', '4']),
         );
         for (const [name, reported] of groups(source)) {
             expect(reported, name).toEqual(expected);
@@ -267,7 +268,7 @@ describe('the groups a first pass reports', () => {
 
     it('places each class on the line of the key it was lowered from', () => {
         // A key on its own line is reported there, not on the line the object
-        // starts; a variant key owns its nested classes, so they sit on its line.
+        // starts; a class under a variant sits on the line of its own key.
         const source = [
             'export const A = () => <div sz={{ m: 1,',
             '    pb: 2,',
@@ -290,16 +291,16 @@ describe('the groups a first pass reports', () => {
             }));
             expect(placed, name).toEqual([
                 {
-                    keys: ['m', 'pb', 'hover', 'hover', 'p'],
+                    keys: ['m', 'pb', 'pb', 'p', 'p'],
                     classes: ['m-1', 'pb-2', 'hover:pb-2', 'hover:p-4', 'p-4'],
-                    at: ['1:35', '2:5', '3:5', '3:5', '6:5'],
+                    at: ['1:35', '2:5', '4:9', '5:9', '6:5'],
                 },
             ]);
         }
     });
 
     it('names the key behind each class, at the place each key is written', () => {
-        // A variant key owns every class its object lowers to, and a text size
+        // A class under a variant is owned by its own key, and a text size
         // fused with its leading is one class owned by the size.
         const source = [
             '// é😀 before the object, so a column counts UTF-16, not bytes',
@@ -310,23 +311,24 @@ describe('the groups a first pass reports', () => {
             expect(reported, name).toEqual([
                 groupAt(
                     source,
-                    ['text', 'hover', 'hover', 'px'],
+                    ['text', 'p', 'm', 'px'],
                     ['text-sm/tight', 'hover:p-4', 'hover:m-2', 'px-2'],
+                    ["'sm'", '4', '2', '2'],
                 ),
             ]);
         }
     });
 
-    it('places a conditional under a variant key at that key', () => {
-        // Each branch lowers inside a wrapper standing for `hover`, so the
-        // wrapper is placed where `hover` is written, not at offset 0.
+    it('places a conditional under a variant key at the keys of its branch', () => {
+        // Each branch lowers inside a wrapper standing for `hover`; its own
+        // keys keep the places they are written at, never offset 0.
         const source = [
             'export const A = ({ c }) => <div sz={{ m: 1,',
             '    hover: c ? { pb: 2, p: 4 } : { m: 2 } }} />;',
         ].join('\n');
         for (const [name, reported] of groups(source)) {
             expect(reported, name).toEqual([
-                groupAt(source, ['hover', 'hover'], ['hover:pb-2', 'hover:p-4']),
+                groupAt(source, ['pb', 'p'], ['hover:pb-2', 'hover:p-4'], ['2', '4']),
             ]);
         }
     });
@@ -350,6 +352,7 @@ describe('the groups a first pass reports', () => {
                         { line: 3, column: 14 },
                         { line: 3, column: 14 },
                     ],
+                    values: ['2', '4'],
                 },
             ]);
         }
@@ -395,7 +398,7 @@ describe('the groups a first pass reports', () => {
 
     it.each([
         ['a one-class object', '<div sz={{ m: 2 }} />', ['m'], ['m-2']],
-        ['a one-class variant', '<div sz={{ hover: { m: 2 } }} />', ['hover'], ['hover:m-2']],
+        ['a one-class variant', '<div sz={{ hover: { m: 2 } }} />', ['m'], ['hover:m-2']],
     ])('places %s at its key, apart from the merge groups', (_, jsx, keys, classes) => {
         // One class merges with nothing, so `mergeGroups` stays what a merge
         // reads; the class still needs its key to be reported at.
@@ -404,7 +407,7 @@ describe('the groups a first pass reports', () => {
             const result = transform(source, { filename: 'a.tsx' });
             expect(result.mergeGroups, name).toEqual([]);
             expect(JSON.parse(JSON.stringify(result.singleClassGroups)), name).toEqual([
-                groupAt(source, keys, classes),
+                groupAt(source, keys, classes, ['2']),
             ]);
         }
     });
@@ -417,7 +420,10 @@ describe('the groups a first pass reports', () => {
                     JSON.stringify(transform(source, { filename: 'a.tsx' }).singleClassGroups),
                 ),
                 name,
-            ).toEqual([groupAt(source, ['p'], ['p-4']), groupAt(source, ['pb'], ['pb-2'])]);
+            ).toEqual([
+                groupAt(source, ['p'], ['p-4'], ['4']),
+                groupAt(source, ['pb'], ['pb-2'], ['2']),
+            ]);
         }
     });
 

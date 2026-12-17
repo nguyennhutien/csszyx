@@ -1442,7 +1442,7 @@ every class an `sz` prop emitted, and print each one it serves no CSS for:
 
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
-  `break-bogus` (key `break`, 2 more places) produces no CSS: this project's Tailwind serves no such utility.
+  `break-bogus` (`break: 'bogus'`, 2 more places) produces no CSS: this project's Tailwind serves no such utility.
   help: fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class
@@ -1484,7 +1484,7 @@ Tailwind whether it serves the class:
 
 ```text
 [csszyx] unsigned-value: src/Card.tsx:3:22
-  `-p-2` (key `p`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.
+  `-p-2` (`p: -2`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.
   help: drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/unsigned-value
@@ -1561,7 +1561,7 @@ Tailwind emits for each class carrying a keyword:
 
 ```text
 [csszyx] inert-keyword: src/Card.tsx:3:22
-  `ring-inherit` (key `ring`) sets no property to `inherit`: this project's Tailwind writes the keyword into a custom property or inside another value.
+  `ring-inherit` (`ring: 'inherit'`) sets no property to `inherit`: this project's Tailwind writes the keyword into a custom property or inside another value.
   help: set the CSS property to `'inherit'` in `css: { … }`; `csszyx check --rule inert-keyword` lists every one.
   note: the class is still emitted, and it styles nothing.
 ```
@@ -2161,7 +2161,7 @@ each one as [`dead-class`](#the-build-names-sz-classes-that-produce-no-css):
 
 ```text
 [csszyx] dead-class: src/Card.tsx:3:22
-  `pbs-4` (key `pbs`) produces no CSS: this project's Tailwind serves no such utility.
+  `pbs-4` (`pbs: 4`) produces no CSS: this project's Tailwind serves no such utility.
   help: fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.
   note: the class is still emitted, and it styles nothing.
   docs: https://csszyx.com/e/dead-class

@@ -1253,6 +1253,10 @@
           "type": "string",
           "optional": true
         },
+        "writtenValue": {
+          "type": "string",
+          "optional": true
+        },
         "morePlaces": {
           "type": "number",
           "optional": true
@@ -1283,6 +1287,10 @@
       "position": "file",
       "args": {
         "key": {
+          "type": "string",
+          "optional": true
+        },
+        "writtenValue": {
           "type": "string",
           "optional": true
         },
@@ -1324,6 +1332,10 @@
       ],
       "args": {
         "key": {
+          "type": "string",
+          "optional": true
+        },
+        "writtenValue": {
           "type": "string",
           "optional": true
         },
@@ -4840,7 +4852,7 @@
     "spellingHint": "A `suggestion` in its `suggested` words, or the `none` words without one.",
     "parserMessage": "The parser's `message`, without a closing period of its own.",
     "groupLiteral": "`groupValue` as a JS literal: `true` bare, otherwise quoted.",
-    "writtenBy": "The sz `key` that writes the class and how many more places do, in parentheses after a space; nothing without either.",
+    "writtenBy": "The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.",
     "valueLiteral": "`value` as the JS literal it was written as: a string quoted, a number or boolean bare."
   },
   "lookups": {

@@ -1234,7 +1234,10 @@ export const SIZE_BUDGETS = [
         // Raised to 32,750 on 2026-12-14, measured 32,568 (32,446 on `main`):
         // the words computed values write around what they read moved from
         // code into the registry, so the prose gate reads them (TASK-20).
-        maxGzipBytes: 32_750,
+        // Raised to 33,150 on 2026-12-17, measured 33,016: spans format 2
+        // carries each key's value, read when a report asks for it, and the
+        // dead-class words name it (`writtenValue`).
+        maxGzipBytes: 33_150,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1267,7 +1270,10 @@ export const SIZE_BUDGETS = [
         // renderer takes `withPosixSeparators`, which the CLI, the build
         // plugin and the oracle now share from `./posix-path` instead of a
         // copy each, from a chunk of its own (see `.`).
-        maxGzipBytes: 33_350,
+        // Raised to 33,750 on 2026-12-17, measured 33,629: spans format 2
+        // carries each key's value, read when a report asks for it, and the
+        // dead-class words name it (`writtenValue`).
+        maxGzipBytes: 33_750,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1291,7 +1297,10 @@ export const SIZE_BUDGETS = [
         // size object (see `./engine`).
         // 34,850 on 2026-12-17, measured 34,654: the `diagnostics-at-error`
         // registry entry (see `./report`).
-        maxGzipBytes: 34_850,
+        // Raised to 35,250 on 2026-12-17, measured 35,092: spans format 2
+        // carries each key's value, read when a report asks for it, and the
+        // dead-class words name it (`writtenValue`).
+        maxGzipBytes: 35_250,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     {
@@ -1595,8 +1604,9 @@ export const SIZE_BUDGETS = [
         // Raised to 66,025 on 2026-12-17, measured 65,828: the
         // `diagnostics-at-error` registry entry (see `./report`).
         // Raised to 66,350 on 2026-12-17, measured 66,136: the `dead-class` forms and the
-        // `writtenBy` words (see `./report`).
-        maxGzipBytes: 66_350,
+        // `writtenBy` words (see `./report`). Raised to 66,550 the same day,
+        // measured 66,420: each key's value in spans format 2 (see `./engine`).
+        maxGzipBytes: 66_550,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1616,7 +1626,10 @@ export const SIZE_BUDGETS = [
         // the shadow size object's words (see `./engine`).
         // Raised to 30,000 on 2026-12-14, measured 29,817 (29,693 on `main`):
         // the computed values' words (see `./engine`).
-        maxGzipBytes: 30_000,
+        // Raised to 30,400 on 2026-12-17, measured 30,267: spans format 2
+        // carries each key's value, read when a report asks for it, and the
+        // dead-class words name it (`writtenValue`).
+        maxGzipBytes: 30_400,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',

@@ -120,15 +120,18 @@ function codeSpan(value: string): string {
 }
 
 /**
- * Who writes a class: `` (key `z`, 2 more places)``, less what is not known.
+ * Who writes a class: `` (`z: 1.5`, 2 more places)``, `` (key `hover`)`` when
+ * the value is an object or not known, less what is not known.
  *
  * @param args - The issue's args.
  * @returns The words, with the space before them, or `''`.
  */
 function writtenByOf(args: Args): string {
     const more = args.morePlaces;
+    const key = typeof args.key === 'string' ? args.key : null;
+    const value = typeof args.writtenValue === 'string' ? args.writtenValue : null;
     const about = [
-        typeof args.key === 'string' && `key ${codeSpan(args.key)}`,
+        key !== null && (value === null ? `key ${codeSpan(key)}` : codeSpan(`${key}: ${value}`)),
         typeof more === 'number' && `${more} more place${more === 1 ? '' : 's'}`,
     ].filter(Boolean);
     return about[0] ? ` (${about.join(', ')})` : '';

@@ -42,8 +42,8 @@ pub struct MergeTable {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeGroup {
-    /// The key each class was lowered from, index-parallel to `classes`: a
-    /// variant key owns every class its object lowers to.
+    /// The key each class was written with, index-parallel to `classes`:
+    /// under a variant, the nested key (`z` in `md: { hover: { z: 1.5 } }`).
     pub keys: Vec<String>,
     /// Byte offset in the source of the key each class was lowered from,
     /// index-parallel to `keys`, so a report places a removed class on its
@@ -51,6 +51,9 @@ pub struct MergeGroup {
     pub key_starts: Vec<u32>,
     /// The classes, as emitted.
     pub classes: Vec<String>,
+    /// The value each key is written with, as source spells it (`1.5`,
+    /// `'red-500'`), index-parallel to `keys`; empty for an object value.
+    pub values: Vec<String>,
 }
 
 /// A static class name and the `sz` classes beside it on one element: the
@@ -482,6 +485,7 @@ mod tests {
             keys: classes(names),
             key_starts: vec![0; names.len()],
             classes: classes(names),
+            values: vec![String::new(); names.len()],
         }
     }
 
@@ -786,6 +790,7 @@ mod tests {
                 keys: Vec::new(),
                 key_starts: starts.to_vec(),
                 classes: Vec::new(),
+                values: Vec::new(),
             })
         };
         assert_eq!(at(&[4, 9]), at(&[4, 9]));

@@ -4078,6 +4078,7 @@ mod tests {
                 keys: vec!["pb".to_string(), "p".to_string()],
                 key_starts: vec![29, 36],
                 classes: vec!["pb-2".to_string(), "p-4".to_string()],
+                values: vec!["2".to_string(), "4".to_string()],
             }]
         );
 
@@ -4139,6 +4140,51 @@ mod tests {
             }
             assert_eq!(group.keys.len(), group.classes.len());
             assert_eq!(group.key_starts.len(), group.classes.len());
+        }
+    }
+
+    /// A class lowered under a variant key is placed at the key it was
+    /// written with, not at the variant: a report on `md: { hover: { z: 1.5 } }`
+    /// names `z` and its value, on its own line, through every nested arm.
+    #[test]
+    fn a_nested_class_is_placed_at_its_own_key_with_its_value() {
+        let source = concat!(
+            "const App = () => <div sz={{ m: 1,\n",
+            "  data: { open: {\n    grow: 2.5, bg: 'red-500' } },\n",
+            "  md: { hover: {\n    z: 1.5 } },\n",
+            "  aria: { expanded: { rotate: 12.5 } } }} />;",
+        );
+        let file = TransformFile {
+            filename: "/repo/src/Nested.tsx".to_string(),
+            source: source.to_string(),
+        };
+        let result = transform_file_with_options(&file, TransformOptions::default());
+        let [group] = result.merge_groups.as_slice() else {
+            panic!("one group: {:?}", result.merge_groups);
+        };
+        let placed: Vec<(&str, &str, &str)> = group
+            .classes
+            .iter()
+            .zip(&group.keys)
+            .zip(&group.values)
+            .map(|((class_name, key), value)| (class_name.as_str(), key.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("m-1", "m", "1"),
+                ("data-[open]:grow-2.5", "grow", "2.5"),
+                ("data-[open]:bg-red-500", "bg", "'red-500'"),
+                ("md:hover:z-1.5", "z", "1.5"),
+                ("aria-expanded:rotate-12.5", "rotate", "12.5"),
+            ]
+        );
+        for (key, &start) in group.keys.iter().zip(&group.key_starts) {
+            assert!(
+                source[start as usize..].starts_with(&format!("{key}:")),
+                "{key} is placed at {:?}",
+                &source[start as usize..]
+            );
         }
     }
 

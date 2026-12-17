@@ -697,7 +697,7 @@ function classVerdicts(
             ...(first as DeadClassSite),
             others,
             className: token,
-            value: brokenPerOracle[0].get(token) as string,
+            triplet: brokenPerOracle[0].get(token) as string,
         }));
     return {
         found: all
@@ -762,7 +762,8 @@ const KIND_ORDER = ['dead-class', 'unsigned-value', 'unserved-variant', 'inert-k
 
 /** One emitted class that carries an opacity modifier the stylesheet drops. */
 interface BrokenOpacityFinding extends DeadClassFinding {
-    value: string;
+    /** The theme value the modifier cannot dim; `value` is the key's own. */
+    triplet: string;
 }
 
 /** What the dead-class scan concluded, ready to print. */
@@ -842,7 +843,7 @@ interface KindList {
  * @returns The arguments.
  */
 function brokenArgs(entry: BrokenOpacityFinding): Record<string, string> {
-    return { className: entry.className, value: entry.value };
+    return { className: entry.className, value: entry.triplet };
 }
 
 /**

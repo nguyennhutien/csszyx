@@ -36,7 +36,7 @@ const UNKNOWN_OFF = 'export default { diagnostics: { rules: { "unknown-key": "of
 const UNKNOWN_WARN = 'export default { diagnostics: { rules: { "unknown-key": "warn" } } };\n';
 const DEAD_OFF = 'export default { diagnostics: { rules: { "dead-class": "off" } } };\n';
 const DEAD_LINE =
-    "`break-bogus` (key `break`) produces no CSS: this project's Tailwind serves no such utility.";
+    "`break-bogus` (`break: 'bogus'`) produces no CSS: this project's Tailwind serves no such utility.";
 
 /** An `sz` object whose later key covers an earlier one: the merge removes `pb-2`. */
 const COVERED = 'export const C = () => <div sz={{ pb: 2, p: 4 }} />;\n';

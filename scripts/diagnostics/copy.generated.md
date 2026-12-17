@@ -2206,7 +2206,7 @@ summary: `groupValue` as a JS literal: `true` bare, otherwise quoted.
 
 ## computed writtenBy
 
-summary: The sz `key` that writes the class and how many more places do, in parentheses after a space; nothing without either.
+summary: The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.
 
 ## computed valueLiteral
 

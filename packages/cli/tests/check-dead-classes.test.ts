@@ -358,10 +358,10 @@ describe('csszyx check — a sign this project serves no negative of', () => {
                 column: 35,
                 level: 'error',
                 message:
-                    "`-p-2` (key `p`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.",
+                    "`-p-2` (`p: -2`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.",
                 help: "drop the sign where the property takes no negative (padding); a gradient stop takes the negative with its unit (`fromPos: '-4%'`), a mask stop a bracket (`from: '[calc(var(--spacing)*-2)]'`); or define the negative with Tailwind's `@utility`; `csszyx check --rule unsigned-value` lists every one.",
                 note: 'the class is still emitted, and it styles nothing.',
-                args: { className: '-p-2', utility: 'p-2', key: 'p' },
+                args: { className: '-p-2', utility: 'p-2', key: 'p', writtenValue: '-2' },
                 url: 'https://csszyx.com/e/unsigned-value',
             },
             expect.objectContaining({
@@ -369,12 +369,18 @@ describe('csszyx check — a sign this project serves no negative of', () => {
                 args: {
                     className: 'data-[state=open]:-p-3',
                     utility: 'p-3',
-                    key: 'data-[state=open]',
+                    key: 'p',
+                    writtenValue: '-3',
                 },
             }),
             expect.objectContaining({
                 kind: 'unsigned-value',
-                args: { className: 'group-hover:-w-4', utility: 'w-4', key: 'group-hover' },
+                args: {
+                    className: 'group-hover:-w-4',
+                    utility: 'w-4',
+                    key: 'w',
+                    writtenValue: '-4',
+                },
             }),
         ]);
         expect(process.exitCode).toBe(1);
@@ -422,15 +428,20 @@ describe('csszyx check — a sign this project serves no negative of', () => {
                 file: 'src/A.tsx',
                 kind: 'dead-class',
                 message:
-                    "`-p-medium` (key `p`) produces no CSS: this project's Tailwind serves no such utility.",
+                    "`-p-medium` (`p: '-medium'`) produces no CSS: this project's Tailwind serves no such utility.",
                 help: "fix the sz key or value, or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.",
                 note: 'the class is still emitted, and it styles nothing.',
-                args: { form: 'value', className: '-p-medium', key: 'p' },
+                args: {
+                    form: 'value',
+                    className: '-p-medium',
+                    key: 'p',
+                    writtenValue: "'-medium'",
+                },
                 url: 'https://csszyx.com/e/dead-class',
             }),
             expect.objectContaining({
                 message:
-                    "`hover:-p-wide` (key `hover`) produces no CSS: this project's Tailwind serves no such utility.",
+                    "`hover:-p-wide` (`p: '-wide'`) produces no CSS: this project's Tailwind serves no such utility.",
             }),
         ]);
         expect(findings.filter(entry => entry.kind === 'unsigned-value')).toEqual([]);
@@ -486,7 +497,8 @@ describe('csszyx check — a variant the project does not serve', () => {
                     form: 'attribute-or-aria',
                     variant: 'hidden',
                     className: 'hidden:p-4',
-                    key: 'hidden',
+                    key: 'p',
+                    writtenValue: '4',
                 },
                 message: expect.stringContaining('`hidden:p-4`'),
                 help: expect.stringContaining("`{ '[hidden]': { … } }`"),
@@ -494,7 +506,13 @@ describe('csszyx check — a variant the project does not serve', () => {
             }),
             expect.objectContaining({
                 kind: 'unserved-variant',
-                args: { form: 'unknown', variant: 'hovr', className: 'hovr:p-4', key: 'hovr' },
+                args: {
+                    form: 'unknown',
+                    variant: 'hovr',
+                    className: 'hovr:p-4',
+                    key: 'p',
+                    writtenValue: '4',
+                },
                 help: 'check the spelling of `hovr`; a camelCase key is written in kebab-case.',
                 note: expect.stringContaining('@custom-variant'),
             }),
@@ -504,7 +522,8 @@ describe('csszyx check — a variant the project does not serve', () => {
                     form: 'aria',
                     variant: 'expanded',
                     className: 'md:expanded:m-1',
-                    key: 'md',
+                    key: 'm',
+                    writtenValue: '1',
                 },
             }),
         ]);
@@ -596,15 +615,25 @@ describe('csszyx check — a CSS-wide keyword no property takes', () => {
                 column: 35,
                 level: 'error',
                 message:
-                    "`ring-inherit` (key `ring`) sets no property to `inherit`: this project's Tailwind writes the keyword into a custom property or inside another value.",
+                    "`ring-inherit` (`ring: 'inherit'`) sets no property to `inherit`: this project's Tailwind writes the keyword into a custom property or inside another value.",
                 help: "set the CSS property to `'inherit'` in `css: { … }`; `csszyx check --rule inert-keyword` lists every one.",
                 note: 'the class is still emitted, and it styles nothing.',
-                args: { className: 'ring-inherit', keyword: 'inherit', key: 'ring' },
+                args: {
+                    className: 'ring-inherit',
+                    keyword: 'inherit',
+                    key: 'ring',
+                    writtenValue: "'inherit'",
+                },
                 url: 'https://csszyx.com/e/inert-keyword',
             },
             expect.objectContaining({
                 kind: 'dead-class',
-                args: { form: 'value', className: 'break-bogus', key: 'break' },
+                args: {
+                    form: 'value',
+                    className: 'break-bogus',
+                    key: 'break',
+                    writtenValue: "'bogus'",
+                },
             }),
         ]);
         expect(process.exitCode).toBe(1);
@@ -675,7 +704,7 @@ describe('csszyx check — where a dead class is written', () => {
         expect(grow).toMatchObject({
             file: 'src/C.tsx',
             help: "write the value as `'[2.5]'`: the property takes a plain number, in brackets; or define the class with Tailwind's `@utility`.",
-            args: { form: 'bracket', bracket: "'[2.5]'", key: 'grow' },
+            args: { form: 'bracket', bracket: "'[2.5]'", key: 'grow', writtenValue: '2.5' },
         });
         expect(finding).toMatchObject({
             file: 'src/A.tsx',
@@ -686,6 +715,7 @@ describe('csszyx check — where a dead class is written', () => {
                 className: 'z-1.5',
                 nearest: ['z-1', 'z-2'],
                 key: 'z',
+                writtenValue: '1.5',
                 morePlaces: 3,
             },
         });
@@ -694,7 +724,7 @@ describe('csszyx check — where a dead class is written', () => {
     it('prints the place and the help of its own in the text report', async () => {
         const report = await reportFor(project());
         expect(report).toContain(
-            `src/A.tsx:1:${DEAD.indexOf('z: 1.5') + 1} (key \`z\`, 3 more places)\n` +
+            `src/A.tsx:1:${DEAD.indexOf('z: 1.5') + 1} (\`z: 1.5\`, 3 more places)\n` +
                 '      help: the nearest this project serves: `z-1` and `z-2`;',
         );
     });

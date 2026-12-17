@@ -507,17 +507,17 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
     {
         "id": "unsigned-value",
         "position": "file",
-        "args": "key? morePlaces? className utility"
+        "args": "key? writtenValue? morePlaces? className utility"
     },
     {
         "id": "inert-keyword",
         "position": "file",
-        "args": "key? morePlaces? className keyword"
+        "args": "key? writtenValue? morePlaces? className keyword"
     },
     {
         "id": "dead-class",
         "position": "file",
-        "args": "key? morePlaces? form className exact? bracket? unit? nearest?",
+        "args": "key? writtenValue? morePlaces? form className exact? bracket? unit? nearest?",
         "joiners": {
             "nearest": "` and `"
         }

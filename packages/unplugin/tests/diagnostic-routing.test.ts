@@ -970,6 +970,35 @@ describe('where a file emits each class', () => {
         });
     });
 
+    it.each([
+        ['rust', transformRust],
+        ['wasm', transformWasm],
+    ])('places a nested class at its own key, with its value (%s)', (_lane, run) => {
+        const source = [
+            'export const A = () => <div sz={{ m: 1, data: { open: { grow: 2.5 } },',
+            "  md: { hover: { z: 1.5 } }, aria: { expanded: { bg: 'red-500' } } }} />;",
+        ].join('\n');
+        const [first, second] = source.split('\n') as [string, string];
+        const result = run(source, { filename: '/repo/src/A.tsx' });
+        const at = (line: string, text: string) => line.indexOf(text) + 1;
+        expect(Object.fromEntries(emittedClassSites(result))).toEqual({
+            'm-1': { line: 1, column: at(first, 'm: 1'), key: 'm', value: '1' },
+            'data-[open]:grow-2.5': {
+                line: 1,
+                column: at(first, 'grow: 2.5'),
+                key: 'grow',
+                value: '2.5',
+            },
+            'md:hover:z-1.5': { line: 2, column: at(second, 'z: 1.5'), key: 'z', value: '1.5' },
+            'aria-expanded:bg-red-500': {
+                line: 2,
+                column: at(second, "bg: 'red"),
+                key: 'bg',
+                value: "'red-500'",
+            },
+        });
+    });
+
     it('names the file alone for a result an older cache entry wrote without groups', () => {
         expect(resolved(szClassSites('src/A.tsx', ['p-4'], {}))).toEqual([
             ['p-4', { file: 'src/A.tsx' }],
@@ -1000,6 +1029,7 @@ describe('where a file emits each class', () => {
             line: 1,
             column: first.indexOf('p: 4') + 1,
             key: 'p',
+            value: '4',
             more: 2,
         });
         expect(deadClassSite(sites.get('m-2') as DeadClassSite)).toEqual({
@@ -1007,6 +1037,7 @@ describe('where a file emits each class', () => {
             line: 2,
             column: second.indexOf('m: 2') + 1,
             key: 'm',
+            value: '2',
         });
         // Every class lands where the plain positions would put it.
         for (const className of classes) {

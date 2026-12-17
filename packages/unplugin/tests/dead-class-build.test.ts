@@ -29,6 +29,7 @@ const BREAK_SITE = {
     line: 1,
     column: 'export const A = () => <div sz={{ '.length + 1,
     key: 'break',
+    value: "'bogus'",
 };
 
 // `p` covers `px`, so the build merges this object and lowers the file a
@@ -38,6 +39,7 @@ const JUSTIFY_SITE = {
     line: 2,
     column: 'export const B = () => <div className="my-own-class" sz={{ '.length + 1,
     key: 'justify',
+    value: "'safe-center'",
 };
 
 const SOURCE = [
@@ -197,10 +199,7 @@ describe('a Vite build', () => {
         const lines = deadLines();
         await viteBuild(root);
         expect(lines).toEqual([
-            deadClassMessage(
-                { className: 'break-bogus' },
-                { file: 'src/b/B.tsx', line: 1, column: BREAK_SITE.column, key: 'break' },
-            ),
+            deadClassMessage({ className: 'break-bogus' }, { ...BREAK_SITE, file: 'src/b/B.tsx' }),
         ]);
     }, 60_000);
 });
@@ -236,7 +235,7 @@ describe('a Vite build, for a sign the project serves no negative of', () => {
         // `-mt-2` is served: margins have negatives.
         expect(lines).toEqual([
             expect.stringContaining(
-                "`-p-2` (key `p`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.",
+                "`-p-2` (`p: -2`) produces no CSS: this project's Tailwind serves `p-2` but no negative form of it.",
             ),
             expect.stringContaining('`data-[state=open]:-p-3`'),
             expect.stringContaining('`group-hover:-w-4`'),
@@ -253,7 +252,7 @@ describe('a Vite build, for a sign the project serves no negative of', () => {
         await viteBuild(root);
         expect(lines).toEqual([
             expect.stringContaining(
-                "`-p-medium` (key `p`) produces no CSS: this project's Tailwind serves no such utility.",
+                "`-p-medium` (`p: '-medium'`) produces no CSS: this project's Tailwind serves no such utility.",
             ),
         ]);
         expect(lines[0]).toMatch(/^\[csszyx\] dead-class: /);

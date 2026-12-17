@@ -68,6 +68,8 @@ export interface DeadClassSite {
     column?: number;
     /** The `sz` key the class was lowered from. */
     key?: string;
+    /** The key's value as the source spells it (`1.5`, `'red-500'`). */
+    value?: string;
     /** How many other keys of the file write the class; absent for none. */
     more?: number;
 }
@@ -128,6 +130,8 @@ export interface EmittedClassSite {
     column: number;
     /** The `sz` key the class was lowered from. */
     key: string;
+    /** The key's value as the source spells it; absent for an object. */
+    value?: string;
     /** How many other keys of the file write the class; absent for none. */
     more?: number;
 }
@@ -173,6 +177,17 @@ function placeOf(placement: Omit<Placement, 'places'>): number | string {
     if (offset !== undefined) return offset;
     const { line, column } = group.positions[index] as SourcePosition;
     return `${line}:${column}`;
+}
+
+/**
+ * The value its key is written with, when the group carries one.
+ *
+ * @param placement - The class's placement.
+ * @returns `{ value }`, or nothing for an object value or an older group.
+ */
+function writtenValueOf(placement: Placement): { value?: string } {
+    const value = placement.group.values?.[placement.index];
+    return value ? { value } : {};
 }
 
 /**
@@ -271,7 +286,13 @@ export function emittedClassSites(result: EmittedClassPlacement): Map<string, Em
         const { group, index } = placement;
         const { line, column } = group.positions[index] as SourcePosition;
         const key = group.keys[index] as string;
-        sites.set(className, { line, column, key, ...moreOf(placement) });
+        sites.set(className, {
+            line,
+            column,
+            key,
+            ...writtenValueOf(placement),
+            ...moreOf(placement),
+        });
     }
     return sites;
 }
@@ -321,6 +342,7 @@ class PlacedClassSite implements DeadClassSite {
             line: this.line as number,
             column: this.column as number,
             key: this.key as string,
+            ...writtenValueOf(placement),
             ...moreOf(placement),
         };
     }
@@ -604,9 +626,10 @@ export function deadClassDiagnostic(finding: Omit<DeadClassFinding, 'file'>): De
 export function writtenByArgs(
     site: DeadClassSite,
     more: number,
-): { key?: string; morePlaces?: number } {
+): { key?: string; writtenValue?: string; morePlaces?: number } {
     return {
         ...(site.key === undefined ? {} : { key: site.key }),
+        ...(site.value === undefined ? {} : { writtenValue: site.value }),
         ...(more === 0 ? {} : { morePlaces: more }),
     };
 }
