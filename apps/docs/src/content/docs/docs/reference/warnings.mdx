@@ -1428,8 +1428,10 @@ Vite, Rollup, webpack, and under Turbopack through `csszyx next prebuild` and
 of several. Under a variant the place is the key that writes the class, not
 the variant: `md: { hover: { z: 1.5 } }` names `z: 1.5` on its own line and
 column, through `data`, `aria`, `group`, a container query or a plain variant
-alike. `{value}` is the value as written (`1.5`, `'bogus'`); a key whose value
-is an object (`bg: { color, op }`) is named alone, as ``(key `bg`)``.
+alike. `{value}` is the value as csszyx reads it, written as JavaScript
+(`1.5`, `'bogus'`; `1.50` reads `1.5`, and a quote or a line break is escaped);
+a key whose value is an object (`bg: { color, op }`) is named alone, as
+``(key `bg`)``.
 `{n} more places` counts every other key that writes the class, in this file
 and in others, less the files whose level is `off`. A class with no recorded
 site (a value only known at runtime) names the file alone.
@@ -1956,7 +1958,7 @@ break or a label. `column` is 1-based, in UTF-16 code units; `args` holds the
 values the sentence names; `url` is the kind's page. A class finding
 (`dead-class` and its kinds, `broken-opacity`) has more in `args`: `key`, the
 `sz` key that writes the class (`z` for `md: { hover: { z: 1.5 } }`),
-`writtenValue`, its value as written (`1.5`, `'bogus'`), and `morePlaces`, how
+`writtenValue`, its value as csszyx reads it (`1.5`, `'bogus'`), and `morePlaces`, how
 many other keys write the same class. Each is left out when there is none.
 
 ```json

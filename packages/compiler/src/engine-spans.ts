@@ -87,7 +87,7 @@ export interface SzMergeGroup {
     /** The classes, as emitted. */
     classes: string[];
     /**
-     * The value each key is written with, as the source spells it (`1.5`,
+     * The value each key is written with, as a JS literal (`1.5`,
      * `'red-500'`), index-parallel to `keys`; `''` for an object. Absent from
      * a group built elsewhere.
      */

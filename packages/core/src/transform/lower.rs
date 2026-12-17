@@ -135,8 +135,7 @@ pub(super) fn variant_chain_prefix(
             value: StaticSzValue::Number(0.0),
         }],
     };
-    let mut classes = Vec::with_capacity(1);
-    lower_object_into(&wrap(leaf), "", &mut classes);
+    let classes = lower_scratch(&wrap(leaf), "");
     // A space in an argument is `_`, as `finish_lowered_classes` writes it:
     // `supports-[display:_grid]:`, never two names in the class attribute.
     match classes.as_slice() {
@@ -311,16 +310,38 @@ fn mark_property(property: &StaticSzProperty, at: usize) {
     });
 }
 
-/// A value as the author's source spells it: a string quoted, a number or a
-/// boolean bare, an object as nothing (its nested keys are marked instead).
+/// A value as csszyx reads it, written as a JS literal: a string quoted, a
+/// number or a boolean bare, an object as nothing (its nested keys are marked
+/// instead). A number is printed as JavaScript prints it (`1.50` reads `1.5`).
 fn value_literal(value: &StaticSzValue) -> String {
     match value {
-        StaticSzValue::String(text) if text.contains('\'') => format!("\"{text}\""),
+        // A quote, a backslash or a control character is escaped, as JSON
+        // writes a string, so the report holds one line of valid JS.
+        StaticSzValue::String(text)
+            if text
+                .chars()
+                .any(|c| c == '\'' || c == '\\' || c.is_control()) =>
+        {
+            serde_json::to_string(text).unwrap_or_default()
+        }
         StaticSzValue::String(text) => format!("'{text}'"),
         StaticSzValue::Number(number) => format_number_literal(*number),
         StaticSzValue::Boolean(flag) => flag.to_string(),
         StaticSzValue::Object(_) => String::new(),
     }
+}
+
+/// Lower an object into a list of its own, with [`PROPERTY_MARKS`] off: a
+/// helper that lowers a stand-in property (a shadow's `size`, a value in
+/// brackets, one leaf of a chain) is not where the author wrote a key, and a
+/// mark it left would own the class of the property it was called for. Every
+/// lowering into a list other than the caller's goes through here.
+fn lower_scratch(object: &StaticSzObject, prefix: &str) -> Vec<String> {
+    let outer = PROPERTY_MARKS.with(|marks| marks.replace(None));
+    let mut classes = Vec::new();
+    lower_object_into(object, prefix, &mut classes);
+    PROPERTY_MARKS.with(|marks| marks.replace(outer));
+    classes
 }
 
 /// Lower an object with [`PROPERTY_MARKS`] on, and hand back the classes and
@@ -345,6 +366,10 @@ fn lower_object_marked(object: &StaticSzObject) -> (Vec<String>, Vec<PropertyMar
 /// The property behind each class: the last one marked at or before it.
 /// Linear in marks plus classes.
 fn owners_of(marks: &[PropertyMark], count: usize) -> Vec<&PropertyMark> {
+    debug_assert!(
+        marks.windows(2).all(|pair| pair[0].at <= pair[1].at),
+        "a mark from a list of its own: lower it through `lower_scratch`"
+    );
     let mut owners = Vec::with_capacity(count);
     let mut next = 0;
     for index in 0..count {
@@ -3443,8 +3468,7 @@ fn format_value_object(key: &str, object: &StaticSzObject, prefix: &str) -> Opti
 /// The one class a shadow key writes for `size` as its string value, the
 /// lane a size takes when it is not in an object.
 fn size_class(key: &str, size: &str, prefix: &str) -> Option<String> {
-    let mut classes = Vec::new();
-    lower_object_into(
+    let mut classes = lower_scratch(
         &StaticSzObject {
             properties: vec![StaticSzProperty {
                 key: key.to_owned(),
@@ -3453,7 +3477,6 @@ fn size_class(key: &str, size: &str, prefix: &str) -> Option<String> {
             }],
         },
         prefix,
-        &mut classes,
     );
     (classes.len() == 1).then(|| classes.remove(0))
 }
@@ -4273,9 +4296,7 @@ fn lower_one_value(property: &StaticSzProperty, value: &str) -> Vec<String> {
             value: StaticSzValue::String(value.to_owned()),
         }],
     };
-    let mut classes = Vec::new();
-    lower_object_into(&plain, "", &mut classes);
-    classes
+    lower_scratch(&plain, "")
 }
 
 /// Whether a value is a type hint or a property before its value:
@@ -4541,8 +4562,7 @@ pub(crate) fn collect_underscore_values(object: &StaticSzObject, out: &mut Vec<U
                 let single = StaticSzObject {
                     properties: vec![property.clone()],
                 };
-                let mut classes = Vec::new();
-                lower_object_into(&single, "", &mut classes);
+                let classes = lower_scratch(&single, "");
                 for class_name in classes.into_iter().filter(|class| class.contains('[')) {
                     out.push(UnderscoreValue {
                         key: property.key.clone(),

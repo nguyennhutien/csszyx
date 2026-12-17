@@ -51,7 +51,7 @@ pub struct MergeGroup {
     pub key_starts: Vec<u32>,
     /// The classes, as emitted.
     pub classes: Vec<String>,
-    /// The value each key is written with, as source spells it (`1.5`,
+    /// The value each key is written with, as a JS literal (`1.5`,
     /// `'red-500'`), index-parallel to `keys`; empty for an object value.
     pub values: Vec<String>,
 }

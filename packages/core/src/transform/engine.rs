@@ -4188,6 +4188,53 @@ mod tests {
         }
     }
 
+    /// A helper that lowers a stand-in property into a list of its own (a
+    /// shadow's `size`, a value in brackets) leaves no mark of its own: the
+    /// class stays at the key the author wrote, with the value as written,
+    /// and a value is quoted so a line break cannot reach a report.
+    #[test]
+    fn a_class_lowered_through_a_scratch_list_keeps_its_own_key() {
+        let source = concat!(
+            "const App = () => <div sz={{ m: 1,\n",
+            "  shadow: { size: 'bogus', op: 50 },\n",
+            "  grow: '[2.5]',\n",
+            "  hover: { p: '[4]' },\n",
+            "  pt: 'x\\ny' }} />;",
+        );
+        let file = TransformFile {
+            filename: "/repo/src/Scratch.tsx".to_string(),
+            source: source.to_string(),
+        };
+        let result = transform_file_with_options(&file, TransformOptions::default());
+        let [group] = result.merge_groups.as_slice() else {
+            panic!("one group: {:?}", result.merge_groups);
+        };
+        let placed: Vec<(&str, &str, &str)> = group
+            .classes
+            .iter()
+            .zip(&group.keys)
+            .zip(&group.values)
+            .map(|((class_name, key), value)| (class_name.as_str(), key.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("m-1", "m", "1"),
+                ("shadow-bogus/50", "shadow", ""),
+                ("grow-[2.5]", "grow", "'[2.5]'"),
+                ("hover:p-[4]", "p", "'[4]'"),
+                ("pt-x_y", "pt", "\"x\\ny\""),
+            ]
+        );
+        for (key, &start) in group.keys.iter().zip(&group.key_starts) {
+            assert!(
+                source[start as usize..].starts_with(&format!("{key}:")),
+                "{key} is placed at {:?}",
+                &source[start as usize..]
+            );
+        }
+    }
+
     /// An object read from the bundler's registry was written in another
     /// module, so its key offsets mean nothing in this one: each class is
     /// placed where this file names the object, never at offset 0, which
