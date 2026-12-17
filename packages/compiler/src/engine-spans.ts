@@ -466,7 +466,7 @@ class LocatedGroup implements SzMergeGroup {
      */
     #valuesText: string | undefined;
     /** Where the group's entries start in {@link #valuesText}. */
-    #valuesAt = 0;
+    readonly #valuesAt: number = 0;
 
     /**
      * @param keys - The key behind each class.

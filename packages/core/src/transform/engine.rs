@@ -4200,7 +4200,9 @@ mod tests {
             "  shadow: { size: 'bogus', op: 50 },\n",
             "  grow: '[2.5]',\n",
             "  hover: { p: '[4]' },\n",
-            "  pt: 'x\\ny' }} />;",
+            "  pt: 'x\\ny',\n",
+            "  gap: \"it's\",\n",
+            "  ml: 'a\\\\b' }} />;",
         );
         let file = TransformFile {
             filename: "/repo/src/Scratch.tsx".to_string(),
@@ -4225,6 +4227,9 @@ mod tests {
                 ("grow-[2.5]", "grow", "'[2.5]'"),
                 ("hover:p-[4]", "p", "'[4]'"),
                 ("pt-x_y", "pt", "\"x\\ny\""),
+                // A quote alone and a backslash alone are escaped too.
+                ("gap-it's", "gap", "\"it's\""),
+                ("ml-a\\b", "ml", "\"a\\\\b\""),
             ]
         );
         for (key, &start) in group.keys.iter().zip(&group.key_starts) {
