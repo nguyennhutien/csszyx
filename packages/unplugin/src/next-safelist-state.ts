@@ -107,6 +107,8 @@ export interface NextClassOrigin {
     line?: number;
     column?: number;
     key?: string;
+    /** How many other keys of the source write the class. */
+    more?: number;
 }
 // proper-lockfile floors `stale` to 2s and uses it to drive its (non
 // single-winner) internal recovery. A far-future value disables that recovery
@@ -525,7 +527,13 @@ function collectClassOrigins(records: readonly ShardFile[]): Map<string, NextCla
             const origin: NextClassOrigin =
                 site === undefined
                     ? { sourcePath }
-                    : { sourcePath, line: site.line, column: site.column, key: site.key };
+                    : {
+                          sourcePath,
+                          line: site.line,
+                          column: site.column,
+                          key: site.key,
+                          ...(site.more === undefined ? {} : { more: site.more }),
+                      };
             const list = origins.get(className);
             if (list === undefined) origins.set(className, [origin]);
             else list.push(origin);

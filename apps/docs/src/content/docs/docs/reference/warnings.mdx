@@ -1440,7 +1440,7 @@ classes your Tailwind does serve next to it:
 | `opacity: 33.3` | write `opacity: '33.3%'`, since a bare number is a percentage here, or `'[33.3]'` for the number with no unit, a different size in CSS |
 | `z: 1.5` | names the nearest classes it serves, `z-1` and `z-2`: `z-index` takes no fraction, so no exact class exists |
 
-A number with no such answer gets the general advice: ``fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.``
+A negative (`rotate: -2.5`) gets the nearest negatives your Tailwind serves, `-rotate-2` and `-rotate-3`: the help never writes a sign for you, since only the properties your Tailwind serves a negative for take one. A number with no such answer gets the general advice: ``fix the sz key or value: where the property takes a plain number (a font weight, a flex factor, a line-height ratio), write it in brackets (`weight: '[450]'`); a length, percentage, angle or time takes its unit (`toPos: '12.5%'`, `duration: '150ms'`); or define the class with Tailwind's `@utility`; `csszyx check --rule dead-class` lists every one.``
 
 Printed by Vite and Rollup builds (`renderStart`), webpack (`finishModules`),
 and under Turbopack by `csszyx next prebuild` and `csszyx next watch`, which

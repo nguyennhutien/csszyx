@@ -642,15 +642,17 @@ describe('csszyx check — where a dead class is written', () => {
      * A project that writes `z-1.5` twice in each of two files.
      *
      * @param off - Files whose `dead-class` level is `off`.
+     * @param level - The level those files get.
      * @returns The project root.
      */
-    function project(off: string[] = []): string {
+    function project(off: string[] = [], level = 'off'): string {
         return tailwindProject({
             'src/app.css': '@import "tailwindcss";',
             'src/A.tsx': DEAD,
             'src/B.tsx': DEAD,
+            'src/C.tsx': 'export const C = () => <i sz={{ grow: 2.5 }} />;',
             'csszyx.config.mjs': `export default { diagnostics: { overrides: ${JSON.stringify(
-                off.map(files => ({ files, rules: { 'dead-class': 'off' } })),
+                off.map(files => ({ files, rules: { 'dead-class': level } })),
             )} } };`,
         });
     }
@@ -668,8 +670,13 @@ describe('csszyx check — where a dead class is written', () => {
     }
 
     it('names the line, the column, the key and how many more places write it', async () => {
-        const [finding, ...rest] = await findingsFor(project());
+        const [finding, grow, ...rest] = await findingsFor(project());
         expect(rest).toEqual([]);
+        expect(grow).toMatchObject({
+            file: 'src/C.tsx',
+            help: "write the value as `'[2.5]'`: the property takes a plain number, in brackets; or define the class with Tailwind's `@utility`.",
+            args: { form: 'bracket', bracket: "'[2.5]'", key: 'grow' },
+        });
         expect(finding).toMatchObject({
             file: 'src/A.tsx',
             line: 1,
@@ -700,8 +707,14 @@ describe('csszyx check — where a dead class is written', () => {
         expect(process.exitCode).toBe(1);
     });
 
+    it('names the loudest file when the first one is held at warn, and still fails', async () => {
+        const [finding] = await findingsFor(project(['src/A.tsx'], 'warn'));
+        expect(finding).toMatchObject({ file: 'src/B.tsx', level: 'error' });
+        expect(process.exitCode).toBe(1);
+    });
+
     it('says nothing when every file that writes it is off', async () => {
-        expect(await findingsFor(project(['src/A.tsx', 'src/B.tsx']))).toEqual([]);
+        expect(await findingsFor(project(['src/A.tsx', 'src/B.tsx', 'src/C.tsx']))).toEqual([]);
         expect(process.exitCode).not.toBe(1);
     });
 });

@@ -9,7 +9,15 @@
  * - `grow-[2.5]` sets `flex-grow: 2.5`, and that property takes a number:
  *   write the bracket.
  * - `opacity-33` sets `opacity: 33%`, so a bare number counts in `%`: write
- *   the exact value with that unit.
+ *   the exact value with that unit. A unit is read only when every served
+ *   neighbour other than 0 writes its own number with it: `m-0` sets
+ *   `margin: 0px` and `m-0.25` a multiple of `--spacing`, so `m-0.3` gets
+ *   none.
+ * - A class with the sign `sz` hoisted (`-rotate-2.5`) gets the nearest
+ *   negatives the project serves (`-rotate-2`, `-rotate-3`) and no spelling
+ *   of its own: Tailwind serves a negative only where the property takes one,
+ *   and the CSS grammar does not say which (`border-width: -1px` parses, and
+ *   the browser drops it).
  * - `z-[1.5]` is served too, but `z-index` takes a whole number and the
  *   browser drops the declaration. Nothing exact exists, so the nearest
  *   served classes are named.
@@ -19,6 +27,7 @@
  *
  * @module
  */
+import { splitHoistedSign } from './class-parts.js';
 import { candidateDeclarationsFromCss } from './merge-signature.js';
 
 /** The CSS of each class asked about, one array per root, index for index. */
@@ -172,7 +181,9 @@ export function numberFixes(
 ): Map<string, NumberFix> {
     const asked = classes.flatMap(className => {
         const parts = numberClassOf(className);
-        return parts === null ? [] : [{ className, parts, ...neighbours(parts) }];
+        if (parts === null) return [];
+        const signed = splitHoistedSign(className) !== null;
+        return [{ className, parts, signed, ...neighbours(parts) }];
     });
     const fixes = new Map<string, NumberFix>();
     if (asked.length === 0) return fixes;
@@ -189,18 +200,15 @@ export function numberFixes(
     const served = (className: string): boolean => known.get(className) != null;
 
     ask(
-        asked.flatMap(({ parts, below, above }) => [
+        asked.flatMap(({ parts, signed, below, above }) => [
             ...below,
             ...above,
-            bracketed(parts, parts.text + parts.percent),
+            ...(signed ? [] : [bracketed(parts, parts.text + parts.percent)]),
         ]),
     );
     const withUnit = asked.map(entry => {
-        const { parts, below, above } = entry;
-        const units = [...below, ...above]
-            .filter(served)
-            .map(name => unitOf(name, known.get(name) as string));
-        const unit = parts.percent || (units.find(found => found !== null) ?? null);
+        const scale = [...entry.below, ...entry.above];
+        const unit = entry.signed ? null : entry.parts.percent || unitOfScale(scale);
         return { ...entry, unit };
     });
     ask(
@@ -208,25 +216,41 @@ export function numberFixes(
             unit === null ? [] : [bracketed(parts, parts.text + unit)],
         ),
     );
-    for (const { className, parts, below, above, unit } of withUnit) {
+    for (const { className, parts, signed, below, above, unit } of withUnit) {
         const exact =
             unit !== null && served(bracketed(parts, parts.text + unit))
                 ? `'${parts.text}${unit}'`
                 : null;
         const inBrackets = bracketed(parts, parts.text);
-        const number = takesNumber(inBrackets, known.get(inBrackets) ?? null, parts.text);
+        const number =
+            !signed && takesNumber(inBrackets, known.get(inBrackets) ?? null, parts.text);
         const bracket = `'[${parts.text}]'`;
         const nearest = [below.find(served), above.find(served)].filter(name => name !== undefined);
         if (exact !== null && number) {
-            fixes.set(className, {
-                form: 'unit-or-bracket',
-                exact,
-                bracket,
-                unit: unit as string,
-            });
+            fixes.set(className, { form: 'unit-or-bracket', exact, bracket, unit: unit as string });
         } else if (exact !== null) fixes.set(className, { form: 'unit', exact });
         else if (number) fixes.set(className, { form: 'bracket', bracket });
         else if (nearest.length > 0) fixes.set(className, { form: 'nearest', nearest });
     }
     return fixes;
+
+    /**
+     * The unit a scale writes its numbers with: the one every served class of
+     * it other than 0 shows beside its own number. A 0 shows any unit
+     * (`margin: 0px` on a scale of `--spacing` multiples), so it has no say.
+     *
+     * @param scale - Classes of one utility, each ending in a number.
+     * @returns The unit, or null when one of them shows none or they differ.
+     */
+    function unitOfScale(scale: readonly string[]): string | null {
+        const units = new Set(
+            scale
+                .filter(
+                    name => served(name) && Number((numberClassOf(name) as NumberClass).text) !== 0,
+                )
+                .map(name => unitOf(name, known.get(name) as string)),
+        );
+        const [only] = units;
+        return units.size === 1 && only !== null && only !== undefined ? only : null;
+    }
 }

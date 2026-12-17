@@ -73,6 +73,7 @@ import {
     loadCurrentDiagnosticPolicy,
     loadDiagnosticPolicy,
     removedRuleIdDiagnostic,
+    SZ_DIAGNOSTIC_LEVELS,
     type UnderscoreSite,
     underscoreFactsOf,
     underscoreSpaceFindings,
@@ -930,10 +931,19 @@ function printKindList(
 ): void {
     const { rule, code } = list;
     if (!wants(rule, code)) return;
+    const levelOf = (_kind: string, file: string) => out.levelOf({ rule, kind: code, file });
     const shown = list.entries.flatMap(finding => {
-        const listed = listedDeadClass(finding, (_kind, file) =>
-            out.levelOf({ rule, kind: code, file }),
-        );
+        // `check` gates CI, so the loudest file decides: an override that holds
+        // one file at `warn` must not hide an `error` in the next one.
+        const loudest =
+            SZ_DIAGNOSTIC_LEVELS[
+                Math.max(
+                    ...[finding, ...(finding.others ?? [])].map(site =>
+                        SZ_DIAGNOSTIC_LEVELS.indexOf(levelOf(code, site.file)),
+                    ),
+                )
+            ];
+        const listed = listedDeadClass(finding, levelOf, level => level === loudest);
         return listed === null ? [] : [{ finding, ...listed }];
     });
     if (shown.length === 0) return;

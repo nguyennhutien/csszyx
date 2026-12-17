@@ -49,6 +49,7 @@ import {
 } from '@csszyx/compiler';
 import { sortStrings } from '@csszyx/compiler/internal';
 import type { SzDiagnosticLevel } from '@csszyx/types';
+import { splitHoistedSign } from './class-parts.js';
 import type { DiagnosticLimiter, LimitedFinding } from './diagnostic-limiter.js';
 import { diagnosticMessage } from './diagnostic-message.js';
 import type { DiagnosticPolicy } from './diagnostic-policy.js';
@@ -372,42 +373,6 @@ export function szClassSites(
         sites.set(className, new PlacedClassSite(file, className, placed));
     }
     return sites;
-}
-
-/**
- * Where a class's variants end: just past the last `:` outside brackets and
- * parentheses, or 0 when it has none.
- *
- * @param className - The class, as emitted.
- * @returns The index its utility starts at.
- */
-function utilityStart(className: string): number {
-    let depth = 0;
-    let start = 0;
-    for (let index = 0; index < className.length; index++) {
-        const char = className[index];
-        if (char === '[' || char === '(') depth++;
-        else if ((char === ']' || char === ')') && depth > 0) depth--;
-        else if (char === ':' && depth === 0) start = index + 1;
-    }
-    return start;
-}
-
-/**
- * A class split at the sign `sz` hoists in front of its utility, the way
- * Tailwind spells a negative: after every variant and the prefix (`hover:`,
- * `data-[state=open]:`, `tw:`), and after a leading `!`, `-<utility>`. A sign
- * inside a bracket (`mt-[-10px]`) is the value's own and not hoisted.
- *
- * @param className - The class, as emitted.
- * @returns What comes before the sign (variants, prefix, `!`) and the utility
- *          after it, or null when the class carries no hoisted sign.
- */
-function splitHoistedSign(className: string): { head: string; utility: string } | null {
-    let start = utilityStart(className);
-    if (className[start] === '!') start++;
-    if (!/^-[a-z]/i.test(className.slice(start))) return null;
-    return { head: className.slice(0, start), utility: className.slice(start + 1) };
 }
 
 /**

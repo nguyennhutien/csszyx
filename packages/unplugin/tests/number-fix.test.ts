@@ -84,6 +84,13 @@ describe('numberFixes', () => {
         ['z-1.5', { form: 'nearest', nearest: ['z-1', 'z-2'] }],
         ['p-1.4', { form: 'nearest', nearest: ['p-1.25', 'p-1.5'] }],
         ['hover:z-1.5', { form: 'nearest', nearest: ['hover:z-1', 'hover:z-2'] }],
+        // `m-0` writes `margin: 0px`, which says nothing of the scale's unit.
+        ['m-0.3', { form: 'nearest', nearest: ['m-0.25', 'm-0.5'] }],
+        ['-m-0.3', { form: 'nearest', nearest: ['-m-0.25', '-m-0.5'] }],
+        // A negative gets the negatives the project serves, never a spelling
+        // without its sign.
+        ['-rotate-2.5', { form: 'nearest', nearest: ['-rotate-2', '-rotate-3'] }],
+        ['hover:-scale-1.5', { form: 'nearest', nearest: ['hover:-scale-1', 'hover:-scale-2'] }],
     ])('answers %s from the classes next to it', (className, fix) => {
         expect(fixOf(className)).toEqual(fix);
     });
@@ -128,7 +135,7 @@ describe('numberFixes', () => {
             ]),
         ].filter(key => key !== 'css');
         const lowered = keys.flatMap(key =>
-            [0.3, 1.3, 2.5, 33.3, 450].map(value => ({
+            [0.3, 1.3, 2.5, 33.3, 450, -0.3, -2.5].map(value => ({
                 key,
                 value,
                 className: transform({ [key]: value } as SzObject).className,
@@ -153,6 +160,7 @@ describe('numberFixes', () => {
                 if (cssFor(fix.nearest).includes(null)) wrong.push(`${className}: nearest is dead`);
                 continue;
             }
+            if ('exact' in fix) wrong.push(...meaningOf(key, value, fix.exact));
             const spellings = [
                 'exact' in fix ? fix.exact : null,
                 'bracket' in fix ? fix.bracket : null,
@@ -175,6 +183,37 @@ describe('numberFixes', () => {
         expect(wrong).toEqual([]);
         expect(checked).toBeGreaterThan(100);
     });
+
+    /**
+     * What is wrong with an exact spelling's meaning: a lost sign, or a unit
+     * the key's scale does not write its whole numbers with. The scale is
+     * read from the served whole numbers on each side, as the author meant
+     * the number on that scale.
+     *
+     * @param key - The sz key.
+     * @param value - The number written.
+     * @param exact - The spelling the help names.
+     * @returns The problems, none when it means the same.
+     */
+    function meaningOf(key: string, value: number, exact: string): string[] {
+        const problems: string[] = [];
+        if (value < 0 && !exact.startsWith("'-"))
+            problems.push(`${key}: ${value} → ${exact} drops the sign`);
+        const unit = /^'-?\d+(?:\.\d+)?([^\d.']*)'$/.exec(exact)?.[1] ?? '';
+        const parts = numberClassOf(transform({ [key]: Math.abs(value) } as SzObject).className);
+        if (parts === null) return problems;
+        for (const whole of [Math.floor(Math.abs(value)), Math.ceil(Math.abs(value))]) {
+            if (whole === 0) continue;
+            const neighbour = `${parts.head}${whole}${parts.percent}`;
+            const css = cssFor([neighbour])[0];
+            if (css != null && !css.includes(`${whole}${unit}`)) {
+                problems.push(
+                    `${key}: ${value} → ${exact}, where \`${neighbour}\` writes no ${whole}${unit}`,
+                );
+            }
+        }
+        return problems;
+    }
 
     it('lists every property a bracketed fraction sets that takes one, and no other', () => {
         const classes = [...new Set(Object.values(PROPERTY_MAP))].map(prefix => `${prefix}-[1.5]`);
