@@ -1,10 +1,15 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
 
-export default defineConfig({
-    test: {
-        // applySzVars/patchSzVars touch element.style and the useSzVars hook
-        // reads document.documentElement, so the suite needs a DOM.
-        environment: 'jsdom',
-        globals: true,
-    },
-});
+import { base } from '../../vitest.base';
+
+export default mergeConfig(
+    base,
+    defineConfig({
+        test: {
+            // applySzVars/patchSzVars touch element.style and the useSzVars hook
+            // reads document.documentElement, so the suite needs a DOM.
+            environment: 'jsdom',
+            globals: true,
+        },
+    }),
+);

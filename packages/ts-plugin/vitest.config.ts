@@ -1,4 +1,6 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
+
+import { base } from '../../vitest.base';
 
 // This package's suites are standalone node scripts (they drive a real
 // tsserver and a packed tarball) run by the package `test` script, NOT vitest
@@ -7,9 +9,12 @@ import { defineConfig } from 'vitest/config';
 // inside every root vitest run. Declare an empty include so the project
 // participates without collecting anything; coverage for this package comes
 // from the c8 lcov produced by `test:coverage`.
-export default defineConfig({
-    test: {
-        include: [],
-        passWithNoTests: true,
-    },
-});
+export default mergeConfig(
+    base,
+    defineConfig({
+        test: {
+            include: [],
+            passWithNoTests: true,
+        },
+    }),
+);

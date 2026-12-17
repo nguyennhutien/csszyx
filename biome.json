@@ -24,6 +24,7 @@
             "scripts/**/*.js",
             "eslint.config.js",
             "vitest.config.ts",
+            "vitest.base.ts",
             "biome.json",
             "tsconfig.json",
             "tsconfig.eslint.json",
