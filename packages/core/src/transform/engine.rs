@@ -4103,7 +4103,8 @@ mod tests {
 
     /// Each class of a merge group is placed at the key it was lowered from,
     /// on both lanes, so a report names the line of the removed key and not
-    /// the line the object starts on; a variant key owns its nested classes.
+    /// the line the object starts on; a class under a variant is placed at
+    /// its own nested key.
     #[test]
     fn a_merge_group_places_each_class_at_its_own_key() {
         let cases = [
@@ -4190,8 +4191,8 @@ mod tests {
 
     /// A helper that lowers a stand-in property into a list of its own (a
     /// shadow's `size`, a value in brackets) leaves no mark of its own: the
-    /// class stays at the key the author wrote, with the value as written,
-    /// and a value is quoted so a line break cannot reach a report.
+    /// class stays at the key the author wrote, with that key's value, and a
+    /// value is escaped so a line break cannot reach a report.
     #[test]
     fn a_class_lowered_through_a_scratch_list_keeps_its_own_key() {
         let source = concat!(

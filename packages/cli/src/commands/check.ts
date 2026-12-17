@@ -916,8 +916,9 @@ const DEAD_CLASS_LISTS: ReadonlyArray<
 ];
 
 /**
- * Print one kind: each class at the first file that reports it, its place,
- * its key and how many more places write it, then a summary.
+ * Print one kind: each class at the first file, in scan order, whose level
+ * is the loudest any file gives it, with its place, its key and how many more
+ * places write it, then a summary.
  *
  * @param out - Where this pass sends its prose and its findings.
  * @param list - The kind, its findings and its words.
@@ -1194,8 +1195,8 @@ async function collectSzDiagnostics(
     const underscoreSites: UnderscoreSite[] = [];
     const unfollowed: UnfollowedImport[] = [];
 
-    // Read ahead, then lowered in the order given: the first file to produce a
-    // class is the one a report names.
+    // Read ahead, then lowered in the order given: each class keeps its
+    // places in that order, which is the order a report picks one from.
     const sources = await mapConcurrent(files, FILE_READ_CONCURRENCY, readSzSource);
     for (const [index, source] of sources.entries()) {
         if (source === null) continue;

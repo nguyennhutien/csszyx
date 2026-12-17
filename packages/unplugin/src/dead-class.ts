@@ -68,7 +68,7 @@ export interface DeadClassSite {
     column?: number;
     /** The `sz` key the class was lowered from. */
     key?: string;
-    /** The key's value as the source spells it (`1.5`, `'red-500'`). */
+    /** The key's value as a JS literal (`1.5`, `'red-500'`). */
     value?: string;
     /** How many other keys of the file write the class; absent for none. */
     more?: number;
@@ -130,7 +130,7 @@ export interface EmittedClassSite {
     column: number;
     /** The `sz` key the class was lowered from. */
     key: string;
-    /** The key's value as the source spells it; absent for an object. */
+    /** The key's value as a JS literal; absent for an object. */
     value?: string;
     /** How many other keys of the file write the class; absent for none. */
     more?: number;

@@ -73,7 +73,7 @@ export interface NextShardClassSite {
     column: number;
     /** The `sz` key. */
     key: string;
-    /** The key's value as the source spells it; absent for an object. */
+    /** The key's value as a JS literal; absent for an object. */
     value?: string;
     /** How many other keys of the source write the class; absent for none. */
     more?: number;
@@ -109,7 +109,7 @@ export interface NextClassOrigin {
     line?: number;
     column?: number;
     key?: string;
-    /** The key's value as the source spells it. */
+    /** The key's value as a JS literal. */
     value?: string;
     /** How many other keys of the source write the class. */
     more?: number;
