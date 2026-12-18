@@ -8,25 +8,13 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { DIGEST_FILES, engineDigest } from './engine-digest.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
-/**
- * `turbo.json`, which carries `//` comments on their own lines.
- *
- * @returns {Record<string, any>} The parsed configuration.
- */
-function turboConfig() {
-    const text = readFileSync(path.join(ROOT, 'turbo.json'), 'utf8');
-    return JSON.parse(text.replaceAll(/^\s*\/\/.*$/gm, ''));
-}
+import { turboConfig } from './turbo-config.mjs';
 
 test('the engine build is invalidated by every digest input outside its package', () => {
     const task = turboConfig().tasks['@csszyx/core#build'];
