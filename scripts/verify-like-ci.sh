@@ -14,6 +14,13 @@
 # Usage:
 #   bash scripts/verify-like-ci.sh          # full mirror (~3-5 min)
 #   bash scripts/verify-like-ci.sh --no-e2e # skip the slowest step
+#   bash scripts/verify-like-ci.sh --all    # every lane, whatever changed
+#
+# Each group of steps belongs to a lane, and a lane runs only when CI would
+# run its jobs for the same change: scripts/verify-lanes.mjs decides it from
+# the filters in detect-changes.yml and rust-check.yml, against the merge base
+# with main, uncommitted and untracked files included. A clean tree, a missing
+# base or a failure to decide runs every lane.
 #
 # Re-runs pnpm install if your branch changed package.json. Otherwise relies
 # on the existing node_modules — installing fresh is what CI does but costs
@@ -23,9 +30,11 @@ set -euo pipefail
 
 SKIP_E2E=0
 CODEQL_RAN=0
+LANES_FLAG=""
 for arg in "$@"; do
     case "$arg" in
         --no-e2e) SKIP_E2E=1 ;;
+        --all) LANES_FLAG="--all" ;;
         *)
             echo "[verify-like-ci] unknown flag: $arg" >&2
             exit 2
@@ -79,12 +88,32 @@ step_summary() {
 }
 trap step_summary EXIT
 
+# Whether a lane runs. A lane that does not is listed in the table with `-`,
+# so a fast run says what it left out.
+lane() {
+    local var="LANE_$(echo "$1" | tr '[:lower:]' '[:upper:]')"
+    [ "${!var:-1}" = 1 ] && return 0
+    step_close
+    STEP_NAMES+=("$2 (skipped: CI skips the $1 lane for this change)")
+    STEP_SECS+=("-")
+    echo "[verify-like-ci] Skipped: $2 — CI skips the $1 lane for this change."
+    return 1
+}
+
 # GitHub Actions sets CI=true on every job, and tools read it: picocolors
 # colours output whenever it is set, TTY or not. A local shell has no CI, so
 # a test that pinned a printed line without stripping the colour codes passed
 # here and failed on every runner (PR #396). The mirror runs with the same
 # variable the runner has.
 export CI=true
+
+step "Lanes this change needs (CI's own path filters)"
+# shellcheck disable=SC2086 # LANES_FLAG is empty or one word
+if ! LANES="$(node scripts/verify-lanes.mjs $LANES_FLAG)"; then
+    echo "[verify-like-ci] Could not decide the lanes; running every one." >&2
+    LANES="$(node scripts/verify-lanes.mjs --all)"
+fi
+eval "$LANES"
 
 step "Wiping cached build artefacts so turbo and vitest start fresh"
 find packages apps playground -name dist -type d -not -path '*/node_modules/*' -exec rm -rf {} + 2>/dev/null || true
@@ -121,8 +150,10 @@ pnpm check:warning-docs
 step "Checking every warning message has a reference entry"
 pnpm check:undocumented-warnings
 
-step "Biome preflight (strict — no auto-fix, no unsafe-skip)"
-pnpm lint:fast
+if lane code "Biome preflight"; then
+    step "Biome preflight (strict — no auto-fix, no unsafe-skip)"
+    pnpm lint:fast
+fi
 
 # The repository's own tooling — the generators, the release-please config, the
 # workflow helper scripts — is tested like anything else, and CI runs those
@@ -142,228 +173,246 @@ node --test .github/scripts/detect-pkg-code-changes.test.mjs
 node --test .github/scripts/detect-lock-code-changes.test.mjs
 node packages/core/scripts/validate-native-packages.mjs
 
-# Builds the addon, loads it the way a consumer does, and removes it again —
-# it owns a whole CI job, so it cleans up after itself. That last part is why
-# it runs BEFORE the shared build below rather than after: run afterwards, it
-# deletes the artifact every later stage resolves, and they fail claiming the
-# platform package was never installed. Catches a binding that compiles
-# without being loadable, which no check further down would notice.
-step "Native engine smoke (builds, loads and removes its own addon)"
-env -u RUSTUP_TOOLCHAIN pnpm --filter @csszyx/core native:engine:smoke
+if lane code "Native engine smokes, native build, generated-artefact gates"; then
+    # Builds the addon, loads it the way a consumer does, and removes it again —
+    # it owns a whole CI job, so it cleans up after itself. That last part is why
+    # it runs BEFORE the shared build below rather than after: run afterwards, it
+    # deletes the artifact every later stage resolves, and they fail claiming the
+    # platform package was never installed. Catches a binding that compiles
+    # without being loadable, which no check further down would notice.
+    step "Native engine smoke (builds, loads and removes its own addon)"
+    env -u RUSTUP_TOOLCHAIN pnpm --filter @csszyx/core native:engine:smoke
 
-# The error a user on an unsupported platform meets. Asks for a package that is
-# never installed here, so it needs no build and no ordering.
-step "Unavailable-native error smoke"
-pnpm --filter @csszyx/core native:unavailable:smoke
+    # The error a user on an unsupported platform meets. Asks for a package that is
+    # never installed here, so it needs no build and no ordering.
+    step "Unavailable-native error smoke"
+    pnpm --filter @csszyx/core native:unavailable:smoke
 
-step "Building host native engine (matches CI step)"
-# `--clean` resolves the current platform before deleting its output. Do not
-# pre-delete every platform package: host and devcontainer share this worktree.
-env -u RUSTUP_TOOLCHAIN pnpm --filter @csszyx/core native:build -- --clean --native-engine
+    step "Building host native engine (matches CI step)"
+    # `--clean` resolves the current platform before deleting its output. Do not
+    # pre-delete every platform package: host and devcontainer share this worktree.
+    env -u RUSTUP_TOOLCHAIN pnpm --filter @csszyx/core native:build -- --clean --native-engine
 
-# Generated-artefact staleness gates — these fail in seconds and catch the
-# most common drift (forgetting to regenerate a committed fixture). They ask
-# the engine what a class becomes, so they run after the addon is built.
-step "Generated-artefact staleness gates (sz-key fixture, parity corpus, rust tables)"
-pnpm gen:key-tests:check
-pnpm gen:parity-corpus:check
-pnpm gen:sz-capabilities:check
-pnpm gen:rust-tables:check
-pnpm gen:reverse-map:check
-pnpm gen:migrate-tables:check
-pnpm gen:migrate-golden:check
-pnpm gen:sz-fallback-matrix:check
-pnpm gen:diagnostic-codes:check
-pnpm gen:sz-allowlist:check
-pnpm gen:box-role:check
-pnpm gen:longhand:check
-pnpm gen:llms:check
-pnpm check:key-corpus
-# Derives the var-hostile key list from the pinned Tailwind rather than trusting
-# the hand-written one. A Tailwind upgrade that adds an arbitrary-value form for
-# one of these keys must take it off the list, or csszyx keeps dropping a class
-# that would now work.
-pnpm check:var-hostile-keys
-pnpm check:szcn-collision-blocklist
+    # Generated-artefact staleness gates — these fail in seconds and catch the
+    # most common drift (forgetting to regenerate a committed fixture). They ask
+    # the engine what a class becomes, so they run after the addon is built.
+    step "Generated-artefact staleness gates (sz-key fixture, parity corpus, rust tables)"
+    pnpm gen:key-tests:check
+    pnpm gen:parity-corpus:check
+    pnpm gen:sz-capabilities:check
+    pnpm gen:rust-tables:check
+    pnpm gen:reverse-map:check
+    pnpm gen:migrate-tables:check
+    pnpm gen:migrate-golden:check
+    pnpm gen:sz-fallback-matrix:check
+    pnpm gen:diagnostic-codes:check
+    pnpm gen:sz-allowlist:check
+    pnpm gen:box-role:check
+    pnpm gen:longhand:check
+    pnpm gen:llms:check
+    pnpm check:key-corpus
+    # Derives the var-hostile key list from the pinned Tailwind rather than trusting
+    # the hand-written one. A Tailwind upgrade that adds an arbitrary-value form for
+    # one of these keys must take it off the list, or csszyx keeps dropping a class
+    # that would now work.
+    pnpm check:var-hostile-keys
+    pnpm check:szcn-collision-blocklist
+fi
 
-# The Rust gates live in a separate workflow (rust-check.yml), so a local run
-# that only mirrored ci.yml would miss them. Clippy must run under EVERY feature
-# set CI uses, or a lint that only trips under a non-default feature stays
-# invisible until CI: the default build, `native-engine` (transform engine in
-# engine.rs), and `native` (the napi/FFI binding in native.rs, checked by
-# check-native.mjs — e.g. a redundant clone there is default-clippy-invisible).
-step "Rust gates (rustfmt, clippy x4 feature sets, native check, cargo test, parity harnesses)"
-(
-    cd "$REPO/packages/core"
-    cargo fmt --all -- --check
-    cargo clippy --all-targets -- -D warnings
-    cargo clippy --features native-engine,migrate --all-targets -- -D warnings
-    cargo clippy --target wasm32-unknown-unknown --features native-engine -- -D warnings
-    node scripts/check-native.mjs
-    cargo test
-    # Full native-engine run: inline tests of every gated module plus every
-    # integration binary (parity corpuses, sz_fallback_parity,
-    # parser_panic_fuzz). Name filters proved unsafe here — they silently
-    # skip gated tests that don't match, and CI stays green.
-    cargo test --features native-engine,migrate
-)
+if lane rust "Rust gates"; then
+    # The Rust gates live in a separate workflow (rust-check.yml), so a local run
+    # that only mirrored ci.yml would miss them. Clippy must run under EVERY feature
+    # set CI uses, or a lint that only trips under a non-default feature stays
+    # invisible until CI: the default build, `native-engine` (transform engine in
+    # engine.rs), and `native` (the napi/FFI binding in native.rs, checked by
+    # check-native.mjs — e.g. a redundant clone there is default-clippy-invisible).
+    step "Rust gates (rustfmt, clippy x4 feature sets, native check, cargo test, parity harnesses)"
+    (
+        cd "$REPO/packages/core"
+        cargo fmt --all -- --check
+        cargo clippy --all-targets -- -D warnings
+        cargo clippy --features native-engine,migrate --all-targets -- -D warnings
+        cargo clippy --target wasm32-unknown-unknown --features native-engine -- -D warnings
+        node scripts/check-native.mjs
+        cargo test
+        # Full native-engine run: inline tests of every gated module plus every
+        # integration binary (parity corpuses, sz_fallback_parity,
+        # parser_panic_fuzz). Name filters proved unsafe here — they silently
+        # skip gated tests that don't match, and CI stays green.
+        cargo test --features native-engine,migrate
+    )
+fi
 
-# CI's Test job runs every vitest suite through `turbo run test`, and its
-# Coverage job runs the same suites again from the root under coverage. Here
-# they would run one after the other, the same 846 files twice. They run once,
-# in the coverage step below. What the turbo run proves besides — that each
-# suite finds the packages it loads built by its own task's dependencies — is
-# read from turbo's task graph instead (`check-test-build-edges`), and the
-# suites the root run does not reach still run through turbo.
-step "Test build edges (every package a suite loads is built before it)"
-node scripts/check-test-build-edges.mjs
+if lane code "Build edges, package builds, ESLint, ReDoS, type-check, corpus, emitted classes"; then
+    # CI's Test job runs every vitest suite through `turbo run test`, and its
+    # Coverage job runs the same suites again from the root under coverage. Here
+    # they would run one after the other, the same 846 files twice. They run once,
+    # in the coverage step below. What the turbo run proves besides — that each
+    # suite finds the packages it loads built by its own task's dependencies — is
+    # read from turbo's task graph instead (`check-test-build-edges`), and the
+    # suites the root run does not reach still run through turbo.
+    step "Test build edges (every package a suite loads is built before it)"
+    node scripts/check-test-build-edges.mjs
 
-# What the turbo test run used to build on its way: the steps below read the
-# wasm engine and the compiler's dist.
-step "Package builds (every package the suites depend on)"
-pnpm exec turbo run build --filter='./packages/*' --filter='!@csszyx/e2e'
+    # What the turbo test run used to build on its way: the steps below read the
+    # wasm engine and the compiler's dist.
+    step "Package builds (every package the suites depend on)"
+    pnpm exec turbo run build --filter='./packages/*' --filter='!@csszyx/e2e'
 
-step "Suites the root vitest run does not reach (through turbo)"
-# shellcheck disable=SC2046 # one --filter argument per word
-pnpm exec turbo run test $(node scripts/check-test-build-edges.mjs --outside-root-vitest)
+    step "Suites the root vitest run does not reach (through turbo)"
+    # shellcheck disable=SC2046 # one --filter argument per word
+    pnpm exec turbo run test $(node scripts/check-test-build-edges.mjs --outside-root-vitest)
 
-step "ESLint full repo"
-pnpm exec eslint .
+    step "ESLint full repo"
+    pnpm exec eslint .
 
-# ReDoS gate. Separate from the main ESLint pass because recheck's per-regex
-# analysis is slow and runs on a dedicated config; it catches the polynomial /
-# search-position class that neither eslint-plugin-regexp rule detects and that
-# only CodeQL flagged before. Kept local so it fails here, not first in CI.
-step "ReDoS gate (recheck)"
-pnpm lint:redos
+    # ReDoS gate. Separate from the main ESLint pass because recheck's per-regex
+    # analysis is slow and runs on a dedicated config; it catches the polynomial /
+    # search-position class that neither eslint-plugin-regexp rule detects and that
+    # only CodeQL flagged before. Kept local so it fails here, not first in CI.
+    step "ReDoS gate (recheck)"
+    pnpm lint:redos
 
-# A csszyx invariant, not a CodeQL mirror: `pnpm codeql:local` runs the real
-# queries and nothing here replaces it. What this owns is that the regexes
-# asserting "no build emits executable inline script" can see a script tag
-# however a browser spells it. Such a filter fails OPEN, so the suite would keep
-# reporting the property holds while it breaks.
-step "Tag filters in changed source can see every spelling"
-pnpm check:tag-filters
+    # A csszyx invariant, not a CodeQL mirror: `pnpm codeql:local` runs the real
+    # queries and nothing here replaces it. What this owns is that the regexes
+    # asserting "no build emits executable inline script" can see a script tag
+    # however a browser spells it. Such a filter fails OPEN, so the suite would keep
+    # reporting the property holds while it breaks.
+    step "Tag filters in changed source can see every spelling"
+    pnpm check:tag-filters
 
-step "Type-check"
-pnpm type-check
+    step "Type-check"
+    pnpm type-check
 
-step "Corpus round-trip (fails on broken mappings, like CI)"
-pnpm corpus:check --require-no-broken
+    step "Corpus round-trip (fails on broken mappings, like CI)"
+    pnpm corpus:check --require-no-broken
 
-# Ask the installed Tailwind whether every class the mapping emits actually
-# produces CSS. A mapping that emits a name Tailwind no longer serves styles
-# nothing, silently — the failure csszyx exists to prevent.
-step "Emitted-class oracle (dead classes vs real Tailwind)"
-pnpm check:emitted-classes
+    # Ask the installed Tailwind whether every class the mapping emits actually
+    # produces CSS. A mapping that emits a name Tailwind no longer serves styles
+    # nothing, silently — the failure csszyx exists to prevent.
+    step "Emitted-class oracle (dead classes vs real Tailwind)"
+    pnpm check:emitted-classes
+fi
 
-# The same lowering asked of every Tailwind v4 csszyx serves, not only the pin:
-# one release serves 4.0 → latest (ADR 0023), so a spelling the lanes adopt
-# from a newer Tailwind must not go dead on an older one. Installs each listed
-# version into a scratch directory (never the lockfile), cached by version.
-# Runs after the package builds because it lowers through both engine
-# artifacts, and the wasm one is built there.
-step "Tailwind v4 version matrix (csszyx output across every served version)"
-pnpm check:tailwind-versions
+if lane tw "Tailwind v4 version matrix"; then
+    # The same lowering asked of every Tailwind v4 csszyx serves, not only the pin:
+    # one release serves 4.0 → latest (ADR 0023), so a spelling the lanes adopt
+    # from a newer Tailwind must not go dead on an older one. Installs each listed
+    # version into a scratch directory (never the lockfile), cached by version.
+    # Runs after the package builds because it lowers through both engine
+    # artifacts, and the wasm one is built there.
+    step "Tailwind v4 version matrix (csszyx output across every served version)"
+    pnpm check:tailwind-versions
+fi
 
-# The same oracle, read the other way. The gate above asks whether every class
-# csszyx EMITS still produces CSS; this one asks whether every class Tailwind
-# SERVES can be classified, because `classify` reads what the application wrote,
-# not what csszyx wrote. Three families were missing from the table for as long
-# as `classify` had shipped.
-# Reads the RUNTIME source, which imports the compiler's built browser entry.
-# The package builds above happen to build it, but depending on that leaves the
-# gate at the mercy of step order — CI has a different one, and there this gate
-# failed on a missing `transform-core.mjs` while every local run was green.
-step "Classify coverage (served utilities vs the box-role table)"
-pnpm exec turbo run build --filter=@csszyx/compiler
-pnpm check:classify-coverage
+if lane code "Classify coverage"; then
+    # The same oracle, read the other way. The gate above asks whether every class
+    # csszyx EMITS still produces CSS; this one asks whether every class Tailwind
+    # SERVES can be classified, because `classify` reads what the application wrote,
+    # not what csszyx wrote. Three families were missing from the table for as long
+    # as `classify` had shipped.
+    # Reads the RUNTIME source, which imports the compiler's built browser entry.
+    # The package builds above happen to build it, but depending on that leaves the
+    # gate at the mercy of step order — CI has a different one, and there this gate
+    # failed on a missing `transform-core.mjs` while every local run was green.
+    step "Classify coverage (served utilities vs the box-role table)"
+    pnpm exec turbo run build --filter=@csszyx/compiler
+    pnpm check:classify-coverage
+fi
 
-# Type-checking cost of the `szv()` row typing, as an instantiation count —
-# deterministic, so a budget rather than a timing. Reads the compiler's built
-# declarations, which the build just above wrote. CI runs it after "Type check"
-# in the Lint job, only when `detect-changes` reports `szv_types` or `lock_code`;
-# here it always runs.
-step "szv type-checking cost (tsc instantiations of a fixed fixture)"
-pnpm check:szv-type-cost
+if lane szv "szv type-checking cost"; then
+    # Type-checking cost of the `szv()` row typing, as an instantiation count —
+    # deterministic, so a budget rather than a timing. Reads the compiler's built
+    # declarations, which the build just above wrote. CI runs it after "Type check"
+    # in the Lint job, only when `detect-changes` reports `szv_types` or `lock_code`,
+    # and so does this one.
+    step "szv type-checking cost (tsc instantiations of a fixed fixture)"
+    pnpm check:szv-type-cost
+fi
 
-step "Workspace build (every playground, every package)"
-pnpm build
+if lane code "Workspace build, coverage, Sonar mirrors, package size"; then
+    step "Workspace build (every playground, every package)"
+    pnpm build
 
-# Reads packages/cli/dist, which the wipe above removed and the build just
-# wrote; placed before the build it skipped on the missing input and passed.
-step "CLI must reach tailwindcss only through a dynamic import (optional peer)"
-node --test scripts/build-tests/*.test.mjs
+    # Reads packages/cli/dist, which the wipe above removed and the build just
+    # wrote; placed before the build it skipped on the missing input and passed.
+    step "CLI must reach tailwindcss only through a dynamic import (optional peer)"
+    node --test scripts/build-tests/*.test.mjs
 
-# After the build for the same reason the size gate is: several suites spawn
-# the CLI from `dist`, and without it they fail to import and the run reports
-# about half the real coverage — which the global thresholds then reject, in a
-# way that reads as a coverage regression rather than a missing build.
-step "TypeScript coverage (mirrors the Coverage workflow)"
-pnpm test:coverage
+    # After the build for the same reason the size gate is: several suites spawn
+    # the CLI from `dist`, and without it they fail to import and the run reports
+    # about half the real coverage — which the global thresholds then reject, in a
+    # way that reads as a coverage regression rather than a missing build.
+    step "TypeScript coverage (mirrors the Coverage workflow)"
+    pnpm test:coverage
 
-# AFTER the TypeScript pass, in the order the Coverage workflow uses. Both
-# write into `coverage/`, and vitest cleans that directory before it writes, so
-# running rust first means its report is deleted by the pass that follows it.
-# The gate below then sees one report where it expects two and calls every
-# changed Rust line unmeasured.
-step "Rust coverage gate (mirrors the Coverage workflow)"
-pnpm cov:rust
+    # AFTER the TypeScript pass, in the order the Coverage workflow uses. Both
+    # write into `coverage/`, and vitest cleans that directory before it writes, so
+    # running rust first means its report is deleted by the pass that follows it.
+    # The gate below then sees one report where it expects two and calls every
+    # changed Rust line unmeasured.
+    step "Rust coverage gate (mirrors the Coverage workflow)"
+    pnpm cov:rust
 
-# The third report the patch gate reads, and the one the Coverage workflow
-# uploads alongside the other two. vitest never runs ts-plugin's node-script
-# suites, so without this the gate reads whatever `packages/ts-plugin/coverage`
-# happened to hold — a stale file passes as coverage, which is how a pull
-# request went green here and then reported missing lines upstream.
-step "ts-plugin coverage (c8 — mirrors the Coverage workflow)"
-pnpm --filter @csszyx/ts-plugin test:coverage
+    # The third report the patch gate reads, and the one the Coverage workflow
+    # uploads alongside the other two. vitest never runs ts-plugin's node-script
+    # suites, so without this the gate reads whatever `packages/ts-plugin/coverage`
+    # happened to hold — a stale file passes as coverage, which is how a pull
+    # request went green here and then reported missing lines upstream.
+    step "ts-plugin coverage (c8 — mirrors the Coverage workflow)"
+    pnpm --filter @csszyx/ts-plugin test:coverage
 
-# All three reports exist by now, so the diff can be compared against them.
-# Codecov reports exactly this on the pull request, and nothing here reproduced
-# it — an untested changed line was only ever discovered after a push.
-step "Patch coverage (changed lines against all coverage reports)"
-pnpm check:patch-coverage
+    # All three reports exist by now, so the diff can be compared against them.
+    # Codecov reports exactly this on the pull request, and nothing here reproduced
+    # it — an untested changed line was only ever discovered after a push.
+    step "Patch coverage (changed lines against all coverage reports)"
+    pnpm check:patch-coverage
 
-# Sonar rejects new code above a cognitive-complexity of 15 and is the only
-# thing that was checking it, which means the first report of an over-complex
-# function arrived after a push. Scoped to changed files for the same reason
-# Sonar scopes to new code: the existing tree has functions above the line, and
-# a repo-wide gate would fail every run until that backlog is cleared.
-step "Cognitive complexity of changed files (mirrors Sonar)"
-node --test scripts/check-changed-complexity.test.mjs
-node scripts/check-changed-complexity.mjs
+    # Sonar rejects new code above a cognitive-complexity of 15 and is the only
+    # thing that was checking it, which means the first report of an over-complex
+    # function arrived after a push. Scoped to changed files for the same reason
+    # Sonar scopes to new code: the existing tree has functions above the line, and
+    # a repo-wide gate would fail every run until that backlog is cleared.
+    step "Cognitive complexity of changed files (mirrors Sonar)"
+    node --test scripts/check-changed-complexity.test.mjs
+    node scripts/check-changed-complexity.mjs
 
-step "Duplication on changed lines (mirrors Sonar)"
-node scripts/check-changed-duplication.mjs
+    step "Duplication on changed lines (mirrors Sonar)"
+    node scripts/check-changed-duplication.mjs
 
-# Every rule of the Sonar profile a local plugin implements, on the changed
-# files, reported only where the base revision did not already have it. The
-# rule list is scripts/sonar-profile-rules.json, rewritten by
-# `node scripts/check-sonar-rule-drift.mjs --write-profile` when the profile
-# changes; rules with no local implementation still arrive on the PR only.
-step "Sonar profile rules on changed files (mirrors Sonar)"
-node --test scripts/check-changed-sonar.test.mjs
-node scripts/check-changed-sonar.mjs
+    # Every rule of the Sonar profile a local plugin implements, on the changed
+    # files, reported only where the base revision did not already have it. The
+    # rule list is scripts/sonar-profile-rules.json, rewritten by
+    # `node scripts/check-sonar-rule-drift.mjs --write-profile` when the profile
+    # changes; rules with no local implementation still arrive on the PR only.
+    step "Sonar profile rules on changed files (mirrors Sonar)"
+    node --test scripts/check-changed-sonar.test.mjs
+    node scripts/check-changed-sonar.mjs
 
-# Runs after the build on purpose: the gate measures built dist output, and a
-# missing dist fails it rather than passing it.
-step "Package size gate (user-shipped gzip budgets)"
-pnpm check:package-size
+    # Runs after the build on purpose: the gate measures built dist output, and a
+    # missing dist fails it rather than passing it.
+    step "Package size gate (user-shipped gzip budgets)"
+    pnpm check:package-size
+fi
 
-# Same reason: every app that sets `production.mangle: true` must ship the map
-# its lane delivers, read from the output the build above wrote.
-step "Mangle shipped gate (apps that set production.mangle)"
-pnpm check:mangle-shipped
+if lane runtime "Mangle shipped gate"; then
+    # Same reason: every app that sets `production.mangle: true` must ship the map
+    # its lane delivers, read from the output the build above wrote.
+    step "Mangle shipped gate (apps that set production.mangle)"
+    pnpm check:mangle-shipped
+fi
 
-# Allocations of the engine's diagnostic path, counted as V8 young-generation
-# collections of fixed workloads against a clean control: they repeat run to
-# run, so a budget rather than a timing. Reads the compiler dist the build
-# above wrote and the host native addon.
-step "Diagnostic cost gate (scavenge ratios of fixed workloads)"
-pnpm check:diagnostic-cost
+if lane code "Diagnostic cost gate, wasm-lane smoke"; then
+    # Allocations of the engine's diagnostic path, counted as V8 young-generation
+    # collections of fixed workloads against a clean control: they repeat run to
+    # run, so a budget rather than a timing. Reads the compiler dist the build
+    # above wrote and the host native addon.
+    step "Diagnostic cost gate (scavenge ratios of fixed workloads)"
+    pnpm check:diagnostic-cost
 
-step "Wasm-lane smoke (real vite build through both engine artifacts)"
-bash scripts/smoke-wasm-lane.sh
+    step "Wasm-lane smoke (real vite build through both engine artifacts)"
+    bash scripts/smoke-wasm-lane.sh
+fi
 
 # The one reporting service whose findings no lint rule stands in for, and the
 # only one that can be run here rather than waited for. Three outcomes, kept
@@ -382,7 +431,7 @@ case "$CODEQL_STATUS" in
     *) exit "$CODEQL_STATUS" ;;
 esac
 
-if [ "$SKIP_E2E" -eq 0 ]; then
+if [ "$SKIP_E2E" -eq 0 ] && lane runtime "Playwright e2e"; then
     step "Playwright e2e (full suite — slowest step)"
     pnpm --filter @csszyx/e2e exec playwright test
 fi

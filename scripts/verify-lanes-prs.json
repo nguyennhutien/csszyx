@@ -1,0 +1,232 @@
+{
+  "about": "What CI ran for merged pull requests, read from each head commit on 2026-12-18: the files, the pkg_code and lock_code answers from the Detect Changes log, and whether the Test, Rust Check and E2E jobs and the szv cost and Tailwind matrix steps ran. Refresh with the GitHub API (actions jobs, check runs); a filter change that moves one of these is a change to review, not a fixture to overwrite.",
+  "cases": [
+    {
+      "pr": 549,
+      "title": "ci: report one Security Status check for the ruleset to require",
+      "files": [
+        ".github/workflows/security.yml"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": false,
+        "rust": false,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 515,
+      "title": "build(deps): bump the actions group with 5 updates",
+      "files": [
+        ".github/workflows/coverage.yml",
+        ".github/workflows/mutation.yml",
+        ".github/workflows/rust-check.yml",
+        ".github/workflows/security.yml",
+        ".github/workflows/sonarcloud.yml"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": true,
+        "rust": true,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 526,
+      "title": "docs: say a runtime value reaches its custom property as written",
+      "files": [
+        "apps/docs/src/content/docs/docs/sz-props.mdx"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": false,
+        "rust": false,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 542,
+      "title": "chore: let the shell activate mise",
+      "files": [
+        ".envrc"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": false,
+        "rust": false,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 534,
+      "title": "chore: ignore `.codex/` with the other agent folders",
+      "files": [
+        ".gitignore"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": false,
+        "rust": false,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 487,
+      "title": "test(unplugin): gate the lexer walk on its growth, not on plain code",
+      "files": [
+        "packages/unplugin/tests/js-lexer.test.ts"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": true,
+        "rust": false,
+        "runtime": true,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 479,
+      "title": "build(deps): bump @hono/node-server from 2.1.5 to 2.1.8",
+      "files": [
+        "pnpm-lock.yaml"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": false,
+        "rust": false,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 533,
+      "title": "fix(deps): patch the two `serde_json` advisories the engine bundles",
+      "files": [
+        "Cargo.lock",
+        "scripts/check-package-size.mjs"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": true,
+        "rust": true,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 540,
+      "title": "ci: give the Sonar scanner the compiler's declarations",
+      "files": [
+        ".github/workflows/detect-changes.yml",
+        ".github/workflows/sonarcloud.yml",
+        "packages/ts-plugin/tests/spike.test.mjs"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": true,
+        "rust": false,
+        "runtime": false,
+        "szv": true,
+        "tw": true
+      }
+    },
+    {
+      "pr": 523,
+      "title": "fix: write no `dynamic()` rule for a bare number Tailwind does not read",
+      "files": [
+        "packages/dynamic/src/css-generator.ts",
+        "packages/dynamic/tests/css-generator-branches.test.ts",
+        "packages/dynamic/tests/tailwind-rule-shapes.test.ts",
+        "packages/tailwind-oracle/tests/dynamic-arbitrary-value.test.ts"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": true,
+        "rust": false,
+        "runtime": true,
+        "szv": false,
+        "tw": false
+      }
+    },
+    {
+      "pr": 489,
+      "title": "chore(deps): bump `next` to 16.4.6 in the Next 16 playground",
+      "files": [
+        "playground/nextjs-16/package.json",
+        "pnpm-lock.yaml"
+      ],
+      "gates": {
+        "pkg_code": true,
+        "lock_code": true
+      },
+      "ci": {
+        "code": true,
+        "rust": false,
+        "runtime": true,
+        "szv": true,
+        "tw": true
+      }
+    },
+    {
+      "pr": 535,
+      "title": "build(devcontainer): make Cargo available during image builds",
+      "files": [
+        ".devcontainer/Dockerfile"
+      ],
+      "gates": {
+        "pkg_code": false,
+        "lock_code": false
+      },
+      "ci": {
+        "code": false,
+        "rust": false,
+        "runtime": false,
+        "szv": false,
+        "tw": false
+      }
+    }
+  ]
+}
