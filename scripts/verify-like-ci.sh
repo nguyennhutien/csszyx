@@ -208,8 +208,24 @@ step "Rust gates (rustfmt, clippy x4 feature sets, native check, cargo test, par
     cargo test --features native-engine,migrate
 )
 
-step "Running unit tests through turbo (catches missing build deps)"
-pnpm test:unit
+# CI's Test job runs every vitest suite through `turbo run test`, and its
+# Coverage job runs the same suites again from the root under coverage. Here
+# they would run one after the other, the same 846 files twice. They run once,
+# in the coverage step below. What the turbo run proves besides — that each
+# suite finds the packages it loads built by its own task's dependencies — is
+# read from turbo's task graph instead (`check-test-build-edges`), and the
+# suites the root run does not reach still run through turbo.
+step "Test build edges (every package a suite loads is built before it)"
+node scripts/check-test-build-edges.mjs
+
+# What the turbo test run used to build on its way: the steps below read the
+# wasm engine and the compiler's dist.
+step "Package builds (every package the suites depend on)"
+pnpm exec turbo run build --filter='./packages/*' --filter='!@csszyx/e2e'
+
+step "Suites the root vitest run does not reach (through turbo)"
+# shellcheck disable=SC2046 # one --filter argument per word
+pnpm exec turbo run test $(node scripts/check-test-build-edges.mjs --outside-root-vitest)
 
 step "ESLint full repo"
 pnpm exec eslint .
@@ -245,8 +261,8 @@ pnpm check:emitted-classes
 # one release serves 4.0 → latest (ADR 0023), so a spelling the lanes adopt
 # from a newer Tailwind must not go dead on an older one. Installs each listed
 # version into a scratch directory (never the lockfile), cached by version.
-# Runs after the unit tests because it lowers through both engine artifacts,
-# and the wasm one is built by that turbo run.
+# Runs after the package builds because it lowers through both engine
+# artifacts, and the wasm one is built there.
 step "Tailwind v4 version matrix (csszyx output across every served version)"
 pnpm check:tailwind-versions
 
@@ -256,7 +272,7 @@ pnpm check:tailwind-versions
 # not what csszyx wrote. Three families were missing from the table for as long
 # as `classify` had shipped.
 # Reads the RUNTIME source, which imports the compiler's built browser entry.
-# The turbo test run above happens to build it, but depending on that leaves the
+# The package builds above happen to build it, but depending on that leaves the
 # gate at the mercy of step order — CI has a different one, and there this gate
 # failed on a missing `transform-core.mjs` while every local run was green.
 step "Classify coverage (served utilities vs the box-role table)"

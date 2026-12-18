@@ -1,0 +1,321 @@
+#!/usr/bin/env node
+// Every package a test suite loads from `dist` is built before that suite runs.
+//
+// A workspace package resolves through its symlink to `exports`, which point
+// at `dist`, and pnpm links every workspace package into the root
+// `node_modules` as well. So a suite that loads a package its own package
+// does not declare still finds it, as long as some earlier build left a
+// `dist` behind. On a clean runner nothing did, and the suite fails there and
+// nowhere else (PR #28: a missing `@csszyx/types` edge). `turbo run test`
+// catches it by running each suite with only what its task depends on built;
+// this gate reads the same thing from turbo's task graph without running a
+// suite, so verify-like-ci can run the vitest suites once, under coverage.
+//
+// An edge is there when `<pkg>#build` is reachable from `<suite pkg>#test` in
+// `turbo run test --dry=json`: a declared dependency (`^build`), a task edge
+// written in turbo.json, or the package's own `build`. What counts as loading:
+// a static or dynamic `import`, `export … from`, `require()` and
+// `require.resolve()` of a literal, read from the syntax tree, so a specifier
+// inside a fixture string is not a load; and a string literal that climbs
+// into another package's `dist` (`'../../compiler/dist/index.d.mts'`).
+// Type-only imports load nothing at run time and are not counted.
+//
+// Cost: one parse and one walk per file, linear in the bytes of every
+// `src/` and `tests/` file (n ≈ 7 MB, under 10 s); the graph closure is
+// linear in the task edges.
+//
+// `--outside-root-vitest` prints the test tasks the root vitest run does not
+// reach, as turbo filters, for verify-like-ci to run through turbo.
+//
+// Usage: node scripts/check-test-build-edges.mjs
+//        node scripts/check-test-build-edges.mjs --outside-root-vitest
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import ts from 'typescript';
+
+import { packageOf } from './check-package-deps.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+/** Directories of a package whose files a test run loads. */
+const READ_DIRS = ['src', 'tests', 'test'];
+
+/** Directories under those that are output or installed, never source. */
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.turbo', 'target']);
+
+/**
+ * Loads a suite makes that need no turbo edge, keyed by suite package, then by
+ * the package it loads, with the reason.
+ *
+ * @type {Record<string, Record<string, string>>}
+ */
+export const EXPECTED_WITHOUT_EDGE = {};
+
+/**
+ * The package directory a string literal climbs into for its `dist`, or
+ * `null`. Only a path that leaves the current package (`../`) or names one
+ * from the root (`packages/<dir>/dist`) counts: a suite's own `'dist'` is
+ * usually a scratch directory it made.
+ *
+ * @param {string} text - The literal's value.
+ * @returns {string | null} The directory under `packages/`.
+ */
+export function distDirOf(text) {
+    const match = /^(?:(?:\.\.\/)+(?:packages\/)?|packages\/)([a-z0-9-]+)\/dist(?:\/|$)/.exec(text);
+    return match ? match[1] : null;
+}
+
+/**
+ * The string a call's first argument is, when it is a literal.
+ *
+ * @param {ts.CallExpression} call - The call.
+ * @returns {string | null} The literal's value.
+ */
+function literalArgument(call) {
+    const [first] = call.arguments;
+    return first && ts.isStringLiteralLike(first) ? first.text : null;
+}
+
+/**
+ * Whether a call loads the module its first argument names: `import('x')`,
+ * `require('x')`, `require.resolve('x')`.
+ *
+ * @param {ts.CallExpression} call - The call.
+ * @returns {boolean} Whether it is a load.
+ */
+function isLoadCall(call) {
+    const callee = call.expression;
+    if (callee.kind === ts.SyntaxKind.ImportKeyword) return true;
+    if (ts.isIdentifier(callee)) return callee.text === 'require';
+    return (
+        ts.isPropertyAccessExpression(callee) &&
+        ts.isIdentifier(callee.expression) &&
+        callee.expression.text === 'require' &&
+        callee.name.text === 'resolve'
+    );
+}
+
+/**
+ * What one module loads at run time: bare package names, and the package
+ * directories whose `dist` it reads by a relative path.
+ *
+ * @param {string} source - Module text.
+ * @param {string} fileName - Its name; the extension picks the parser.
+ * @returns {{ packages: Set<string>, distDirs: Set<string> }} What it reaches.
+ */
+export function reachesOf(source, fileName) {
+    const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
+    const packages = new Set();
+    const distDirs = new Set();
+    const addSpecifier = specifier => {
+        const name = packageOf(specifier);
+        if (name) packages.add(name);
+    };
+    const visit = node => {
+        if (ts.isImportDeclaration(node)) {
+            if (!node.importClause?.isTypeOnly) addSpecifier(node.moduleSpecifier.text);
+        } else if (ts.isExportDeclaration(node)) {
+            if (node.moduleSpecifier && !node.isTypeOnly) addSpecifier(node.moduleSpecifier.text);
+        } else if (ts.isCallExpression(node) && isLoadCall(node)) {
+            const specifier = literalArgument(node);
+            if (specifier) addSpecifier(specifier);
+        } else if (ts.isStringLiteralLike(node)) {
+            const dir = distDirOf(node.text);
+            if (dir) distDirs.add(dir);
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return { packages, distDirs };
+}
+
+/**
+ * Every task reachable from one task, itself excluded.
+ *
+ * @param {string} taskId - Where to start.
+ * @param {ReadonlyMap<string, readonly string[]>} edges - Task → direct dependencies.
+ * @returns {Set<string>} The reachable tasks.
+ */
+export function closureOf(taskId, edges) {
+    const seen = new Set();
+    const stack = [...(edges.get(taskId) ?? [])];
+    while (stack.length > 0) {
+        const next = stack.pop();
+        if (seen.has(next)) continue;
+        seen.add(next);
+        stack.push(...(edges.get(next) ?? []));
+    }
+    return seen;
+}
+
+/**
+ * One message per load a suite makes from a package that is not built before
+ * it.
+ *
+ * @param {object} input - What to compare.
+ * @param {ReadonlyMap<string, readonly string[]>} input.edges - Task → direct dependencies.
+ * @param {ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>} input.loads - Suite package → loaded workspace package → files.
+ * @param {ReadonlySet<string>} input.built - Workspace packages that have a `build` script.
+ * @param {Record<string, Record<string, string>>} [input.expected] - Loads that need no edge.
+ * @returns {string[]} Messages; empty when every load has its edge.
+ */
+export function missingEdges({ edges, loads, built, expected = EXPECTED_WITHOUT_EDGE }) {
+    const problems = [];
+    for (const [suite, reached] of loads) {
+        const before = closureOf(`${suite}#test`, edges);
+        for (const [pkg, files] of reached) {
+            if (!built.has(pkg) || before.has(`${pkg}#build`) || expected[suite]?.[pkg]) continue;
+            problems.push(
+                `${suite} tests load ${pkg} from dist, and nothing builds it before ${suite}#test ` +
+                    `(${files.join(', ')}). Declare it, add "${pkg}#build" to the dependsOn of ` +
+                    `${suite}#test in turbo.json, or name it in EXPECTED_WITHOUT_EDGE with the reason.`,
+            );
+        }
+    }
+    return problems;
+}
+
+/**
+ * Source files under one directory, output and installed trees left out.
+ *
+ * @param {string} dir - Absolute directory.
+ * @returns {string[]} Absolute file paths.
+ */
+function sourceFiles(dir) {
+    const files = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (SKIP_DIRS.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) files.push(...sourceFiles(full));
+        else if (/\.[cm]?[jt]sx?$/.test(entry.name) && !entry.name.endsWith('.d.ts'))
+            files.push(full);
+    }
+    return files;
+}
+
+/**
+ * Every workspace package: those under `packages/`, `apps/` and `playground/`.
+ *
+ * @returns {{ dir: string, name: string, scripts: Record<string, string>, rootVitest: boolean }[]} One entry per package; `dir` is relative to the root.
+ */
+function workspacePackages() {
+    return ['packages', 'apps', 'playground'].flatMap(parent =>
+        readdirSync(path.join(ROOT, parent))
+            .filter(dir => existsSync(path.join(ROOT, parent, dir, 'package.json')))
+            .map(dir => {
+                const full = path.join(ROOT, parent, dir);
+                const manifest = JSON.parse(readFileSync(path.join(full, 'package.json'), 'utf8'));
+                const scripts = manifest.scripts ?? {};
+                return {
+                    dir: `${parent}/${dir}`,
+                    name: manifest.name,
+                    scripts,
+                    rootVitest: runsUnderRootVitest({
+                        dir: `${parent}/${dir}`,
+                        test: scripts.test,
+                        hasConfig: readdirSync(full).some(file => /^vitest\.config\./.test(file)),
+                    }),
+                };
+            }),
+    );
+}
+
+/**
+ * Whether the root `vitest run` (what `test:coverage` runs) reaches a
+ * package's suites with the same command its own `test` script runs. The root
+ * config's `projects` are `packages/*` with a `vitest.config`, `packages/e2e`
+ * excepted.
+ *
+ * @param {object} pkg - The package.
+ * @param {string} pkg.dir - Its directory, relative to the root.
+ * @param {string | undefined} pkg.test - Its `test` script.
+ * @param {boolean} pkg.hasConfig - Whether it has a `vitest.config.*`.
+ * @returns {boolean} Whether the root run covers it.
+ */
+export function runsUnderRootVitest({ dir, test, hasConfig }) {
+    return (
+        /^packages\/[^/]+$/.test(dir) &&
+        dir !== 'packages/e2e' &&
+        hasConfig &&
+        test === 'vitest run'
+    );
+}
+
+/**
+ * The workspace packages each suite package loads, read from its sources.
+ *
+ * @param {ReturnType<typeof workspacePackages>} packages - The workspace.
+ * @returns {Map<string, Map<string, string[]>>} Suite package → loaded package → files.
+ */
+function workspaceLoads(packages) {
+    const byName = new Map(packages.map(pkg => [pkg.name, pkg]));
+    const byDir = new Map(packages.map(pkg => [path.basename(pkg.dir), pkg]));
+    const loads = new Map();
+    for (const pkg of packages.filter(candidate => candidate.rootVitest)) {
+        const reached = new Map();
+        const add = (name, file) => {
+            if (!reached.has(name)) reached.set(name, []);
+            reached.get(name).push(path.relative(ROOT, file));
+        };
+        for (const sub of READ_DIRS) {
+            const dir = path.join(ROOT, pkg.dir, sub);
+            if (!existsSync(dir)) continue;
+            for (const file of sourceFiles(dir)) {
+                const { packages: names, distDirs } = reachesOf(readFileSync(file, 'utf8'), file);
+                for (const name of names) if (byName.has(name)) add(name, file);
+                for (const dir of distDirs) if (byDir.has(dir)) add(byDir.get(dir).name, file);
+            }
+        }
+        loads.set(pkg.name, reached);
+    }
+    return loads;
+}
+
+/**
+ * Turbo's task graph for every test task but e2e's.
+ *
+ * @returns {Map<string, string[]>} Task → direct dependencies.
+ */
+function turboTestGraph() {
+    const out = execFileSync(
+        path.join(ROOT, 'node_modules', '.bin', 'turbo'),
+        ['run', 'test', '--filter=!@csszyx/e2e', '--dry=json'],
+        { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+    return new Map(JSON.parse(out).tasks.map(task => [task.taskId, task.dependencies]));
+}
+
+/**
+ * The test tasks the root vitest run does not reach, as turbo `--filter`
+ * arguments: suites run by another command, or kept outside `packages/`.
+ *
+ * @param {ReturnType<typeof workspacePackages>} packages - The workspace.
+ * @returns {string[]} One `--filter=<name>` per package.
+ */
+export function outsideRootVitestFilters(packages) {
+    return packages
+        .filter(pkg => pkg.scripts.test && !pkg.rootVitest && pkg.dir !== 'packages/e2e')
+        .map(pkg => `--filter=${pkg.name}`);
+}
+
+/* v8 ignore start -- CLI entry; the functions above are what the tests cover. */
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const packages = workspacePackages();
+    if (process.argv.includes('--outside-root-vitest')) {
+        console.log(outsideRootVitestFilters(packages).join(' '));
+    } else {
+        const problems = missingEdges({
+            edges: turboTestGraph(),
+            loads: workspaceLoads(packages),
+            built: new Set(packages.filter(pkg => pkg.scripts.build).map(pkg => pkg.name)),
+        });
+        for (const problem of problems) console.error(`check-test-build-edges: ${problem}`);
+        if (problems.length > 0) process.exit(1);
+        console.log('check-test-build-edges: every package a suite loads is built before it.');
+    }
+}
+/* v8 ignore stop */
