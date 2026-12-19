@@ -3,6 +3,9 @@
  * the generated files checked against the registry they come from.
  */
 import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { productionLookups, readLookupTables } from './diagnostics/docs-lookups.mjs';
 import * as registry from './diagnostics/registry.mjs';
@@ -1286,4 +1289,40 @@ test('an HTML tag outside a code span is refused: Vale skips the words after <co
             outer.join('\n'),
         );
     }
+});
+
+/**
+ * Write an executable shell script standing in for Biome.
+ *
+ * @param {string} dir - Where to write it.
+ * @param {string} body - The script after the shebang.
+ * @returns {string} Its path.
+ */
+function fakeBiome(dir, body) {
+    const bin = path.join(dir, `biome-${Math.random().toString(36).slice(2)}`);
+    writeFileSync(bin, `#!/bin/sh\n${body}\n`);
+    chmodSync(bin, 0o755);
+    return bin;
+}
+
+test('a Biome call that never finishes stops the generator with the command it waited on', t => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'csszyx-biome-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const formatted = fakeBiome(dir, 'cat; printf "!"');
+    const failing = fakeBiome(dir, 'cat >/dev/null; exit 1');
+    const hung = fakeBiome(dir, 'exec sleep 30');
+    const file = 'apps/docs/src/data/diagnostics.json';
+
+    assert.equal(generator.biomeFormat({ bin: formatted, file, content: '{}' }), '{}!');
+    assert.equal(generator.biomeFormat({ bin: failing, file, content: '{}' }), '{}');
+    const started = Date.now();
+    assert.throws(
+        () => generator.biomeFormat({ bin: hung, file, content: '{}', timeoutMs: 300 }),
+        /`biome format --stdin-file-path=apps\/docs\/src\/data\/diagnostics\.json` did not finish within 300 ms/,
+    );
+    assert.ok(Date.now() - started < 10_000, 'the hung call is killed at the limit');
+    assert.throws(
+        () => generator.biomeFormat({ bin: path.join(dir, 'missing'), file, content: '{}' }),
+        /`biome format --stdin-file-path=.*` failed: spawnSync .* ENOENT/,
+    );
 });

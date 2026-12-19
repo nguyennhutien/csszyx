@@ -10,6 +10,7 @@
  *
  * NOT a `.test.ts` file, like `fixture-root.ts`: vitest must not collect it.
  */
+
 import {
     mkdirSync,
     mkdtempSync,
@@ -21,11 +22,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { PartialCsszyxConfig } from '@csszyx/types';
 import { compile } from '@tailwindcss/node';
 import { build, type Plugin } from 'vite';
 import { SAFELIST_HEADER } from '../src/safelist-format.js';
 import { vitePlugin } from '../src/unplugin.js';
+
+/** The package directory: where the package's own test run starts, and where Tailwind resolves from in it. */
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 export { executableInlineScripts } from './executable-inline-scripts.js';
 
@@ -71,7 +76,7 @@ export function tailwindSourceNonePlugin(root: string): Plugin {
         async transform(code, id) {
             if (!id.endsWith('/src/styles.css')) return null;
             const compiler = await compile(code, {
-                base: process.cwd(),
+                base: PACKAGE_DIR,
                 onDependency: () => undefined,
             });
             const safelist = readFileSync(join(root, '.csszyx/csszyx-classes.txt'), 'utf8');
