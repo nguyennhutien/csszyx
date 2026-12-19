@@ -3139,6 +3139,13 @@ mod tests {
             "const A=({width})=><div sz={{w:width}} {...{}}/>;",
             "const A=({width,base})=><div sz={{w:width}} {...{style:base}}/>;",
             "const A=({width,cond})=><div sz={{w:width}} {...(cond?{}:{})}/>;",
+            "const A=({width,cond,f})=><div sz={{w:width}} {...(cond&&{onClick:f})}/>;",
+            "const A=({width,cond,f})=><div sz={{w:width}} {...(cond?{onClick:f}:null)}/>;",
+            // An element inside the spread is rewritten on its own, beside
+            // the style the spread takes.
+            "const A=({width})=><div sz={{w:width}} {...{icon:<i sz={{p:2}}/>}}/>;",
+            "const A=({width,c})=><div sz={{w:width}} {...(c&&{icon:<i sz={{p:2}}/>})}/>;",
+            "const A=({width,c})=><div {...(c&&{icon:<i/>})} sz={{w:width}}/>;",
             // Wholly static sz beside an opaque spread. This is the single
             // most common shape in a component library, and it emits no style
             // attribute at all, so there is nothing for the spread to

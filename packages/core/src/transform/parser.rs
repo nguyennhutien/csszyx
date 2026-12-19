@@ -27,11 +27,12 @@ use super::{
     lower::{dynamic_css_var_class, is_removed_sz_key, is_variant_key, lower_static_sz_object},
     ClassAttributeIr, DeferredVariantKeyIr, DroppedKeyReason, DroppedSzKeyIr,
     DuplicateSzAttributeIr, DynamicCssVarCategory, DynamicCssVarIr, DynamicGroupConflictIr,
-    JsxOpeningElementIr, RecoveryAttributeIr, RecoveryMode, SafeStyleSpreadExpressionIr,
-    SafeStyleSpreadIr, SafeStyleSpreadObjectIr, SafeStyleSpreadValueIr, SourceIr,
-    SpreadSplitClassIr, StaticArrayPartIr, StaticSzObject, StaticSzProperty, StaticSzValue,
-    StaticTernaryIr, StyleAttributeIr, SzAttributeIr, SzsAttributeIr, SzsDiagnosticIr,
-    SzsSlotEntryIr, TextSpan, TransformFile, TransformTimings, UnsupportedRecoveryIr,
+    JsxOpeningElementIr, RecoveryAttributeIr, RecoveryMode, SafeStyleSpreadBranchIr,
+    SafeStyleSpreadExpressionIr, SafeStyleSpreadIr, SafeStyleSpreadObjectIr,
+    SafeStyleSpreadValueIr, SourceIr, SpreadSplitClassIr, StaticArrayPartIr, StaticSzObject,
+    StaticSzProperty, StaticSzValue, StaticTernaryIr, StyleAttributeIr, SzAttributeIr,
+    SzsAttributeIr, SzsDiagnosticIr, SzsSlotEntryIr, TextSpan, TransformFile, TransformTimings,
+    UnsupportedRecoveryIr,
 };
 
 /// Matches the TypeScript compiler AST budget guard.
@@ -611,29 +612,80 @@ fn one_line(text: &str) -> String {
 /// other than `className`, `class` and `sz`. Such a spread cannot replace a
 /// class name written before it, so it opens no new side.
 fn spread_carries_no_class(spread: &JSXSpreadAttribute<'_>) -> bool {
-    match unwrap_expression(&spread.argument) {
-        Expression::LogicalExpression(logical)
-            if logical.operator == oxc_ast::ast::LogicalOperator::And =>
-        {
-            is_class_free_branch(&logical.right)
-        }
-        Expression::ConditionalExpression(conditional) => {
-            is_class_free_branch(&conditional.consequent)
-                && is_class_free_branch(&conditional.alternate)
-        }
-        expression => is_class_free_object(expression),
+    let class_free = |side: &SpreadSide<'_>| match side {
+        SpreadSide::Value(expression) => is_class_free_object(expression),
+        SpreadSide::Nothing(_) => true,
+    };
+    match SpreadShape::of(spread) {
+        SpreadShape::One(expression) => is_class_free_object(expression),
+        SpreadShape::Chosen {
+            consequent,
+            alternate,
+        } => class_free(&consequent) && class_free(&alternate),
+        SpreadShape::Guarded { consequent, .. } => class_free(&consequent),
     }
 }
 
-/// Whether one branch of a guarded or chosen spread carries no class: a
-/// class-free object, or `null`, `undefined` or `false`, which JSX spreads as
-/// nothing. A local binding named `undefined` is not looked for.
-fn is_class_free_branch<'a>(expression: &'a Expression<'a>) -> bool {
-    match unwrap_expression(expression) {
-        Expression::NullLiteral(_) => true,
-        Expression::BooleanLiteral(literal) => !literal.value,
-        Expression::Identifier(identifier) => identifier.name == "undefined",
-        expression => is_class_free_object(expression),
+/// What a JSX spread's argument spreads, read the same way by the class and
+/// the style reader, so one shape never counts as safe for one of them only.
+enum SpreadShape<'a> {
+    /// Any other expression.
+    One(&'a Expression<'a>),
+    /// `c ? a : b`.
+    Chosen {
+        consequent: SpreadSide<'a>,
+        alternate: SpreadSide<'a>,
+    },
+    /// `c && a`, which spreads `a` or nothing: a falsy `c` is a primitive,
+    /// and JSX spreads a primitive as nothing.
+    Guarded {
+        /// The text between `c` and `a`: the `&&` and any space or comment.
+        operator: Span,
+        consequent: SpreadSide<'a>,
+        /// Where `a` ends, parentheses included.
+        end: u32,
+    },
+}
+
+/// One side of a guarded or chosen spread.
+enum SpreadSide<'a> {
+    Value(&'a Expression<'a>),
+    /// `null`, `undefined` or `false`, which JSX spreads as nothing, at the
+    /// span of that word. A local binding named `undefined` is not looked for.
+    Nothing(Span),
+}
+
+impl<'a> SpreadShape<'a> {
+    fn of(spread: &'a JSXSpreadAttribute<'a>) -> Self {
+        match unwrap_expression(&spread.argument) {
+            Expression::LogicalExpression(logical)
+                if logical.operator == oxc_ast::ast::LogicalOperator::And =>
+            {
+                Self::Guarded {
+                    operator: Span::new(logical.left.span().end, logical.right.span().start),
+                    consequent: SpreadSide::of(&logical.right),
+                    end: logical.right.span().end,
+                }
+            }
+            Expression::ConditionalExpression(conditional) => Self::Chosen {
+                consequent: SpreadSide::of(&conditional.consequent),
+                alternate: SpreadSide::of(&conditional.alternate),
+            },
+            expression => Self::One(expression),
+        }
+    }
+}
+
+impl<'a> SpreadSide<'a> {
+    fn of(expression: &'a Expression<'a>) -> Self {
+        match unwrap_expression(expression) {
+            Expression::NullLiteral(literal) => Self::Nothing(literal.span),
+            Expression::BooleanLiteral(literal) if !literal.value => Self::Nothing(literal.span),
+            Expression::Identifier(identifier) if identifier.name == "undefined" => {
+                Self::Nothing(identifier.span)
+            }
+            expression => Self::Value(expression),
+        }
     }
 }
 
@@ -656,32 +708,44 @@ fn is_class_free_object<'a>(expression: &'a Expression<'a>) -> bool {
 
 /// Classify one JSX spread whose object branches can absorb generated style vars.
 fn safe_style_spread_from_attribute(spread: &JSXSpreadAttribute<'_>) -> Option<SafeStyleSpreadIr> {
-    let expression = unwrap_expression(&spread.argument);
-    let expression = match expression {
-        Expression::ObjectExpression(object) => {
+    let expression = match SpreadShape::of(spread) {
+        SpreadShape::One(Expression::ObjectExpression(object)) => {
             SafeStyleSpreadExpressionIr::Object(safe_style_spread_object(object)?)
         }
-        Expression::ConditionalExpression(conditional) => {
-            let consequent = unwrap_expression(&conditional.consequent);
-            let alternate = unwrap_expression(&conditional.alternate);
-            let Expression::ObjectExpression(consequent) = consequent else {
-                return None;
-            };
-            let Expression::ObjectExpression(alternate) = alternate else {
-                return None;
-            };
-            SafeStyleSpreadExpressionIr::Conditional {
-                test_span: text_span(conditional.test.span()),
-                consequent: safe_style_spread_object(consequent)?,
-                alternate: safe_style_spread_object(alternate)?,
-            }
-        }
-        _ => return None,
+        SpreadShape::One(_) => return None,
+        SpreadShape::Chosen {
+            consequent,
+            alternate,
+        } => SafeStyleSpreadExpressionIr::Conditional {
+            consequent: safe_style_spread_branch(&consequent)?,
+            alternate: safe_style_spread_branch(&alternate)?,
+        },
+        SpreadShape::Guarded {
+            operator,
+            consequent,
+            end,
+        } => SafeStyleSpreadExpressionIr::Guarded {
+            operator_span: text_span(operator),
+            consequent: safe_style_spread_branch(&consequent)?,
+            end,
+        },
     };
     Some(SafeStyleSpreadIr {
         attribute_span: text_span(spread.span),
         expression,
     })
+}
+
+/// One side of a conditional spread: nothing, or an object literal the style
+/// can go into. Any other expression could carry a `style` of its own.
+fn safe_style_spread_branch(side: &SpreadSide<'_>) -> Option<SafeStyleSpreadBranchIr> {
+    match side {
+        SpreadSide::Nothing(span) => Some(SafeStyleSpreadBranchIr::Nothing(text_span(*span))),
+        SpreadSide::Value(Expression::ObjectExpression(object)) => {
+            safe_style_spread_object(object).map(SafeStyleSpreadBranchIr::Object)
+        }
+        SpreadSide::Value(_) => None,
+    }
 }
 
 /// Capture one object-literal spread branch with at most one explicit style key.

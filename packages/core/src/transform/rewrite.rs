@@ -754,19 +754,13 @@ fn apply_dynamic_style_props(
         .collect::<Vec<_>>()
         .join(", ");
 
-    if let Some(spread) = &element.safe_style_spread {
-        if let Some(replacement) = safe_style_spread_source(source, spread, &props) {
-            magic.update_with(
-                spread.attribute_span.start as usize,
-                spread.attribute_span.end as usize,
-                replacement,
-                UpdateOptions {
-                    overwrite: true,
-                    ..UpdateOptions::default()
-                },
-            );
-            return;
-        }
+    if let Some(spread) = element
+        .safe_style_spread
+        .as_ref()
+        .filter(|spread| spread_fits_source(source, &spread.expression))
+    {
+        put_style_into_spread(magic, source, &spread.expression, &props);
+        return;
     }
 
     if let Some(style_index) = element.style_attribute_index {
@@ -876,78 +870,137 @@ fn style_string_props(css: &str) -> String {
     out.join(", ")
 }
 
-fn safe_style_spread_source(
+/// Put the generated style into a spread by edits at the spread's own
+/// punctuation and empty sides only. Text inside the spread, an element or a
+/// `szr(…)` call, may carry an edit of its own, and string_wizard stops on
+/// two edits that overlap.
+///
+/// Text going in before a span that may be edited attaches to the chunk on
+/// its left, and text after one to the chunk on its right: an overwrite
+/// clears what is attached to the chunk it starts in.
+fn put_style_into_spread(
+    magic: &mut MagicString<'_>,
     source: &str,
-    spread: &super::SafeStyleSpreadIr,
+    expression: &super::SafeStyleSpreadExpressionIr,
     props: &str,
-) -> Option<String> {
-    let expression = match &spread.expression {
+) {
+    match expression {
         super::SafeStyleSpreadExpressionIr::Object(object) => {
-            safe_style_spread_object_source(source, object, props)?
+            put_style_into_object(magic, source, object, props);
         }
         super::SafeStyleSpreadExpressionIr::Conditional {
-            test_span,
             consequent,
             alternate,
         } => {
-            let test = &source[test_span.start as usize..test_span.end as usize];
-            let consequent = safe_style_spread_object_source(source, consequent, props)?;
-            let alternate = safe_style_spread_object_source(source, alternate, props)?;
-            format!("({test} ? {consequent} : {alternate})")
+            put_style_into_branch(magic, source, consequent, props);
+            put_style_into_branch(magic, source, alternate, props);
         }
-    };
-    Some(format!("{{...{expression}}}"))
+        super::SafeStyleSpreadExpressionIr::Guarded {
+            operator_span,
+            consequent,
+            end,
+        } => {
+            overwrite_span(magic, *operator_span, " ? ".to_string());
+            put_style_into_branch(magic, source, consequent, props);
+            magic.append_right(*end as usize, format!(" : {{style: {{{props}}}}}"));
+        }
+    }
 }
 
-fn safe_style_spread_object_source(
+/// Whether every object literal the style goes into still closes with `}`
+/// where the IR says it does. The IR comes from this source, so a mismatch is
+/// an internal fault: the element then takes a `style` attribute instead.
+fn spread_fits_source(source: &str, expression: &super::SafeStyleSpreadExpressionIr) -> bool {
+    let closes = |span: super::TextSpan| {
+        span.end > span.start && source.as_bytes().get(span.end as usize - 1) == Some(&b'}')
+    };
+    let object_fits = |object: &super::SafeStyleSpreadObjectIr| {
+        closes(object.object_span)
+            && match &object.style_value {
+                Some(super::SafeStyleSpreadValueIr::Object { span, .. }) => closes(*span),
+                _ => true,
+            }
+    };
+    let branch_fits = |branch: &super::SafeStyleSpreadBranchIr| match branch {
+        super::SafeStyleSpreadBranchIr::Object(object) => object_fits(object),
+        super::SafeStyleSpreadBranchIr::Nothing(_) => true,
+    };
+    match expression {
+        super::SafeStyleSpreadExpressionIr::Object(object) => object_fits(object),
+        super::SafeStyleSpreadExpressionIr::Conditional {
+            consequent,
+            alternate,
+        } => branch_fits(consequent) && branch_fits(alternate),
+        super::SafeStyleSpreadExpressionIr::Guarded { consequent, .. } => branch_fits(consequent),
+    }
+}
+
+/// One side of a conditional spread. A side that spreads nothing becomes an
+/// object holding only the style, so the element keeps it whichever side the
+/// test picks.
+fn put_style_into_branch(
+    magic: &mut MagicString<'_>,
+    source: &str,
+    branch: &super::SafeStyleSpreadBranchIr,
+    props: &str,
+) {
+    match branch {
+        super::SafeStyleSpreadBranchIr::Object(object) => {
+            put_style_into_object(magic, source, object, props);
+        }
+        super::SafeStyleSpreadBranchIr::Nothing(span) => {
+            overwrite_span(magic, *span, format!("{{style: {{{props}}}}}"));
+        }
+    }
+}
+
+fn put_style_into_object(
+    magic: &mut MagicString<'_>,
     source: &str,
     object: &super::SafeStyleSpreadObjectIr,
     props: &str,
-) -> Option<String> {
-    let object_source = &source[object.object_span.start as usize..object.object_span.end as usize];
-    let Some(style_value) = &object.style_value else {
-        return append_object_property(
-            object_source,
+) {
+    match &object.style_value {
+        None => append_object_property(
+            magic,
+            source,
+            object.object_span,
             object.has_properties,
             &format!("style: {{{props}}}"),
-        );
-    };
-    let (span, replacement) = match style_value {
-        super::SafeStyleSpreadValueIr::Object {
+        ),
+        Some(super::SafeStyleSpreadValueIr::Object {
             span,
             has_properties,
-        } => {
-            let style_source = &source[span.start as usize..span.end as usize];
-            (
-                *span,
-                append_object_property(style_source, *has_properties, props)?,
-            )
+        }) => append_object_property(magic, source, *span, *has_properties, props),
+        Some(super::SafeStyleSpreadValueIr::Expression(span)) => {
+            magic.append_left(span.start as usize, "{...(");
+            magic.prepend_right(span.end as usize, format!("), {props}}}"));
         }
-        super::SafeStyleSpreadValueIr::Expression(span) => {
-            let value = &source[span.start as usize..span.end as usize];
-            (*span, format!("{{...({value}), {props}}}"))
-        }
-    };
-    let relative_start = (span.start - object.object_span.start) as usize;
-    let relative_end = (span.end - object.object_span.start) as usize;
-    Some(format!(
-        "{}{}{}",
-        &object_source[..relative_start],
-        replacement,
-        &object_source[relative_end..]
-    ))
+    }
 }
 
-fn append_object_property(source: &str, has_properties: bool, property: &str) -> Option<String> {
-    let body = source.strip_suffix('}')?;
+/// Add `property` as the last member of the object literal at `span`, before
+/// its closing brace.
+fn append_object_property(
+    magic: &mut MagicString<'_>,
+    source: &str,
+    span: super::TextSpan,
+    has_properties: bool,
+    property: &str,
+) {
+    let close = span.end as usize - 1;
     let separator = if !has_properties {
         ""
-    } else if body.trim_end().ends_with(',') {
+    } else if source[span.start as usize..close].trim_end().ends_with(',') {
         " "
     } else {
         ", "
     };
-    Some(format!("{body}{separator}{property}}}"))
+    magic.prepend_right(close, format!("{separator}{property}"));
+}
+
+fn overwrite_span(magic: &mut MagicString<'_>, span: super::TextSpan, text: String) {
+    magic.update(span.start as usize, span.end as usize, text);
 }
 
 /// Emit one conditional as a JS expression producing its class string.
@@ -1856,23 +1909,64 @@ mod tests {
 
     #[test]
     fn falls_back_when_a_safe_spread_ir_no_longer_matches_source() {
-        let source = "const A=({width})=><div sz={{w:width}} {...{}}/>;";
-        let mut ir = parse(source);
-        let spread = ir.jsx_opening_elements[0]
-            .safe_style_spread
-            .as_mut()
-            .expect("safe spread");
-        let crate::transform::SafeStyleSpreadExpressionIr::Object(object) = &mut spread.expression
-        else {
-            panic!("object spread");
+        use crate::transform::{
+            SafeStyleSpreadBranchIr as Branch, SafeStyleSpreadExpressionIr as Shape,
+            SafeStyleSpreadValueIr as Value,
         };
-        object.object_span.end -= 1;
+        // Each case moves one object span the style would go into off the
+        // `}` that closes it; the element then takes a style attribute.
+        type Corrupt = fn(&mut Shape);
+        let cases: [(&str, &str, Corrupt); 4] = [
+            ("{...{}}", "{...{}}", |shape| {
+                let Shape::Object(object) = shape else {
+                    panic!("object")
+                };
+                object.object_span.end -= 1;
+            }),
+            ("{...{}}", "{...{}}", |shape| {
+                let Shape::Object(object) = shape else {
+                    panic!("object")
+                };
+                object.object_span.start = object.object_span.end;
+            }),
+            ("{...{style:{}}}", "{...{style:{}}}", |shape| {
+                let Shape::Object(object) = shape else {
+                    panic!("object")
+                };
+                let Some(Value::Object { span, .. }) = &mut object.style_value else {
+                    panic!("style object")
+                };
+                span.end -= 1;
+            }),
+            ("{...(c?{}:{})}", "{...(c?{}:{})}", |shape| {
+                let Shape::Conditional {
+                    alternate: Branch::Object(object),
+                    ..
+                } = shape
+                else {
+                    panic!("conditional")
+                };
+                object.object_span.end -= 1;
+            }),
+        ];
+        for (spread, kept, corrupt) in cases {
+            let source = format!("const A=({{width,c}})=><div sz={{{{w:width}}}} {spread}/>;");
+            let mut ir = parse(&source);
+            let safe = ir.jsx_opening_elements[0]
+                .safe_style_spread
+                .as_mut()
+                .expect("safe spread");
+            corrupt(&mut safe.expression);
 
-        let rewritten = rewrite_static_sz_attributes(source, "/repo/src/App.tsx", &ir)
-            .expect("fallback rewrite");
+            let rewritten = rewrite_static_sz_attributes(&source, "/repo/src/App.tsx", &ir)
+                .expect("fallback rewrite");
 
-        assert!(rewritten.contains(" style={{\"--_sz-w\":"));
-        assert!(rewritten.contains("{...{}}"));
+            assert!(
+                rewritten.contains(" style={{\"--_sz-w\":"),
+                "{spread}\n{rewritten}"
+            );
+            assert!(rewritten.contains(kept), "{spread}\n{rewritten}");
+        }
     }
 
     #[test]
@@ -1883,10 +1977,62 @@ mod tests {
 
         assert_eq!(
             rewritten,
-            "const A=({width,cond,flex})=><div className=\"w-(--_sz-w)\" {...(cond ? {style:{flex, \"--_sz-w\": __szSpacingVar(width, \"w\")},} : {style: {\"--_sz-w\": __szSpacingVar(width, \"w\")}})}/>;"
+            "const A=({width,cond,flex})=><div className=\"w-(--_sz-w)\" {...(cond?{style:{flex, \"--_sz-w\": __szSpacingVar(width, \"w\")},}:{style: {\"--_sz-w\": __szSpacingVar(width, \"w\")}})}/>;"
         );
         assert_eq!(rewritten.matches("__szSpacingVar").count(), 2);
         assert!(!rewritten.contains(" style={{"));
+    }
+
+    #[test]
+    fn gives_a_spread_side_that_spreads_nothing_the_style_alone() {
+        let style = "{style: {\"--_sz-w\": __szSpacingVar(width, \"w\")}}";
+        let cases = [
+            (
+                "const A=({width,cond,onClick})=><div sz={{w:width}} {...(cond && {onClick})}/>;",
+                format!("{{...(cond ? {{onClick, style: {{\"--_sz-w\": __szSpacingVar(width, \"w\")}}}} : {style})}}"),
+            ),
+            (
+                "const A=({width,cond,onClick})=><div sz={{w:width}} {...(cond ? null : {onClick})}/>;",
+                format!("{{...(cond ? {style} : {{onClick, style: {{\"--_sz-w\": __szSpacingVar(width, \"w\")}}}})}}"),
+            ),
+        ];
+        for (source, spread) in cases {
+            let rewritten = rewrite(source).expect("rewritten");
+            assert!(rewritten.contains(&spread), "{source}\n{rewritten}");
+            assert!(!rewritten.contains(" style={{"), "{source}");
+        }
+    }
+
+    #[test]
+    fn puts_the_style_beside_edits_inside_the_spread() {
+        // An element's own rewrite and a collapsed `szr(…)` call both edit
+        // text inside the spread; the style goes in around them.
+        let factory =
+            "import { szr, szv } from '@csszyx/runtime';const t=szv({base:{rounded:'lg'}});";
+        let style = "\"--_sz-w\": __szSpacingVar(width, \"w\")";
+        let cases = [
+            (
+                "const A=({width,c})=><div sz={{w:width}} {...(c && {icon: <i sz={{p:2}}/>})}/>;".to_string(),
+                format!("{{...(c ? {{icon: <i className=\"p-2\"/>, style: {{{style}}}}} : {{style: {{{style}}}}})}}"),
+            ),
+            (
+                format!("{factory}const A=({{width,c}})=><div sz={{{{w:width}}}} {{...(c && {{title: szr(t())}})}}/>;"),
+                format!("{{...(c ? {{title: szr(\"rounded-lg\"), style: {{{style}}}}} : {{style: {{{style}}}}})}}"),
+            ),
+            (
+                format!("{factory}const A=({{width}})=><div sz={{{{w:width}}}} {{...{{style: szr(t())}}}}/>;"),
+                format!("{{...{{style: {{...(szr(\"rounded-lg\")), {style}}}}}}}"),
+            ),
+            (
+                format!("{factory}const A=({{width,c}})=><div sz={{{{w:width}}}} {{...(szr(t()) /* on */ && false)}}/>;"),
+                format!("{{...(szr(\"rounded-lg\") ? {{style: {{{style}}}}} : {{style: {{{style}}}}})}}"),
+            ),
+        ];
+        for (source, spread) in cases {
+            let rewritten = rewrite(&source).expect("rewritten");
+            assert!(rewritten.contains(&spread), "{source}\n{rewritten}");
+            assert!(!rewritten.contains(" style={{"), "{source}");
+        }
     }
 
     #[test]

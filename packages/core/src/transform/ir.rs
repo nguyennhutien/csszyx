@@ -323,19 +323,41 @@ pub struct SafeStyleSpreadIr {
 }
 
 /// Safe source shapes accepted for generated style injection.
+///
+/// The style goes in by edits at these spans only, never by rewriting the
+/// spread's whole text: text inside the spread (an element, a `szr(…)` call)
+/// can carry an edit of its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SafeStyleSpreadExpressionIr {
     /// A direct object-literal spread.
     Object(SafeStyleSpreadObjectIr),
-    /// A conditional whose two branches are object literals.
+    /// `c ? a : b`.
     Conditional {
-        /// Source span of the conditional test.
-        test_span: TextSpan,
-        /// Truthy object branch.
-        consequent: SafeStyleSpreadObjectIr,
-        /// Falsy object branch.
-        alternate: SafeStyleSpreadObjectIr,
+        /// Truthy branch.
+        consequent: SafeStyleSpreadBranchIr,
+        /// Falsy branch.
+        alternate: SafeStyleSpreadBranchIr,
     },
+    /// `c && a`, written as `c ? a : {style: {…}}`: a falsy `c` is a
+    /// primitive, and JSX spreads a primitive as nothing.
+    Guarded {
+        /// The text between `c` and `a`: the `&&` and any space or comment.
+        operator_span: TextSpan,
+        /// The side `&&` spreads when `c` is truthy.
+        consequent: SafeStyleSpreadBranchIr,
+        /// The offset just after `a`, where the falsy side goes.
+        end: u32,
+    },
+}
+
+/// One side of a conditional prop spread.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SafeStyleSpreadBranchIr {
+    /// An object literal.
+    Object(SafeStyleSpreadObjectIr),
+    /// A side that spreads no property, `null`, `undefined` or `false`, at
+    /// the span of that word.
+    Nothing(TextSpan),
 }
 
 /// Object-literal branch metadata needed for source-preserving style injection.
