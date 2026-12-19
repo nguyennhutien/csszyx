@@ -1682,7 +1682,8 @@ export const BIOME_TIMEOUT_MS = 60_000;
  * @param {number} [options.timeoutMs] - How long the call may take.
  * @returns {string} The formatted content, or the content as given when Biome
  *   exits non-zero.
- * @throws {Error} When Biome does not finish in time or cannot be started.
+ * @throws {Error} When Biome does not finish in time, cannot be started, or
+ *   is killed.
  */
 export function biomeFormat({ bin, file, content, timeoutMs = BIOME_TIMEOUT_MS }) {
     const result = spawnSync(bin, ['format', `--stdin-file-path=${file}`], {
@@ -1692,11 +1693,14 @@ export function biomeFormat({ bin, file, content, timeoutMs = BIOME_TIMEOUT_MS }
         timeout: timeoutMs,
         killSignal: 'SIGKILL',
     });
+    if (result.error?.code === 'ETIMEDOUT') {
+        throw new Error(
+            `\`biome format --stdin-file-path=${file}\` did not finish within ${timeoutMs} ms. Run the generator again.`,
+        );
+    }
     if (result.error || result.signal) {
         const why = result.error ? result.error.message : `killed by ${result.signal}`;
-        throw new Error(
-            `\`biome format --stdin-file-path=${file}\` did not finish within ${timeoutMs} ms (${why}). Run the generator again.`,
-        );
+        throw new Error(`\`biome format --stdin-file-path=${file}\` failed: ${why}.`);
     }
     return result.status === 0 ? result.stdout : content;
 }

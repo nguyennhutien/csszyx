@@ -116,6 +116,10 @@ if ! LANES="$(node scripts/verify-lanes.mjs $LANES_FLAG)"; then
     LANES="$(node scripts/verify-lanes.mjs --all)"
 fi
 eval "$LANES"
+# CI's E2E job builds for itself. Here the build sits in the code lane and the
+# wipe above has removed every dist, so a change that runs the runtime lane
+# (a playground stylesheet, the docs' astro.config) runs the code lane too.
+if [ "${LANE_RUNTIME:-1}" = 1 ]; then LANE_CODE=1; fi
 
 step "Wiping cached build artefacts so turbo and vitest start fresh"
 find packages apps playground -name dist -type d -not -path '*/node_modules/*' -exec rm -rf {} + 2>/dev/null || true
@@ -263,7 +267,15 @@ if lane code "Build edges, package builds, ESLint, ReDoS, type-check, corpus, em
 
     step "Suites the root vitest run does not reach (through turbo)"
     # shellcheck disable=SC2046 # one --filter argument per word
-    pnpm exec turbo run test $(node scripts/check-test-build-edges.mjs --outside-root-vitest)
+    # An assignment, so a failure of the node call stops the run under `set -e`;
+    # an empty list would make turbo run every test task, e2e included.
+    OUTSIDE_ROOT_VITEST="$(node scripts/check-test-build-edges.mjs --outside-root-vitest)"
+    if [ -z "$OUTSIDE_ROOT_VITEST" ]; then
+        echo "[verify-like-ci] No package sits outside the root vitest run; nothing to add." >&2
+    else
+        # shellcheck disable=SC2086 # one --filter per word
+        pnpm exec turbo run test $OUTSIDE_ROOT_VITEST
+    fi
 
     step "ESLint full repo"
     pnpm exec eslint .

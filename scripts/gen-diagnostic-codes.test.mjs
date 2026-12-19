@@ -1321,4 +1321,8 @@ test('a Biome call that never finishes stops the generator with the command it w
         /`biome format --stdin-file-path=apps\/docs\/src\/data\/diagnostics\.json` did not finish within 300 ms/,
     );
     assert.ok(Date.now() - started < 10_000, 'the hung call is killed at the limit');
+    assert.throws(
+        () => generator.biomeFormat({ bin: path.join(dir, 'missing'), file, content: '{}' }),
+        /`biome format --stdin-file-path=.*` failed: spawnSync .* ENOENT/,
+    );
 });

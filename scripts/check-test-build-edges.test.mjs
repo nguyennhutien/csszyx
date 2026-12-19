@@ -32,6 +32,33 @@ test('every way a module loads a package by a literal counts', () => {
     assert.deepEqual(packagesOf("import a, { type B } from 'csszyx';"), ['csszyx']);
 });
 
+test('a load through createRequire, import.meta.resolve, vi or import-equals counts', () => {
+    assert.deepEqual(packagesOf("createRequire(import.meta.url)('@csszyx/core/parser-wasm');"), [
+        '@csszyx/core',
+    ]);
+    assert.deepEqual(
+        packagesOf(
+            "const r = createRequire(import.meta.url); r('@csszyx/core'); r.resolve('csszyx');",
+        ),
+        ['@csszyx/core', 'csszyx'],
+    );
+    assert.deepEqual(packagesOf("const u = import.meta.resolve('@csszyx/runtime');"), [
+        '@csszyx/runtime',
+    ]);
+    assert.deepEqual(packagesOf("vi.mock('@csszyx/compiler/migrate');"), ['@csszyx/compiler']);
+    assert.deepEqual(packagesOf("vi.doMock('@csszyx/cli', () => ({}));"), ['@csszyx/cli']);
+    assert.deepEqual(packagesOf("await vi.importActual('@csszyx/unplugin');"), [
+        '@csszyx/unplugin',
+    ]);
+    assert.deepEqual(packagesOf("await vi.importMock('@csszyx/types');"), ['@csszyx/types']);
+    assert.deepEqual(packagesOf("import x = require('@csszyx/compiler');"), ['@csszyx/compiler']);
+    assert.deepEqual(
+        packagesOf("const r = other(); r('csszyx'); vi.fn('csszyx'); x.resolve('csszyx');"),
+        [],
+    );
+    assert.deepEqual(packagesOf("import type x = require('@csszyx/types');"), []);
+});
+
 test('a package named only in a string, a template, a comment or a type is not a load', () => {
     assert.deepEqual(packagesOf(`const code = "import { szcn } from 'csszyx';";`), []);
     assert.deepEqual(packagesOf("const code = `import(${'x'}) 'csszyx'; import('csszyx')`;"), []);
@@ -57,6 +84,13 @@ test('a path into another package’s dist counts; a suite’s own scratch dist 
         'x.test.ts',
     );
     assert.deepEqual([...distDirs], ['compiler']);
+    const joined = path => [...reachesOf(path, 'x.test.ts').distDirs];
+    assert.deepEqual(joined("path.join(here, '..', '..', 'compiler', 'dist', 'index.mjs');"), [
+        'compiler',
+    ]);
+    assert.deepEqual(joined("resolve(root, 'packages', 'cli', 'dist');"), ['cli']);
+    assert.deepEqual(joined("path.join(here, '..', 'dist');"), []);
+    assert.deepEqual(joined("path.join(here, 'compiler', 'dist');"), []);
 });
 
 test('the closure follows every edge once, cycles included', () => {
@@ -113,6 +147,15 @@ test('a package with nothing to build, or a load named as expected, needs no edg
     ]);
     const expected = { a: { b: 'resolved through an alias to src' } };
     assert.deepEqual(missingEdges({ edges, loads, built: new Set(['b']), expected }), []);
+});
+
+test('a reader that saw no load at all is refused, not passed', () => {
+    const edges = new Map([['a#test', []]]);
+    for (const loads of [new Map(), new Map([['a', new Map()]])]) {
+        const problems = missingEdges({ edges, loads, built: new Set(['b']), expected: {} });
+        assert.equal(problems.length, 1);
+        assert.match(problems[0], /^read no load of a workspace package/);
+    }
 });
 
 test('the root vitest run covers packages/* with a config and a plain vitest script, e2e aside', () => {

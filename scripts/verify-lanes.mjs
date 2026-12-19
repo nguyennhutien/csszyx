@@ -89,6 +89,9 @@ export function refine(files, pkgCode) {
     });
 }
 
+/** The detect-changes filters the lanes read. */
+const FILTERS_READ = ['code_ts', 'code_rust', 'runtime_critical', 'szv_types', 'tw_versions'];
+
 /**
  * The lanes one change needs.
  *
@@ -100,12 +103,17 @@ export function refine(files, pkgCode) {
  */
 export function lanesFor({ files, gates, config }) {
     const { filters, rustPaths } = config;
-    const hit = name => matching(files, filters[name] ?? []).length > 0;
+    // A filter renamed in the workflow would read as "nothing matches" and skip
+    // its lane, so every one is looked up before any lane is decided.
+    for (const name of FILTERS_READ) {
+        if (!filters[name]) throw new Error(`detect-changes.yml has no \`${name}\` filter`);
+    }
+    const hit = name => matching(files, filters[name]).length > 0;
     const code = hit('code_ts') || hit('code_rust') || gates.pkg_code || gates.lock_code;
     return {
         code,
         rust: matching(files, rustPaths).length > 0,
-        runtime: refine(matching(files, filters.runtime_critical ?? []), gates.pkg_code),
+        runtime: refine(matching(files, filters.runtime_critical), gates.pkg_code),
         szv: code && (hit('szv_types') || gates.lock_code),
         tw: code && (hit('tw_versions') || gates.lock_code),
     };
@@ -148,6 +156,21 @@ function git(args) {
 }
 
 /**
+ * Whether a ref exists here.
+ *
+ * @param {string} ref - The ref.
+ * @returns {boolean} Whether `git rev-parse` finds it.
+ */
+function hasRef(ref) {
+    try {
+        git(['rev-parse', '--verify', '--quiet', ref]);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
  * The lanes the working tree's change needs, with why.
  *
  * @returns {{ lanes: Record<string, boolean>, reason: string }} The answer.
@@ -157,10 +180,7 @@ function currentLanes() {
     let files;
     try {
         const ref =
-            process.env.VERIFY_LANES_BASE ||
-            (git(['rev-parse', '--verify', '--quiet', 'origin/main']).length > 0
-                ? 'origin/main'
-                : 'main');
+            process.env.VERIFY_LANES_BASE || (hasRef('origin/main') ? 'origin/main' : 'main');
         [base] = git(['merge-base', ref, 'HEAD']);
         files = [
             ...new Set([

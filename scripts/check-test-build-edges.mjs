@@ -80,23 +80,103 @@ function literalArgument(call) {
     return first && ts.isStringLiteralLike(first) ? first.text : null;
 }
 
+/** Vitest calls whose first argument names a module the run loads. */
+const VI_LOADS = new Set(['mock', 'doMock', 'importActual', 'importMock']);
+
+/**
+ * Whether an expression is a call to `createRequire(…)`.
+ *
+ * @param {ts.Expression} node - The expression.
+ * @returns {boolean} Whether it is one.
+ */
+function isCreateRequire(node) {
+    return (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'createRequire'
+    );
+}
+
+/**
+ * Whether an expression is a `require` function: `require`, `createRequire(…)`,
+ * or a name bound to `createRequire(…)`.
+ *
+ * @param {ts.Expression} node - The expression.
+ * @param {ReadonlySet<string>} requires - Names bound to `createRequire(…)`.
+ * @returns {boolean} Whether it is one.
+ */
+function isRequire(node, requires) {
+    if (ts.isIdentifier(node)) return node.text === 'require' || requires.has(node.text);
+    return isCreateRequire(node);
+}
+
 /**
  * Whether a call loads the module its first argument names: `import('x')`,
- * `require('x')`, `require.resolve('x')`.
+ * `require('x')` and `require.resolve('x')` (through `createRequire` too),
+ * `import.meta.resolve('x')`, and `vi.mock` / `vi.doMock` / `vi.importActual`
+ * / `vi.importMock`.
  *
  * @param {ts.CallExpression} call - The call.
+ * @param {ReadonlySet<string>} requires - Names bound to `createRequire(…)`.
  * @returns {boolean} Whether it is a load.
  */
-function isLoadCall(call) {
+function isLoadCall(call, requires) {
     const callee = call.expression;
     if (callee.kind === ts.SyntaxKind.ImportKeyword) return true;
-    if (ts.isIdentifier(callee)) return callee.text === 'require';
-    return (
-        ts.isPropertyAccessExpression(callee) &&
-        ts.isIdentifier(callee.expression) &&
-        callee.expression.text === 'require' &&
-        callee.name.text === 'resolve'
-    );
+    if (isRequire(callee, requires)) return true;
+    if (!ts.isPropertyAccessExpression(callee)) return false;
+    const method = callee.name.text;
+    const target = callee.expression;
+    if (method === 'resolve') return isRequire(target, requires) || ts.isMetaProperty(target);
+    return ts.isIdentifier(target) && target.text === 'vi' && VI_LOADS.has(method);
+}
+
+/**
+ * The relative path a `join` / `resolve` call spells with its literal
+ * arguments, the leading non-literal ones (`__dirname`, a root) dropped:
+ * `path.join(here, '..', '..', 'compiler', 'dist')` spells
+ * `../../compiler/dist`.
+ *
+ * @param {ts.CallExpression} call - The call.
+ * @returns {string | null} The path, or `null` for any other call.
+ */
+function joinedPath(call) {
+    const callee = call.expression;
+    const name = ts.isIdentifier(callee)
+        ? callee.text
+        : ts.isPropertyAccessExpression(callee)
+          ? callee.name.text
+          : '';
+    if (name !== 'join' && name !== 'resolve') return null;
+    const parts = [];
+    for (const argument of call.arguments) {
+        if (ts.isStringLiteralLike(argument)) parts.push(argument.text);
+        else if (parts.length > 0) break;
+    }
+    return parts.length > 1 ? parts.join('/') : null;
+}
+
+/**
+ * Names a module binds to `createRequire(…)`.
+ *
+ * @param {ts.SourceFile} file - The module.
+ * @returns {Set<string>} The names.
+ */
+function createRequireNames(file) {
+    const names = new Set();
+    const visit = node => {
+        if (
+            ts.isVariableDeclaration(node) &&
+            ts.isIdentifier(node.name) &&
+            node.initializer &&
+            isCreateRequire(node.initializer)
+        ) {
+            names.add(node.name.text);
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return names;
 }
 
 /**
@@ -109,23 +189,40 @@ function isLoadCall(call) {
  */
 export function reachesOf(source, fileName) {
     const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
+    const requires = createRequireNames(file);
     const packages = new Set();
     const distDirs = new Set();
     const addSpecifier = specifier => {
         const name = packageOf(specifier);
         if (name) packages.add(name);
     };
+    const addDist = text => {
+        const dir = distDirOf(text);
+        if (dir) distDirs.add(dir);
+    };
     const visit = node => {
         if (ts.isImportDeclaration(node)) {
             if (!node.importClause?.isTypeOnly) addSpecifier(node.moduleSpecifier.text);
         } else if (ts.isExportDeclaration(node)) {
             if (node.moduleSpecifier && !node.isTypeOnly) addSpecifier(node.moduleSpecifier.text);
-        } else if (ts.isCallExpression(node) && isLoadCall(node)) {
-            const specifier = literalArgument(node);
-            if (specifier) addSpecifier(specifier);
+        } else if (ts.isImportEqualsDeclaration(node)) {
+            const reference = node.moduleReference;
+            if (
+                !node.isTypeOnly &&
+                ts.isExternalModuleReference(reference) &&
+                ts.isStringLiteralLike(reference.expression)
+            ) {
+                addSpecifier(reference.expression.text);
+            }
+        } else if (ts.isCallExpression(node)) {
+            if (isLoadCall(node, requires)) {
+                const specifier = literalArgument(node);
+                if (specifier) addSpecifier(specifier);
+            }
+            const joined = joinedPath(node);
+            if (joined) addDist(joined);
         } else if (ts.isStringLiteralLike(node)) {
-            const dir = distDirOf(node.text);
-            if (dir) distDirs.add(dir);
+            addDist(node.text);
         }
         ts.forEachChild(node, visit);
     };
@@ -161,9 +258,16 @@ export function closureOf(taskId, edges) {
  * @param {ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>} input.loads - Suite package → loaded workspace package → files.
  * @param {ReadonlySet<string>} input.built - Workspace packages that have a `build` script.
  * @param {Record<string, Record<string, string>>} [input.expected] - Loads that need no edge.
- * @returns {string[]} Messages; empty when every load has its edge.
+ * @returns {string[]} Messages; empty when every load has its edge, one when
+ *   no suite was seen to load anything.
  */
 export function missingEdges({ edges, loads, built, expected = EXPECTED_WITHOUT_EDGE }) {
+    // A reader that sees nothing would pass every edge: read no load, prove nothing.
+    if (![...loads.values()].some(reached => reached.size > 0)) {
+        return [
+            'read no load of a workspace package from any suite, so it cannot vouch for an edge; check READ_DIRS and the root vitest projects.',
+        ];
+    }
     const problems = [];
     for (const [suite, reached] of loads) {
         const before = closureOf(`${suite}#test`, edges);

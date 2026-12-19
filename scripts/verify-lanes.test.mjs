@@ -97,3 +97,18 @@ test('szv and tw sit inside code: a workflow that sets only them runs neither', 
     assert.equal(lanes.szv, false);
     assert.equal(lanes.tw, false);
 });
+
+test('a filter the workflow no longer has stops the decision, so every lane runs', () => {
+    for (const name of ['code_ts', 'code_rust', 'runtime_critical', 'szv_types', 'tw_versions']) {
+        const { [name]: _gone, ...filters } = config.filters;
+        assert.throws(
+            () =>
+                lanesFor({
+                    files: ['packages/runtime/src/index.ts'],
+                    gates: NO_GATES,
+                    config: { ...config, filters },
+                }),
+            new RegExp(`no \`${name}\` filter`),
+        );
+    }
+});
