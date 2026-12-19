@@ -3,6 +3,8 @@ import test from 'node:test';
 
 import {
     closureOf,
+    cwdProblems,
+    cwdUsesOf,
     distDirOf,
     missingEdges,
     outsideRootVitestFilters,
@@ -204,4 +206,56 @@ test('the root vitest run covers packages/* with a config and a plain vitest scr
         '--filter=@x/ts-plugin',
         '--filter=@x/docs',
     ]);
+});
+
+const usesOf = source => cwdUsesOf(source, 'x.test.ts').map(use => use.text);
+
+test('a relative path handed to fs, or process.cwd(), depends on the run directory', () => {
+    assert.deepEqual(usesOf("existsSync('packages/runtime/package.json');"), [
+        "existsSync('packages/runtime/package.json')",
+    ]);
+    assert.deepEqual(usesOf("fs.readFileSync('tests/fixtures/a.css', 'utf8');"), [
+        "fs.readFileSync('tests/fixtures/a.css', 'utf8')",
+    ]);
+    assert.deepEqual(usesOf('await readFile(`dist/index.mjs`);'), ['readFile(`dist/index.mjs`)']);
+    assert.deepEqual(usesOf('compile(css, { base: process.cwd() });'), ['process.cwd()']);
+    const [use] = cwdUsesOf('\n\nconst root = process.cwd();', 'x.test.ts');
+    assert.equal(use.line, 3);
+});
+
+test('an absolute or anchored path, a URL, or a module that sets its own directory is not a use', () => {
+    assert.deepEqual(
+        usesOf("existsSync('/tmp/x'); readFileSync(new URL('./a', import.meta.url));"),
+        [],
+    );
+    assert.deepEqual(usesOf("readFileSync(path.join(import.meta.dirname, 'a.css'));"), []);
+    assert.deepEqual(usesOf("readFileSync('file:///x'); existsSync('');"), []);
+    assert.deepEqual(usesOf("log('process.cwd()'); other.cwd(); vi.mock('a');"), []);
+    assert.deepEqual(
+        usesOf("const previous = process.cwd(); process.chdir(dir); existsSync('a');"),
+        [],
+    );
+});
+
+test('each module that depends on the directory is reported unless named as a value', () => {
+    const uses = new Map([
+        ['a.test.ts', [{ line: 4, text: 'process.cwd()' }]],
+        ['b.test.ts', [{ line: 9, text: 'process.cwd()' }]],
+        ['c.test.ts', []],
+    ]);
+    const problems = cwdProblems({
+        uses,
+        expected: { 'b.test.ts': 'a value', 'gone.test.ts': 'a value' },
+    });
+    assert.equal(problems.length, 2);
+    assert.match(
+        problems[0],
+        /^a\.test\.ts:4 process\.cwd\(\): the root vitest run starts in the repository root/,
+    );
+    assert.match(problems[0], /import\.meta\.dirname/);
+    assert.match(
+        problems[1],
+        /^EXPECTED_CWD names gone\.test\.ts, which no longer depends on the directory/,
+    );
+    assert.deepEqual(cwdProblems({ uses: new Map([['c.test.ts', []]]), expected: {} }), []);
 });

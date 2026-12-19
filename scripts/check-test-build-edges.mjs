@@ -11,6 +11,11 @@
 // this gate reads the same thing from turbo's task graph without running a
 // suite, so verify-like-ci can run the vitest suites once, under coverage.
 //
+// The same single run starts every suite in the repository root, where turbo
+// starts each in its package. So a test module that reads by a relative path
+// or by `process.cwd()` reads a different place in each run, and can pass
+// here and fail in CI. That is the second check below (`cwdUsesOf`).
+//
 // An edge is there when `<pkg>#build` is reachable from `<suite pkg>#test` in
 // `turbo run test --dry=json`: a declared dependency (`^build`), a task edge
 // written in turbo.json, or the package's own `build`. What counts as loading:
@@ -54,6 +59,29 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.turbo', 'target
  * @type {Record<string, Record<string, string>>}
  */
 export const EXPECTED_WITHOUT_EDGE = {};
+
+/**
+ * Test modules that call `process.cwd()` for a value, not a place to read
+ * from: the same directory goes to both sides of the comparison, or the code
+ * under test takes it as its default and the test checks that default.
+ */
+export const EXPECTED_CWD = {
+    'packages/cli/tests/check-dead-classes.test.ts':
+        'a temp root spelled relative to the cwd, which the command resolves against the same cwd',
+    'packages/cli/tests/tailwind-availability.test.ts':
+        'the bare lookup and the loader built for the cwd start from the same directory',
+    'packages/csszyx/tests/browser-bundle.test.ts':
+        'tries the bundle under both run directories; jsdom leaves no file URL to anchor on',
+    'packages/unplugin/tests/fixtures/next-lock-worker.ts':
+        'a child process whose cwd the parent test sets; it records that cwd as the lock root',
+    'packages/unplugin/tests/next-lock-process.test.ts': 'hands its own cwd to the child it spawns',
+    'packages/unplugin/tests/next-safelist-lock-failures.test.ts':
+        'the lock records the cwd as its default root, which the test checks',
+    'packages/unplugin/tests/source-edge-cases.test.ts':
+        'the cwd is the default root of the code under test, and only paths are compared',
+    'packages/unplugin/tests/webpack-persistent-cache.test.ts':
+        'the fake compiler context is a value; the test reads the cache option back',
+};
 
 /**
  * The package directory a string literal climbs into for its `dist`, or
@@ -283,6 +311,123 @@ export function missingEdges({ edges, loads, built, expected = EXPECTED_WITHOUT_
     return problems;
 }
 
+/** `node:fs` calls whose first argument is a path the call reads or writes. */
+const FS_CALLS = new Set([
+    'access',
+    'accessSync',
+    'copyFileSync',
+    'createReadStream',
+    'existsSync',
+    'lstatSync',
+    'mkdir',
+    'mkdirSync',
+    'readFile',
+    'readFileSync',
+    'readdir',
+    'readdirSync',
+    'realpathSync',
+    'rm',
+    'rmSync',
+    'stat',
+    'statSync',
+    'writeFile',
+    'writeFileSync',
+]);
+
+/**
+ * Whether an expression is `process.<name>(…)`.
+ *
+ * @param {ts.Node} node - The node.
+ * @param {string} name - The method.
+ * @returns {boolean} Whether it is that call.
+ */
+function isProcessCall(node, name) {
+    return (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === 'process' &&
+        node.expression.name.text === name
+    );
+}
+
+/**
+ * Where a test module depends on the directory it runs from. The root vitest
+ * run starts every suite in the repository root; a package's own run starts
+ * it in the package. So a relative path handed to `fs`, or `process.cwd()`,
+ * can name one file in one run and another file, or nothing, in the other.
+ * A module that calls `process.chdir` sets its own directory and is left out.
+ *
+ * @param {string} source - Module text.
+ * @param {string} fileName - Its name; the extension picks the parser.
+ * @returns {{ line: number, text: string }[]} Each use, 1-based line first.
+ */
+export function cwdUsesOf(source, fileName) {
+    const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+    const uses = [];
+    let chdir = false;
+    const add = node =>
+        uses.push({
+            line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+            text: node.getText(file).replace(/\s+/g, ' '),
+        });
+    const visit = node => {
+        if (isProcessCall(node, 'chdir')) chdir = true;
+        else if (isProcessCall(node, 'cwd')) add(node);
+        else if (ts.isCallExpression(node)) {
+            const callee = node.expression;
+            const name = ts.isIdentifier(callee)
+                ? callee.text
+                : ts.isPropertyAccessExpression(callee)
+                  ? callee.name.text
+                  : '';
+            const [first] = node.arguments;
+            if (
+                FS_CALLS.has(name) &&
+                first &&
+                ts.isStringLiteralLike(first) &&
+                first.text !== '' &&
+                !path.isAbsolute(first.text) &&
+                !/^[a-z][a-z0-9+.-]*:/i.test(first.text)
+            ) {
+                add(node);
+            }
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return chdir ? [] : uses;
+}
+
+/**
+ * One message per test module that depends on the directory it runs from,
+ * and one per expected entry that no longer names such a module.
+ *
+ * @param {object} input - What to compare.
+ * @param {ReadonlyMap<string, readonly { line: number, text: string }[]>} input.uses - Module, relative to the root → its uses.
+ * @param {Record<string, string>} [input.expected] - Modules where the directory is a value, not a place read from, with why.
+ * @returns {string[]} Messages; empty when no module depends on it.
+ */
+export function cwdProblems({ uses, expected = EXPECTED_CWD }) {
+    const problems = [];
+    for (const [file, found] of uses) {
+        if (found.length === 0 || expected[file]) continue;
+        const where = found.map(use => `${file}:${use.line} ${use.text}`).join('; ');
+        problems.push(
+            `${where}: the root vitest run starts in the repository root and the package's own run in the package, ` +
+                'so this reads a different place in each. Anchor it on the module (`import.meta.dirname`), ' +
+                'or name the file in EXPECTED_CWD with why the directory is a value here.',
+        );
+    }
+    for (const file of Object.keys(expected)) {
+        if (!(uses.get(file)?.length > 0))
+            problems.push(
+                `EXPECTED_CWD names ${file}, which no longer depends on the directory; remove the entry.`,
+            );
+    }
+    return problems;
+}
+
 /**
  * Source files under one directory, output and installed trees left out.
  *
@@ -406,20 +551,48 @@ export function outsideRootVitestFilters(packages) {
         .map(pkg => `--filter=${pkg.name}`);
 }
 
+/**
+ * The test modules of every package the root vitest run reaches, each with
+ * where it depends on the directory it runs from.
+ *
+ * @param {ReturnType<typeof workspacePackages>} packages - The workspace.
+ * @returns {Map<string, { line: number, text: string }[]>} Module, relative to the root → its uses.
+ */
+function workspaceCwdUses(packages) {
+    const uses = new Map();
+    for (const pkg of packages.filter(candidate => candidate.rootVitest)) {
+        for (const sub of READ_DIRS) {
+            const dir = path.join(ROOT, pkg.dir, sub);
+            if (!existsSync(dir)) continue;
+            for (const file of sourceFiles(dir)) {
+                const name = path.relative(ROOT, file);
+                if (sub === 'src' && !/\.(test|spec)\.|__tests__/.test(name)) continue;
+                uses.set(name, cwdUsesOf(readFileSync(file, 'utf8'), file));
+            }
+        }
+    }
+    return uses;
+}
+
 /* v8 ignore start -- CLI entry; the functions above are what the tests cover. */
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const packages = workspacePackages();
     if (process.argv.includes('--outside-root-vitest')) {
         console.log(outsideRootVitestFilters(packages).join(' '));
     } else {
-        const problems = missingEdges({
-            edges: turboTestGraph(),
-            loads: workspaceLoads(packages),
-            built: new Set(packages.filter(pkg => pkg.scripts.build).map(pkg => pkg.name)),
-        });
+        const problems = [
+            ...missingEdges({
+                edges: turboTestGraph(),
+                loads: workspaceLoads(packages),
+                built: new Set(packages.filter(pkg => pkg.scripts.build).map(pkg => pkg.name)),
+            }),
+            ...cwdProblems({ uses: workspaceCwdUses(packages) }),
+        ];
         for (const problem of problems) console.error(`check-test-build-edges: ${problem}`);
         if (problems.length > 0) process.exit(1);
-        console.log('check-test-build-edges: every package a suite loads is built before it.');
+        console.log(
+            'check-test-build-edges: every package a suite loads is built before it, and no suite reads by the directory it runs from.',
+        );
     }
 }
 /* v8 ignore stop */

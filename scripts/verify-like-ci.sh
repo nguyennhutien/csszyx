@@ -256,8 +256,10 @@ if lane code "Build edges, package builds, ESLint, ReDoS, type-check, corpus, em
     # in the coverage step below. What the turbo run proves besides — that each
     # suite finds the packages it loads built by its own task's dependencies — is
     # read from turbo's task graph instead (`check-test-build-edges`), and the
-    # suites the root run does not reach still run through turbo.
-    step "Test build edges (every package a suite loads is built before it)"
+    # suites the root run does not reach still run through turbo. The root run
+    # also starts every suite in the repository root rather than its package,
+    # so the same gate refuses a test that reads by the directory it runs from.
+    step "Test build edges (every package a suite loads is built before it, no cwd reads)"
     node scripts/check-test-build-edges.mjs
 
     # What the turbo test run used to build on its way: the steps below read the
