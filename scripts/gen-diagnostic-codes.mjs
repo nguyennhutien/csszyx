@@ -1661,14 +1661,44 @@ function formatRust(source) {
  * @returns {Array<[string, string]>} The formatted pairs.
  */
 function formatWithBiome(outputs) {
-    return outputs.map(([file, content]) => {
-        const result = spawnSync(
-            path.join(repoRoot, 'node_modules/.bin/biome'),
-            ['format', `--stdin-file-path=${file}`],
-            { cwd: repoRoot, encoding: 'utf8', input: content },
-        );
-        return [file, result.status === 0 ? result.stdout : content];
+    const bin = path.join(repoRoot, 'node_modules/.bin/biome');
+    return outputs.map(([file, content]) => [file, biomeFormat({ bin, file, content })]);
+}
+
+/**
+ * How long one `biome format` call may take. A call takes well under a second;
+ * on macOS one has been seen to wait on its stdin forever, which held a whole
+ * `pnpm verify:ci` run for hours with nothing printed.
+ */
+export const BIOME_TIMEOUT_MS = 60_000;
+
+/**
+ * Format one file's content through `biome format --stdin-file-path`.
+ *
+ * @param {object} options - What to format and with what.
+ * @param {string} options.bin - The Biome executable.
+ * @param {string} options.file - The path Biome formats the content as.
+ * @param {string} options.content - The content to format.
+ * @param {number} [options.timeoutMs] - How long the call may take.
+ * @returns {string} The formatted content, or the content as given when Biome
+ *   exits non-zero.
+ * @throws {Error} When Biome does not finish in time or cannot be started.
+ */
+export function biomeFormat({ bin, file, content, timeoutMs = BIOME_TIMEOUT_MS }) {
+    const result = spawnSync(bin, ['format', `--stdin-file-path=${file}`], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        input: content,
+        timeout: timeoutMs,
+        killSignal: 'SIGKILL',
     });
+    if (result.error || result.signal) {
+        const why = result.error ? result.error.message : `killed by ${result.signal}`;
+        throw new Error(
+            `\`biome format --stdin-file-path=${file}\` did not finish within ${timeoutMs} ms (${why}). Run the generator again.`,
+        );
+    }
+    return result.status === 0 ? result.stdout : content;
 }
 
 /**
