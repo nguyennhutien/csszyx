@@ -907,7 +907,8 @@ export const SIZE_BUDGETS = [
         // Raised to 615,170 on 2026-12-08, measured 614,866 on CI (612,935 on `main`, +1,931): the `serde_json` release that patches RUSTSEC-2026-0649 and 0650.
         // Lowered to 612,800 on 2026-12-08, measured 612,511 without `wasm-opt` as CI builds it (614,913 on `main` the same way): the scope and resolver work above, on top of the patched `serde_json`.
         // Raised to 613,120 on 2026-12-12, measured 612,821 the same way (612,588 at the merge base): module facts list a statement that names nothing (`import './x'`) as a bare load, which the RSC module graph reads in place of its line scanner. Reading the module record's request map and sorting it measured +2,907; the loop over top-level statements is the +233 kept. Measured 612,870 with a clause of inline types only (`import { type T } from './x'`) read as a bare load too (+49).
-        maxGzipBytes: 613_120,
+        // Raised to 613,550 on 2026-12-20: a guarded spread `c && {…}` and a `null`/`undefined`/`false` side take the style, and the style goes into a spread by edits at its own punctuation, so an element or a `szr(…)` call inside it keeps its own edit. +442 over `main` built the same way (612,861 to 613,303, one macOS host); CI read 612,804 on `main`. The first version was +684; moving `SpreadSide::of` out of line and dropping `prepend_right` took 242 of it.
+        maxGzipBytes: 613_550,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
