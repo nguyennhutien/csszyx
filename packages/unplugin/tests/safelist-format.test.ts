@@ -1,7 +1,11 @@
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { compile } from '@tailwindcss/node';
 import { describe, expect, it } from 'vitest';
 import { renderSafelistFile, SAFELIST_HEADER } from '../src/safelist-format.js';
+
+/** The package directory: where the package's own test run starts, and where Tailwind resolves from in it. */
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 /**
  * `@tailwindcss/oxide` is not a direct dependency of this package; it ships
@@ -87,7 +91,7 @@ describe('safelist file format', () => {
 
     it('lets Tailwind generate parent-child and pseudo-element CSS from the scanned lines', async () => {
         const compiler = await compile('@import "tailwindcss";', {
-            base: process.cwd(),
+            base: PACKAGE_DIR,
             onDependency() {},
         });
         const css = compiler.build(scan(renderSafelistFile(CANDIDATES), 'txt'));

@@ -13,6 +13,7 @@
  * quietly recommending it. It lives in this package because that is where the
  * Tailwind compile harness already is.
  */
+import { fileURLToPath } from 'node:url';
 import { transform } from '@csszyx/compiler';
 import {
     NEGATIVE_VALUE_KEYS,
@@ -23,6 +24,9 @@ import {
 } from '@csszyx/tooling-metadata';
 import { compile } from '@tailwindcss/node';
 import { beforeAll, describe, expect, it } from 'vitest';
+
+/** The package directory: where the package's own test run starts, and where Tailwind resolves from in it. */
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 /** Compiled CSS for every candidate the suite needs, built once. */
 let css = '';
@@ -60,7 +64,7 @@ for (const key of NEGATIVE_VALUE_KEYS) {
 beforeAll(async () => {
     const compiler = await compile(
         '@import "tailwindcss/theme.css"; @import "tailwindcss/utilities.css";',
-        { base: process.cwd(), onDependency() {} },
+        { base: PACKAGE_DIR, onDependency() {} },
     );
     const candidates = [...NEGATIVE_PROBES, ...POSITIVE_PROBES]
         .map(([, , className]) => className)

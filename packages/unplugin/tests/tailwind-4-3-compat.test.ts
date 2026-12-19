@@ -1,6 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import { transform } from '@csszyx/compiler';
 import { compile } from '@tailwindcss/node';
 import { describe, expect, it } from 'vitest';
+
+/** The package directory: where the package's own test run starts, and where Tailwind resolves from in it. */
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 /**
  * Compiles utility candidates against the real Tailwind theme.
@@ -10,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 async function buildCss(candidates: string[]): Promise<string> {
     const compiler = await compile(
         '@import "tailwindcss/theme.css"; @import "tailwindcss/utilities.css";',
-        { base: process.cwd(), onDependency() {} },
+        { base: PACKAGE_DIR, onDependency() {} },
     );
     return compiler.build(candidates);
 }
@@ -19,7 +23,7 @@ describe('Tailwind 4.3 compatibility', () => {
     it('compiles csszyx candidates with Tailwind 4.3 semantics', async () => {
         const compiler = await compile(
             '@import "tailwindcss"; @theme { --spacing: 0.25rem; --color-brand: oklch(60% 0.2 250); }',
-            { base: process.cwd(), onDependency() {} },
+            { base: PACKAGE_DIR, onDependency() {} },
         );
         const css = compiler.build([
             'auto-cols-12',
