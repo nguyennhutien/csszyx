@@ -884,25 +884,31 @@ fn put_style_into_spread(
     expression: &super::SafeStyleSpreadExpressionIr,
     props: &str,
 ) {
+    // `{style: {…}}`; its inside, without the outer braces, is the member.
+    let style = format!("{{style: {{{props}}}}}");
     match expression {
         super::SafeStyleSpreadExpressionIr::Object(object) => {
-            put_style_into_object(magic, source, object, props);
+            put_style_into_object(magic, source, object, props, &style);
         }
         super::SafeStyleSpreadExpressionIr::Conditional {
             consequent,
             alternate,
         } => {
-            put_style_into_branch(magic, source, consequent, props);
-            put_style_into_branch(magic, source, alternate, props);
+            put_style_into_branch(magic, source, consequent, props, &style);
+            put_style_into_branch(magic, source, alternate, props, &style);
         }
         super::SafeStyleSpreadExpressionIr::Guarded {
             operator_span,
             consequent,
             end,
         } => {
-            overwrite_span(magic, *operator_span, " ? ".to_string());
-            put_style_into_branch(magic, source, consequent, props);
-            magic.append_right(*end as usize, format!(" : {{style: {{{props}}}}}"));
+            magic.update(
+                operator_span.start as usize,
+                operator_span.end as usize,
+                " ? ",
+            );
+            put_style_into_branch(magic, source, consequent, props, &style);
+            magic.append_right(*end as usize, format!(" : {style}"));
         }
     }
 }
@@ -943,13 +949,14 @@ fn put_style_into_branch(
     source: &str,
     branch: &super::SafeStyleSpreadBranchIr,
     props: &str,
+    style: &str,
 ) {
     match branch {
         super::SafeStyleSpreadBranchIr::Object(object) => {
-            put_style_into_object(magic, source, object, props);
+            put_style_into_object(magic, source, object, props, style);
         }
         super::SafeStyleSpreadBranchIr::Nothing(span) => {
-            overwrite_span(magic, *span, format!("{{style: {{{props}}}}}"));
+            magic.update(span.start as usize, span.end as usize, style.to_string());
         }
     }
 }
@@ -959,6 +966,7 @@ fn put_style_into_object(
     source: &str,
     object: &super::SafeStyleSpreadObjectIr,
     props: &str,
+    style: &str,
 ) {
     match &object.style_value {
         None => append_object_property(
@@ -966,7 +974,7 @@ fn put_style_into_object(
             source,
             object.object_span,
             object.has_properties,
-            &format!("style: {{{props}}}"),
+            &style[1..style.len() - 1],
         ),
         Some(super::SafeStyleSpreadValueIr::Object {
             span,
@@ -974,7 +982,7 @@ fn put_style_into_object(
         }) => append_object_property(magic, source, *span, *has_properties, props),
         Some(super::SafeStyleSpreadValueIr::Expression(span)) => {
             magic.append_left(span.start as usize, "{...(");
-            magic.prepend_right(span.end as usize, format!("), {props}}}"));
+            magic.append_right(span.end as usize, format!("), {props}}}"));
         }
     }
 }
@@ -996,11 +1004,7 @@ fn append_object_property(
     } else {
         ", "
     };
-    magic.prepend_right(close, format!("{separator}{property}"));
-}
-
-fn overwrite_span(magic: &mut MagicString<'_>, span: super::TextSpan, text: String) {
-    magic.update(span.start as usize, span.end as usize, text);
+    magic.append_right(close, format!("{separator}{property}"));
 }
 
 /// Emit one conditional as a JS expression producing its class string.
@@ -2026,6 +2030,12 @@ mod tests {
             (
                 format!("{factory}const A=({{width,c}})=><div sz={{{{w:width}}}} {{...(szr(t()) /* on */ && false)}}/>;"),
                 format!("{{...(szr(\"rounded-lg\") ? {{style: {{{style}}}}} : {{style: {{{style}}}}})}}"),
+            ),
+            // The falsy side goes after `a`'s parentheses and before a
+            // comment that follows them.
+            (
+                "const A=({width,c})=><div sz={{w:width}} {...(c && ({icon: <i sz={{p:2}}/>}) /* end */)}/>;".to_string(),
+                format!("{{...(c ? ({{icon: <i className=\"p-2\"/>, style: {{{style}}}}}) : {{style: {{{style}}}}} /* end */)}}"),
             ),
         ];
         for (source, spread) in cases {

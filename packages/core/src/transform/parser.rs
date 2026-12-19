@@ -664,7 +664,7 @@ impl<'a> SpreadShape<'a> {
                 Self::Guarded {
                     operator: Span::new(logical.left.span().end, logical.right.span().start),
                     consequent: SpreadSide::of(&logical.right),
-                    end: logical.right.span().end,
+                    end: logical.span.end,
                 }
             }
             Expression::ConditionalExpression(conditional) => Self::Chosen {
@@ -677,6 +677,7 @@ impl<'a> SpreadShape<'a> {
 }
 
 impl<'a> SpreadSide<'a> {
+    #[inline(never)]
     fn of(expression: &'a Expression<'a>) -> Self {
         match unwrap_expression(expression) {
             Expression::NullLiteral(literal) => Self::Nothing(literal.span),
