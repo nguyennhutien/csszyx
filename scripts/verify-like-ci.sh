@@ -35,6 +35,8 @@ for arg in "$@"; do
     case "$arg" in
         --no-e2e) SKIP_E2E=1 ;;
         --all) LANES_FLAG="--all" ;;
+        # pnpm 11 passes the `--` of `pnpm verify:ci -- --all` through.
+        --) ;;
         *)
             echo "[verify-like-ci] unknown flag: $arg" >&2
             exit 2
