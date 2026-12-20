@@ -1,3 +1,4 @@
+import { parseSync } from 'oxc-parser';
 import { describe, expect, it } from 'vitest';
 import { transformRust } from '../src/transform-rust.js';
 import { transformWasm } from '../src/transform-wasm.js';
@@ -48,6 +49,31 @@ describe('style supplied by a prop spread beside runtime sz values', () => {
         expect(rust.diagnostics).toEqual(wasm.diagnostics);
     });
 
+    // The shapes the docs teach for a guarded prop spread (sz-props.mdx,
+    // "JSX spreads"): `x && {…}`, and a chosen branch that is `null`,
+    // `undefined` or `false`, which JSX spreads as nothing.
+    it.each([
+        ['a guarded object', '{...(cond && {onClick})}'],
+        ['a null alternate', '{...(cond ? {onClick} : null)}'],
+        ['an undefined alternate', '{...(cond ? {onClick} : undefined)}'],
+        ['a false consequent', '{...(cond ? false : {onClick})}'],
+        ['a guard with nothing on its right', '{...(cond && false)}'],
+        ['two empty sides', '{...(cond ? null : undefined)}'],
+    ])('reads %s as a spread that carries no style', (_, spread) => {
+        const source = `const A=({width,cond,onClick})=><div sz={{w:width}} ${spread}/>;`;
+        for (const [name, transform] of ENGINES) {
+            const result = transform(source, { filename: 'probe.tsx' });
+            expect(
+                (result.issues ?? []).map(issue => issue.code),
+                name,
+            ).not.toContain(diagnosticCode);
+            // The style the sz value writes reaches the element on both sides
+            // of the guard, once each.
+            expect(result.code?.match(/__szSpacingVar/g), name).toHaveLength(2);
+            expect(result.code, name).not.toMatch(/\sstyle=\{\{/);
+        }
+    });
+
     it.each([
         ['unresolved spread', 'const A=({width,props})=><div sz={{w:width}} {...props}/>;'],
         [
@@ -59,9 +85,53 @@ describe('style supplied by a prop spread beside runtime sz values', () => {
             'computed object-branch keys',
             'const A=({width,key,value})=><div sz={{w:width}} {...{[key]:value}}/>;',
         ],
+        [
+            'a guard whose right side is not an object literal',
+            'const A=({width,cond,props})=><div sz={{w:width}} {...(cond && props)}/>;',
+        ],
     ])('keeps the warning for %s', (_, source) => {
         for (const [name, codes] of codesPerEngine(source)) {
             expect(codes, name).toContain(diagnosticCode);
+        }
+    });
+
+    // Text inside a spread can be rewritten on its own: an element's `sz`, or
+    // a `szr(…)` call the build turns into its class string. The style goes
+    // into the spread beside those edits, never over them.
+    const factory =
+        "import { szr, szv } from '@csszyx/runtime';" +
+        "const t=szv({base:{rounded:'lg'},variants:{pad:{sm:{p:2},lg:{p:8}}}});";
+    it.each([
+        ['an object holding an element', '{...{icon: <i sz={{p:2}}/>}}'],
+        ['a guarded object holding an element', '{...(cond && {icon: <i sz={{p:2}}/>})}'],
+        [
+            'a chosen object holding an element',
+            '{...(cond ? {render: () => <i sz={{w:width}}/>} : null)}',
+        ],
+        ['an object holding a plain element', '{...{icon: <i/>}}'],
+        ['a guarded object holding a fragment', '{...(cond && {icon: <></>})}'],
+        ['an object holding szr', "{...{title: szr(t({pad:'sm'}))}}"],
+        ['a guarded object holding szr', "{...(cond && {title: szr(t({pad:'sm'}))})}"],
+        ['a chosen object holding szr', "{...(cond ? null : {title: szr(t({pad:'sm'}))})}"],
+        ['a guard that is szr', "{...(szr(t({pad:'sm'})) ? {id:1} : null)}"],
+        ['a style that is szr', "{...{style: szr(t({pad:'sm'}))}}"],
+        ['a style object holding szr', "{...{style: {color: szr(t({pad:'sm'}))}}}"],
+    ])('puts the style into %s spread', (_, spread) => {
+        const source = `${factory}const A=({width,cond})=><div sz={{w:width}} ${spread}/>;`;
+        for (const [name, transform] of ENGINES) {
+            const result = transform(source, { filename: 'probe.tsx' });
+            expect(
+                (result.issues ?? []).map(issue => issue.code),
+                name,
+            ).not.toContain(diagnosticCode);
+            const code = result.code ?? '';
+            expect(parseSync('out.tsx', code).errors, name).toEqual([]);
+            // The outer element's attributes before its spread; an element
+            // inside the spread may take a style attribute of its own.
+            expect(code, name).not.toMatch(/<div [^{]*\sstyle=\{\{/);
+            expect(code, name).not.toContain(' sz=');
+            expect(code, name).not.toContain('szr(t(');
+            expect(code, name).toContain('__szSpacingVar(width');
         }
     });
 

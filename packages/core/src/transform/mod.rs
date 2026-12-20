@@ -74,12 +74,12 @@ pub use ir::{
     ClassAttributeIr, DeferredVariantKeyIr, DroppedKeyReason, DroppedSzKeyIr,
     DuplicateSzAttributeIr, DynamicCssVarCategory, DynamicCssVarIr, DynamicGroupConflictIr,
     IrError, JsxOpeningElementIr, RecoveryAttributeIr, RewriteScope, RuntimeFallbackDiagnosticIr,
-    RuntimeFallbackKindIr, SafeStyleSpreadExpressionIr, SafeStyleSpreadIr, SafeStyleSpreadObjectIr,
-    SafeStyleSpreadValueIr, SiteFallbackIr, SourceIr, SpreadSplitClassIr, StaticArrayPartIr,
-    StaticSzObject, StaticSzProperty, StaticSzValue, StaticTernaryArmIr, StaticTernaryIr,
-    StyleAttributeIr, SzAttributeIr, SzFallbackSiteIr, SzrImportRewriteIr, SzsAttributeIr,
-    SzsDiagnosticIr, SzsSlotEntryIr, SzvReplacementIr, SzvTableInsertionIr, TextSpan,
-    UnsupportedRecoveryIr,
+    RuntimeFallbackKindIr, SafeStyleSpreadBranchIr, SafeStyleSpreadExpressionIr, SafeStyleSpreadIr,
+    SafeStyleSpreadObjectIr, SafeStyleSpreadValueIr, SiteFallbackIr, SourceIr, SpreadSplitClassIr,
+    StaticArrayPartIr, StaticSzObject, StaticSzProperty, StaticSzValue, StaticTernaryArmIr,
+    StaticTernaryIr, StyleAttributeIr, SzAttributeIr, SzFallbackSiteIr, SzrImportRewriteIr,
+    SzsAttributeIr, SzsDiagnosticIr, SzsSlotEntryIr, SzvReplacementIr, SzvTableInsertionIr,
+    TextSpan, UnsupportedRecoveryIr,
 };
 
 /// Error returned when the Rust transform engine cannot run in this build.
