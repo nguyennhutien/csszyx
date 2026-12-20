@@ -61,6 +61,38 @@ shift || true
 # the one case this forgives wrongly is a mutant that leaves behaviour correct
 # but makes the suite more than the multiplier slower, which is worth a human
 # glance when the list changes.
+# What to do with a survivor, printed where the survivor is reported: this
+# output is the one thing every reader of a missed mutant has in front of
+# them, here and in the CI log. Without it the quickest way back to green is a
+# unit test beside the code, and a Rust unit test pins the native build alone,
+# while a corpus case is replayed by the native build and the wasm build.
+# The migrate corpora are frozen, so that module has no generator to name.
+survivor_answers() {
+    cat >&2 <<'ANSWERS'
+          Each survivor gets one of two answers:
+          1. An input tells the mutant from the code: add that input to the
+             corpus both engine builds replay, in place of a #[test] beside
+             the code.
+               parse:    scripts/gen-rust-parse-parity-corpus.mjs
+               lowering: scripts/gen-rust-parity-corpus.mjs
+          2. No input reaches it: the code is dead. Delete it.
+ANSWERS
+}
+
+# `file` keeps cargo-mutants' own exit code, timeouts included; only the two
+# answers are added. cargo-mutants moves the last report aside and writes a new
+# one, so a missed.txt that is still the same file is an earlier run's: this
+# run stopped before it tested anything.
+run_file() {
+    local mutants_exit=0 before
+    before="$(ls -i mutants.out/missed.txt 2>/dev/null || true)"
+    cargo mutants --in-place "$@" || mutants_exit=$?
+    if [ -s mutants.out/missed.txt ] && [ "$(ls -i mutants.out/missed.txt)" != "$before" ]; then
+        survivor_answers
+    fi
+    exit "$mutants_exit"
+}
+
 verdict() {
     # Not named `status`: that is read-only in zsh, and this file is sourced
     # by hand often enough for that to bite.
@@ -86,6 +118,7 @@ verdict() {
     if [ "$missed" != "0" ]; then
         echo "[mutants] $missed mutant(s) survived. The suite stayed green with" >&2
         echo "          the code broken; see mutants.out/missed.txt." >&2
+        survivor_answers
         exit 1
     fi
 
@@ -122,7 +155,7 @@ case "$mode" in
         target="${1:?usage: scripts/mutants.sh file <path>}"
         shift
         echo "[mutants] Full run over $target."
-        exec cargo mutants --in-place -f "$target" "$@"
+        run_file -f "$target" "$@"
         ;;
 
     shard)
