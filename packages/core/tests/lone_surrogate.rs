@@ -323,6 +323,29 @@ fn a_map_key_beside_a_lone_surrogate_compiles() {
     );
 }
 
+/// A read that takes a method or an accessor takes no sibling string, as a
+/// read of a function value under the same name does.
+#[test]
+fn a_member_read_of_a_method_beside_a_lone_surrogate_compiles() {
+    for member in [
+        "get lg() { return 1; }",
+        "lg() { return 1; }",
+        "lg: function () { return 1; }",
+    ] {
+        let result = run(&format!(
+            "const s = {{ md: \"a\\uD800\", {member} }};\n\
+             export const A = () => <div sz={{{{ p: s.lg }}}} />;"
+        ));
+
+        assert!(
+            result.code.contains(r#"__szSpacingVar(s.lg, "p")"#),
+            "{member}: {}",
+            result.code
+        );
+        assert!(lines(&result).is_empty(), "{member}");
+    }
+}
+
 #[test]
 fn a_scan_reads_every_token_beside_a_lone_surrogate() {
     use csszyx_core::transform::global_var_usages::{scan_global_var_usages, GlobalVarUsageQuery};

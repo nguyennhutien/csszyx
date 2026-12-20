@@ -50,7 +50,8 @@ export interface ModuleLinks {
     registryEntries: CrossModuleRegistryEntry[];
     /**
      * Whether the source is an ES module: an `import` or `export` statement,
-     * or `import.meta`. False unless module facts were asked for.
+     * `import.meta`, or TypeScript's `import x = require()` or `export =`.
+     * False unless module facts were asked for.
      */
     moduleSyntax: boolean;
     /**

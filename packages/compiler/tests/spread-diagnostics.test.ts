@@ -31,6 +31,21 @@ describe.each(ENGINES)('resolved branch diagnostics (%s)', (_name, transform) =>
         expect(spread.diagnostics).toEqual(bare.diagnostics);
         expect(spread.diagnostics?.[0]).toContain(marker);
     });
+    // A method is no object to merge the generated `style` into.
+    it.each(['style() {}', 'get style() { return {}; }'])(
+        'keeps its own style beside a spread whose style is `%s`',
+        member => {
+            const result = transform(
+                `export const A = ({ w }) => <div sz={{ w }} {...{ ${member} }} />;`,
+                { filename: '/p/Spread.tsx' },
+            );
+            expect(result.code).toBe(
+                `export const A = ({ w }) => <div className="w-(--_sz-w)" style={{"--_sz-w": __szSpacingVar(w, "w")}} {...{ ${member} }} />;`,
+            );
+            expect(result.diagnostics).toHaveLength(1);
+            expect(result.diagnostics?.[0]).toContain('style');
+        },
+    );
     it('reports two different defects in one guarded object once each', () => {
         const result = transform(
             `const F=k=><b sz={{workBreak:'all', zzzNotAKey:'x', ...(k ? {p:2} : {})}}/>;`,
