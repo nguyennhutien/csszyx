@@ -71,6 +71,17 @@ describe('reading a sample as one rule', () => {
         expect(readFlatRule('b: c')).toBeNull();
         // A string with a brace in it is text.
         expect(readFlatRule('.a[x="}"] { b: c }')?.selector).toBe('.a[x="}"]');
+        expect(readFlatRule('.a[x="{"] { b: c }')?.selector).toBe('.a[x="{"]');
+    });
+
+    it('puts the parent only where `&` stands in code, not in a string or an escape', () => {
+        // Tailwind 4.0 to 4.3.0 answer a custom variant nested.
+        expect(readFlatRule('.a { &[x="b&c"] { b: c } }')?.selector).toBe('.a[x="b&c"]');
+        expect(readFlatRule(".a { &:where([x='&']) { b: c } }")?.selector).toBe(
+            ".a:where([x='&'])",
+        );
+        expect(readFlatRule('.a { &.b\\&c { b: c } }')?.selector).toBe('.a.b\\&c');
+        expect(readFlatRule('.a { & + &[x="{"] { b: c } }')?.selector).toBe('.a + .a[x="{"]');
     });
 
     it('escapes a NUL and a control character as CSS.escape does', () => {
@@ -104,6 +115,22 @@ describe('the table on a design system of its own', () => {
         );
 
         expect(Object.keys(table?.s ?? {})).toEqual(['ok']);
+    });
+
+    it('keeps a custom variant whose nested selector holds `&` in a string', () => {
+        const { table } = readVariantTable(
+            fake(
+                {
+                    'p-4': rule('.p-4'),
+                    'amp:p-4': `.amp\\:p-4 { &[data-x="a&b"] { ${BODY} } }`,
+                },
+                ['amp'],
+                { amp: 1 },
+            ),
+            facts,
+        );
+
+        expect(table?.s.amp).toEqual([0, '', '[data-x="a&b"]']);
     });
 
     it('reads families by another selector variant where the theme has no focus', () => {

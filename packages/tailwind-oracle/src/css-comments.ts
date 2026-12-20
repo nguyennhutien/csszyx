@@ -66,6 +66,27 @@ export function cssOpaqueEnd(css: string, index: number): number {
     return -1;
 }
 
+/**
+ * Where a character first stands in code at or after `from`: a comment, a
+ * string or an escape that holds it is read past ({@link cssOpaqueEnd}), so
+ * the `&` of `[x="a&b"]` or `.a\&b` is not found.
+ *
+ * @param css - The stylesheet.
+ * @param char - One character to find.
+ * @param from - Index to search from.
+ * @returns Its index, or -1 when it stands in code nowhere past `from`.
+ */
+export function cssCodeIndexOf(css: string, char: string, from = 0): number {
+    let index = from;
+    while (index < css.length) {
+        const skipped = cssOpaqueEnd(css, index);
+        if (skipped !== -1) index = skipped;
+        else if (css[index] === char) return index;
+        else index++;
+    }
+    return -1;
+}
+
 /** How {@link stripCssBlockComments} reads a comment that never closes. */
 export interface StripCssCommentsOptions {
     /**
