@@ -126,6 +126,15 @@ const sources = [
     'const L = { z: 10 } as const; const A = ({ k }) => <div sz={{ z: L[k] }} />;',
     'const L = { z: 10 } as const; const A = () => <div sz={{ z: L.missing }} />;',
     'const A = () => <div sz={{ z: LATER.z }} />; const LATER = { z: 10 } as const;',
+    // A computed key and a shorthand are each left out of the static read on
+    // their own: the value goes through the runtime helper where a plain
+    // `p: 4` is the class `p-4`, and a color object with a branching `op`
+    // stays at runtime where plain keys give a ternary of two classes.
+    "const A = () => <div sz={{ ['p']: 4 }} />;",
+    'const p = 4; const A = () => <div sz={{ p }} />;',
+    "const A = ({ c }) => <div sz={{ bg: { ['color']: 'red-500', op: c ? 50 : 20 } }} />;",
+    "const color = 'red-500'; const A = ({ c }) => <div sz={{ bg: { color, op: c ? 50 : 20 } }} />;",
+    "const A = ({ c }) => <div sz={{ bg: { color: 'red-500', op: c ? 50 : 20 } }} />;",
 ];
 
 if (!isRustTransformAvailable()) {
