@@ -5457,6 +5457,78 @@ mod tests {
         }
     }
 
+    /// A computed key and a shorthand are each left out of the static read
+    /// on their own: the value goes through the runtime helper, where a
+    /// plain `p: 4` compiles to `p-4`.
+    #[test]
+    fn a_computed_key_or_a_shorthand_alone_is_not_read_statically() {
+        for (source, value) in [
+            ("export const A = () => <div sz={{ ['p']: 4 }} />;", "4"),
+            (
+                "const p = 4;\nexport const A = () => <div sz={{ p }} />;",
+                "p",
+            ),
+        ] {
+            let file = TransformFile {
+                filename: "/repo/src/Keys.tsx".to_string(),
+                source: source.to_string(),
+            };
+
+            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+            assert!(
+                result.code.contains(&format!(
+                    r#"className="p-(--_sz-p)" style={{{{"--_sz-p": __szSpacingVar({value}, "p")}}}}"#
+                )),
+                "{}",
+                result.code
+            );
+        }
+    }
+
+    /// A color object with a branching `op` compiles to a ternary of classes
+    /// only when both keys are written plainly; a computed `['color']` or a
+    /// shorthand `color` alone leaves the object to the runtime.
+    #[test]
+    fn a_color_object_with_a_computed_or_shorthand_key_stays_at_runtime() {
+        for (prelude, object) in [
+            ("", "{ ['color']: 'red-500', op: c ? 50 : 20 }"),
+            ("const color = 'red-500';\n", "{ color, op: c ? 50 : 20 }"),
+        ] {
+            let file = TransformFile {
+                filename: "/repo/src/Color.tsx".to_string(),
+                source: format!(
+                    "{prelude}export const A = ({{ c }}) => <div sz={{{{ bg: {object} }}}} />;"
+                ),
+            };
+
+            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+            assert!(
+                result
+                    .code
+                    .contains(&format!("className={{_sz({{ bg: {object} }})}}")),
+                "{}",
+                result.code
+            );
+        }
+        let plain = TransformFile {
+            filename: "/repo/src/Color.tsx".to_string(),
+            source: "export const A = ({ c }) => <div sz={{ bg: { color: 'red-500', op: c ? 50 : 20 } }} />;"
+                .to_string(),
+        };
+
+        let result = transform_static_classes(&plain, 0, std::time::Instant::now());
+
+        assert!(
+            result
+                .code
+                .contains(r#"className={c ? "bg-red-500/50" : "bg-red-500/20"}"#),
+            "{}",
+            result.code
+        );
+    }
+
     /// A spread object whose `style` is a method is not merged into: the
     /// style `sz` writes stays its own attribute and the spread is reported.
     #[test]

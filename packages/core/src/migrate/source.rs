@@ -710,7 +710,8 @@ fn static_sz(object: &ObjectExpression<'_>) -> SiblingSz {
         .properties
         .iter()
         .filter_map(|property| match property {
-            ObjectPropertyKind::ObjectProperty(property) if !property.key.is_computed() => {
+            // A computed key has no static name, so `static_key` leaves it out.
+            ObjectPropertyKind::ObjectProperty(property) => {
                 static_key(&property.key).map(str::to_string)
             }
             _ => None,
