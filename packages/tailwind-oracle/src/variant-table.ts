@@ -216,6 +216,8 @@ export function readFlatRule(css: string): FlatRule | null {
         // One block and nothing after it: a second rule is not one rule.
         if (end === -1 || rest.slice(end + 1).trim() !== '') return null;
         const prelude = rest.slice(0, open).trim();
+        // A declaration beside the nested block is no part of its prelude.
+        if (cssCodeIndexOf(prelude, ';') !== -1) return null;
         if (prelude.startsWith('@')) atRules.push(prelude);
         else if (selector === null) selector = prelude;
         else {

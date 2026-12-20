@@ -84,6 +84,15 @@ describe('reading a sample as one rule', () => {
         expect(readFlatRule('.a { & + &[x="{"] { b: c } }')?.selector).toBe('.a + .a[x="{"]');
     });
 
+    it('reads no rule when a declaration stands beside a nested one', () => {
+        // `@custom-variant foo { color: red; &:hover { @slot; } }`, as every
+        // Tailwind 4 renders it: the declaration is not part of a selector.
+        expect(readFlatRule('.a { color: red; &:hover { b: c } }')).toBeNull();
+        expect(readFlatRule('.a { &:hover { color: red; @media x { b: c } } }')).toBeNull();
+        // A `;` in a string is text.
+        expect(readFlatRule('.a { &[x=";"] { b: c } }')?.selector).toBe('.a[x=";"]');
+    });
+
     it('escapes a NUL and a control character as CSS.escape does', () => {
         expect(cssEscape('a\u0000b')).toBe('a�b');
         expect(cssEscape('a\u0001')).toBe('a\\1 ');
