@@ -330,20 +330,28 @@ impl<'a> DeclaratorScope<'a> {
     ) -> Option<&'a Expression<'a>> {
         let object = self.object_literal(&member.object, depth)?;
         for property in object.properties.iter().rev() {
-            let ObjectPropertyKind::ObjectProperty(property) = property else {
-                return None;
-            };
-            match &property.key {
-                PropertyKey::StaticIdentifier(key) if key.name == member.property.name => {
-                    return Some(&property.value);
+            // A method under the name is a member the build cannot read; one
+            // under another name does not hide the members before it.
+            let (key, value) = match property {
+                ObjectPropertyKind::ObjectProperty(property) => {
+                    (&property.key, Some(&property.value))
                 }
-                PropertyKey::StringLiteral(key)
+                ObjectPropertyKind::MethodProperty(method) => (&method.key, None),
+                ObjectPropertyKind::SpreadProperty(_) => return None,
+            };
+            match key {
+                PropertyKey::StaticIdentifier(key) if key.name == member.property.name => {
+                    return value;
+                }
+                PropertyKey::StaticStringLiteral(key) | PropertyKey::StringLiteral(key)
                     if key.value.as_str() == Some(member.property.name.as_str()) =>
                 {
-                    return Some(&property.value);
+                    return value;
                 }
                 PropertyKey::StaticIdentifier(_)
+                | PropertyKey::StaticStringLiteral(_)
                 | PropertyKey::StringLiteral(_)
+                | PropertyKey::StaticNumericLiteral(_)
                 | PropertyKey::NumericLiteral(_) => {}
                 _ => return None,
             }

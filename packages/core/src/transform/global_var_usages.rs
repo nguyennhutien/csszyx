@@ -309,10 +309,15 @@ impl UsageScan {
             return;
         };
         for property in &object.properties {
-            if let ObjectPropertyKind::ObjectProperty(property) = property {
-                if let Some(name) = key_spelled(&property.key) {
-                    self.candidate(GlobalVarUsageKind::JsxStyleKey, name, property.span.start);
+            let (key, start) = match property {
+                ObjectPropertyKind::ObjectProperty(property) => {
+                    (&property.key, property.span.start)
                 }
+                ObjectPropertyKind::MethodProperty(method) => (&method.key, method.span.start),
+                ObjectPropertyKind::SpreadProperty(_) => continue,
+            };
+            if let Some(name) = key_spelled(key) {
+                self.candidate(GlobalVarUsageKind::JsxStyleKey, name, start);
             }
         }
     }
@@ -371,6 +376,10 @@ fn spelled(expression: &Expression<'_>) -> Option<Spelled> {
 fn key_spelled(key: &PropertyKey<'_>) -> Option<Spelled> {
     match key {
         PropertyKey::StaticIdentifier(id) => Some(Spelled::Text(id.name.as_str().to_owned())),
+        PropertyKey::StaticStringLiteral(literal) => literal
+            .value
+            .as_str()
+            .map(|text| Spelled::Text(text.to_owned())),
         key => key.as_expression().and_then(spelled),
     }
 }

@@ -51,7 +51,9 @@ pub struct ModuleLinks {
     /// Exported values for the cross-module registry; empty unless asked for.
     pub registry_entries: Vec<RegistryEntry>,
     /// Whether the source is an ES module: an `import` or `export` statement,
-    /// or `import.meta`. False unless module facts were asked for.
+    /// `import.meta`, or TypeScript's `import x = require()` and `export =`,
+    /// which the parser counts with them. False unless module facts were
+    /// asked for.
     pub module_syntax: bool,
     /// Every module the source loads: its imports and re-exports, then each
     /// `import()`, `require()` or TypeScript `import … = require()` with a
@@ -118,9 +120,6 @@ const DEFAULT_IMPORT_NAME: &str = "default";
 
 /// Bytes read after an export clause's `}` when looking for `from`.
 const FROM_WINDOW: usize = 63;
-
-/// Bytes read before an export clause's `{` when looking for `export type`.
-const TYPE_WINDOW: usize = 48;
 
 /// Read the links of every file, in input order.
 ///
@@ -241,7 +240,7 @@ fn static_loads(record: &ModuleRecord<'_>) -> Vec<ModuleLoad> {
             name: match &entry.import_name {
                 ImportImportName::Name(name) => Some(name.name.to_string()),
                 ImportImportName::Default(_) => Some(DEFAULT_IMPORT_NAME.to_owned()),
-                ImportImportName::NamespaceObject => None,
+                ImportImportName::NamespaceObject | ImportImportName::Source(_) => None,
             },
             bare: false,
             reexport: false,
@@ -555,19 +554,14 @@ fn read_forward(
     };
     let imported_name = match &entry.import_name {
         ExportImportName::Name(name) => recorded_name(name.name.as_str())?,
-        ExportImportName::All | ExportImportName::AllButDefault | ExportImportName::Null => {
-            return None
-        }
+        ExportImportName::All
+        | ExportImportName::AllButDefault
+        | ExportImportName::Null
+        | ExportImportName::Source(_) => return None,
     };
-    let (through_import, type_statement) = read_export_clause(entry.span, source);
-    if through_import {
-        // The two type marks the record does not carry for a re-exported
-        // import sit on the export clause: `export type {` and an inline
-        // `type X` inside the entry's own span.
-        if type_statement || starts_with_type_keyword(entry.span.source_text(source)) {
-            return None;
-        }
-    }
+    // The record carries the type mark of the export clause and of the
+    // import it re-exports, so `entry.is_type` above has answered for both.
+    let through_import = is_export_through_import(entry.span, source);
     let imported_name = if through_import && default_imports.contains(&(specifier, imported_name)) {
         DEFAULT_IMPORT_NAME
     } else {
@@ -586,49 +580,17 @@ fn recorded_name(name: &str) -> Option<&str> {
     is_identifier_name(name).then_some(name)
 }
 
-/// Whether an export specifier is written `type X`.
-fn starts_with_type_keyword(text: &str) -> bool {
-    text.strip_prefix("type")
-        .and_then(|rest| rest.chars().next())
-        .is_some_and(is_js_whitespace)
-}
-
-/// How the export clause around one entry is written: whether the entry is
-/// spelled by a local binding rather than a `from` clause, and whether its
-/// clause is `export type {`.
-fn read_export_clause(entry: Span, source: &str) -> (bool, bool) {
+/// Whether the export clause around one entry spells it by a local binding
+/// rather than a `from` clause.
+fn is_export_through_import(entry: Span, source: &str) -> bool {
     let end = entry.end as usize;
-    let through_import = source[end..].find('}').is_none_or(|offset| {
+    source[end..].find('}').is_none_or(|offset| {
         let close = end + offset;
         let after = trim_js_start(window(source, close + 1, close + 1 + FROM_WINDOW));
         !(after
             .strip_prefix("from")
             .map(trim_js_start)
             .is_some_and(|rest| rest.starts_with(['"', '\''])))
-    });
-    let start = entry.start as usize;
-    let type_statement = source[..=start.min(source.len().saturating_sub(1))]
-        .rfind('{')
-        .is_some_and(|open| {
-            is_export_type_suffix(window(source, open.saturating_sub(TYPE_WINDOW), open))
-        });
-    (through_import, type_statement)
-}
-
-/// Whether text ends in `export type`, the `export` a whole word.
-fn is_export_type_suffix(text: &str) -> bool {
-    let Some(rest) = trim_js_end(text).strip_suffix("type") else {
-        return false;
-    };
-    let trimmed = trim_js_end(rest);
-    if trimmed.len() == rest.len() {
-        return false;
-    }
-    trimmed.strip_suffix("export").is_some_and(|before| {
-        !before
-            .chars()
-            .next_back()
-            .is_some_and(|c| c.is_alphanumeric() || c == '_')
     })
 }
 
@@ -642,11 +604,6 @@ fn window(source: &str, from: usize, to: usize) -> &str {
 /// Text without leading JavaScript whitespace.
 fn trim_js_start(text: &str) -> &str {
     text.trim_start_matches(is_js_whitespace)
-}
-
-/// Text without trailing JavaScript whitespace.
-fn trim_js_end(text: &str) -> &str {
-    text.trim_end_matches(is_js_whitespace)
 }
 
 /// Whether the text holds an `export {` clause - the one shape a forward can
@@ -700,16 +657,6 @@ mod tests {
     use super::*;
     use crate::transform::generated::diagnostic_codes::MAX_SOURCE_NESTING_DEPTH;
     use oxc_span::SourceType;
-
-    #[test]
-    fn export_type_suffix_needs_a_word_break_before_type() {
-        // `exporttype {` is one identifier, not `export type {`: without the
-        // break before `type` the clause is an ordinary export.
-        assert!(!is_export_type_suffix("exporttype"));
-        assert!(!is_export_type_suffix("mytype"));
-        assert!(is_export_type_suffix("export type"));
-        assert!(is_export_type_suffix("export\ttype "));
-    }
 
     #[test]
     fn a_tagged_chunk_with_a_malformed_escape_files_its_raw_text() {
@@ -1343,7 +1290,9 @@ mod tests {
                 reexport: false,
             }]
         );
-        assert!(!links.module_syntax);
+        // The parser counts `import r = require('r')` as module syntax, as it
+        // does `export =`.
+        assert!(links.module_syntax);
     }
 
     #[test]

@@ -697,13 +697,12 @@ fn is_class_free_object<'a>(expression: &'a Expression<'a>) -> bool {
     let Expression::ObjectExpression(object) = unwrap_expression(expression) else {
         return false;
     };
-    object.properties.iter().all(|property| match property {
-        ObjectPropertyKind::ObjectProperty(property) => {
-            !property.computed
-                && static_property_key(&property.key)
+    object.properties.iter().all(|property| {
+        member_key(property).is_some_and(|key| {
+            !key.is_computed()
+                && static_property_key(key)
                     .is_some_and(|key| !matches!(key.as_str(), "className" | "class" | "sz"))
-        }
-        ObjectPropertyKind::SpreadProperty(_) => false,
+        })
     })
 }
 
@@ -753,15 +752,17 @@ fn safe_style_spread_branch(side: &SpreadSide<'_>) -> Option<SafeStyleSpreadBran
 fn safe_style_spread_object(object: &ObjectExpression<'_>) -> Option<SafeStyleSpreadObjectIr> {
     let mut style_value = None;
     for property in &object.properties {
+        let key = member_key(property)?;
+        if key.is_computed() {
+            return None;
+        }
+        if static_property_key(key).as_deref() != Some("style") {
+            continue;
+        }
+        // A `style() {}` method is no style value to merge into.
         let ObjectPropertyKind::ObjectProperty(property) = property else {
             return None;
         };
-        if property.computed {
-            return None;
-        }
-        if static_property_key(&property.key).as_deref() != Some("style") {
-            continue;
-        }
         if style_value.is_some() {
             return None;
         }
@@ -840,7 +841,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                 self.ir.szs_diagnostics.push(unsupported_message);
                 return;
             };
-            if prop.computed {
+            if prop.key.is_computed() {
                 self.ir.szs_diagnostics.push(unsupported_message);
                 return;
             }
@@ -2084,7 +2085,7 @@ fn collect_szv_catalog_classes(
             let ObjectPropertyKind::ObjectProperty(dimension) = dimension else {
                 continue;
             };
-            if dimension.computed {
+            if dimension.key.is_computed() {
                 continue;
             }
             let Some(dimension_value) =
@@ -2096,7 +2097,7 @@ fn collect_szv_catalog_classes(
                 let ObjectPropertyKind::ObjectProperty(variant) = variant else {
                     continue;
                 };
-                if variant.computed {
+                if variant.key.is_computed() {
                     continue;
                 }
                 for candidate in lenient_catalog_object_candidates(
@@ -2140,7 +2141,7 @@ fn read_config_sub_object_node<'a>(
         let ObjectPropertyKind::ObjectProperty(prop) = property else {
             continue;
         };
-        if prop.computed || static_property_key(&prop.key).as_deref() != Some(key) {
+        if prop.key.is_computed() || static_property_key(&prop.key).as_deref() != Some(key) {
             continue;
         }
         return resolve_catalog_object_expression(&prop.value, ctx, &mut Vec::new());
@@ -2210,8 +2211,9 @@ fn lenient_catalog_objects<'a>(
                     push_catalog_extra(&mut extras, extra, budget);
                 }
             }
+            ObjectPropertyKind::MethodProperty(_) => {}
             ObjectPropertyKind::ObjectProperty(prop) => {
-                if prop.computed || prop.method {
+                if prop.key.is_computed() {
                     continue;
                 }
                 let Some(key) = static_property_key(&prop.key) else {
@@ -2466,7 +2468,7 @@ fn static_szs_object(object: &ObjectExpression<'_>) -> Option<StaticSzObject> {
         let ObjectPropertyKind::ObjectProperty(prop) = property else {
             return None;
         };
-        if prop.computed {
+        if prop.key.is_computed() {
             return None;
         }
         let PropertyKey::StaticIdentifier(identifier) = &prop.key else {
@@ -3292,7 +3294,7 @@ fn single_dimension_selection(object: &ObjectExpression<'_>) -> Option<SzvSingle
     let ObjectPropertyKind::ObjectProperty(entry) = property else {
         return None;
     };
-    if entry.computed {
+    if entry.key.is_computed() {
         return None;
     }
     // Identifier and string keys only. `static_property_key` also accepts a
@@ -3300,7 +3302,7 @@ fn single_dimension_selection(object: &ObjectExpression<'_>) -> Option<SzvSingle
     // engine collapse a call the other two leave alone.
     let dimension = match &entry.key {
         PropertyKey::StaticIdentifier(identifier) => identifier.name.to_string(),
-        PropertyKey::StringLiteral(string) => string.value.as_str()?.to_owned(),
+        PropertyKey::StaticStringLiteral(string) => string.value.as_str()?.to_owned(),
         _ => return None,
     };
     // `{ __proto__: v }` in a literal sets the PROTOTYPE instead of creating an
@@ -3382,7 +3384,7 @@ fn strict_static_selection(
         let ObjectPropertyKind::ObjectProperty(entry) = property else {
             return None;
         };
-        if entry.computed {
+        if entry.key.is_computed() {
             return None;
         }
         let key = static_property_key(&entry.key)?;
@@ -3541,7 +3543,7 @@ fn strict_literal_object_diagnosed(
         let ObjectPropertyKind::ObjectProperty(entry) = property else {
             return Err(holder());
         };
-        if entry.computed {
+        if entry.key.is_computed() {
             return Err(holder());
         }
         let Some(key) = static_property_key(&entry.key) else {
@@ -4231,6 +4233,8 @@ fn candidate_classes_from_object_expression(
                     }
                 }
             }
+            // A method names no class.
+            ObjectPropertyKind::MethodProperty(_) => {}
             ObjectPropertyKind::SpreadProperty(spread) => {
                 if let Some(static_obj) = static_object_from_spread_argument(&spread.argument, ctx)
                 {
@@ -5072,6 +5076,8 @@ fn partial_object_from_object_expression(
 
                 push_runtime_value(&mut partial, key, property, variant_prefix, variant_keys);
             }
+            // A method is no sz value, static or runtime.
+            ObjectPropertyKind::MethodProperty(_) => return None,
             ObjectPropertyKind::SpreadProperty(spread) => {
                 partial
                     .object
@@ -5290,6 +5296,7 @@ fn conditional_spread_ternary_from_object_expression(
             ObjectPropertyKind::ObjectProperty(property) => {
                 other_properties.push(static_property_from_object_property(property, ctx)?);
             }
+            ObjectPropertyKind::MethodProperty(_) => return None,
         }
     }
 
@@ -5564,7 +5571,7 @@ fn color_opacity_ternary_from_object(
         let ObjectPropertyKind::ObjectProperty(prop) = property else {
             return None;
         };
-        if prop.method || prop.computed || prop.shorthand {
+        if prop.key.is_computed() || prop.shorthand {
             return None;
         }
         match static_property_key(&prop.key)?.as_str() {
@@ -5856,6 +5863,7 @@ fn static_object_from_object_expression(
                     static_property_from_object_property(property, ctx)?,
                 );
             }
+            ObjectPropertyKind::MethodProperty(_) => return None,
             ObjectPropertyKind::SpreadProperty(spread) => {
                 merge_static_properties(
                     &mut properties,
@@ -6127,7 +6135,7 @@ fn static_property_from_object_property(
     property: &ObjectProperty<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<StaticSzProperty> {
-    if property.method || property.computed || property.shorthand {
+    if property.key.is_computed() || property.shorthand {
         return None;
     }
 
@@ -6141,9 +6149,23 @@ fn static_property_from_object_property(
 fn static_property_key(key: &PropertyKey<'_>) -> Option<String> {
     match key {
         PropertyKey::StaticIdentifier(identifier) => Some(identifier.name.to_string()),
-        PropertyKey::StringLiteral(string) => string.value.as_str().map(str::to_owned),
-        PropertyKey::NumericLiteral(number) => Some(number.value.to_string()),
+        PropertyKey::StaticStringLiteral(string) | PropertyKey::StringLiteral(string) => {
+            string.value.as_str().map(str::to_owned)
+        }
+        PropertyKey::StaticNumericLiteral(number) | PropertyKey::NumericLiteral(number) => {
+            Some(number.value.to_string())
+        }
         _ => None,
+    }
+}
+
+/// The key of an object member that has one: a property, a method or an
+/// accessor. A spread has none.
+fn member_key<'a>(property: &'a ObjectPropertyKind<'a>) -> Option<&'a PropertyKey<'a>> {
+    match property {
+        ObjectPropertyKind::ObjectProperty(property) => Some(&property.key),
+        ObjectPropertyKind::MethodProperty(method) => Some(&method.key),
+        ObjectPropertyKind::SpreadProperty(_) => None,
     }
 }
 

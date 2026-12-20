@@ -4,7 +4,7 @@
 //! compiler's own tables, so a key the compiler renamed is rewritten and a
 //! key it does not know is left alone.
 
-use oxc_ast::ast::{Expression, ObjectExpression, ObjectPropertyKind, PropertyKey, PropertyKind};
+use oxc_ast::ast::{Expression, ObjectExpression, ObjectPropertyKind, PropertyKey};
 use oxc_span::GetSpan;
 
 use super::class_rules::{self, Shape};
@@ -187,12 +187,12 @@ impl Outcome {
 }
 
 fn plan_property<'a>(source: &str, property: &'a ObjectPropertyKind<'a>) -> Option<Plan<'a>> {
+    // A method or an accessor was not a property to the removed TypeScript
+    // migrate's Babel walk, and a computed key has no static name.
     let ObjectPropertyKind::ObjectProperty(property) = property else {
         return None;
     };
-    // A method or an accessor was not a property to the removed TypeScript
-    // migrate's Babel walk, and a computed key has no static name.
-    if property.computed || property.method || property.kind != PropertyKind::Init {
+    if property.key.is_computed() {
         return None;
     }
     let (key_name, key_span, quoted) = static_key_info(&property.key)?;
@@ -245,7 +245,9 @@ fn static_key_info<'a>(key: &'a PropertyKey<'a>) -> Option<(&'a str, oxc_span::S
         PropertyKey::StaticIdentifier(identifier) => {
             Some((identifier.name.as_str(), identifier.span, false))
         }
-        PropertyKey::StringLiteral(literal) => Some((literal.value.as_str()?, literal.span, true)),
+        PropertyKey::StaticStringLiteral(literal) => {
+            Some((literal.value.as_str()?, literal.span, true))
+        }
         _ => None,
     }
 }

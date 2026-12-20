@@ -70,6 +70,7 @@ impl<'p> Scan<'_, 'p> {
                         ObjectPropertyKind::ObjectProperty(property) => self
                             .key(&property.key)
                             .or_else(|| self.expression(&property.value)),
+                        ObjectPropertyKind::MethodProperty(method) => self.key(&method.key),
                         ObjectPropertyKind::SpreadProperty(spread) => {
                             self.expression(&spread.argument)
                         }
@@ -130,7 +131,7 @@ impl<'p> Scan<'_, 'p> {
 
     fn key(&mut self, key: &'p PropertyKey<'p>) -> Option<JSStr<'p>> {
         match key {
-            PropertyKey::StringLiteral(literal) => lone(literal.value),
+            PropertyKey::StaticStringLiteral(literal) => lone(literal.value),
             key => key
                 .as_expression()
                 .and_then(|expression| self.expression(expression)),

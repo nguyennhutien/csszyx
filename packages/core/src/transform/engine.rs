@@ -5391,6 +5391,91 @@ mod tests {
         );
     }
 
+    /// A value read from an object that holds a method stays a runtime value,
+    /// whether the method is the member read or sits beside it.
+    ///
+    /// The parser keeps a method apart from a property. The lookup walks past
+    /// one under another name and stops at one under the name read; an object
+    /// that holds a function is not folded either way.
+    #[test]
+    fn a_member_value_read_from_an_object_with_a_method_stays_a_runtime_value() {
+        for object in [
+            "{ md: 4, format() {}, get max() { return 8; } }",
+            "{ md() {} }",
+        ] {
+            let file = TransformFile {
+                filename: "/repo/src/Method.tsx".to_string(),
+                source: format!(
+                    "const sizes = {object};\nexport const A = () => <div sz={{{{ p: sizes.md }}}} />;"
+                ),
+            };
+
+            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+            assert!(
+                result.code.ends_with(
+                    r#"<div className="p-(--_sz-p)" style={{"--_sz-p": __szSpacingVar(sizes.md, "p")}} />;"#
+                ),
+                "{}",
+                result.code
+            );
+            assert_eq!(lines(&result), Vec::<String>::new(), "{object}");
+        }
+    }
+
+    /// A method inside an `sz` object leaves the whole object to the runtime,
+    /// with the report its other members would get.
+    #[test]
+    fn an_sz_object_holding_a_method_is_left_to_the_runtime() {
+        for (sz, report) in [
+            (
+                "{ p: 4, helper() {} }",
+                r#"fallback-nudge {"site":"sz","shape":"other","detail":"ObjectExpression","path":""}"#,
+            ),
+            (
+                "{ p: 4, m: gap, helper() {} }",
+                r#"fallback-nudge {"site":"sz","shape":"other","detail":"ObjectExpression","path":""}"#,
+            ),
+            (
+                "{ ...(on ? { p: 1 } : { p: 2 }), helper() {} }",
+                "unresolvable-spread {}",
+            ),
+        ] {
+            let file = TransformFile {
+                filename: "/repo/src/Holds.tsx".to_string(),
+                source: format!("export const A = ({{ on, gap }}) => <div sz={{{sz}}} />;"),
+            };
+
+            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+            assert!(
+                result.code.contains(&format!("className={{_sz({sz})}}")),
+                "{}",
+                result.code
+            );
+            assert_eq!(lines(&result), [report], "{sz}");
+        }
+    }
+
+    /// A spread object whose `style` is a method is not merged into: the
+    /// style `sz` writes stays its own attribute and the spread is reported.
+    #[test]
+    fn a_spread_whose_style_is_a_method_is_not_merged_into() {
+        let file = TransformFile {
+            filename: "/repo/src/StyleMethod.tsx".to_string(),
+            source: "export const A = ({ w }) => <div sz={{ w }} {...{ style() {} }} />;"
+                .to_string(),
+        };
+
+        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+
+        assert_eq!(
+            result.code,
+            r#"export const A = ({ w }) => <div className="w-(--_sz-w)" style={{"--_sz-w": __szSpacingVar(w, "w")}} {...{ style() {} }} />;"#
+        );
+        assert_eq!(lines(&result), ["style-override {}"]);
+    }
+
     /// Every removed-sugar family reports its own canonical replacement.
     ///
     /// The table is generated, but the report reads it one key at a time, so a
