@@ -126,6 +126,18 @@ describe.each(LINK_SCANNERS)('the %s artifact', (_name, scan) => {
         expect(formats).toEqual([false, true, true]);
     });
 
+    // Both TypeScript statements make the file a module to its compiler.
+    it('reads a TypeScript `import =` or `export =` as module syntax', () => {
+        const formats = scan(
+            ["import fs = require('fs');\nfs.readFileSync;", 'const a = 1;\nexport = a;'].map(
+                (source, index) => ({ filename: `/p/m${index}.ts`, source }),
+            ),
+            { moduleFacts: true },
+        ).map(links => links.moduleSyntax);
+
+        expect(formats).toEqual([true, true]);
+    });
+
     it('lists every module a source loads, with the name it reads', () => {
         const [links] = scan(
             [

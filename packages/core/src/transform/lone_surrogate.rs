@@ -21,7 +21,7 @@ use oxc_ast::ast::{
 use oxc_span::GetSpan;
 use oxc_str::JSStr;
 
-use super::scope::DeclaratorScope;
+use super::scope::{DeclaratorScope, SelectedMember};
 
 /// The first string with a lone surrogate that reading `expression`
 /// statically needs, in it or in a same-file binding it names, written as
@@ -70,6 +70,7 @@ impl<'p> Scan<'_, 'p> {
                         ObjectPropertyKind::ObjectProperty(property) => self
                             .key(&property.key)
                             .or_else(|| self.expression(&property.value)),
+                        ObjectPropertyKind::MethodProperty(method) => self.key(&method.key),
                         ObjectPropertyKind::SpreadProperty(spread) => {
                             self.expression(&spread.argument)
                         }
@@ -100,9 +101,11 @@ impl<'p> Scan<'_, 'p> {
                 .find_map(|argument| self.expression(argument)),
             // The read takes one property; its siblings are never compiled.
             Expression::StaticMemberExpression(member) => {
-                match self.scope.selected_property_before(member) {
-                    Some(value) => self.follow(value),
-                    None => self.expression(&member.object),
+                match self.scope.selected_member_before(member) {
+                    SelectedMember::Value(value) => self.follow(value),
+                    // A method or accessor is called, never read as text.
+                    SelectedMember::Function => None,
+                    SelectedMember::Unknown => self.expression(&member.object),
                 }
             }
             Expression::Identifier(identifier) => self
@@ -130,7 +133,7 @@ impl<'p> Scan<'_, 'p> {
 
     fn key(&mut self, key: &'p PropertyKey<'p>) -> Option<JSStr<'p>> {
         match key {
-            PropertyKey::StringLiteral(literal) => lone(literal.value),
+            PropertyKey::StaticStringLiteral(literal) => lone(literal.value),
             key => key
                 .as_expression()
                 .and_then(|expression| self.expression(expression)),

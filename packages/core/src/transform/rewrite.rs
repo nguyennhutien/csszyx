@@ -1119,7 +1119,7 @@ fn overwrite_attribute(magic: &mut MagicString<'_>, span: super::TextSpan, class
     );
 }
 
-fn whitespace_start(source: &str, attr_start: usize) -> usize {
+const fn whitespace_start(source: &str, attr_start: usize) -> usize {
     let mut index = attr_start;
     while index > 0 && source.as_bytes()[index - 1].is_ascii_whitespace() {
         index -= 1;

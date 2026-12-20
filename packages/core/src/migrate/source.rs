@@ -14,7 +14,7 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     CallExpression, Expression, ImportDeclaration, ImportDeclarationSpecifier, JSXAttribute,
     JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXElementName, JSXExpression,
-    JSXOpeningElement, LogicalOperator, ObjectExpression, ObjectPropertyKind, PropertyKind,
+    JSXOpeningElement, LogicalOperator, ObjectExpression, ObjectPropertyKind,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_parser::{ParseOptions, Parser};
@@ -710,11 +710,8 @@ fn static_sz(object: &ObjectExpression<'_>) -> SiblingSz {
         .properties
         .iter()
         .filter_map(|property| match property {
-            ObjectPropertyKind::ObjectProperty(property)
-                if !property.computed
-                    && !property.method
-                    && property.kind == PropertyKind::Init =>
-            {
+            // A computed key has no static name, so `static_key` leaves it out.
+            ObjectPropertyKind::ObjectProperty(property) => {
                 static_key(&property.key).map(str::to_string)
             }
             _ => None,

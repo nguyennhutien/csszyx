@@ -226,6 +226,24 @@ describe.each(ENGINES)('a lone surrogate in an sz attribute (%s)', (_name, engin
         expect(out.issues).toEqual([SZ_LONE]);
     });
 
+    // The read takes the accessor or method; the string beside it is never
+    // compiled, as with a function value under the same name.
+    it.each(['get lg() { return 1; }', 'lg() { return 1; }', 'lg: function () { return 1; }'])(
+        'reads past a sibling string when the member read is `%s`',
+        member => {
+            const out = run(
+                engine,
+                [
+                    `const s = { md: "a\\uD800", ${member} };`,
+                    'export const A = () => <div sz={{ p: s.lg }} />;',
+                ].join('\n'),
+            );
+
+            expect(out.code).toContain('__szSpacingVar(s.lg, "p")');
+            expect(out.issues).toEqual([]);
+        },
+    );
+
     it('compiles a surrogate pair, written or escaped', () => {
         const out = run(
             engine,

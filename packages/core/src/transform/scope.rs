@@ -314,8 +314,9 @@ impl<'a> DeclaratorScope<'a> {
     /// literal, followed through bindings and nested reads: for
     /// `const theme = { a: …, b: { p: 4 } }`, `theme.b` selects `{ p: 4 }`.
     ///
-    /// `None` when the object is not such a literal, when no key matches, or
-    /// when a spread or a computed key after the last match could replace it.
+    /// `None` when the object is not such a literal, when no key matches,
+    /// when the member is a method or an accessor, or when a spread or a
+    /// computed key after the last match could replace it.
     pub fn selected_property_before(
         &self,
         member: &'a StaticMemberExpression<'a>,
@@ -323,32 +324,63 @@ impl<'a> DeclaratorScope<'a> {
         self.selected_property(member, MEMBER_READ_DEPTH)
     }
 
+    /// What a named-property read finds in a same-file object literal; see
+    /// [`SelectedMember`].
+    pub fn selected_member_before(
+        &self,
+        member: &'a StaticMemberExpression<'a>,
+    ) -> SelectedMember<'a> {
+        self.selected_member(member, MEMBER_READ_DEPTH)
+    }
+
     fn selected_property(
         &self,
         member: &'a StaticMemberExpression<'a>,
         depth: u8,
     ) -> Option<&'a Expression<'a>> {
-        let object = self.object_literal(&member.object, depth)?;
+        match self.selected_member(member, depth) {
+            SelectedMember::Value(value) => Some(value),
+            SelectedMember::Function | SelectedMember::Unknown => None,
+        }
+    }
+
+    fn selected_member(
+        &self,
+        member: &'a StaticMemberExpression<'a>,
+        depth: u8,
+    ) -> SelectedMember<'a> {
+        let Some(object) = self.object_literal(&member.object, depth) else {
+            return SelectedMember::Unknown;
+        };
         for property in object.properties.iter().rev() {
-            let ObjectPropertyKind::ObjectProperty(property) = property else {
-                return None;
-            };
-            match &property.key {
-                PropertyKey::StaticIdentifier(key) if key.name == member.property.name => {
-                    return Some(&property.value);
+            // A method under another name does not hide the members before it.
+            let (key, found) = match property {
+                ObjectPropertyKind::ObjectProperty(property) => {
+                    (&property.key, SelectedMember::Value(&property.value))
                 }
-                PropertyKey::StringLiteral(key)
+                ObjectPropertyKind::MethodProperty(method) => {
+                    (&method.key, SelectedMember::Function)
+                }
+                ObjectPropertyKind::SpreadProperty(_) => return SelectedMember::Unknown,
+            };
+            match key {
+                PropertyKey::StaticIdentifier(key) if key.name == member.property.name => {
+                    return found;
+                }
+                PropertyKey::StaticStringLiteral(key) | PropertyKey::StringLiteral(key)
                     if key.value.as_str() == Some(member.property.name.as_str()) =>
                 {
-                    return Some(&property.value);
+                    return found;
                 }
                 PropertyKey::StaticIdentifier(_)
+                | PropertyKey::StaticStringLiteral(_)
                 | PropertyKey::StringLiteral(_)
+                | PropertyKey::StaticNumericLiteral(_)
                 | PropertyKey::NumericLiteral(_) => {}
-                _ => return None,
+                _ => return SelectedMember::Unknown,
             }
         }
-        None
+        SelectedMember::Unknown
     }
 
     /// The object literal an expression is, through wrappers, same-file
@@ -386,6 +418,19 @@ impl<'a> Declarator<'a> {
 /// How many bindings and property reads one member read follows before it
 /// gives up, which ends a map that reads itself.
 const MEMBER_READ_DEPTH: u8 = 32;
+
+/// What a named-property read finds in a same-file object literal.
+#[derive(Debug, Clone, Copy)]
+pub enum SelectedMember<'a> {
+    /// The value the last matching key holds.
+    Value(&'a Expression<'a>),
+    /// A method, getter or setter under the name: the read takes it and no
+    /// sibling, and the build cannot say what calling it gives.
+    Function,
+    /// Not such a literal, no matching key, or a spread or computed key
+    /// after the last match that could replace it.
+    Unknown,
+}
 
 struct ScopeCollector<'a> {
     names: HashMap<String, Names<'a>>,

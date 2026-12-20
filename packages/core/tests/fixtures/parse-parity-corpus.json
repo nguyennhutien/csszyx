@@ -581,5 +581,72 @@
     ],
     "rawClassNames": [],
     "issues": []
+  },
+  {
+    "source": "const A = () => <div sz={{ ['p']: 4 }} />;",
+    "classes": [
+      "p-(--_sz-p)"
+    ],
+    "rawClassNames": [],
+    "issues": []
+  },
+  {
+    "source": "const p = 4; const A = () => <div sz={{ p }} />;",
+    "classes": [
+      "p-(--_sz-p)"
+    ],
+    "rawClassNames": [],
+    "issues": []
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ bg: { ['color']: 'red-500', op: c ? 50 : 20 } }} />;",
+    "classes": [
+      "bg-red-500",
+      "bg:op-20",
+      "bg:op-50"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const color = 'red-500'; const A = ({ c }) => <div sz={{ bg: { color, op: c ? 50 : 20 } }} />;",
+    "classes": [
+      "bg-red-500",
+      "bg:op-20",
+      "bg:op-50"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 55,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ bg: { color: 'red-500', op: c ? 50 : 20 } }} />;",
+    "classes": [
+      "bg-red-500/20",
+      "bg-red-500/50"
+    ],
+    "rawClassNames": [],
+    "issues": []
   }
 ]
