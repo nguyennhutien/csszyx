@@ -23,7 +23,7 @@
 import { PROPERTY_MAP } from '@csszyx/compiler';
 import { sortStrings } from '@csszyx/compiler/internal';
 
-import { cssOpaqueEnd, stripCssBlockComments } from './css-comments.js';
+import { cssCodeIndexOf, cssOpaqueEnd, stripCssBlockComments } from './css-comments.js';
 
 /** The format of {@link VariantTable}; a reader refuses any other. */
 export const VARIANT_TABLE_FORMAT = 1;
@@ -143,7 +143,7 @@ function squash(body: string): string {
 
 /**
  * The index of the `}` that closes the block opened just before `start`,
- * skipping strings and escapes.
+ * reading past comments, strings and escapes with the shared CSS reader.
  *
  * @param css - Rendered CSS.
  * @param start - Index just after the `{`.
@@ -151,17 +151,39 @@ function squash(body: string): string {
  */
 function blockEnd(css: string, start: number): number {
     let depth = 1;
-    let quote = '';
-    for (let i = start; i < css.length; i++) {
-        const char = css.charAt(i);
-        if (char === '\\') i++;
-        else if (quote !== '') {
-            if (char === quote) quote = '';
-        } else if (char === '"' || char === "'") quote = char;
-        else if (char === '{') depth++;
-        else if (char === '}' && --depth === 0) return i;
+    let index = start;
+    while (index < css.length) {
+        const skipped = cssOpaqueEnd(css, index);
+        if (skipped !== -1) {
+            index = skipped;
+            continue;
+        }
+        const char = css[index];
+        if (char === '{') depth++;
+        else if (char === '}' && --depth === 0) return index;
+        index++;
     }
     return -1;
+}
+
+/**
+ * A nested selector with its parent put where `&` stands in code; an `&` in
+ * a string or an escape (`[x="a&b"]`, `.a\&b`) is text and stays.
+ *
+ * @param nested - The nested rule's selector.
+ * @param parent - The flat selector around it.
+ * @returns The flat selector, or undefined when `nested` has no `&` in code.
+ */
+function putParent(nested: string, parent: string): string | undefined {
+    let out = '';
+    let copied = 0;
+    let at = cssCodeIndexOf(nested, '&');
+    while (at !== -1) {
+        out += nested.slice(copied, at) + parent;
+        copied = at + 1;
+        at = cssCodeIndexOf(nested, '&', copied);
+    }
+    return copied === 0 ? undefined : out + nested.slice(copied);
 }
 
 /** One rule read flat: its at-rules, outermost first, selector and declarations. */
@@ -173,32 +195,56 @@ export interface FlatRule {
 }
 
 /**
- * Read rendered CSS as at-rules around one style rule. Tailwind before 4.3
- * nests it (`.x { &:hover { @media … { … } } }`); a nested selector puts its
- * parent's where it writes `&`, so both shapes read the same.
+ * Read rendered CSS as at-rules around one style rule. Tailwind 4.0 to at
+ * least 4.3.0 nests it (`.x { &:hover { @media … { … } } }`; 4.3.3 writes it
+ * flat); a nested selector puts its parent's where `&` stands in code, so both
+ * shapes read the same.
  *
  * @param css - The CSS.
- * @returns The rule, or null when the CSS is more than one.
+ * @returns The rule, or null when the CSS is not one rule: a second rule, or
+ *          a declaration beside a nested one.
  */
 export function readFlatRule(css: string): FlatRule | null {
     const atRules: string[] = [];
     let selector: string | null = null;
     let rest = css.trim();
     for (;;) {
-        const open = rest.indexOf('{');
-        const end = open === -1 ? -1 : blockEnd(rest, open + 1);
+        const open = cssCodeIndexOf(rest, '{');
         if (open === -1) {
             return selector === null ? null : { atRules, selector, body: squash(rest) };
         }
+        const end = blockEnd(rest, open + 1);
         // One block and nothing after it: a second rule is not one rule.
         if (end === -1 || rest.slice(end + 1).trim() !== '') return null;
-        const prelude = rest.slice(0, open).trim();
-        if (prelude.startsWith('@')) atRules.push(prelude);
-        else if (selector === null) selector = prelude;
-        else if (prelude.includes('&')) selector = prelude.replaceAll('&', selector);
-        else return null;
+        const next = takePrelude(rest.slice(0, open).trim(), selector, atRules);
+        if (next === undefined) return null;
+        selector = next;
         rest = rest.slice(open + 1, end).trim();
     }
+}
+
+/**
+ * The selector once one more block's prelude is read: an at-rule goes onto
+ * `atRules` and leaves it as it was, the first selector starts it, and a
+ * nested one puts it where its `&` stands.
+ *
+ * @param prelude - The block's prelude, trimmed.
+ * @param selector - The flat selector so far, or null before the first.
+ * @param atRules - The at-rules so far, added to in place.
+ * @returns The selector, or undefined when the CSS is not one rule.
+ */
+function takePrelude(
+    prelude: string,
+    selector: string | null,
+    atRules: string[],
+): string | null | undefined {
+    // A declaration beside the nested block is no part of its prelude.
+    if (cssCodeIndexOf(prelude, ';') !== -1) return undefined;
+    if (prelude.startsWith('@')) {
+        atRules.push(prelude);
+        return selector;
+    }
+    return selector === null ? prelude : putParent(prelude, selector);
 }
 
 /**

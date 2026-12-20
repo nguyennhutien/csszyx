@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { cpuMs } from '../../core/tests/helpers/cpu-time.js';
 import {
+    cssCodeIndexOf,
     cssCommentEnd,
     cssDeclarations,
     cssOpaqueEnd,
@@ -40,6 +41,17 @@ describe('cssOpaqueEnd', () => {
         expect(cssOpaqueEnd('a\\', 1)).toBe(2);
         expect(cssOpaqueEnd('a / b', 2)).toBe(-1);
         expect(cssOpaqueEnd('a b', 0)).toBe(-1);
+    });
+});
+
+describe('cssCodeIndexOf', () => {
+    it('finds the character where it stands in code, past comments, strings and escapes', () => {
+        expect(cssCodeIndexOf('&[x="a&b"] &', '&')).toBe(0);
+        expect(cssCodeIndexOf('&[x="a&b"] &', '&', 1)).toBe(11);
+        expect(cssCodeIndexOf(".a\\&b /* & */ '&' &", '&')).toBe(18);
+        expect(cssCodeIndexOf('[x="{"] {', '{')).toBe(8);
+        expect(cssCodeIndexOf('"&', '&')).toBe(-1);
+        expect(cssCodeIndexOf('a', '&')).toBe(-1);
     });
 });
 

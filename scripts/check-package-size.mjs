@@ -1453,7 +1453,8 @@ export const SIZE_BUDGETS = [
         // 89,830 on 2026-12-12, measured 89,528 (88,772 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
         // Raised to 90,975 on 2026-12-17, measured 90,771: the dead-class report (see
         // `./diagnostics`).
-        maxGzipBytes: 90_975,
+        // 91,069 on 2026-12-20, measured 91,069 (90,947 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
+        maxGzipBytes: 91_069,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1480,7 +1481,8 @@ export const SIZE_BUDGETS = [
         // 79,050 on 2026-12-14, measured 78,761 (78,283 before, same container): a module the engine could not parse (a syntax error, or nesting past 64 levels) still hands the style model its stylesheet imports, read by the shared lexer the RSC boundary already falls back to. Node-side only.
         // Raised to 80,450 on 2026-12-17, measured 80,252: the dead-class report (see
         // `./diagnostics`).
-        maxGzipBytes: 80_450,
+        // 80,549 on 2026-12-20, measured 80,549 (80,429 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
+        maxGzipBytes: 80_549,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1517,7 +1519,8 @@ export const SIZE_BUDGETS = [
         // 69,470 on 2026-12-12, measured 69,168 (68,506 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
         // Raised to 70,525 on 2026-12-17, measured 70,313: the dead-class report (see
         // `./diagnostics`).
-        maxGzipBytes: 70_525,
+        // 70,573 on 2026-12-20, measured 70,573 (70,454 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
+        maxGzipBytes: 70_573,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
