@@ -215,18 +215,36 @@ export function readFlatRule(css: string): FlatRule | null {
         const end = blockEnd(rest, open + 1);
         // One block and nothing after it: a second rule is not one rule.
         if (end === -1 || rest.slice(end + 1).trim() !== '') return null;
-        const prelude = rest.slice(0, open).trim();
-        // A declaration beside the nested block is no part of its prelude.
-        if (cssCodeIndexOf(prelude, ';') !== -1) return null;
-        if (prelude.startsWith('@')) atRules.push(prelude);
-        else if (selector === null) selector = prelude;
-        else {
-            const flat = putParent(prelude, selector);
-            if (flat === null) return null;
-            selector = flat;
-        }
+        const next = takePrelude(rest.slice(0, open).trim(), selector, atRules);
+        if (next === undefined) return null;
+        selector = next;
         rest = rest.slice(open + 1, end).trim();
     }
+}
+
+/**
+ * The selector once one more block's prelude is read: an at-rule goes onto
+ * `atRules` and leaves it as it was, the first selector starts it, and a
+ * nested one puts it where its `&` stands.
+ *
+ * @param prelude - The block's prelude, trimmed.
+ * @param selector - The flat selector so far, or null before the first.
+ * @param atRules - The at-rules so far, added to in place.
+ * @returns The selector, or undefined when the CSS is not one rule.
+ */
+function takePrelude(
+    prelude: string,
+    selector: string | null,
+    atRules: string[],
+): string | null | undefined {
+    // A declaration beside the nested block is no part of its prelude.
+    if (cssCodeIndexOf(prelude, ';') !== -1) return undefined;
+    if (prelude.startsWith('@')) {
+        atRules.push(prelude);
+        return selector;
+    }
+    if (selector === null) return prelude;
+    return putParent(prelude, selector) ?? undefined;
 }
 
 /**
