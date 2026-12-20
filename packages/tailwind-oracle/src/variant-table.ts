@@ -172,9 +172,9 @@ function blockEnd(css: string, start: number): number {
  *
  * @param nested - The nested rule's selector.
  * @param parent - The flat selector around it.
- * @returns The flat selector, or null when `nested` has no `&` in code.
+ * @returns The flat selector, or undefined when `nested` has no `&` in code.
  */
-function putParent(nested: string, parent: string): string | null {
+function putParent(nested: string, parent: string): string | undefined {
     let out = '';
     let copied = 0;
     let at = cssCodeIndexOf(nested, '&');
@@ -183,7 +183,7 @@ function putParent(nested: string, parent: string): string | null {
         copied = at + 1;
         at = cssCodeIndexOf(nested, '&', copied);
     }
-    return copied === 0 ? null : out + nested.slice(copied);
+    return copied === 0 ? undefined : out + nested.slice(copied);
 }
 
 /** One rule read flat: its at-rules, outermost first, selector and declarations. */
@@ -243,8 +243,7 @@ function takePrelude(
         atRules.push(prelude);
         return selector;
     }
-    if (selector === null) return prelude;
-    return putParent(prelude, selector) ?? undefined;
+    return selector === null ? prelude : putParent(prelude, selector);
 }
 
 /**
