@@ -6,6 +6,12 @@ rust = "1.98.0"
 "npm:@openai/codex" = "latest"
 "npm:@google/gemini-cli" = "latest"
 "cargo:cocogitto" = "7.0.0"
+# The Rust coverage gate of `pnpm verify:ci`. The prebuilt release binary, not
+# `cargo:`, which compiles it for about three minutes; it installs the
+# llvm-tools component of the active toolchain itself on first run. Same
+# version as `.github/workflows/coverage.yml`, which a test in
+# scripts/toolchain-major-migration.test.mjs keeps in step.
+"github:taiki-e/cargo-llvm-cov" = "0.9.4"
 "github:snyk/cli" = "latest"
 # gh, spelled out rather than via the `gh` registry shortname: that shortname
 # resolves to the aqua backend, whose attestation check still expects the

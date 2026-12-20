@@ -113,3 +113,19 @@ test('node version pins stay synchronized and clear the pnpm 11 floor', () => {
         `node ${miseNode[0]} is below the pnpm 11 floor (>= 22.13)`,
     );
 });
+
+test('cargo-llvm-cov pins stay synchronized between the devcontainer and CI', () => {
+    // .mise.toml installs cargo-llvm-cov for the devcontainer and the host, and the
+    // Coverage workflow installs it with taiki-e/install-action. The two must name one
+    // version: `pnpm verify:ci` mirrors the Rust coverage gate locally, and a different
+    // cargo-llvm-cov can count regions differently, so a gate green here could be red
+    // in CI.
+    const mise = readFileSync(path.join(root, '.mise.toml'), 'utf8');
+    const coverage = readFileSync(path.join(root, '.github/workflows/coverage.yml'), 'utf8');
+
+    const misePin = mise.match(/^"github:taiki-e\/cargo-llvm-cov" = "(\d+\.\d+\.\d+)"$/m);
+    const ciPin = coverage.match(/^\s+tool: cargo-llvm-cov@(\d+\.\d+\.\d+)$/m);
+    assert.ok(misePin, '.mise.toml must pin an exact cargo-llvm-cov version');
+    assert.ok(ciPin, 'coverage.yml must install an exact cargo-llvm-cov version');
+    assert.equal(misePin[1], ciPin[1]);
+});
