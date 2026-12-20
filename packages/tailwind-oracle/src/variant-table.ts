@@ -201,7 +201,8 @@ export interface FlatRule {
  * shapes read the same.
  *
  * @param css - The CSS.
- * @returns The rule, or null when the CSS is more than one.
+ * @returns The rule, or null when the CSS is not one rule: a second rule, or
+ *          a declaration beside a nested one.
  */
 export function readFlatRule(css: string): FlatRule | null {
     const atRules: string[] = [];
