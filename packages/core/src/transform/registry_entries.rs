@@ -357,18 +357,24 @@ mod tests {
                       export const a = szv({ base: { p: PAD } });\n\
                       export const b = szv(config);\n\
                       export const c = szv({ base: { p: 4 }, variants: { pad: { lg: { p: 8 } } } });";
-        assert!(entries(source).is_empty());
+        assert_eq!(entries(source), []);
     }
 
     #[test]
     fn names_the_runtime_owns_are_skipped() {
-        assert!(entries("export const szr = { p: 4 };").is_empty());
-        assert!(entries("const szr = { p: 4 };\nexport { szr as card };").is_empty());
+        assert_eq!(entries("export const szr = { p: 4 };"), []);
+        assert_eq!(
+            entries("const szr = { p: 4 };\nexport { szr as card };"),
+            []
+        );
     }
 
     #[test]
     fn non_variable_declarations_carry_no_entry() {
-        assert!(entries("export function card() {}\nexport class Box {}").is_empty());
+        assert_eq!(
+            entries("export function card() {}\nexport class Box {}"),
+            []
+        );
     }
 
     #[test]

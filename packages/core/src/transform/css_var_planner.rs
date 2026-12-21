@@ -814,7 +814,10 @@ mod tests {
             ),
             ["--first", "--second"]
         );
-        assert!(extract_quoted_custom_property_keys("{'--unterminated").is_empty());
+        assert_eq!(
+            extract_quoted_custom_property_keys("{'--unterminated"),
+            [] as [String; 0]
+        );
         assert_eq!(
             extract_quoted_custom_property_keys(r"{note: 'it\'s', '--reserved': 1}"),
             ["--reserved"]

@@ -394,7 +394,7 @@ mod tests {
 
         let empty = apply_global_var_aliases(&ir, &[]);
         assert_eq!(empty.ir, ir);
-        assert!(empty.variable_map.is_empty());
+        assert_eq!(empty.variable_map, []);
 
         let invalid = apply_global_var_aliases(
             &ir,
@@ -404,7 +404,7 @@ mod tests {
             }],
         );
         assert_eq!(invalid.ir, ir);
-        assert!(invalid.variable_map.is_empty());
+        assert_eq!(invalid.variable_map, []);
     }
 
     #[test]
@@ -648,6 +648,6 @@ mod tests {
         );
 
         assert_eq!(result.ir, ir);
-        assert!(result.variable_map.is_empty());
+        assert_eq!(result.variable_map, []);
     }
 }

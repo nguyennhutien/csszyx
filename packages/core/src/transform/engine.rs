@@ -208,9 +208,7 @@ fn transform_fast_static_ir_with_options(
         merge_overrides: Vec::new(),
         issues,
         recovery_tokens: Vec::new(),
-        css_variable_map: global_var_aliases
-            .map(|aliases| aliases.variable_map)
-            .unwrap_or_default(),
+        css_variable_map: global_var_aliases.map_or_default(|aliases| aliases.variable_map),
         metadata: TransformMetadata {
             transformed,
             uses_runtime: false,
@@ -261,13 +259,11 @@ fn transform_static_classes_with_options(
     let cross_module = options
         .cross_module_statics_json
         .as_deref()
-        .map(super::szv_precompile::decode_cross_module_statics)
-        .unwrap_or_default();
+        .map_or_default(super::szv_precompile::decode_cross_module_statics);
     let cross_module_sz_objects = options
         .cross_module_sz_objects_json
         .as_deref()
-        .map(super::szv_precompile::decode_cross_module_statics)
-        .unwrap_or_default();
+        .map_or_default(super::szv_precompile::decode_cross_module_statics);
     let parsed = parse_source_shell_with_registries(
         file,
         options.ast_budget.unwrap_or(AST_BUDGET),
@@ -1783,7 +1779,7 @@ mod tests {
                 1
             );
             let parsed = super::super::parser::parse_source_shell(&file);
-            assert!(parsed.ir.sz_attributes[0].array_parts.is_empty());
+            assert_eq!(parsed.ir.sz_attributes[0].array_parts, []);
         }
     }
 
@@ -1888,7 +1884,10 @@ mod tests {
             source: "const App = k => <b sz={[{ p: 2 }, k && { truncate: false }]} />;".into(),
         };
         let parsed = super::super::parser::parse_source_shell(&file);
-        assert!(!parsed.ir.omitted_sz_objects.is_empty());
+        assert_ne!(
+            parsed.ir.omitted_sz_objects,
+            [] as [crate::transform::ir::StaticSzObject; 0]
+        );
         let json = serde_json::to_value(&parsed.ir).unwrap();
         let roundtrip: super::super::SourceIr = serde_json::from_value(json.clone()).unwrap();
         assert_eq!(parsed.ir, roundtrip);
@@ -1896,7 +1895,7 @@ mod tests {
         let mut legacy = json;
         legacy.as_object_mut().unwrap().remove("omitted_sz_objects");
         let legacy: super::super::SourceIr = serde_json::from_value(legacy).unwrap();
-        assert!(legacy.omitted_sz_objects.is_empty());
+        assert_eq!(legacy.omitted_sz_objects, []);
         assert_eq!(
             lower_source_ir_classes(&parsed.ir),
             lower_source_ir_classes(&legacy)
@@ -2172,8 +2171,8 @@ mod tests {
         assert!(result.metadata.timings.total_ns > 0);
         assert!(result.metadata.timings.triage_ns > 0);
         assert_eq!(result.metadata.timings.parse_ns, 0);
-        assert!(result.classes.is_empty());
-        assert!(result.raw_class_names.is_empty());
+        assert_eq!(result.classes, [] as [String; 0]);
+        assert_eq!(result.raw_class_names, [] as [String; 0]);
     }
 
     #[test]
@@ -2257,7 +2256,7 @@ mod tests {
                 entry("--a", "--z"),
             ]
         );
-        assert!(merge_variable_maps(None, None).is_empty());
+        assert_eq!(merge_variable_maps(None, None), []);
     }
 
     /// A weight written as a numeric string emits a class Tailwind does not
@@ -3197,9 +3196,9 @@ mod tests {
         assert!(result.metadata.timings.ir_ns > 0);
         assert!(result.metadata.timings.lower_ns > 0);
         assert!(result.metadata.timings.rewrite_ns > 0);
-        assert!(result.raw_class_names.is_empty());
-        assert!(lines(&result).is_empty());
-        assert!(result.recovery_tokens.is_empty());
+        assert_eq!(result.raw_class_names, [] as [String; 0]);
+        assert_eq!(lines(&result), [] as [String; 0]);
+        assert_eq!(result.recovery_tokens, []);
     }
 
     #[test]
@@ -3295,7 +3294,7 @@ mod tests {
         let diagnostics = lines(&result);
         assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
         assert!(diagnostics[0].starts_with(r#"parse-error {"form":"syntax","message":"#));
-        assert!(result.classes.is_empty());
+        assert_eq!(result.classes, [] as [String; 0]);
         assert!(!result.metadata.transformed);
     }
 
@@ -3314,7 +3313,7 @@ mod tests {
         );
         assert!(result.metadata.transformed);
         assert!(result.metadata.uses_runtime);
-        assert!(result.classes.is_empty());
+        assert_eq!(result.classes, [] as [String; 0]);
         assert_eq!(
             lines(&result),
             [r#"fallback-nudge {"site":"sz","shape":"identifier","detail":"styles","path":""}"#]
@@ -3410,7 +3409,7 @@ mod tests {
         // Default budget: too big → no classes.
         let default_result = transform_static_classes(&file, 0, std::time::Instant::now());
         assert!(default_result.metadata.ast_budget_exceeded);
-        assert!(default_result.classes.is_empty());
+        assert_eq!(default_result.classes, [] as [String; 0]);
 
         // Raised budget (build.astBudgetLimit): full extraction, mx-0 included.
         let raised = transform_static_classes_with_options(
@@ -3596,7 +3595,7 @@ mod tests {
         );
         assert!(result.metadata.transformed);
         assert!(result.metadata.uses_runtime);
-        assert!(result.classes.is_empty());
+        assert_eq!(result.classes, [] as [String; 0]);
         // The fallback matrix is a cross-artifact parity surface (ADR 0011):
         // this wording must be byte-identical across artifacts.
         assert_eq!(
@@ -3623,7 +3622,7 @@ mod tests {
         assert!(result.metadata.transformed);
         assert!(result.metadata.uses_runtime);
         assert!(result.metadata.uses_merge);
-        assert!(result.classes.is_empty());
+        assert_eq!(result.classes, [] as [String; 0]);
         assert_eq!(result.raw_class_names, ["existing"]);
         assert_eq!(
             lines(&result),
@@ -3649,8 +3648,8 @@ mod tests {
         assert!(result.metadata.transformed);
         assert!(result.metadata.uses_runtime);
         assert!(result.metadata.uses_merge);
-        assert!(result.classes.is_empty());
-        assert!(result.raw_class_names.is_empty());
+        assert_eq!(result.classes, [] as [String; 0]);
+        assert_eq!(result.raw_class_names, [] as [String; 0]);
         // The className is a call result, so this is exactly the shape the
         // precedence advisory reports: `sz` is emitted last and wins, and
         // whatever `getClass()` returns is the losing side.
@@ -3833,7 +3832,7 @@ mod tests {
         assert!(result.metadata.uses_runtime);
         assert!(result.metadata.uses_merge);
         assert_eq!(result.classes, ["p-4"]);
-        assert!(result.raw_class_names.is_empty());
+        assert_eq!(result.raw_class_names, [] as [String; 0]);
         // Same shape, static sz this time: the advisory keys on the className
         // being an expression, not on how the sz resolved. The static-className
         // twin above stays diagnostic-free, which is what keeps this precise.
@@ -4000,7 +3999,7 @@ mod tests {
         assert_eq!(result.recovery_tokens[0].component, "div");
         assert_eq!(result.recovery_tokens[0].path, "src/App.tsx:1:30");
         assert_eq!(result.recovery_tokens[0].token.len(), 12);
-        assert!(lines(&result).is_empty());
+        assert_eq!(lines(&result), [] as [String; 0]);
     }
 
     #[test]
@@ -4018,7 +4017,7 @@ mod tests {
             result.code,
             "export const App = ({ mode }) => <div data-sz-recover={mode}>x</div>;"
         );
-        assert!(result.recovery_tokens.is_empty());
+        assert_eq!(result.recovery_tokens, []);
         assert_eq!(lines(&result), [r#"sz-recover {"form":"non-literal"}"#]);
     }
 
@@ -4035,7 +4034,7 @@ mod tests {
 
         let result = transform_static_classes(&file, 0, std::time::Instant::now());
 
-        assert!(result.recovery_tokens.is_empty());
+        assert_eq!(result.recovery_tokens, []);
         assert_eq!(
             lines(&result),
             [r#"sz-recover {"form":"unknown-mode","mode":"csrr"}"#]
@@ -4057,8 +4056,8 @@ mod tests {
             result.code,
             "export const App = () => <div data-sz-recover=\"csr\" data-sz-recovery-token=\"abc\">x</div>;"
         );
-        assert!(result.recovery_tokens.is_empty());
-        assert!(lines(&result).is_empty());
+        assert_eq!(result.recovery_tokens, []);
+        assert_eq!(lines(&result), [] as [String; 0]);
     }
 
     /// Global custom-property aliases must reach the PARSER lane too.
@@ -4104,7 +4103,7 @@ mod tests {
             "{}",
             merged.code
         );
-        assert!(merged.merge_groups.is_empty());
+        assert_eq!(merged.merge_groups, []);
         assert_eq!(merged.classes, ["p-4", "pb-2"]);
     }
 
@@ -4364,7 +4363,7 @@ mod tests {
             "{}",
             merged.code
         );
-        assert!(merged.merge_overrides.is_empty());
+        assert_eq!(merged.merge_overrides, []);
         // The class name is authored, so it stays out of the reported classes.
         assert_eq!(merged.classes, ["p-4"]);
     }
@@ -4554,8 +4553,8 @@ mod tests {
             source: "const App = () => <div className=\"a b\" />;".to_string(),
         };
         let result = transform_file_with_options(&file, TransformOptions::default());
-        assert!(result.classes.is_empty());
-        assert!(result.merge_groups.is_empty());
+        assert_eq!(result.classes, [] as [String; 0]);
+        assert_eq!(result.merge_groups, []);
     }
 
     #[test]
@@ -6320,7 +6319,7 @@ mod tests {
             result.code
         );
         assert_eq!(lines(&result), Vec::<String>::new());
-        assert!(result.issues.is_empty());
+        assert_eq!(result.issues, []);
     }
 
     /// An array the attribute wraps twice — a parenthesised `satisfies`, a

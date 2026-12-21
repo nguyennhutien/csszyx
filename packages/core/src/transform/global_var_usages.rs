@@ -650,7 +650,7 @@ mod tests {
 
     #[test]
     fn parses_only_text_that_can_hold_a_custom_property() {
-        assert!(scan("/p/bad.ts", "const = ;", None).is_empty());
+        assert_eq!(scan("/p/bad.ts", "const = ;", None), []);
         assert_eq!(scan("/p/bad.ts", "const = var(;", None).len(), 1);
         assert_eq!(scan("/p/bad.ts", "const = --;", None).len(), 1);
     }

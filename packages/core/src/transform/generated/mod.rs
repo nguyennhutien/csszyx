@@ -324,7 +324,7 @@ mod reverse_tables_tests {
     /// table cannot reach, so for those the same lookup must disagree.
     #[test]
     fn every_inverted_prefix_is_what_the_forward_table_lowers_its_key_to() {
-        assert!(!EXTRA_REVERSE_PREFIXES.is_empty());
+        assert_ne!(EXTRA_REVERSE_PREFIXES, [] as [&str; 0]);
         for (prefix, key) in REVERSE_PROPERTY_MAP {
             if EXTRA_REVERSE_PREFIXES.contains(prefix) {
                 assert_ne!(

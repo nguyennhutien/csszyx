@@ -129,7 +129,7 @@ mod tests {
 
         assert_eq!(value["szObject"]["p"], 4);
         assert_eq!(value["unrecognized"][0], "not-a-tailwind-class");
-        assert!(value["keepInClassName"].as_array().unwrap().is_empty());
+        assert_eq!(value["keepInClassName"], serde_json::json!([]));
     }
 
     #[test]
@@ -145,7 +145,7 @@ mod tests {
             .expect("the map answers"),
         );
         assert_eq!(value["szObject"]["p"], 4);
-        assert!(value["unrecognized"].as_array().unwrap().is_empty());
+        assert_eq!(value["unrecognized"], serde_json::json!([]));
 
         assert!(migrate_class_name(
             "btn",
@@ -188,7 +188,7 @@ mod tests {
             value["szObject"],
             serde_json::json!({ "p": 4, "z": "-auto" })
         );
-        assert!(value["unrecognized"].as_array().unwrap().is_empty());
+        assert_eq!(value["unrecognized"], serde_json::json!([]));
         assert!(value.get("tableVerdicts").is_none(), "{value}");
     }
 

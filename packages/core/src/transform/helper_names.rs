@@ -286,7 +286,7 @@ mod tests {
         {
             let inner = HelperNameScope::enter("plain");
             assert_eq!(local("_szcn"), "_szcn");
-            assert!(inner.aliases().is_empty());
+            assert_eq!(inner.aliases(), [] as [String; 0]);
         }
         assert_eq!(local("__szCss"), "__szCss");
         assert_eq!(outer.aliases(), ["_szcn$2"]);

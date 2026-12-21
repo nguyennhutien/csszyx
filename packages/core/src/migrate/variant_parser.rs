@@ -710,8 +710,8 @@ mod tests {
         );
         assert_eq!(tokenize("  p-4   bg-blue-500  "), ["p-4", "bg-blue-500"]);
         assert_eq!(tokenize("p-4"), ["p-4"]);
-        assert!(tokenize("").is_empty());
-        assert!(tokenize("   ").is_empty());
+        assert_eq!(tokenize(""), [] as [&str; 0]);
+        assert_eq!(tokenize("   "), [] as [&str; 0]);
         // Where a browser splits a `class` attribute: ASCII whitespace only, so
         // neither a NEL nor an NBSP nor a BOM splits.
         assert_eq!(tokenize("p-4\tm-2\nflex"), ["p-4", "m-2", "flex"]);

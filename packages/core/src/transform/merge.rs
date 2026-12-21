@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(apply_active(classes(&["pb-2", "px-2", "p-4"])), ["p-4"]);
         assert_eq!(apply_active(classes(&["p-4", "pb-2"])), ["p-4", "pb-2"]);
         assert_eq!(scope.take_removed(), ["pb-2", "px-2"]);
-        assert!(scope.take_removed().is_empty());
+        assert_eq!(scope.take_removed(), [] as [String; 0]);
     }
 
     #[test]
@@ -713,7 +713,7 @@ mod tests {
         let _ = apply_over_active(0, Vec::new(), &classes(&["p-4"]));
         let _ = apply_over_active(0, classes(&["pb-2"]), &[]);
         let lists = scope.finish();
-        assert!(lists.groups.is_empty());
+        assert_eq!(lists.groups, []);
         assert_eq!(
             lists.overrides,
             [MergeOverride {
@@ -732,7 +732,7 @@ mod tests {
             apply_over_active(0, classes(&["pb-2", "card"]), &classes(&["p-4"])),
             ["card"]
         );
-        assert!(lists.finish().overrides.is_empty());
+        assert_eq!(lists.finish().overrides, []);
     }
 
     /// `first_of_each` against the plain reading of its contract: walk the

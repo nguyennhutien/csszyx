@@ -954,7 +954,7 @@ mod tests {
         };
 
         let mut side = element.empty_side();
-        assert!(side.sz_attribute_indices.is_empty());
+        assert_eq!(side.sz_attribute_indices, [] as [usize; 0]);
         assert_eq!(side.rewrite_scope, super::RewriteScope::OneSide);
 
         // Given the second side's `sz` and class, it reads as that side alone,
