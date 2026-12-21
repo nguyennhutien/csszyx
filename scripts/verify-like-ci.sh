@@ -15,6 +15,16 @@
 #   bash scripts/verify-like-ci.sh          # full mirror (~3-5 min)
 #   bash scripts/verify-like-ci.sh --no-e2e # skip the slowest step
 #   bash scripts/verify-like-ci.sh --all    # every lane, whatever changed
+#   bash scripts/verify-like-ci.sh --capacity  # say which way this machine runs, run nothing
+#
+# The steps run one after the other. On a Linux machine with at least 12
+# processors, 24 GB of memory and 12 GB of it free (scripts/verify-steps.sh,
+# which also reads a container's own limits), the steps written with
+# `side_step` run beside the others instead; `VERIFY_PARALLEL=0` keeps them in
+# line there too. Nothing turns it on for a machine below those numbers or for
+# macOS: an 8 GB container already peaks within 300 MB of its limit with the
+# steps in line. `--capacity` exits 0 when the side steps would run beside the
+# others, 1 when every step would run in line.
 #
 # Each group of steps belongs to a lane, and a lane runs only when CI would
 # run its jobs for the same change: scripts/verify-lanes.mjs decides it from
@@ -29,12 +39,14 @@
 set -euo pipefail
 
 SKIP_E2E=0
+CAPACITY_ONLY=0
 CODEQL_RAN=0
 LANES_FLAG=""
 for arg in "$@"; do
     case "$arg" in
         --no-e2e) SKIP_E2E=1 ;;
         --all) LANES_FLAG="--all" ;;
+        --capacity) CAPACITY_ONLY=1 ;;
         # pnpm 11 passes the `--` of `pnpm verify:ci -- --all` through.
         --) ;;
         *)
@@ -47,47 +59,9 @@ done
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
-# Every step is timed, and a table of all of them is printed when the script
-# exits, failed runs included. Without the numbers there was nothing to tell
-# which step a slow run spent its time in, or whether a change made it faster.
-# SECONDS rather than a sub-second clock: the stock macOS bash is 3.2.
-STEP_NAMES=()
-STEP_SECS=()
-STEP_LABEL=""
-STEP_START=0
-
-step_close() {
-    [ -n "$STEP_LABEL" ] || return 0
-    local secs=$((SECONDS - STEP_START))
-    STEP_NAMES+=("${STEP_LABEL%% (*}")
-    STEP_SECS+=("$secs")
-    echo "[verify-like-ci] ${secs}s: ${STEP_LABEL%% (*}"
-    STEP_LABEL=""
-}
-
-step() {
-    step_close
-    STEP_LABEL="$1"
-    STEP_START=$SECONDS
-    echo "[verify-like-ci] $1..."
-}
-
-step_summary() {
-    local status=$? failed="" i
-    [ "$status" -ne 0 ] && failed="${STEP_LABEL%% (*}"
-    step_close
-    [ "${#STEP_NAMES[@]}" -gt 0 ] || return 0
-    echo
-    echo "[verify-like-ci] Step timings (seconds):"
-    for i in "${!STEP_NAMES[@]}"; do
-        if [ -n "$failed" ] && [ "$i" -eq $((${#STEP_NAMES[@]} - 1)) ]; then
-            printf '  %6s  %s  <- FAILED\n' "${STEP_SECS[$i]}" "${STEP_NAMES[$i]}"
-        else
-            printf '  %6s  %s\n' "${STEP_SECS[$i]}" "${STEP_NAMES[$i]}"
-        fi
-    done
-    printf '  %6s  total\n' "$SECONDS"
-}
+# The timing table, the capacity decision and the side steps.
+# shellcheck source=scripts/verify-steps.sh
+. "$REPO/scripts/verify-steps.sh"
 trap step_summary EXIT
 
 # Whether a lane runs. A lane that does not is listed in the table with `-`,
@@ -108,6 +82,22 @@ lane() {
 # here and failed on every runner (PR #396). The mirror runs with the same
 # variable the runner has.
 export CI=true
+
+decide_parallel
+if [ "$CAPACITY_ONLY" -eq 1 ]; then
+    if [ "$PARALLEL" -eq 1 ]; then
+        echo "beside: $PARALLEL_WHY"
+        exit 0
+    fi
+    echo "in line: $PARALLEL_WHY"
+    exit 1
+fi
+if [ "$PARALLEL" -eq 1 ]; then
+    SIDE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/verify-like-ci.XXXXXX")"
+    echo "[verify-like-ci] Side steps run beside the others ($PARALLEL_WHY)."
+else
+    echo "[verify-like-ci] Every step runs in line ($PARALLEL_WHY)."
+fi
 
 step "Lanes this change needs (CI's own path filters)"
 # shellcheck disable=SC2086 # LANES_FLAG is empty or one word
@@ -173,18 +163,20 @@ fi
 # suites in jobs this mirror did not reproduce. A generator whose test broke
 # therefore reached CI green from here, which is the divergence this script
 # exists to prevent. They cost under a second in total.
-step "Repository tooling suites (generators, release config, workflow helpers)"
-pnpm test:scripts
-node .github/scripts/validate-release-please-config.mjs
-# The gate itself needs the network and lives in the Security workflow; its
-# classification rule is pure and is checked here, where a wrong one would
-# otherwise only show up during an outage.
-node --test scripts/npm-audit-gate.test.mjs
+tooling_suites() {
+    pnpm test:scripts
+    node .github/scripts/validate-release-please-config.mjs
+    # The gate itself needs the network and lives in the Security workflow; its
+    # classification rule is pure and is checked here, where a wrong one would
+    # otherwise only show up during an outage.
+    node --test scripts/npm-audit-gate.test.mjs
 
-node --test .github/scripts/publish-workspace.test.mjs
-node --test .github/scripts/detect-pkg-code-changes.test.mjs
-node --test .github/scripts/detect-lock-code-changes.test.mjs
-node packages/core/scripts/validate-native-packages.mjs
+    node --test .github/scripts/publish-workspace.test.mjs
+    node --test .github/scripts/detect-pkg-code-changes.test.mjs
+    node --test .github/scripts/detect-lock-code-changes.test.mjs
+    node packages/core/scripts/validate-native-packages.mjs
+}
+side_step "Repository tooling suites (generators, release config, workflow helpers)" tooling_suites
 
 if lane code "Native engine smokes, native build, generated-artefact gates"; then
     # Builds the addon, loads it the way a consumer does, and removes it again —
@@ -239,9 +231,12 @@ if lane rust "Rust gates"; then
     # invisible until CI: the default build, `native-engine` (transform engine in
     # engine.rs), and `native` (the napi/FFI binding in native.rs, checked by
     # check-native.mjs — e.g. a redundant clone there is default-clippy-invisible).
-    step "Rust gates (rustfmt, clippy x4 feature sets, native check, cargo test, parity harnesses)"
-    (
+    rust_gates() {
         cd "$REPO/packages/core"
+        # Beside the other steps the gates build into a directory of their
+        # own: cargo locks a target directory for a whole build, and in the
+        # shared one the native and wasm builds would wait for clippy.
+        [ "$PARALLEL" -eq 0 ] || export CARGO_TARGET_DIR="$REPO/target/verify-rust-gates"
         cargo fmt --all -- --check
         cargo clippy --all-targets -- -D warnings
         cargo clippy --features native-engine,migrate --all-targets -- -D warnings
@@ -253,7 +248,22 @@ if lane rust "Rust gates"; then
         # parser_panic_fuzz). Name filters proved unsafe here — they silently
         # skip gated tests that don't match, and CI stays green.
         cargo test --features native-engine,migrate
-    )
+    }
+    # In a subshell in both modes: the `cd` stays inside it.
+    rust_gates_step() { (rust_gates); }
+    side_step "Rust gates (rustfmt, clippy x4 feature sets, native check, cargo test, parity harnesses)" rust_gates_step
+fi
+
+# The Rust coverage run reads Rust sources and builds into a directory of its
+# own, so beside the other steps it starts here; in line it runs at its place
+# after the TypeScript pass, where both modes pick its report up.
+RUST_COVERAGE_LABEL="Rust coverage gate (mirrors the Coverage workflow)"
+rust_coverage() {
+    mkdir -p coverage
+    pnpm cov:rust
+}
+if [ "$PARALLEL" -eq 1 ] && [ "${LANE_CODE:-1}" = 1 ]; then
+    side_step "$RUST_COVERAGE_LABEL" rust_coverage
 fi
 
 if lane code "Build edges, package builds, ESLint, ReDoS, type-check, corpus, emitted classes"; then
@@ -286,15 +296,17 @@ if lane code "Build edges, package builds, ESLint, ReDoS, type-check, corpus, em
         pnpm exec turbo run test $OUTSIDE_ROOT_VITEST
     fi
 
-    step "ESLint full repo"
-    pnpm exec eslint .
+    # CI lints before its workspace build, so ESLint reads no dist there and
+    # may start here while the builds below are still writing theirs.
+    eslint_full() { pnpm exec eslint .; }
+    side_step "ESLint full repo" eslint_full
 
     # ReDoS gate. Separate from the main ESLint pass because recheck's per-regex
     # analysis is slow and runs on a dedicated config; it catches the polynomial /
     # search-position class that neither eslint-plugin-regexp rule detects and that
     # only CodeQL flagged before. Kept local so it fails here, not first in CI.
-    step "ReDoS gate (recheck)"
-    pnpm lint:redos
+    redos_gate() { pnpm lint:redos; }
+    side_step "ReDoS gate (recheck)" redos_gate
 
     # A csszyx invariant, not a CodeQL mirror: `pnpm codeql:local` runs the real
     # queries and nothing here replaces it. What this owns is that the regexes
@@ -366,6 +378,12 @@ if lane code "Workspace build, coverage, Sonar mirrors, package size"; then
     # the CLI from `dist`, and without it they fail to import and the run reports
     # about half the real coverage — which the global thresholds then reject, in a
     # way that reads as a coverage regression rather than a missing build.
+    # vitest empties `coverage/` before it writes, so a Rust report that a
+    # side step already wrote is moved out of the way and put back after.
+    if [ "$PARALLEL" -eq 1 ]; then
+        join_side "$RUST_COVERAGE_LABEL"
+        mv coverage/rust-lcov.info "$SIDE_DIR/rust-lcov.info"
+    fi
     step "TypeScript coverage (mirrors the Coverage workflow)"
     pnpm test:coverage
 
@@ -374,8 +392,12 @@ if lane code "Workspace build, coverage, Sonar mirrors, package size"; then
     # running rust first means its report is deleted by the pass that follows it.
     # The gate below then sees one report where it expects two and calls every
     # changed Rust line unmeasured.
-    step "Rust coverage gate (mirrors the Coverage workflow)"
-    pnpm cov:rust
+    if [ "$PARALLEL" -eq 1 ]; then
+        mv "$SIDE_DIR/rust-lcov.info" coverage/rust-lcov.info
+    else
+        step "$RUST_COVERAGE_LABEL"
+        rust_coverage
+    fi
 
     # The third report the patch gate reads, and the one the Coverage workflow
     # uploads alongside the other two. vitest never runs ts-plugin's node-script
@@ -443,6 +465,8 @@ fi
 # stop every machine that has not spent the gigabyte — and the closing line
 # below tells the truth about which of those happened. A run that passed
 # without looking must not read the same as a run that passed.
+join_side
+
 step "CodeQL (the queries GitHub runs, run here instead of after)"
 set +e
 bash scripts/codeql-local.sh
