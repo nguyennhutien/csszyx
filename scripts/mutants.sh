@@ -66,29 +66,59 @@ shift || true
 # them, here and in the CI log. Without it the quickest way back to green is a
 # unit test beside the code, and a Rust unit test pins the native build alone,
 # while a corpus case is replayed by the native build and the wasm build.
-# The migrate corpora are frozen, so that module has no generator to name.
+#
+# The migrate module is the exception, because the reason does not reach it: it
+# is compiled into the native build only, and its two corpora hold what the
+# engine returned when they were recorded, so a case added there states nothing.
+#
+# The block is one heredoc so the wording check can read all of it, and each
+# line carries the survivors it is for: `C` outside the migrate module, `M`
+# inside it, `F` when the run named which tests to run. A file such as
+# `migrate/class_parser.rs` would otherwise be read as the parse corpus's.
+#
+# Arguments: the ones passed on to cargo-mutants.
 survivor_answers() {
-    cat >&2 <<'ANSWERS'
-          Each survivor gets one of two answers:
-          1. An input tells the mutant from the code: add that input to the
-             corpus both engine builds replay, in place of a #[test] beside
-             the code.
-               parse:    scripts/gen-rust-parse-parity-corpus.mjs
-               lowering: scripts/gen-rust-parity-corpus.mjs
-          2. No input reaches it: the code is dead. Delete it.
+    local keep=" " after_separator=0 arg
+    grep -q "^${CORE_PREFIX}/migrate/" mutants.out/missed.txt 2>/dev/null && keep="${keep}M"
+    grep -qv "^${CORE_PREFIX}/migrate/" mutants.out/missed.txt 2>/dev/null && keep="${keep}C"
+    # No report to sort by: print every destination.
+    [ "$keep" = " " ] && keep=" MC"
+    for arg in "$@"; do
+        if [ "$after_separator" = 1 ]; then
+            case "$arg" in --lib | --test | --test=* | --tests) keep="${keep}F" ;; esac
+        elif [ "$arg" = "--" ]; then
+            after_separator=1
+        fi
+    done
+    awk -v keep="$keep" 'index(keep, substr($0, 1, 1)) { print "          " substr($0, 3) }' >&2 <<'ANSWERS'
+ |Each survivor gets one of two answers:
+ |1. An input tells the mutant from the code: add that input where the
+ |   file's build is checked, with the output it must give.
+C|     Outside packages/core/src/migrate/: a case in the corpus both engine
+C|       builds replay, in place of a #[test] beside the code.
+C|         parse:    scripts/gen-rust-parse-parity-corpus.mjs
+C|         lowering: scripts/gen-rust-parity-corpus.mjs
+M|     packages/core/src/migrate/: a #[test] in that file. The module is in
+M|       the native build only, and its corpus holds recorded answers.
+M|       Call parse_class or class_name_to_sz_object for a class file,
+M|       transform_source or transform_html_source for source.rs, html.rs
+M|       and dynamic.rs. Type the expected output by hand, not from a run.
+ |2. No input reaches it: the code is dead. Delete it.
+F|This run chose its tests with --lib or --test, so the others did not
+F|run and may catch these. Run them again without it before adding any.
 ANSWERS
 }
 
-# `file` keeps cargo-mutants' own exit code, timeouts included; only the two
-# answers are added. cargo-mutants moves the last report aside and writes a new
-# one, so a missed.txt that is still the same file is an earlier run's: this
-# run stopped before it tested anything.
+# `file` and `shard` keep cargo-mutants' own exit code, timeouts included; only
+# the two answers are added. cargo-mutants moves the last report aside and
+# writes a new one, so a missed.txt that is still the same file is an earlier
+# run's: this run stopped before it tested anything.
 run_file() {
     local mutants_exit=0 before
     before="$(ls -i mutants.out/missed.txt 2>/dev/null || true)"
     cargo mutants --in-place "$@" || mutants_exit=$?
     if [ -s mutants.out/missed.txt ] && [ "$(ls -i mutants.out/missed.txt)" != "$before" ]; then
-        survivor_answers
+        survivor_answers "$@"
     fi
     exit "$mutants_exit"
 }
@@ -97,6 +127,7 @@ verdict() {
     # Not named `status`: that is read-only in zsh, and this file is sourced
     # by hand often enough for that to bite.
     local exit_code="$1"
+    shift
     local outcomes="mutants.out/outcomes.json"
 
     if [ ! -f "$outcomes" ]; then
@@ -118,7 +149,7 @@ verdict() {
     if [ "$missed" != "0" ]; then
         echo "[mutants] $missed mutant(s) survived. The suite stayed green with" >&2
         echo "          the code broken; see mutants.out/missed.txt." >&2
-        survivor_answers
+        survivor_answers "$@"
         exit 1
     fi
 
@@ -148,7 +179,7 @@ case "$mode" in
 
         echo "[mutants] Diff-scoped run against $(git rev-parse --short "$base")."
         cargo mutants --in-place --in-diff "$diff_file" "$@" || mutants_exit=$?
-        verdict "${mutants_exit:-0}"
+        verdict "${mutants_exit:-0}" "$@"
         ;;
 
     file)
@@ -162,7 +193,7 @@ case "$mode" in
         spec="${1:?usage: scripts/mutants.sh shard <i>/<n>}"
         shift
         echo "[mutants] Shard $spec of the full engine run."
-        exec cargo mutants --in-place --shard "$spec" "$@"
+        run_file --shard "$spec" "$@"
         ;;
 
     *)

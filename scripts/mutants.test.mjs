@@ -28,7 +28,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // Stands in for `cargo mutants`: it writes the report the wrapper reads, the
 // way cargo-mutants does (the last report moved aside, a new one written), and
 // exits as cargo-mutants would. STUB_MISSED is the number of survivors;
-// STUB_NO_REPORT=1 is a run that stops before it tests anything.
+// STUB_PATHS the files they are in, separated by spaces; STUB_NO_REPORT=1 is a
+// run that stops before it tests anything.
 const CARGO_STUB = `#!/bin/sh
 if [ "$2" = "--version" ]; then echo "cargo-mutants stub"; exit 0; fi
 if [ "\${STUB_NO_REPORT:-0}" = 1 ]; then echo "error: build failed" >&2; exit 101; fi
@@ -38,7 +39,9 @@ mkdir -p mutants.out
 printf '{"missed":%s,"timeout":0}' "$STUB_MISSED" > mutants.out/outcomes.json
 : > mutants.out/missed.txt
 if [ "$STUB_MISSED" != 0 ]; then
-    echo "packages/core/src/a.rs:1:1: replace || with &&" > mutants.out/missed.txt
+    for file in \${STUB_PATHS:-packages/core/src/a.rs}; do
+        echo "$file:1:1: replace || with &&" >> mutants.out/missed.txt
+    done
     exit 2
 fi
 exit 0
@@ -147,4 +150,73 @@ test('file: a run that stops before testing does not read the last report', t =>
     const result = run(['file', 'packages/core/src/a.rs'], { STUB_NO_REPORT: '1' });
     assert.equal(result.status, 101);
     assert.doesNotMatch(result.stderr, ANSWERS);
+});
+
+const GENERATORS =
+    /scripts\/gen-rust-parse-parity-corpus\.mjs[\s\S]*scripts\/gen-rust-parity-corpus\.mjs/;
+const MIGRATE = /packages\/core\/src\/migrate\/: a #\[test\] in that file/;
+const FILTER = /This run chose its tests with --lib or --test/;
+
+test('a survivor in the transform module is sent to the corpus alone', t => {
+    const run = scratch(t);
+    const result = run(['diff'], {
+        STUB_MISSED: '1',
+        STUB_PATHS: 'packages/core/src/transform/parser.rs',
+    });
+    assert.match(result.stderr, GENERATORS);
+    assert.doesNotMatch(result.stderr, MIGRATE);
+});
+
+test('a survivor in the migrate module is sent to a #[test] through a named entry', t => {
+    const run = scratch(t);
+    // `class_parser.rs` on purpose: the name reads as the parse corpus's.
+    const result = run(['diff'], {
+        STUB_MISSED: '1',
+        STUB_PATHS: 'packages/core/src/migrate/class_parser.rs',
+    });
+    assert.match(result.stderr, ANSWERS);
+    assert.match(result.stderr, MIGRATE);
+    for (const entry of [
+        'parse_class',
+        'class_name_to_sz_object',
+        'transform_source',
+        'transform_html_source',
+    ]) {
+        assert.match(result.stderr, new RegExp(`\\b${entry}\\b`));
+    }
+    assert.match(result.stderr, /by hand, not from a run/);
+    assert.doesNotMatch(result.stderr, /scripts\/gen-rust/);
+    assert.match(result.stderr, /2\. No input reaches it: the code is dead\. Delete it\./);
+});
+
+test('survivors in both modules get both destinations', t => {
+    const run = scratch(t);
+    const result = run(['diff'], {
+        STUB_MISSED: '2',
+        STUB_PATHS: 'packages/core/src/migrate/dynamic.rs packages/core/src/transform/parser.rs',
+    });
+    assert.match(result.stderr, GENERATORS);
+    assert.match(result.stderr, MIGRATE);
+});
+
+test('a run with a test filter says the filter left tests out', t => {
+    const run = scratch(t);
+    const env = { STUB_MISSED: '1', STUB_PATHS: 'packages/core/src/migrate/dynamic.rs' };
+    for (const filter of [['--lib'], ['--test', 'migrate_parity']]) {
+        const result = run(['file', 'packages/core/src/a.rs', '--', ...filter], env);
+        assert.equal(result.status, 2);
+        assert.match(result.stderr, FILTER, filter.join(' '));
+    }
+    // An option before `--` is cargo-mutants' own, not a test filter.
+    const plain = run(['file', 'packages/core/src/a.rs', '--timeout', '4'], env);
+    assert.match(plain.stderr, ANSWERS);
+    assert.doesNotMatch(plain.stderr, FILTER);
+});
+
+test('shard: a survivor prints the answers and keeps the exit code', t => {
+    const run = scratch(t);
+    const result = run(['shard', '0/8'], { STUB_MISSED: '1' });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, ANSWERS);
+    assert.equal(run(['shard', '0/8'], { STUB_MISSED: '0' }).stderr, '');
 });
