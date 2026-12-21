@@ -79,13 +79,19 @@ shift || true
 # Arguments: the ones passed on to cargo-mutants.
 survivor_answers() {
     local keep=" " after_separator=0 arg
-    grep -q "^${CORE_PREFIX}/migrate/" mutants.out/missed.txt 2>/dev/null && keep="${keep}M"
-    grep -qv "^${CORE_PREFIX}/migrate/" mutants.out/missed.txt 2>/dev/null && keep="${keep}C"
+    grep -q "^${CORE_PREFIX}/migrate/" "$REPORT/missed.txt" 2>/dev/null && keep="${keep}M"
+    grep -qv "^${CORE_PREFIX}/migrate/" "$REPORT/missed.txt" 2>/dev/null && keep="${keep}C"
     # No report to sort by: print every destination.
     [ "$keep" = " " ] && keep=" MC"
     for arg in "$@"; do
         if [ "$after_separator" = 1 ]; then
-            case "$arg" in --lib | --test | --test=* | --tests) keep="${keep}F" ;; esac
+            # Every cargo spelling that names targets; `--all-targets` leaves
+            # none out.
+            case "$arg" in
+                --lib | --doc | --bins | --tests | --examples | --benches) keep="${keep}F" ;;
+                --bin | --test | --example | --bench) keep="${keep}F" ;;
+                --bin=* | --test=* | --example=* | --bench=*) keep="${keep}F" ;;
+            esac
         elif [ "$arg" = "--" ]; then
             after_separator=1
         fi
@@ -100,13 +106,31 @@ C|         parse:    scripts/gen-rust-parse-parity-corpus.mjs
 C|         lowering: scripts/gen-rust-parity-corpus.mjs
 M|     packages/core/src/migrate/: a #[test] in that file. The module is in
 M|       the native build only, and its corpus holds recorded answers.
-M|       Call parse_class or class_name_to_sz_object for a class file,
-M|       transform_source or transform_html_source for source.rs, html.rs
-M|       and dynamic.rs. Type the expected output by hand, not from a run.
+M|       Call the exported entry that reaches the code: parse_class or
+M|       class_name_to_sz_object for one class, transform_source or
+M|       transform_html_source for a source file. Type the expected
+M|       output by hand, not from a run.
  |2. No input reaches it: the code is dead. Delete it.
-F|This run chose its tests with --lib or --test, so the others did not
-F|run and may catch these. Run them again without it before adding any.
+F|This run named the test targets to run (--lib, --test and the like),
+F|so the others did not run and may catch these. Run them again without
+F|that before adding any.
 ANSWERS
+}
+
+# Where cargo-mutants writes its report: `mutants.out` in the directory `-o` or
+# `--output` names, or here. Read from the arguments passed on to it, so a
+# moved report is still the one the answers are sorted by. Sets REPORT.
+REPORT="mutants.out"
+report_dir() {
+    local previous="" arg
+    for arg in "$@"; do
+        case "$arg" in
+            --) break ;;
+            --output=*) REPORT="${arg#--output=}/mutants.out" ;;
+        esac
+        case "$previous" in -o | --output) REPORT="$arg/mutants.out" ;; esac
+        previous="$arg"
+    done
 }
 
 # `file` and `shard` keep cargo-mutants' own exit code, timeouts included; only
@@ -115,9 +139,10 @@ ANSWERS
 # run's: this run stopped before it tested anything.
 run_file() {
     local mutants_exit=0 before
-    before="$(ls -i mutants.out/missed.txt 2>/dev/null || true)"
+    report_dir "$@"
+    before="$(ls -i "$REPORT/missed.txt" 2>/dev/null || true)"
     cargo mutants --in-place "$@" || mutants_exit=$?
-    if [ -s mutants.out/missed.txt ] && [ "$(ls -i mutants.out/missed.txt)" != "$before" ]; then
+    if [ -s "$REPORT/missed.txt" ] && [ "$(ls -i "$REPORT/missed.txt")" != "$before" ]; then
         survivor_answers "$@"
     fi
     exit "$mutants_exit"
@@ -128,7 +153,8 @@ verdict() {
     # by hand often enough for that to bite.
     local exit_code="$1"
     shift
-    local outcomes="mutants.out/outcomes.json"
+    report_dir "$@"
+    local outcomes="$REPORT/outcomes.json"
 
     if [ ! -f "$outcomes" ]; then
         # No report: the run failed before testing anything — a build break or
@@ -137,18 +163,18 @@ verdict() {
     fi
 
     local missed timeout
-    missed="$(node -e 'const o=require("./mutants.out/outcomes.json");process.stdout.write(String(o.missed))')"
-    timeout="$(node -e 'const o=require("./mutants.out/outcomes.json");process.stdout.write(String(o.timeout))')"
+    missed="$(node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(o.missed))' "$outcomes")"
+    timeout="$(node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(o.timeout))' "$outcomes")"
 
     if [ "$timeout" != "0" ]; then
         echo "[mutants] $timeout mutant(s) timed out — each one stops a loop"
         echo "          advancing, so the suite hangs rather than passing:"
-        grep -E "." mutants.out/timeout.txt 2>/dev/null | sed 's/^/            /'
+        grep -E "." "$REPORT/timeout.txt" 2>/dev/null | sed 's/^/            /'
     fi
 
     if [ "$missed" != "0" ]; then
         echo "[mutants] $missed mutant(s) survived. The suite stayed green with" >&2
-        echo "          the code broken; see mutants.out/missed.txt." >&2
+        echo "          the code broken; see $REPORT/missed.txt." >&2
         survivor_answers "$@"
         exit 1
     fi

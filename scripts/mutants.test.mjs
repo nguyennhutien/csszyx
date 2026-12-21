@@ -29,10 +29,19 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // way cargo-mutants does (the last report moved aside, a new one written), and
 // exits as cargo-mutants would. STUB_MISSED is the number of survivors;
 // STUB_PATHS the files they are in, separated by spaces; STUB_NO_REPORT=1 is a
-// run that stops before it tests anything.
+// run that stops before it tests anything. `-o` and `--output` move the report,
+// as they do for cargo-mutants.
 const CARGO_STUB = `#!/bin/sh
 if [ "$2" = "--version" ]; then echo "cargo-mutants stub"; exit 0; fi
 if [ "\${STUB_NO_REPORT:-0}" = 1 ]; then echo "error: build failed" >&2; exit 101; fi
+out=.
+prev=
+for arg in "$@"; do
+    case "$arg" in --output=*) out="\${arg#--output=}" ;; --) break ;; esac
+    case "$prev" in -o | --output) out="$arg" ;; esac
+    prev="$arg"
+done
+mkdir -p "$out" && cd "$out" || exit 1
 rm -rf mutants.out.old
 [ -d mutants.out ] && mv mutants.out mutants.out.old
 mkdir -p mutants.out
@@ -155,7 +164,7 @@ test('file: a run that stops before testing does not read the last report', t =>
 const GENERATORS =
     /scripts\/gen-rust-parse-parity-corpus\.mjs[\s\S]*scripts\/gen-rust-parity-corpus\.mjs/;
 const MIGRATE = /packages\/core\/src\/migrate\/: a #\[test\] in that file/;
-const FILTER = /This run chose its tests with --lib or --test/;
+const FILTER = /This run named the test targets to run/;
 
 test('a survivor in the transform module is sent to the corpus alone', t => {
     const run = scratch(t);
@@ -202,11 +211,25 @@ test('survivors in both modules get both destinations', t => {
 test('a run with a test filter says the filter left tests out', t => {
     const run = scratch(t);
     const env = { STUB_MISSED: '1', STUB_PATHS: 'packages/core/src/migrate/dynamic.rs' };
-    for (const filter of [['--lib'], ['--test', 'migrate_parity']]) {
+    const filters = [
+        ['--lib'],
+        ['--test', 'migrate_parity'],
+        ['--test=migrate_parity'],
+        ['--tests'],
+        ['--doc'],
+        ['--bins'],
+        ['--bin', 'x'],
+        ['--examples'],
+        ['--benches'],
+    ];
+    for (const filter of filters) {
         const result = run(['file', 'packages/core/src/a.rs', '--', ...filter], env);
         assert.equal(result.status, 2);
         assert.match(result.stderr, FILTER, filter.join(' '));
     }
+    // An argument that leaves every target in is not one.
+    const all = run(['file', 'packages/core/src/a.rs', '--', '--all-targets'], env);
+    assert.doesNotMatch(all.stderr, FILTER);
     // An option before `--` is cargo-mutants' own, not a test filter.
     const plain = run(['file', 'packages/core/src/a.rs', '--timeout', '4'], env);
     assert.match(plain.stderr, ANSWERS);
@@ -219,4 +242,35 @@ test('shard: a survivor prints the answers and keeps the exit code', t => {
     assert.equal(result.status, 2);
     assert.match(result.stderr, ANSWERS);
     assert.equal(run(['shard', '0/8'], { STUB_MISSED: '0' }).stderr, '');
+});
+
+test('a report moved with -o or --output is the one that is read', t => {
+    const run = scratch(t);
+    const env = { STUB_MISSED: '1', STUB_PATHS: 'packages/core/src/migrate/json.rs' };
+    for (const output of [['-o', 'elsewhere'], ['--output', 'elsewhere'], ['--output=elsewhere']]) {
+        const file = run(['file', 'packages/core/src/a.rs', ...output], env);
+        assert.equal(file.status, 2, output.join(' '));
+        assert.match(file.stderr, MIGRATE, output.join(' '));
+        const diff = run(['diff', ...output], env);
+        assert.equal(diff.status, 1, output.join(' '));
+        assert.match(
+            diff.stderr,
+            /1 mutant\(s\) survived[\s\S]*see elsewhere\/mutants\.out\/missed\.txt/,
+        );
+        assert.match(diff.stderr, MIGRATE, output.join(' '));
+    }
+    // A name after `--` belongs to the test run, not to the report.
+    const after = run(['file', 'packages/core/src/a.rs', '--', '-o', 'elsewhere'], env);
+    assert.match(after.stderr, MIGRATE);
+});
+
+test('the migrate answer names an entry for a file of either kind', t => {
+    const run = scratch(t);
+    const result = run(['diff'], {
+        STUB_MISSED: '1',
+        STUB_PATHS: 'packages/core/src/migrate/json.rs',
+    });
+    assert.match(result.stderr, /the exported entry that reaches the code/);
+    assert.match(result.stderr, /for one class/);
+    assert.match(result.stderr, /for a source file/);
 });
