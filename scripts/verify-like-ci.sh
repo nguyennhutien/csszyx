@@ -156,6 +156,13 @@ pnpm check:warning-docs
 step "Checking every warning message has a reference entry"
 pnpm check:undocumented-warnings
 
+# CI's prose job runs on every pull request, docs-only ones included, so this
+# step belongs to no lane. A warning on a changed line fails here as it fails
+# there; a missing Vale fails too, since passing without looking would read
+# the same as passing.
+step "Prose on changed lines (mirrors the Vale job)"
+pnpm lint:prose
+
 if lane code "Biome preflight"; then
     step "Biome preflight (strict — no auto-fix, no unsafe-skip)"
     pnpm lint:fast

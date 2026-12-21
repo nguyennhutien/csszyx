@@ -165,7 +165,8 @@
                                     "CSSZYX_BENCH_HISTORY_DIR",
                                     "CSSZYX_TAILWIND_VERSIONS_DIR",
                                     "CSSZYX_UPDATE_TAILWIND_VERSIONS_BASELINE",
-                                    "VERIFY_LANES_BASE"
+                                    "VERIFY_LANES_BASE",
+                                    "VALE_BIN"
                                 ]
                             }
                         }
