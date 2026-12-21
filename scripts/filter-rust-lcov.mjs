@@ -17,6 +17,35 @@ function testModuleStart(source) {
     return undefined;
 }
 
+/**
+ * Top-level items compiled only for tests: `#[cfg(test)]` at column 0 on a
+ * module with any name or on a function, each up to the `}` at column 0 that
+ * closes it (or its one line, when it closes on the line it opens). An item
+ * that ends in `;` (`mod test_rng;`) has no body here and is kept.
+ * `testModuleStart` only knows `mod tests`, which a file keeps last; a file
+ * holding several test items between production items needs each one cut on
+ * its own, or its lines count as production lines.
+ */
+function testItemRanges(source) {
+    const lines = source.split(/\r?\n/);
+    const ranges = [];
+    for (let index = 0; index + 1 < lines.length; index += 1) {
+        if (lines[index] !== '#[cfg(test)]') continue;
+        let header = index + 1;
+        while (header < lines.length && !/[{};]$/.test(lines[header].trimEnd())) header += 1;
+        const opening = lines[header]?.trimEnd() ?? '';
+        if (!opening.endsWith('{')) {
+            if (opening.endsWith('}')) ranges.push([index + 1, header + 1]);
+            continue;
+        }
+        let end = header + 1;
+        while (end < lines.length && lines[end] !== '}') end += 1;
+        ranges.push([index + 1, end + 1]);
+        index = end;
+    }
+    return ranges;
+}
+
 function lineNumber(record) {
     return Number(record.slice(record.indexOf(':') + 1).split(',', 1)[0]);
 }
@@ -73,12 +102,12 @@ function filterRecord(record, readSource) {
 
     const source = readCoveredSource(sourceFile, readSource);
     const cutoff = testModuleStart(source);
-    const wasmRanges = wasmOnlyRanges(source);
-    if (cutoff === undefined && wasmRanges.length === 0) return [...record, 'end_of_record'];
+    const ranges = [...wasmOnlyRanges(source), ...testItemRanges(source)];
+    if (cutoff === undefined && ranges.length === 0) return [...record, 'end_of_record'];
 
     const isExcludedLine = line =>
         (cutoff !== undefined && line >= cutoff) ||
-        wasmRanges.some(([start, end]) => line >= start && line <= end);
+        ranges.some(([start, end]) => line >= start && line <= end);
 
     const removedFunctions = new Set(
         record

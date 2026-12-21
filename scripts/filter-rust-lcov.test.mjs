@@ -41,6 +41,71 @@ end_of_record
     assert.match(output, /FNF:1\nFNH:1\nLF:1\nLH:1\nBRF:1\nBRH:1/);
 });
 
+test('removes a named test module between production items and keeps what follows', () => {
+    const source = [
+        'fn before() {}',
+        '#[cfg(test)]',
+        'mod table_tests {',
+        '    fn helper() {',
+        '        if x {',
+        '        }',
+        '    }',
+        '}',
+        'fn after() {}',
+    ].join('\n');
+    const input = `SF:/repo/packages/core/src/example.rs
+FN:1,before
+FN:4,helper
+FN:9,after
+FNDA:1,before
+FNDA:1,helper
+FNDA:0,after
+DA:1,1
+DA:4,1
+DA:6,0
+DA:8,1
+DA:9,0
+end_of_record
+`;
+
+    const output = filterRustLcov(input, () => source);
+
+    assert.doesNotMatch(output, /helper/);
+    assert.doesNotMatch(output, /DA:[2-8],/);
+    assert.match(output, /DA:1,1/);
+    assert.match(output, /DA:9,0/);
+    assert.match(output, /LF:2\nLH:1/);
+});
+
+test('removes a test-only function and keeps a test module declared without a body', () => {
+    const source = [
+        '#[cfg(test)]',
+        'pub(crate) mod test_rng;',
+        'fn before() {}',
+        '#[cfg(test)]',
+        'pub fn plan(',
+        '    a: u8,',
+        ') -> u8 {',
+        '    a',
+        '}',
+        'fn after() {}',
+    ].join('\n');
+    const input = `SF:/repo/packages/core/src/example.rs
+DA:3,1
+DA:5,1
+DA:8,0
+DA:10,1
+end_of_record
+`;
+
+    const output = filterRustLcov(input, () => source);
+
+    assert.match(output, /DA:3,1/);
+    assert.doesNotMatch(output, /DA:[5-9],/);
+    assert.match(output, /DA:10,1/);
+    assert.match(output, /LF:2\nLH:2/);
+});
+
 test('leaves non-core and files without an inline test module unchanged', () => {
     const input = `SF:/repo/packages/other/src/example.rs
 DA:1,0
