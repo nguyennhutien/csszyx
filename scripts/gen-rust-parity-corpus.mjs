@@ -21,7 +21,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { transform } from '../packages/compiler/src/transform-core.js';
+import {
+    BOOLEAN_TO_CLASS,
+    transform,
+    VARIANT_MAP,
+} from '../packages/compiler/src/transform-core.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outFile = resolve(here, '../packages/core/tests/fixtures/parity-corpus.json');
@@ -396,6 +400,24 @@ for (const entry of Object.values(keyCases.keys)) {
         if (!byKey.has(key)) {
             byKey.set(key, sz);
         }
+    }
+}
+
+// Every variant key once, under one property: the snippets document keys, not
+// variants, so without this a variant the Rust table maps wrongly (or not at
+// all) reaches no record.
+//
+// The same holds for the boolean utilities, read from their own table. A
+// removed sugar key lowers to nothing; its report is read at the parse level,
+// so its records live in the parse corpus.
+const tableCases = [
+    ...Object.keys(VARIANT_MAP).map(variant => ({ [variant]: { p: 4 } })),
+    ...Object.keys(BOOLEAN_TO_CLASS).map(key => ({ [key]: true })),
+];
+for (const sz of tableCases) {
+    const key = JSON.stringify(sz);
+    if (!byKey.has(key)) {
+        byKey.set(key, sz);
     }
 }
 

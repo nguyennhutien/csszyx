@@ -22,6 +22,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { storeEngineSpans } from '../packages/compiler/src/engine-spans.js';
+import { REMOVED_BOOLEAN_SUGAR } from '../packages/compiler/src/transform-core.js';
 import {
     isRustTransformAvailable,
     transformRust,
@@ -135,6 +136,20 @@ const sources = [
     "const A = ({ c }) => <div sz={{ bg: { ['color']: 'red-500', op: c ? 50 : 20 } }} />;",
     "const color = 'red-500'; const A = ({ c }) => <div sz={{ bg: { color, op: c ? 50 : 20 } }} />;",
     "const A = ({ c }) => <div sz={{ bg: { color: 'red-500', op: c ? 50 : 20 } }} />;",
+    // A flexbox spelling on an alignment key has no class; the report names
+    // the Tailwind value instead. One record per spelling the hint table maps.
+    'const A = () => <div sz={{ justify: "flex-end" }} />;',
+    'const A = () => <div sz={{ justify: "space-between" }} />;',
+    'const A = () => <div sz={{ justify: "space-around" }} />;',
+    'const A = () => <div sz={{ justify: "space-evenly" }} />;',
+    // A hoisted variable on a key whose type Tailwind cannot guess carries the
+    // same type hint a static `--x` value gets.
+    'const A = ({ w }) => <div sz={{ ringOffset: w }} />;',
+    // Every removed boolean sugar key once: each report names the canonical
+    // key and value its own table row maps it to.
+    ...Object.keys(REMOVED_BOOLEAN_SUGAR).map(
+        key => `const A = () => <div sz={{ ${key}: true }} />;`,
+    ),
 ];
 
 if (!isRustTransformAvailable()) {

@@ -648,5 +648,745 @@
     ],
     "rawClassNames": [],
     "issues": []
+  },
+  {
+    "source": "const A = () => <div sz={{ justify: \"flex-end\" }} />;",
+    "classes": [
+      "justify-flex-end"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "closed-enum-value",
+        "start": 27,
+        "args": {
+          "form": "css-value",
+          "key": "justify",
+          "value": "flex-end",
+          "suggestion": "end"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ justify: \"space-between\" }} />;",
+    "classes": [
+      "justify-space-between"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "closed-enum-value",
+        "start": 27,
+        "args": {
+          "form": "css-value",
+          "key": "justify",
+          "value": "space-between",
+          "suggestion": "between"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ justify: \"space-around\" }} />;",
+    "classes": [
+      "justify-space-around"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "closed-enum-value",
+        "start": 27,
+        "args": {
+          "form": "css-value",
+          "key": "justify",
+          "value": "space-around",
+          "suggestion": "around"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ justify: \"space-evenly\" }} />;",
+    "classes": [
+      "justify-space-evenly"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "closed-enum-value",
+        "start": 27,
+        "args": {
+          "form": "css-value",
+          "key": "justify",
+          "value": "space-evenly",
+          "suggestion": "evenly"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ w }) => <div sz={{ ringOffset: w }} />;",
+    "classes": [
+      "ring-offset-(length:--_sz-ring-offset)"
+    ],
+    "rawClassNames": [],
+    "issues": []
+  },
+  {
+    "source": "const A = () => <div sz={{ block: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "block",
+          "replacement": "display: 'block'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ inline: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "inline",
+          "replacement": "display: 'inline'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ inlineBlock: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "inlineBlock",
+          "replacement": "display: 'inline-block'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ flex: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "flex",
+          "replacement": "display: 'flex'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ inlineFlex: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "inlineFlex",
+          "replacement": "display: 'inline-flex'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ grid: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "grid",
+          "replacement": "display: 'grid'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ inlineGrid: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "inlineGrid",
+          "replacement": "display: 'inline-grid'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ hidden: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "hidden",
+          "replacement": "display: 'none'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ contents: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "contents",
+          "replacement": "display: 'contents'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ table: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "table",
+          "replacement": "display: 'table'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ tableRow: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "tableRow",
+          "replacement": "display: 'table-row'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ tableCell: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "tableCell",
+          "replacement": "display: 'table-cell'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ flowRoot: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "flowRoot",
+          "replacement": "display: 'flow-root'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ listItem: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "listItem",
+          "replacement": "display: 'list-item'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ static: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "static",
+          "replacement": "position: 'static'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ fixed: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "fixed",
+          "replacement": "position: 'fixed'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ absolute: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "absolute",
+          "replacement": "position: 'absolute'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ relative: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "relative",
+          "replacement": "position: 'relative'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ sticky: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "sticky",
+          "replacement": "position: 'sticky'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ visible: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "visible",
+          "replacement": "visibility: 'visible'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ invisible: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "invisible",
+          "replacement": "visibility: 'hidden'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ collapse: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "collapse",
+          "replacement": "visibility: 'collapse'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ isolate: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "isolate",
+          "replacement": "isolation: 'isolate'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ uppercase: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "uppercase",
+          "replacement": "textTransform: 'uppercase'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ lowercase: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "lowercase",
+          "replacement": "textTransform: 'lowercase'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ capitalize: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "capitalize",
+          "replacement": "textTransform: 'capitalize'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ normalCase: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "normalCase",
+          "replacement": "textTransform: 'none'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ italic: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "italic",
+          "replacement": "fontStyle: 'italic'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ notItalic: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "notItalic",
+          "replacement": "fontStyle: 'normal'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ underline: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "underline",
+          "replacement": "decoration: 'underline'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ overline: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "overline",
+          "replacement": "decoration: 'overline'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ lineThrough: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "lineThrough",
+          "replacement": "decoration: 'line-through'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ noUnderline: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "noUnderline",
+          "replacement": "decoration: 'none'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ antialiased: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "antialiased",
+          "replacement": "fontSmoothing: 'grayscale'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ subpixelAntialiased: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar",
+          "key": "subpixelAntialiased",
+          "replacement": "fontSmoothing: 'subpixel'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ liningNums: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar-replaced",
+          "key": "liningNums",
+          "replacement": "numFigure: 'lining'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ oldstyleNums: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar-replaced",
+          "key": "oldstyleNums",
+          "replacement": "numFigure: 'oldstyle'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ proportionalNums: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar-replaced",
+          "key": "proportionalNums",
+          "replacement": "numSpacing: 'proportional'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ tabularNums: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar-replaced",
+          "key": "tabularNums",
+          "replacement": "numSpacing: 'tabular'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ diagonalFractions: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar-replaced",
+          "key": "diagonalFractions",
+          "replacement": "numFraction: 'diagonal'"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ stackedFractions: true }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "removed-key",
+        "start": 27,
+        "args": {
+          "form": "sugar-replaced",
+          "key": "stackedFractions",
+          "replacement": "numFraction: 'stacked'"
+        }
+      }
+    ]
   }
 ]
