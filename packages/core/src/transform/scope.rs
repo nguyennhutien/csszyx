@@ -990,6 +990,17 @@ mod tests {
     }
 
     #[test]
+    fn an_anonymous_default_export_still_opens_a_scope_for_its_parameters() {
+        let (scope, source) = build_scope(
+            "import { cn } from 'm';\nexport default function (cn) { return cn /*param*/; }\nconst a = cn /*import*/;",
+        );
+        let at = |marker: &str| u32::try_from(source.find(marker).unwrap() - 3).unwrap();
+
+        assert!(!scope.reads_only_the_import("cn", at("/*param*/")));
+        assert!(scope.reads_only_the_import("cn", at("/*import*/")));
+    }
+
+    #[test]
     fn returns_most_recent_when_name_repeats_in_branches() {
         // Same name declared in two top-level branches is an invalid JS
         // program in a single scope, but JS parses it as two separate

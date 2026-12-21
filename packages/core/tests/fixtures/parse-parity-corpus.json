@@ -1388,5 +1388,34 @@
         }
       }
     ]
+  },
+  {
+    "source": "const A = ({ c, x, rest }) => <div sz={{ ...rest, bg: { color: c ? x : \"red-500\" } }} />;",
+    "classes": [
+      "bg-red-500"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "unresolvable-spread",
+        "start": 39,
+        "args": {}
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ bg: { color: c ? \"red-500\" : \"blue-500\" } }} />;",
+    "classes": [
+      "bg-blue-500",
+      "bg-red-500"
+    ],
+    "rawClassNames": [],
+    "issues": []
+  },
+  {
+    "source": "import { szv } from \"csszyx\"; function f(y) { const s = szv({ base: y }); } function g(y) { const s = szv({ base: y }); }",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": []
   }
 ]

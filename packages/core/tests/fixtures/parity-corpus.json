@@ -1,5 +1,85 @@
 [
   {
+    "sz": "{\"not\":{\"supports\":{\"grid\":\"x\"}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "not",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "supports",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "grid",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "string",
+                            "value": "x"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": ""
+  },
+  {
+    "sz": "{\"maskRadial\":{\"shape\":\"square\"}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maskRadial",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "shape",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "square"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": ""
+  },
+  {
     "sz": "{\"p\":4}",
     "ir": {
       "properties": [

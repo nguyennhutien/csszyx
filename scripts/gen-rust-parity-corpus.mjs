@@ -68,6 +68,10 @@ function toIrObject(object) {
 // spaces) and variant/nesting forms. Nonsensical-for-a-key values are fine:
 // the harness asserts the two paths AGREE, not that the value is meaningful.
 const corpus = [
+    // A value with no class of its own: a `not.supports` condition that is
+    // not an object, and a radial mask shape other than circle or ellipse.
+    { not: { supports: { grid: 'x' } } },
+    { maskRadial: { shape: 'square' } },
     // spacing
     { p: 4 },
     { px: 2 },

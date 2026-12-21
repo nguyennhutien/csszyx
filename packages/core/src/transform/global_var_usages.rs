@@ -493,6 +493,21 @@ mod tests {
     }
 
     #[test]
+    fn a_module_load_or_jsx_text_naming_a_property_is_not_a_usage() {
+        // The walk is shared with the module-link scan; without it these nodes
+        // only pass through.
+        let source = "import m = require('--a');\nconst l = () => import('--b');\nconst A = () => <p>--c</p>;\na.style.setProperty('--s', 1);";
+
+        assert_eq!(
+            scan("/p/a.tsx", source, None)
+                .iter()
+                .map(|usage| usage.name.as_str())
+                .collect::<Vec<_>>(),
+            ["--s"]
+        );
+    }
+
+    #[test]
     fn reads_the_three_style_methods_by_name_and_skips_any_other() {
         let source = "a.style.setProperty('--s', 1);\na.style.getPropertyValue('--g');\na.style.removeProperty('--r');\na.style.item('--i');\nplain('--p');";
 

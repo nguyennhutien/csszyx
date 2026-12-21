@@ -697,6 +697,18 @@ mod tests {
     }
 
     #[test]
+    fn a_signature_with_no_coverage_row_covers_only_its_own_class() {
+        // `decode` does not count the rows, so a table can name an id past
+        // them; that class then removes its own spelling and nothing more.
+        let table = decode(r#"{"format":1,"signatures":{"p-4":5,"pb-2":0},"coverage":[[]]}"#)
+            .expect("a valid table");
+        assert_eq!(
+            apply_over(classes(&["p-4", "pb-2"]), &classes(&["p-4"]), &table),
+            ["pb-2"]
+        );
+    }
+
+    #[test]
     fn apply_over_is_idempotent() {
         let once = apply_over(classes(&["pb-2", "card"]), &classes(&["p-8"]), &table());
         assert_eq!(apply_over(once.clone(), &classes(&["p-8"]), &table()), once);

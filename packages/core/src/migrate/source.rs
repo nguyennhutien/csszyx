@@ -453,13 +453,19 @@ impl<'a> Migration<'_, '_> {
             return;
         };
         if name == "sz" {
-            if let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value {
-                if let Some(expression) = container.expression.as_expression() {
-                    let count =
-                        normalize_sz_expression(self.source, expression, &mut self.replacements);
-                    self.stats.sz_keys_normalized =
-                        Some(self.stats.sz_keys_normalized.unwrap_or(0) + count);
+            // A string `sz` has no keys to normalize; neither has `sz={}`,
+            // which does not parse.
+            let expression = match &attribute.value {
+                Some(JSXAttributeValue::ExpressionContainer(container)) => {
+                    container.expression.as_expression()
                 }
+                _ => None,
+            };
+            if let Some(expression) = expression {
+                let count =
+                    normalize_sz_expression(self.source, expression, &mut self.replacements);
+                self.stats.sz_keys_normalized =
+                    Some(self.stats.sz_keys_normalized.unwrap_or(0) + count);
             }
             return;
         }
@@ -785,6 +791,20 @@ mod tests {
                     "Nesting too deep in A.tsx: {depth} levels, past the limit of 64; the file is left unchanged."
                 )]
             );
+        }
+    }
+
+    /// A string `sz` holds no keys to normalize, and a class string with a
+    /// lone surrogate names no class; both leave the file as it was.
+    #[test]
+    fn leaves_a_string_sz_and_a_lone_surrogate_class_string_alone() {
+        let options = TransformOptions::default();
+        for jsx in [
+            "export const A = () => <div sz=\"p-4\" />;",
+            "export const A = () => <div className={\"\\uD800 p-4\"} />;",
+        ] {
+            let result = transform_source(jsx, "A.tsx", &options);
+            assert!(!result.changed, "{jsx:?} became {:?}", result.code);
         }
     }
 

@@ -1330,6 +1330,21 @@ mod tests {
     }
 
     #[test]
+    fn an_import_equals_with_a_lone_surrogate_is_not_a_load() {
+        // As with `import '\uD800'`: no file can carry that name.
+        let links = facts(
+            "import a = require('./a');\nimport b = require('\\uD800');",
+            "/p/a.ts",
+        );
+        let read: Vec<&str> = links
+            .loads
+            .iter()
+            .map(|load| load.specifier.as_str())
+            .collect();
+        assert_eq!(read, ["./a"]);
+    }
+
+    #[test]
     fn an_import_that_reads_no_name_is_a_bare_load() {
         let links = facts(
             "import './z';\nimport {} from './b';\nexport {} from './c';\nimport type {} from './t';\nimport { x } from './a';\nimport './a';\nimport { type T } from './u';\nexport { type U } from './v';\nimport '\\uD800';",

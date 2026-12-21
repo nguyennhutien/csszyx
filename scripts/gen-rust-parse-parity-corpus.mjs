@@ -150,6 +150,13 @@ const sources = [
     ...Object.keys(REMOVED_BOOLEAN_SUGAR).map(
         key => `const A = () => <div sz={{ ${key}: true }} />;`,
     ),
+    // A runtime object (a spread) whose nested key holds a conditional with
+    // one static branch: that branch is still collected.
+    'const A = ({ c, x, rest }) => <div sz={{ ...rest, bg: { color: c ? x : "red-500" } }} />;',
+    // A color object whose branches are colors with no `op`, and one szv
+    // factory name refused in two functions, which the engine records once.
+    'const A = ({ c }) => <div sz={{ bg: { color: c ? "red-500" : "blue-500" } }} />;',
+    'import { szv } from "csszyx"; function f(y) { const s = szv({ base: y }); } function g(y) { const s = szv({ base: y }); }',
 ];
 
 if (!isRustTransformAvailable()) {

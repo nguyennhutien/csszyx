@@ -87,20 +87,18 @@ pub fn rewrite_static_sz_attributes_with_options(
             let recovery = &ir.recovery_attributes[recovery_index];
             rename_recovery_attribute(&mut magic, recovery.attribute_span.start);
             rewrote = true;
-            if !element.has_recovery_token_attribute {
-                if let Some(last_attribute_end) = element.last_attribute_end {
-                    let (line, column) = lines.line_column(recovery.attribute_span.start);
-                    let token = generate_inline_recovery_token(
-                        filename,
-                        line,
-                        column,
-                        &element.element_name,
-                    );
-                    magic.append_right(
-                        last_attribute_end as usize,
-                        format!(" data-sz-recovery-token=\"{token}\""),
-                    );
-                }
+            // An element with a recovery attribute has an attribute end.
+            if let (false, Some(last_attribute_end)) = (
+                element.has_recovery_token_attribute,
+                element.last_attribute_end,
+            ) {
+                let (line, column) = lines.line_column(recovery.attribute_span.start);
+                let token =
+                    generate_inline_recovery_token(filename, line, column, &element.element_name);
+                magic.append_right(
+                    last_attribute_end as usize,
+                    format!(" data-sz-recovery-token=\"{token}\""),
+                );
             }
         }
 

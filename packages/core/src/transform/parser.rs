@@ -966,7 +966,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                     candidates.extend(readable_string_classes(expression, ctx));
                     (
                         StaticSzObject::empty(),
-                        runtime_fallback_span_from_jsx_expression(&container.expression)?,
+                        runtime_fallback_span_from_expression(expression)?,
                         None,
                         false,
                         Vec::new(),
@@ -1061,7 +1061,10 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                             // reports it. The runtime lowers every key of it.
                             (
                                 StaticSzObject::empty(),
-                                runtime_fallback_span_from_jsx_expression(&container.expression)?,
+                                container
+                                    .expression
+                                    .as_expression()
+                                    .and_then(runtime_fallback_span_from_expression)?,
                                 None,
                                 false,
                                 Vec::new(),
@@ -1113,18 +1116,18 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                         Vec::new(),
                     )
                 } else {
-                    let value_span =
-                        runtime_fallback_span_from_jsx_expression(&container.expression)?;
+                    // `sz={}` is the one container with no expression: it has
+                    // no fallback span to write either.
+                    let expression = container.expression.as_expression()?;
+                    let value_span = runtime_fallback_span_from_expression(expression)?;
                     let candidate_classes =
                         candidate_classes_from_jsx_expression(&container.expression, ctx);
                     let deferred_before = self.ir.deferred_variant_keys.len();
-                    if let Some(expression) = container.expression.as_expression() {
-                        collect_branch_deferred_variant_keys(
-                            expression,
-                            ctx,
-                            &mut self.ir.deferred_variant_keys,
-                        );
-                    }
+                    collect_branch_deferred_variant_keys(
+                        expression,
+                        ctx,
+                        &mut self.ir.deferred_variant_keys,
+                    );
                     // A branch key nothing collects is the stronger report, and
                     // it stands for the conditional: the nudge would say the
                     // classes were collected best-effort, never true of that key.
@@ -2199,15 +2202,13 @@ fn lenient_catalog_objects<'a>(
                     seen,
                     depth + 1,
                     budget,
-                );
-                if candidates.is_empty() {
+                )
+                .into_iter();
+                let Some(first) = candidates.next() else {
                     continue;
-                }
-                let rest = candidates.split_off(1);
-                if let Some(first) = candidates.pop() {
-                    merge_static_properties(&mut primary.properties, first.properties);
-                }
-                for extra in rest {
+                };
+                merge_static_properties(&mut primary.properties, first.properties);
+                for extra in candidates {
                     push_catalog_extra(&mut extras, extra, budget);
                 }
             }
@@ -3860,25 +3861,6 @@ const fn estree_expression_type_name(expression: &Expression<'_>) -> &'static st
         Expression::JSXElement(_) => "JSXElement",
         Expression::JSXFragment(_) => "JSXFragment",
         _ => "Expression",
-    }
-}
-
-fn runtime_fallback_span_from_jsx_expression(expression: &JSXExpression<'_>) -> Option<TextSpan> {
-    match expression {
-        JSXExpression::EmptyExpression(_) => None,
-        JSXExpression::TSAsExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        JSXExpression::TSSatisfiesExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        JSXExpression::TSNonNullExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        JSXExpression::ParenthesizedExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        _ => Some(text_span(expression.span())),
     }
 }
 
@@ -7823,6 +7805,37 @@ export const C = ({ styles }) => <div sz={styles} />;
         };
         super::push_catalog_extra(&mut extras, super::StaticSzObject::empty(), &mut exhausted);
         assert_eq!(extras, []);
+    }
+
+    #[test]
+    fn kebab_case_puts_a_dash_only_before_an_inner_capital() {
+        for (key, kebab) in [("bgColor", "bg-color"), ("Bg", "bg"), ("p", "p")] {
+            assert_eq!(super::kebab_case(key), kebab, "{key}");
+        }
+    }
+
+    #[test]
+    fn szv_catalog_keeps_only_the_consequent_of_a_spread_once_explores_run_out() {
+        use std::fmt::Write as _;
+
+        // The value conditionals spend the shared explore budget first; the
+        // object conditional after them degrades to its consequent.
+        let mut source = String::from(
+            "import { szv } from '@csszyx/runtime'; declare const c: boolean; const styles = szv({ base: {",
+        );
+        for i in 0..=(MAX_CATALOG_BRANCH_EXTRAS + 4) {
+            let _ = write!(source, "p{i}: c ? {i} : {},", i + 1);
+        }
+        source.push_str("...(c ? { m: 1 } : { m: 2 }) } });");
+
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/explore-cap.tsx".to_string(),
+            source,
+        });
+        let lowered = lower_source_ir_classes(&parsed.ir);
+
+        assert!(lowered.classes.contains(&"m-1".to_string()));
+        assert!(!lowered.classes.contains(&"m-2".to_string()));
     }
 
     #[test]
