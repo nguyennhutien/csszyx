@@ -106,7 +106,97 @@ end_of_record
     assert.match(output, /LF:2\nLH:2/);
 });
 
-test('leaves non-core and files without an inline test module unchanged', () => {
+test('ends a test-only item at its `};` and keeps the production lines after it', () => {
+    const source = [
+        '#[cfg(test)]',
+        'static FIXTURE: Fixture = Fixture {',
+        '    value: build(),',
+        '};',
+        'fn production() {',
+        '    work();',
+        '}',
+    ].join('\n');
+    const input = `SF:/repo/packages/core/src/example.rs
+DA:3,1
+DA:5,1
+DA:6,0
+end_of_record
+`;
+
+    const output = filterRustLcov(input, () => source);
+
+    assert.doesNotMatch(output, /DA:3,/);
+    assert.match(output, /DA:5,1/);
+    assert.match(output, /DA:6,0/);
+    assert.match(output, /LF:2\nLH:1/);
+});
+
+test('counts every line of a test-only item that never closes at column 0', () => {
+    const source = [
+        '#[cfg(test)]',
+        'mod table_tests {',
+        '    fn helper() {}',
+        'fn production() {}',
+    ].join('\n');
+    const input = `SF:/repo/packages/core/src/example.rs
+DA:3,1
+DA:4,0
+end_of_record
+`;
+
+    const output = filterRustLcov(input, () => source);
+
+    assert.match(output, /DA:3,1/);
+    assert.match(output, /DA:4,0/);
+    assert.match(output, /LF:2\nLH:1/);
+});
+
+test('removes an error path marked infallible and fails closed on an open marker', () => {
+    const source = [
+        'fn encode() -> Result<String, E> {',
+        '    to_string(&value)',
+        '        // coverage:infallible:start',
+        '        .map_err(wrap)',
+        '        // coverage:infallible:end',
+        '}',
+    ].join('\n');
+    const input = `SF:/repo/packages/core/src/example.rs
+DA:1,1
+DA:2,1
+DA:4,0
+DA:6,1
+end_of_record
+`;
+
+    const output = filterRustLcov(input, () => source);
+    assert.doesNotMatch(output, /DA:4,/);
+    assert.match(output, /LF:3\nLH:3/);
+
+    const open = source.replace('        // coverage:infallible:end', '');
+    assert.match(
+        filterRustLcov(input, () => open),
+        /DA:4,0/,
+    );
+});
+
+test('counts a core file by its DA lines even when nothing in it is cut', () => {
+    // llvm-cov's own LF/LH can disagree with the lines it lists: on 1.100.1
+    // a file with every DA line hit read LH 817 of LF 826.
+    const input = `SF:/repo/packages/core/src/example.rs
+DA:1,3
+DA:2,1
+LF:3
+LH:1
+end_of_record
+`;
+
+    assert.match(
+        filterRustLcov(input, () => 'fn a() {}\nfn b() {}'),
+        /DA:1,3\nDA:2,1\nFNF:0\nFNH:0\nLF:2\nLH:2/,
+    );
+});
+
+test('leaves a record outside packages/core unchanged', () => {
     const input = `SF:/repo/packages/other/src/example.rs
 DA:1,0
 LF:1
@@ -160,10 +250,9 @@ LH:1
 end_of_record
 `;
 
-    assert.equal(
-        filterRustLcov(input, () => source),
-        input,
-    );
+    const output = filterRustLcov(input, () => source);
+    assert.match(output, /DA:3,0/);
+    assert.match(output, /LF:2\nLH:1/);
 });
 
 test('names the stale-report cause when a covered source file is gone', () => {

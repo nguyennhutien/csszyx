@@ -3,8 +3,14 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SUMMARY_PREFIXES = ['FNF:', 'FNH:', 'LF:', 'LH:', 'BRF:', 'BRH:'];
-const WASM_ONLY_START = '// coverage:wasm-only:start';
-const WASM_ONLY_END = '// coverage:wasm-only:end';
+/**
+ * Marked regions the native report cannot reach, each named by its class:
+ * `wasm-only` is a JsValue adapter only the wasm build runs; `infallible` is
+ * an error path the code cannot produce (encoding crate-owned data, a batch
+ * that returns `Ok` whenever the engine is compiled in). Each marked place
+ * says why in a comment above its marker.
+ */
+const MARKERS = ['wasm-only', 'infallible'];
 
 function testModuleStart(source) {
     const lines = source.split(/\r?\n/);
@@ -19,9 +25,10 @@ function testModuleStart(source) {
 
 /**
  * Top-level items compiled only for tests: `#[cfg(test)]` at column 0 on a
- * module with any name or on a function, each up to the `}` at column 0 that
- * closes it (or its one line, when it closes on the line it opens). An item
- * that ends in `;` (`mod test_rng;`) has no body here and is kept.
+ * module with any name, a function, a `use` or a `static`, each up to the `}`
+ * or `};` at column 0 that closes it (or its one line, when it closes on the
+ * line it opens). An item that ends in `;` (`mod test_rng;`) has no body here
+ * and is kept, and so is one with no close before the end of the file.
  * `testModuleStart` only knows `mod tests`, which a file keeps last; a file
  * holding several test items between production items needs each one cut on
  * its own, or its lines count as production lines.
@@ -39,7 +46,10 @@ function testItemRanges(source) {
             continue;
         }
         let end = header + 1;
-        while (end < lines.length && lines[end] !== '}') end += 1;
+        while (end < lines.length && !/^\};?$/.test(lines[end])) end += 1;
+        // No close before the end of the file: the item is not one this
+        // reader understands, so its lines stay in the count.
+        if (end === lines.length) continue;
         ranges.push([index + 1, end + 1]);
         index = end;
     }
@@ -50,14 +60,17 @@ function lineNumber(record) {
     return Number(record.slice(record.indexOf(':') + 1).split(',', 1)[0]);
 }
 
-function wasmOnlyRanges(source) {
+/** The ranges between `// coverage:<kind>:start` and `:end`; none when unbalanced. */
+function markedRanges(source, kind) {
+    const startMarker = `// coverage:${kind}:start`;
+    const endMarker = `// coverage:${kind}:end`;
     const ranges = [];
     let start;
     for (const [index, line] of source.split(/\r?\n/).entries()) {
-        if (line.trim() === WASM_ONLY_START) {
+        if (line.trim() === startMarker) {
             if (start !== undefined) return [];
             start = index + 1;
-        } else if (line.trim() === WASM_ONLY_END) {
+        } else if (line.trim() === endMarker) {
             if (start === undefined) return [];
             ranges.push([start, index + 1]);
             start = undefined;
@@ -102,8 +115,10 @@ function filterRecord(record, readSource) {
 
     const source = readCoveredSource(sourceFile, readSource);
     const cutoff = testModuleStart(source);
-    const ranges = [...wasmOnlyRanges(source), ...testItemRanges(source)];
-    if (cutoff === undefined && ranges.length === 0) return [...record, 'end_of_record'];
+    const ranges = [
+        ...MARKERS.flatMap(kind => markedRanges(source, kind)),
+        ...testItemRanges(source),
+    ];
 
     const isExcludedLine = line =>
         (cutoff !== undefined && line >= cutoff) ||
