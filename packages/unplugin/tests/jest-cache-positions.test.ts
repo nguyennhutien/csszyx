@@ -97,5 +97,5 @@ it('replays a finding the build cached unrendered, rendered whole with its sugge
     expect(code).toContain('// from-cache');
     const finding = lines.find(line => line.includes('is not an sz property.'));
     expect(finding).toMatch(/^\[csszyx\] unknown-key: src\/A\.tsx:2:\d+\n/);
-    expect(finding).toContain('help: write `break` if you meant it;');
+    expect(finding).toContain('help: write `break` if you meant it, or search the docs at ');
 });

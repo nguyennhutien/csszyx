@@ -20,6 +20,7 @@ export {
     renderEngineDiagnostic,
     type UnrenderedTransformResult,
 } from './engine-diagnostics.js';
+export { keyWords } from './key-words.js';
 export {
     isParserMode,
     type ParserMode,

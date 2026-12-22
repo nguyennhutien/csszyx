@@ -38,7 +38,7 @@ export const SZ_DIAGNOSTIC_REGISTRY_FORMAT = 1;
 export { SZ_DIAGNOSTIC_CONSTANTS } from './diagnostic-constants.generated.js';
 
 /** The computed values a template may name beside its args. */
-export const SZ_DIAGNOSTIC_COMPUTED: readonly string[] = ["canonical","note","enumAllowed","canonicalAllowed","bare","movedKey","movedValue","groups","maxNestingDepth","mergeTableFormat","fallbackReason","fallbackSuggestion","fallbackNote","earlier","example","spreadPlace","spellingHint","parserMessage","groupLiteral","writtenBy","valueLiteral"];
+export const SZ_DIAGNOSTIC_COMPUTED: readonly string[] = ["canonical","note","enumAllowed","canonicalAllowed","bare","movedKey","movedValue","groups","maxNestingDepth","mergeTableFormat","fallbackReason","fallbackSuggestion","fallbackNote","earlier","example","spreadPlace","spellingHint","docsSearch","parserMessage","groupLiteral","writtenBy","valueLiteral"];
 
 /** Every live id as the renderer reads it, in registry order. */
 export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
@@ -47,7 +47,7 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
         "position": "site",
         "args": "key suggestion?",
         "text": "`{key}` is not an sz property.",
-        "help": "{spellingHint}; for a custom utility, define it with Tailwind's `@utility`.",
+        "help": "{spellingHint}{docsSearch}; for a custom utility, define it with Tailwind's `@utility`.",
         "note": "the class is still emitted, and it styles nothing unless Tailwind serves that utility."
     },
     {

@@ -71,7 +71,9 @@ describe.each(ENGINES)('the suggestion on an unknown key — %s', (_name, transf
         const result = transform(source, { filename: '/p/src/A.tsx' });
 
         expect(result.issues?.[0]?.args).toEqual({ key: 'workBreak', suggestion: 'break' });
-        expect(result.diagnostics?.[0]).toContain('help: write `break` if you meant it;');
+        expect(result.diagnostics?.[0]).toContain(
+            'help: write `break` if you meant it, or search the docs at ',
+        );
     });
 
     it('is left out when no known key is near', () => {
@@ -79,7 +81,9 @@ describe.each(ENGINES)('the suggestion on an unknown key — %s', (_name, transf
         const result = transform(source, { filename: '/p/src/A.tsx' });
 
         expect(result.issues?.[0]?.args).toEqual({ key: 'xyzzy' });
-        expect(result.diagnostics?.[0]).toContain('help: check the spelling;');
+        expect(result.diagnostics?.[0]).toContain(
+            'help: check the spelling, or search the docs at ',
+        );
     });
 });
 

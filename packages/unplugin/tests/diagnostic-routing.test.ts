@@ -55,7 +55,7 @@ const SPREAD = '[csszyx] unresolvable sz spread at 5:9: sz={{ ...x }} cannot be 
 
 /** An unknown-key message as the compiler renders it: header, text, help, note, docs. */
 const ENGINE_UNKNOWN =
-    "[csszyx] unknown-key: src/A.tsx:3:7\n  `workBreak` is not an sz property.\n  help: write `break` if you meant it; for a custom utility, define it with Tailwind's `@utility`.\n  docs: https://csszyx.com/e/unknown-key";
+    "[csszyx] unknown-key: src/A.tsx:3:7\n  `workBreak` is not an sz property.\n  help: write `break` if you meant it, or search the docs at https://csszyx.com/e/unknown-key?q=work%20break (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.\n  docs: https://csszyx.com/e/unknown-key";
 const ENGINE_SPREAD =
     '[csszyx] unresolvable-spread: src/A.tsx:5:9\n  `sz={{ ...x }}` cannot be resolved at build time.\n  docs: https://csszyx.com/e/unresolvable-spread';
 const UNKNOWN_ISSUE = {
@@ -1076,7 +1076,7 @@ describe('an engine result left unrendered', () => {
             renderEngineDiagnostic(unrenderedIssue() as never, 'src/A.tsx'),
         ]);
         expect(routed.immediate[0]).toMatch(
-            /^\[csszyx\] unknown-key: src\/A\.tsx:3:7\n.*\n {2}help: write `break` if you meant it;/,
+            /^\[csszyx\] unknown-key: src\/A\.tsx:3:7\n.*\n {2}help: write `break` if you meant it, or search the docs at /,
         );
         expect(issue.args).toEqual({ key: 'workBreak', suggestion: 'break' });
     });

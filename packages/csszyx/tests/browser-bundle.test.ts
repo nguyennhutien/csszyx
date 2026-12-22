@@ -219,7 +219,7 @@ describe('csszyx/browser CDN bundle', () => {
         expect(dev.warnings).toEqual([
             '[csszyx] unknown-key: sz object was {"pading":4}\n' +
                 '  `pading` is not an sz property.\n' +
-                "  help: write `p` if you meant it; for a custom utility, define it with Tailwind's `@utility`.\n" +
+                "  help: write `p` if you meant it, or search the docs at https://csszyx.com/e/unknown-key?q=pading (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.\n" +
                 '  note: the class is still emitted, and it styles nothing unless Tailwind serves that utility.\n' +
                 '  docs: https://csszyx.com/e/unknown-key',
         ]);

@@ -10,7 +10,7 @@ export const SZ_EDITOR_DIAGNOSTIC_TEMPLATES: Readonly<
     "unknown-key": {
         "args": "key suggestion?",
         "text": "`{key}` is not an sz property.",
-        "help": "{spellingHint}; for a custom utility, define it with Tailwind's `@utility`.",
+        "help": "{spellingHint}{docsSearch}; for a custom utility, define it with Tailwind's `@utility`.",
         "note": "the class is still emitted, and it styles nothing unless Tailwind serves that utility."
     },
     "canonical-key": {

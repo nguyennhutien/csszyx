@@ -71,6 +71,78 @@ describe('csszyx_lookup', () => {
         expect(data.results[0].tailwindPrefix).toBe('truncate');
     });
 
+    it.each(['transform gpu', 'transformGpu', 'transform-gpu', 'gpu'])(
+        'answers %s with the `transform` key and its `gpu` example first',
+        query => {
+            const data = JSON.parse(handleLookup({ query }).content[0].text);
+            expect(data.results[0].szKey).toBe('transform');
+            expect(data.results[0].examples[0]).toBe("{ transform: 'gpu' }");
+        },
+    );
+
+    it('puts the key every word names before a key one word names', () => {
+        // `bg` carries both words (its own name, and `background-color`);
+        // `color` and `bgBlend` carry one each.
+        const data = JSON.parse(handleLookup({ query: 'bg color' }).content[0].text);
+        expect(data.results[0].szKey).toBe('bg');
+        expect(data.results.map((r: { szKey: string }) => r.szKey)).not.toContain('bgBlend');
+    });
+
+    it('answers with the keys of the words it knows when one word names nothing', () => {
+        const data = JSON.parse(handleLookup({ query: 'bgColour' }).content[0].text);
+        expect(data.results[0].szKey).toBe('bg');
+    });
+
+    it.each([
+        ['workBreak', 'break'],
+        ['break word', 'break'],
+        ['zz border', 'border'],
+    ])('puts the key a word of %s names whole before the keys that only carry it', (query, key) => {
+        const data = JSON.parse(handleLookup({ query }).content[0].text);
+        expect(data.results[0].szKey).toBe(key);
+    });
+
+    it.each([
+        ['pading', 'p'],
+        ['bgg', 'bg'],
+        ['colour', 'color'],
+    ])('answers %s, which no word matches, with the key one edit away', (query, key) => {
+        const data = JSON.parse(handleLookup({ query }).content[0].text);
+        expect(data.results.map((r: { szKey: string }) => r.szKey)).toEqual([key]);
+        expect(data.message).toBe(
+            `No term or word matches "${query}"; \`${key}\` is the nearest key by spelling.`,
+        );
+    });
+
+    it.each(['màuNền', 'naïve', '$$'])(
+        'answers %j, which has no ASCII word, with no result',
+        query => {
+            const data = JSON.parse(handleLookup({ query }).content[0].text);
+            expect(data.results).toEqual([]);
+            expect(data.message).toContain('No mapping found');
+        },
+    );
+
+    it('answers a misspelt variant with the variant and its own note', () => {
+        const data = JSON.parse(handleLookup({ query: 'hovr' }).content[0].text);
+        expect(data.results.map((r: { szKey: string }) => r.szKey)).toEqual(['hover']);
+        expect(data.message).toContain('`hover` is the nearest key by spelling');
+    });
+
+    it('counts a word the query repeats once', () => {
+        // `bgBlend` carries `blend` and `bg`, `bg` carries `bg` and `color`:
+        // two words each, however many times the query says `blend`.
+        const data = JSON.parse(handleLookup({ query: 'blend blend bg color' }).content[0].text);
+        const keys = data.results.map((r: { szKey: string }) => r.szKey);
+        expect(keys).toContain('bg');
+        expect(keys).toContain('bgBlend');
+    });
+
+    it('caps a word many keys carry at 5 keys', () => {
+        const data = JSON.parse(handleLookup({ query: 'zz border' }).content[0].text);
+        expect(data.results).toHaveLength(5);
+    });
+
     it('returns an empty examples array for keys without curated examples', () => {
         // "bgAttach" is a real PROPERTY_MAP key but was never added to the
         // hand-curated EXAMPLES table.

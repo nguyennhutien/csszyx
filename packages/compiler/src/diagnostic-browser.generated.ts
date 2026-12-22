@@ -9,7 +9,7 @@ import type { SzDiagnosticArgs } from './diagnostic-codes.generated.js';
 import type { SzBrowserDiagnostic } from './diagnostic-template.js';
 
 /** `unknown-key`: A key no sz table knows, likely a typo. */
-export const UNKNOWN_KEY: SzBrowserDiagnostic<SzDiagnosticArgs['unknown-key']> = {"id":"unknown-key","args":"key suggestion?","text":"`{key}` is not an sz property.","help":"{spellingHint}; for a custom utility, define it with Tailwind's `@utility`.","note":"the class is still emitted, and it styles nothing unless Tailwind serves that utility."};
+export const UNKNOWN_KEY: SzBrowserDiagnostic<SzDiagnosticArgs['unknown-key']> = {"id":"unknown-key","args":"key suggestion?","text":"`{key}` is not an sz property.","help":"{spellingHint}{docsSearch}; for a custom utility, define it with Tailwind's `@utility`.","note":"the class is still emitted, and it styles nothing unless Tailwind serves that utility."};
 
 /** `canonical-key`: An alias of a key, with the canonical spelling to write. */
 export const CANONICAL_KEY: SzBrowserDiagnostic<SzDiagnosticArgs['canonical-key']> = {"id":"canonical-key","args":"form key","text":{"alias":"`{key}` is an alias of `{canonical}`, and nothing is emitted for it.","font":"`{key}` is not an sz key, and nothing is emitted for it.","scrollbar-color":"`{key}` is not an sz key, and nothing is emitted for it."},"help":{"alias":"write `{canonical}`.","font":"write `weight` for the font weight, or `fontFamily` for the font family.","scrollbar-color":"write `scrollbarThumb` for the thumb colour, or `scrollbarTrack` for the track colour."}};

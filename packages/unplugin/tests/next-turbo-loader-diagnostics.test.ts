@@ -214,7 +214,7 @@ describe('Next Turbopack loader diagnostics', () => {
         const { emitted } = load("export const App = () => <p sz={{ workBreak: 'all' }} />;\n");
         expect(emitted).toHaveLength(1);
         expect(emitted[0]).toMatch(/^\[csszyx\] unknown-key: src\/App\.tsx:1:\d+\n/);
-        expect(emitted[0]).toContain('help: write `break` if you meant it;');
+        expect(emitted[0]).toContain('help: write `break` if you meant it, or search the docs at ');
     });
 
     it('warns about nothing for a clean source', () => {

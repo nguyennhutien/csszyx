@@ -21,6 +21,7 @@ import {
 } from './closed-enum-tables.js';
 import { SZ_DIAGNOSTIC_CONSTANTS, SZ_DIAGNOSTIC_WORDS } from './diagnostic-constants.generated.js';
 import type { SzDiagnosticComputed } from './diagnostic-template.js';
+import { joinKeyWords } from './key-words.js';
 import { GLOBAL_KEYWORD_GROUPS } from './keyword-families.js';
 import { MIGRATION_NOTES, SUGGESTION_MAP } from './sz-key-tables.js';
 
@@ -137,6 +138,20 @@ function writtenByOf(args: Args): string {
     return about[0] ? ` (${about.join(', ')})` : '';
 }
 
+/**
+ * The clause that sends an unknown key to the docs search: `` , or search the
+ * docs at <url>?q=transform%20gpu (the MCP tool `csszyx_lookup` takes the same
+ * words)``.
+ *
+ * @param args - The issue's args.
+ * @returns The clause, with the comma before it, or `''` when the key has no word.
+ */
+function docsSearchOf(args: Args): string {
+    const words = joinKeyWords(textArg(args, 'key'), '%20');
+    const { before, after } = SZ_DIAGNOSTIC_WORDS.docsSearch;
+    return words === '' ? '' : before + words + after;
+}
+
 /** Every computed value a browser fills, by the name a template uses. */
 export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDiagnosticComputed>> =
     {
@@ -166,6 +181,7 @@ export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDi
             typeof args.suggestion === 'string'
                 ? fill(SZ_DIAGNOSTIC_WORDS.spellingHint.suggested, 'suggestion', args.suggestion)
                 : SZ_DIAGNOSTIC_WORDS.spellingHint.none,
+        docsSearch: docsSearchOf,
         parserMessage: args => textArg(args, 'message').replace(/\.$/, ''),
         writtenBy: writtenByOf,
         groupLiteral: args => literal(textArg(args, 'groupValue')),

@@ -5,6 +5,7 @@
  */
 
 import { fileURLToPath } from 'node:url';
+import { renderSzDiagnosticParts, SZ_DIAGNOSTIC_COMPUTED_VALUES } from '@csszyx/compiler';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -65,6 +66,17 @@ describe('MCP request handlers over an in-memory transport', () => {
         const { tools } = await client.listTools();
         expect(tools).toHaveLength(TOOLS.length);
         expect(tools.some(tool => tool.name === 'csszyx_lookup')).toBe(true);
+    });
+
+    it('registers every tool the `unknown-key` help names', async () => {
+        const { help = '' } = renderSzDiagnosticParts(
+            { code: 'unknown-key', args: { key: 'transformGpu' } },
+            SZ_DIAGNOSTIC_COMPUTED_VALUES,
+        );
+        const named = [...help.matchAll(/`(csszyx_\w+)`/g)].map(([, name]) => name);
+        expect(named).toEqual(['csszyx_lookup']);
+        const { tools } = await client.listTools();
+        expect(tools.map(tool => tool.name)).toEqual(expect.arrayContaining(named));
     });
 
     it('compiles a source module through the registered preview tool', async () => {

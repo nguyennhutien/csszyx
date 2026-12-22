@@ -105,7 +105,7 @@ describe('unknown-property warning — source location', () => {
         );
         expect(line).toMatchObject({
             text: '`xyzzy` is not an sz property.',
-            help: "check the spelling; for a custom utility, define it with Tailwind's `@utility`.",
+            help: "check the spelling, or search the docs at https://csszyx.com/e/unknown-key?q=xyzzy (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.",
             note: 'the class is still emitted, and it styles nothing unless Tailwind serves that utility.',
         });
         // No `<file>:<line>` build location on the runtime path: the header
@@ -416,7 +416,7 @@ describe('numeric sz key — array/spread message, not "Check for typos"', () =>
         expect(result.issues.map(issue => issue.code)).toEqual(['unknown-key']);
         const msg = result.diagnostics[0];
         expect(msg).toContain('`xyzzy` is not an sz property.');
-        expect(msg).toContain('help: check the spelling;');
+        expect(msg).toContain('help: check the spelling, or search the docs at ');
         expect(msg).not.toContain('an array or a spread');
     });
 });

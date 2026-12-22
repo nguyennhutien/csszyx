@@ -594,7 +594,7 @@
                 "args": {
                     "key": "xyzzy"
                 },
-                "text": "[csszyx] unknown-key: src/freeze.tsx:1:35\n  `xyzzy` is not an sz property.\n  help: check the spelling; for a custom utility, define it with Tailwind's `@utility`.\n  note: the class is still emitted, and it styles nothing unless Tailwind serves that utility.\n  docs: https://csszyx.com/e/unknown-key"
+                "text": "[csszyx] unknown-key: src/freeze.tsx:1:35\n  `xyzzy` is not an sz property.\n  help: check the spelling, or search the docs at https://csszyx.com/e/unknown-key?q=xyzzy (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.\n  note: the class is still emitted, and it styles nothing unless Tailwind serves that utility.\n  docs: https://csszyx.com/e/unknown-key"
             }
         ]
     },

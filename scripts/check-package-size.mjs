@@ -969,7 +969,9 @@ export const SIZE_BUDGETS = [
         // Earlier the same day 53,837:
         // a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
         // Raised to 53,950 on 2026-12-03, measured 53,915: a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
-        maxGzipBytes: 53_950,
+        // Raised to 54,300 on 2026-12-22, measured 54,021 (53,847 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
+        // Raised to 54,350 the same day, measured 54,307: the `unknown-key` help leaves its docs search out for a key with no ASCII word, so the clause is a computed value.
+        maxGzipBytes: 54_350,
         // Built as production, so the leak gate reads it, except for the ids
         // whose words the extension shows as its own editor diagnostics
         // (`diagnostic-provider.ts`, from `SZ_EDITOR_DIAGNOSTIC_TEMPLATES`).
@@ -1116,7 +1118,8 @@ export const SIZE_BUDGETS = [
         // Raised to 27,560 on 2026-12-03, measured 27,544 (27,495 on `main`):
         // a negative mask stop (see the compiler's `./browser` budget).
         // Raised to 27,600 on 2026-12-03, measured 27,571 (see the compiler's `./browser`).
-        maxGzipBytes: 27_600,
+        // Raised to 27,900 on 2026-12-22, measured 27,697 (27,474 on `main`): the `unknown-key` help names a docs search for the words of the key, and this bundle prints it. The loop that joins the words is 100 bytes larger than a regex split and allocates less per message (`check-diagnostic-cost.mjs`).
+        maxGzipBytes: 27_900,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1239,7 +1242,8 @@ export const SIZE_BUDGETS = [
         // Raised to 33,150 on 2026-12-17, measured 33,016: spans format 2
         // carries each key's value, read when a report asks for it, and the
         // dead-class words name it (`writtenValue`).
-        maxGzipBytes: 33_150,
+        // Raised to 33,550 on 2026-12-22, measured 33,253 (33,044 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
+        maxGzipBytes: 33_550,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1275,7 +1279,8 @@ export const SIZE_BUDGETS = [
         // Raised to 33,750 on 2026-12-17, measured 33,629: spans format 2
         // carries each key's value, read when a report asks for it, and the
         // dead-class words name it (`writtenValue`).
-        maxGzipBytes: 33_750,
+        // Raised to 34,200 on 2026-12-22, measured 33,924 (33,658 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`, and `keyWords`, which splits a key into those words, is exported here for the MCP server.
+        maxGzipBytes: 34_200,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1302,7 +1307,9 @@ export const SIZE_BUDGETS = [
         // Raised to 35,250 on 2026-12-17, measured 35,092: spans format 2
         // carries each key's value, read when a report asks for it, and the
         // dead-class words name it (`writtenValue`).
-        maxGzipBytes: 35_250,
+        // Raised to 35,600 on 2026-12-22, measured 35,328 (35,122 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
+        // Raised to 35,650 the same day, measured 35,617: the `unknown-key` help leaves its docs search out for a key with no ASCII word, so the clause is a computed value.
+        maxGzipBytes: 35_650,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     {
@@ -1614,7 +1621,9 @@ export const SIZE_BUDGETS = [
         // Raised to 66,350 on 2026-12-17, measured 66,136: the `dead-class` forms and the
         // `writtenBy` words (see `./report`). Raised to 66,550 the same day,
         // measured 66,420: each key's value in spans format 2 (see `./engine`).
-        maxGzipBytes: 66_550,
+        // Raised to 66,900 on 2026-12-22, measured 66,630 (66,422 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
+        // Raised to 66,950 the same day, measured 66,921: the `unknown-key` help leaves its docs search out for a key with no ASCII word, so the clause is a computed value.
+        maxGzipBytes: 66_950,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1637,7 +1646,8 @@ export const SIZE_BUDGETS = [
         // Raised to 30,400 on 2026-12-17, measured 30,267: spans format 2
         // carries each key's value, read when a report asks for it, and the
         // dead-class words name it (`writtenValue`).
-        maxGzipBytes: 30_400,
+        // Raised to 30,800 on 2026-12-22, measured 30,501 (30,293 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
+        maxGzipBytes: 30_800,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',
@@ -1669,7 +1679,8 @@ export const SIZE_BUDGETS = [
         // line that closes a build which reported findings at `error`.
         // Raised to 34,900 on 2026-12-17, measured 34,690: the `dead-class` forms and the
         // `writtenBy` words, read by the build only.
-        maxGzipBytes: 34_900,
+        // Raised to 35,250 on 2026-12-22, measured 34,944 (34,772 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
+        maxGzipBytes: 35_250,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.
@@ -1690,7 +1701,9 @@ export const SIZE_BUDGETS = [
         // whether each class produces CSS (`dead-class` on the entry that
         // writes it), says when it could not, and takes the file the object
         // is written in for the config's per-file overrides.
-        maxGzipBytes: 16_350,
+        // Raised to 16,800 on 2026-12-22, measured 16,521 (16,113 on `main`): `csszyx_lookup` reads a query no term holds as words and ranks the keys by the words they carry.
+        // Raised to 16,900 the same day, measured 16,878: a key the query names whole comes first, and a query no word matches gets the key one edit away.
+        maxGzipBytes: 16_900,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',
