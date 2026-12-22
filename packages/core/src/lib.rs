@@ -155,7 +155,11 @@ pub fn engine_digest() -> String {
 #[wasm_bindgen]
 #[must_use]
 pub fn html_class_names_json(html: &str) -> String {
-    serde_json::to_string(&html_text::html_class_names(html)).unwrap_or_else(|_| "[]".to_string())
+    serde_json::to_string(&html_text::html_class_names(html))
+        // Crate-owned data always encodes.
+        // coverage:infallible:start
+        .unwrap_or_else(|_| "[]".to_string())
+    // coverage:infallible:end
 }
 
 /// Every text a class attribute string can put in the DOM, as a JSON array

@@ -106,6 +106,29 @@ end_of_record
     assert.match(output, /LF:2\nLH:2/);
 });
 
+test('counts a production item written after the test module', () => {
+    const source = [
+        'fn before() {}',
+        '#[cfg(test)]',
+        'mod tests {',
+        '    fn helper() {}',
+        '}',
+        'fn after() {}',
+    ].join('\n');
+    const input = `SF:/repo/packages/core/src/example.rs
+DA:1,1
+DA:4,1
+DA:6,0
+end_of_record
+`;
+
+    const output = filterRustLcov(input, () => source);
+
+    assert.doesNotMatch(output, /DA:4,/);
+    assert.match(output, /DA:6,0/);
+    assert.match(output, /LF:2\nLH:1/);
+});
+
 test('ends a test-only item at its `};` and keeps the production lines after it', () => {
     const source = [
         '#[cfg(test)]',

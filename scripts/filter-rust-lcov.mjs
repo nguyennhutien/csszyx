@@ -12,26 +12,14 @@ const SUMMARY_PREFIXES = ['FNF:', 'FNH:', 'LF:', 'LH:', 'BRF:', 'BRH:'];
  */
 const MARKERS = ['wasm-only', 'infallible'];
 
-function testModuleStart(source) {
-    const lines = source.split(/\r?\n/);
-    for (let index = 0; index < lines.length; index += 1) {
-        if (lines[index].trim() !== 'mod tests {') continue;
-        let previous = index - 1;
-        while (previous >= 0 && lines[previous].trim() === '') previous -= 1;
-        if (previous >= 0 && lines[previous].trim() === '#[cfg(test)]') return previous + 1;
-    }
-    return undefined;
-}
-
 /**
  * Top-level items compiled only for tests: `#[cfg(test)]` at column 0 on a
  * module with any name, a function, a `use` or a `static`, each up to the `}`
  * or `};` at column 0 that closes it (or its one line, when it closes on the
  * line it opens). An item that ends in `;` (`mod test_rng;`) has no body here
  * and is kept, and so is one with no close before the end of the file.
- * `testModuleStart` only knows `mod tests`, which a file keeps last; a file
- * holding several test items between production items needs each one cut on
- * its own, or its lines count as production lines.
+ * Each item is cut on its own, so a production item written after a test
+ * module is still counted.
  */
 function testItemRanges(source) {
     const lines = source.split(/\r?\n/);
@@ -114,15 +102,12 @@ function filterRecord(record, readSource) {
     if (!sourceFile?.includes('/packages/core/src/')) return [...record, 'end_of_record'];
 
     const source = readCoveredSource(sourceFile, readSource);
-    const cutoff = testModuleStart(source);
     const ranges = [
         ...MARKERS.flatMap(kind => markedRanges(source, kind)),
         ...testItemRanges(source),
     ];
 
-    const isExcludedLine = line =>
-        (cutoff !== undefined && line >= cutoff) ||
-        ranges.some(([start, end]) => line >= start && line <= end);
+    const isExcludedLine = line => ranges.some(([start, end]) => line >= start && line <= end);
 
     const removedFunctions = new Set(
         record
