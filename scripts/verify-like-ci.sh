@@ -116,6 +116,13 @@ find packages apps playground -name dist -type d -not -path '*/node_modules/*' -
 find packages -name .tsout -type d -not -path '*/node_modules/*' -exec rm -rf {} + 2>/dev/null || true
 find playground packages/e2e -name '.csszyx' -type d -exec rm -rf {} + 2>/dev/null || true
 rm -rf .turbo apps/docs/.astro apps/docs/dist apps/docs/.csszyx
+# In a git worktree there is no .turbo to remove: turbo keeps one cache for
+# every worktree in the main checkout ("using shared worktree cache"), so a
+# build there can replay what another worktree, or the devcontainer, built.
+# The cache is keyed by the content of a task's inputs, so a replay is the
+# output of the same sources; what it does not prove is that this machine can
+# build them. For that, point TURBO_CACHE_DIR at an empty directory.
+
 # The devcontainer mounts this repository at a different path, and target/ is the
 # same directory on disk for both. Objects built in one environment stay behind,
 # and llvm-cov folds them into the next run's report — mixing two source roots
