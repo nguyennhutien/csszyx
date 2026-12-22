@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { CsszyxError } from '@csszyx/compiler/errors';
 import { DEFAULT_BUILD_CONFIG } from '@csszyx/types';
 import lockfile from 'proper-lockfile';
-import { type AtomicWriteOptions, atomicWriteFileSync } from './atomic-write.js';
+import { type AtomicWriteOptions, atomicWriteFileSync, sleepSync } from './atomic-write.js';
 import { diagnosticMessage } from './diagnostic-message.js';
 import { projectRelative } from './path-case.js';
 import { renderSafelistFile } from './safelist-format.js';
@@ -367,6 +367,57 @@ export function materializeNextSafelist(
     };
 }
 
+// How long an acquire waits on an advisory lock whose holder cannot be read.
+// The holder writes its metadata right after it takes the advisory directory
+// and removes it right before it lets the directory go, so the two windows are
+// a file write and a file removal long; 20 looks 5 ms apart is 100 ms.
+const LOCK_HOLDER_WAIT_ATTEMPTS = 20;
+const LOCK_HOLDER_WAIT_MS = 5;
+
+/**
+ * Take the advisory lock, or say who holds it.
+ *
+ * A held lock whose metadata file is not on disk has a holder that is either
+ * about to write it or has just removed it. Thrown as it comes from
+ * proper-lockfile, that error names no holder, so neither `csszyx next watch`
+ * nor the Turbopack loader could step aside for the other: the watch process
+ * ended with "Lock file is already being held" and `next dev` with it. The
+ * acquire looks again for a bounded time instead, and ends with the lock, with
+ * a `NextSafelistStateLockedError` that names the holder, or, when the holder
+ * never shows, with the library's error.
+ *
+ * @param lockPath Lock file path.
+ * @param staleAfterMs Age past which a lock is stale; sets the advisory heartbeat.
+ * @returns The function that releases the advisory lock.
+ */
+function lockAdvisory(lockPath: string, staleAfterMs: number): () => void {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return lockfile.lockSync(lockPath, {
+                realpath: false,
+                // Disable proper-lockfile's own stale recovery: its rmdir+remake is
+                // not single-winner under concurrent recovery. recoverStaleAdvisoryLock
+                // clears stale locks with one elected winner, so here mkdir is a
+                // pure single-winner mutex. A live owner keeps the advisory mtime fresh
+                // via `update`, so staleness is still detected — just by us, not here.
+                stale: STALE_RECOVERY_DISABLED_MS,
+                update: Math.max(1_000, Math.floor(staleAfterMs / 2)),
+                retries: 0,
+            });
+        } catch (error) {
+            const existing = readLockMetadata(lockPath);
+            if (existing) {
+                throw new NextSafelistStateLockedError(existing);
+            }
+            const held = (error as NodeJS.ErrnoException | null)?.code === 'ELOCKED';
+            if (!held || attempt >= LOCK_HOLDER_WAIT_ATTEMPTS) {
+                throw error;
+            }
+            sleepSync(LOCK_HOLDER_WAIT_MS);
+        }
+    }
+}
+
 /**
  * Acquire a metadata-backed state lock and recover stale locks automatically.
  *
@@ -389,26 +440,7 @@ export function acquireNextSafelistStateLock(
     // never runs. See recoverStaleAdvisoryLock.
     recoverStaleAdvisoryLock(lockPath, staleAfterMs);
 
-    let releaseAdvisory: (() => void) | undefined;
-    try {
-        releaseAdvisory = lockfile.lockSync(lockPath, {
-            realpath: false,
-            // Disable proper-lockfile's own stale recovery: its rmdir+remake is
-            // not single-winner under concurrent recovery. recoverStaleAdvisoryLock
-            // above clears stale locks with one elected winner, so here mkdir is a
-            // pure single-winner mutex. A live owner keeps the advisory mtime fresh
-            // via `update`, so staleness is still detected — just by us, not here.
-            stale: STALE_RECOVERY_DISABLED_MS,
-            update: Math.max(1_000, Math.floor(staleAfterMs / 2)),
-            retries: 0,
-        });
-    } catch (error) {
-        const existing = readLockMetadata(lockPath);
-        if (existing) {
-            throw new NextSafelistStateLockedError(existing);
-        }
-        throw error;
-    }
+    const releaseAdvisory = lockAdvisory(lockPath, staleAfterMs);
 
     const existing = readLockMetadata(lockPath);
     if (existing && isLockLive(existing, options)) {
@@ -448,7 +480,7 @@ export function acquireNextSafelistStateLock(
                 // Lock release is best-effort during process teardown.
             } finally {
                 try {
-                    releaseAdvisory?.();
+                    releaseAdvisory();
                 } catch {
                     // Advisory release is best-effort during process teardown.
                 }

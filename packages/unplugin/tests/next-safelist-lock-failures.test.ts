@@ -21,6 +21,7 @@ vi.mock('../src/atomic-write.js', async importOriginal => {
 import { atomicWriteFileSync } from '../src/atomic-write.js';
 import {
     acquireNextSafelistStateLock,
+    NextSafelistStateLockedError,
     readNextSafelistStateLockMetadata,
 } from '../src/next-safelist-state.js';
 
@@ -92,6 +93,59 @@ describe('safelist lock failures', () => {
         });
         expect(() => acquireNextSafelistStateLock(path)).toThrow(error);
         expect(release).not.toHaveBeenCalled();
+        // Thrown at once: only a held lock is looked at again.
+        expect(lockfile.lockSync).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * What proper-lockfile throws while another process holds the advisory directory.
+     *
+     * @returns The error, with the code the library sets.
+     */
+    function held(): Error {
+        return Object.assign(new Error('Lock file is already being held'), { code: 'ELOCKED' });
+    }
+
+    it('takes the lock when the holder, whose metadata was already gone, lets go', () => {
+        vi.mocked(lockfile.lockSync).mockImplementationOnce(() => {
+            throw held();
+        });
+        const lock = acquireNextSafelistStateLock(path, { command: 'second' });
+        expect(readNextSafelistStateLockMetadata(path)?.command).toBe('second');
+        expect(lockfile.lockSync).toHaveBeenCalledTimes(2);
+        lock.release();
+    });
+
+    it('names the holder once its metadata is on disk, when the first look came before it', () => {
+        vi.mocked(lockfile.lockSync)
+            .mockImplementationOnce(() => {
+                throw held();
+            })
+            .mockImplementationOnce(() => {
+                metadata(process.pid);
+                throw held();
+            });
+        let thrown: unknown;
+        try {
+            acquireNextSafelistStateLock(path);
+        } catch (error) {
+            thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(NextSafelistStateLockedError);
+        expect((thrown as NextSafelistStateLockedError).holder.command).toBe('test');
+        expect(release).not.toHaveBeenCalled();
+    });
+
+    it('gives up after a bounded wait on a held lock that never shows its holder', () => {
+        const error = held();
+        vi.mocked(lockfile.lockSync).mockImplementation(() => {
+            throw error;
+        });
+        const started = Date.now();
+        expect(() => acquireNextSafelistStateLock(path)).toThrow(error);
+        expect(vi.mocked(lockfile.lockSync).mock.calls.length).toBeGreaterThan(1);
+        expect(vi.mocked(lockfile.lockSync).mock.calls.length).toBeLessThanOrEqual(21);
+        expect(Date.now() - started).toBeLessThan(2_000);
     });
 
     it('releases the advisory lock if writing owner metadata fails', () => {

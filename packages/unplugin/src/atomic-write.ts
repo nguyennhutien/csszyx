@@ -57,7 +57,7 @@ function isRetryableRenameError(error: unknown): boolean {
  *
  * @param ms Milliseconds to wait.
  */
-function sleepSync(ms: number): void {
+export function sleepSync(ms: number): void {
     if (ms <= 0) {
         return;
     }

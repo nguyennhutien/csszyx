@@ -1455,7 +1455,8 @@ export const SIZE_BUDGETS = [
         // Raised to 90,975 on 2026-12-17, measured 90,771: the dead-class report (see
         // `./diagnostics`).
         // 91,069 on 2026-12-20, measured 91,069 (90,947 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
-        maxGzipBytes: 91_069,
+        // 91,200 on 2026-12-22, measured 91,200 (91,069 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held").
+        maxGzipBytes: 91_200,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1483,7 +1484,8 @@ export const SIZE_BUDGETS = [
         // Raised to 80,450 on 2026-12-17, measured 80,252: the dead-class report (see
         // `./diagnostics`).
         // 80,549 on 2026-12-20, measured 80,549 (80,429 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
-        maxGzipBytes: 80_549,
+        // 80,679 on 2026-12-22, measured 80,679 (80,549 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held").
+        maxGzipBytes: 80_679,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1521,7 +1523,8 @@ export const SIZE_BUDGETS = [
         // Raised to 70,525 on 2026-12-17, measured 70,313: the dead-class report (see
         // `./diagnostics`).
         // 70,573 on 2026-12-20, measured 70,573 (70,454 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
-        maxGzipBytes: 70_573,
+        // 70,585 on 2026-12-22, measured 70,585 (70,573 on main): `sleepSync` is exported from the chunk this lane shares, for the safelist lock's wait (see `./next-turbo-loader`).
+        maxGzipBytes: 70_585,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
