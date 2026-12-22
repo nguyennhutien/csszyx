@@ -8,6 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const tempDirs: string[] = [];
 const workerPath = fileURLToPath(new URL('./fixtures/next-lock-worker.ts', import.meta.url));
+const contendWorkerPath = fileURLToPath(
+    new URL('./fixtures/next-lock-contend-worker.ts', import.meta.url),
+);
 
 afterEach(() => {
     for (const dir of tempDirs.splice(0)) {
@@ -199,4 +202,81 @@ describe('Next safelist advisory lock across processes', { retry: 2 }, () => {
             ),
         ).toBe(true);
     }, 45_000);
+});
+
+/**
+ * Run one contending worker to its end.
+ *
+ * @param lockPath Lock every worker takes.
+ * @param barrierPath File whose appearance starts the loop.
+ * @param rounds Acquires the worker tries.
+ * @returns When the worker is ready to start, and how its acquires ended.
+ */
+function spawnContender(
+    lockPath: string,
+    barrierPath: string,
+    rounds: number,
+): { ready: Promise<void>; seen: Promise<{ acquired: number; named: number; unnamed: string[] }> } {
+    const child = spawn(
+        process.execPath,
+        ['--import', 'tsx', contendWorkerPath, lockPath, barrierPath, String(rounds)],
+        { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    let stdout = '';
+    let stderr = '';
+    let resolveReady: () => void = () => {};
+    const ready = new Promise<void>(resolve => {
+        resolveReady = resolve;
+    });
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', chunk => {
+        stdout += chunk;
+        if (stdout.includes('ready\n')) resolveReady();
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => {
+        stderr += chunk;
+    });
+    return {
+        ready,
+        seen: new Promise((resolve, reject) => {
+            child.on('close', code => {
+                // A worker that dies before it is ready never prints `ready`:
+                // let the test go on to this result and fail with what it said.
+                resolveReady();
+                const line = stdout.split('\n').find(each => each.startsWith('{'));
+                if (code !== 0 || line === undefined) {
+                    reject(new Error(`contending worker exited ${code}:\n${stderr}`));
+                    return;
+                }
+                resolve(JSON.parse(line));
+            });
+        }),
+    };
+}
+
+describe('Next safelist lock under contention', { retry: 2 }, () => {
+    // A holder has no metadata on disk between taking the advisory directory
+    // and writing the file, and between removing the file and letting the
+    // directory go. An acquire that lands there has to end with the lock or
+    // with the holder's name: `csszyx next watch` and the Turbopack loader
+    // step aside only for a holder they can read.
+    it('ends every acquire with the lock or with the name of its holder', async () => {
+        const root = tempRoot();
+        const lockPath = join(root, '.csszyx/cache/state.lock');
+        const barrierPath = join(root, 'start-workers');
+        const rounds = 2_000;
+        const workers = [0, 1, 2].map(() => spawnContender(lockPath, barrierPath, rounds));
+        await Promise.all(workers.map(worker => worker.ready));
+        writeFileSync(barrierPath, '');
+        const seen = await Promise.all(workers.map(worker => worker.seen));
+
+        for (const worker of seen) {
+            expect(worker.unnamed).toEqual([]);
+            expect(worker.acquired + worker.named).toBe(rounds);
+            expect(worker.acquired).toBeGreaterThan(0);
+        }
+        // The workers did meet: without a held lock the case proves nothing.
+        expect(seen.reduce((sum, worker) => sum + worker.named, 0)).toBeGreaterThan(0);
+    }, 60_000);
 });
