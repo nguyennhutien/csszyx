@@ -94,7 +94,7 @@
     "lint:complexity": "biome lint --config-path=biome.complexity.json --max-diagnostics=1000 packages || true",
     "type-check": "node node_modules/@typescript/native/lib/tsc.js -b",
     "type-check:ts6": "node node_modules/typescript/bin/tsc -b",
-    "security:secrets": "gitleaks dir . --no-banner",
+    "security:secrets": "gitleaks git --log-opts=HEAD --no-banner",
     "security:sast": "semgrep scan --config rules/ --severity ERROR --error --metrics=off",
     "security:lockfile": "node --test scripts/validate-pnpm-lock-security.test.mjs && node scripts/validate-pnpm-lock-security.mjs",
     "security:sca": "pnpm audit --audit-level high && pnpm security:lockfile",

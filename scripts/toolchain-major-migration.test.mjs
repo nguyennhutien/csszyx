@@ -149,3 +149,17 @@ test('wasm-pack is one version in the devcontainer and in CI', () => {
     assert.ok(ciPin, 'install-wasm-pack must name an exact wasm-pack version');
     assert.equal(imagePin[1], ciPin[1]);
 });
+
+test('gitleaks is one version in .mise.toml and in the Security workflow', () => {
+    // `pnpm security:secrets` runs the gitleaks .mise.toml installs; CI runs the
+    // one gitleaks-action downloads. Another version can ship other default
+    // rules, so a scan clean here could report a leak in CI.
+    const mise = readFileSync(path.join(root, '.mise.toml'), 'utf8');
+    const security = readFileSync(path.join(root, '.github/workflows/security.yml'), 'utf8');
+
+    const misePin = mise.match(/^"aqua:gitleaks\/gitleaks" = "(\d+\.\d+\.\d+)"$/m);
+    const ciPin = security.match(/^\s+GITLEAKS_VERSION: "?(\d+\.\d+\.\d+)"?$/m);
+    assert.ok(misePin, '.mise.toml must pin an exact gitleaks version');
+    assert.ok(ciPin, 'security.yml must name an exact gitleaks version');
+    assert.equal(misePin[1], ciPin[1]);
+});

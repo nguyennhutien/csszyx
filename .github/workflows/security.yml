@@ -168,6 +168,9 @@ jobs:
         env:
           # Built-in token; no license/secret needed for a public repo.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The action's own default at this commit, named so .mise.toml can
+          # pin the same one for `pnpm security:secrets`.
+          GITLEAKS_VERSION: 8.24.3
 
   semgrep:
     name: semgrep (SAST)

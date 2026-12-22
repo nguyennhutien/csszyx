@@ -23,7 +23,7 @@ if [ "${CSSZYX_PERSONAL_DEVCONTAINER:-0}" = "1" ]; then
 else
     # `github:github/codeql-action` is the CodeQL CLI; .mise.toml limits it to
     # Linux x64 and mise skips it elsewhere, so naming it here is safe on arm64.
-    mise install node pnpm rust cargo:cocogitto github:cli/cli github:taiki-e/cargo-llvm-cov aqua:errata-ai/vale github:github/codeql-action
+    mise install node pnpm rust cargo:cocogitto github:cli/cli github:taiki-e/cargo-llvm-cov aqua:errata-ai/vale aqua:gitleaks/gitleaks github:github/codeql-action
 fi
 
 if [ "${CSSZYX_PERSONAL_DEVCONTAINER:-0}" = "1" ]; then

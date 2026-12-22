@@ -17,6 +17,10 @@ rust = "1.100.1"
 # the version CI's vale-action installs (.github/workflows/ci.yml); a test in
 # scripts/check-changed-prose.test.mjs fails when the two differ.
 "aqua:errata-ai/vale" = "3.19.0"
+# gitleaks, for `pnpm security:secrets`. The version the gitleaks job of
+# .github/workflows/security.yml names in `GITLEAKS_VERSION`; a test in
+# scripts/toolchain-major-migration.test.mjs fails when the two differ.
+"aqua:gitleaks/gitleaks" = "8.24.3"
 # The CodeQL CLI with its query packs, for `pnpm codeql:local` and the CodeQL
 # step of `pnpm verify:ci`. The bundle, not `github/codeql-cli-binaries`, so the
 # queries are the ones the CLI shipped with, as in CI. No file in this
