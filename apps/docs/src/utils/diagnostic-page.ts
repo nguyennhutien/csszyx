@@ -248,6 +248,54 @@ ${body}
 }
 
 /**
+ * The docs search of a page opened with `?q=<words>`, as the `unknown-key`
+ * help links it: `/e/unknown-key?q=transform%20gpu`. Without `?q=` the section
+ * stays hidden and Pagefind is not loaded.
+ *
+ * It asks Pagefind's own module, the index the site's search box reads, so
+ * nothing here depends on the markup of that box. The words and each result
+ * reach the page as text nodes; an excerpt, which Pagefind returns as HTML
+ * with its matches marked, is parsed apart from the page and read as text.
+ * A result is listed only when its address resolves to the page's own origin,
+ * since the address goes into `href` as Pagefind gives it.
+ */
+const DOCS_SEARCH = `<section id="search" hidden><h2>Docs search</h2><p></p><ul></ul></section>
+<script type="module">
+const words = new URLSearchParams(location.search).get('q');
+if (words) {
+    const section = document.getElementById('search');
+    const [, status, list] = section.children;
+    section.hidden = false;
+    status.textContent = 'Searching the docs for "' + words + '"…';
+    try {
+        const { search } = await import('/pagefind/pagefind.js');
+        const { results } = await search(words);
+        const found = await Promise.all(results.slice(0, 8).map(result => result.data()));
+        const pages = found.filter(({ url }) => {
+            try {
+                return new URL(url, location.origin).origin === location.origin;
+            } catch {
+                return false;
+            }
+        });
+        for (const { url, meta, excerpt } of pages) {
+            const link = document.createElement('a');
+            link.href = url;
+            link.textContent = meta.title || url;
+            const text = new DOMParser().parseFromString(excerpt, 'text/html').body.textContent;
+            const item = document.createElement('li');
+            item.append(link, ': ' + text);
+            list.append(item);
+        }
+        status.textContent =
+            pages.length > 0 ? 'Docs pages for "' + words + '":' : 'No docs page has "' + words + '".';
+    } catch {
+        status.textContent = 'The docs search did not load. The search box of the docs takes the same words.';
+    }
+}
+</script>`;
+
+/**
  * The page of one live id.
  *
  * @param entry - The id.
@@ -263,6 +311,7 @@ export function renderDiagnosticPage(entry: DiagnosticEntry, options: PageOption
             .map(sentence => `<li>${withCode(escapeHtml(sentence))}</li>`)
             .join('')}</ul>`,
     ];
+    parts.push(DOCS_SEARCH);
     const formerly = removed.filter(old => old.replacedBy === entry.id);
     if (formerly.length > 0) {
         parts.push(

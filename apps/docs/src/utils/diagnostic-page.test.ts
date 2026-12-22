@@ -113,6 +113,17 @@ describe('the /e/<code> pages', () => {
         expect(html).toContain('href="/e/unknown-key"');
     });
 
+    it('carry the docs search a `?q=` link opens, on a live id only', () => {
+        const html = renderDiagnosticPage(generated('unknown-key'));
+        expect(html).toContain('<section id="search" hidden>');
+        expect(html).toContain("import('/pagefind/pagefind.js')");
+        // The words reach the page as text, never as markup.
+        expect(html).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
+        const removed = renderRemovedPage({ id: 'old', since: '0.18.0', was: 'rule', reason: 'Renamed.' });
+        expect(removed).not.toContain('id="search"');
+        expect(renderUnknownCodePage()).not.toContain('id="search"');
+    });
+
     it('exist for every live id and every removed id the URL grammar fits', () => {
         const generated = DIAGNOSTIC_DATA;
         const pages = new Map(diagnosticPages(generated));
