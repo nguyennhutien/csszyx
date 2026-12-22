@@ -1553,6 +1553,9 @@ export interface TransformProps {
     /** @see https://tailwindcss.com/docs/transform */
     transform?: 'none' | 'gpu' | 'cpu';
 
+    /** @see https://tailwindcss.com/docs/transform-style */
+    transformStyle?: 'flat' | '3d';
+
     /** @see https://tailwindcss.com/docs/perspective */
     perspective?: 'none' | CT_Perspectives | (string & {});
     perspectiveOrigin?: string;

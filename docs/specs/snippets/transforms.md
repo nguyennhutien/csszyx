@@ -144,3 +144,5 @@ Utilities for controlling the transform property itself.
 | **None** | `transform: none;`                           | `transform-none`  | `{ transform: 'none' }`   |      |
 | **GPU**  | `transform: translateZ(0)` (GPU compositing) | `transform-gpu`   | `{ transform: 'gpu' }`    |      |
 | **CPU**  | `transform: none` (disable GPU compositing)  | `transform-cpu`   | `{ transform: 'cpu' }`    |      |
+
+`transform` and `transformStyle` share the `transform-` prefix, and each takes only its own values. A value outside them keeps its class: `{ transformStyle: 'gpu' }` writes `transform-gpu` and the `closed-enum-value` report names the values `transformStyle` takes.

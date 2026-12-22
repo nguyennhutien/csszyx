@@ -88,6 +88,9 @@ export const CLOSED_ENUM_CLASSES: Readonly<Record<string, Readonly<Record<string
         // || paint ]`. Source of truth: `docs/specs/snippets/layout.md`.
         contain: { none: 'contain-none', strict: 'contain-strict', content: 'contain-content' },
         containSize: { size: 'contain-size', 'inline-size': 'contain-inline-size' },
+        // transform-style: `flat | preserve-3d`. Source of truth:
+        // `docs/specs/snippets/transforms.md`.
+        transformStyle: { flat: 'transform-flat', '3d': 'transform-3d' },
     });
 
 /**
@@ -110,6 +113,7 @@ const CLOSED_ENUM_AFFIXES: Record<string, Record<'prefix' | 'suffix', string>> =
     touchPanY: { prefix: 'touch-pan-', suffix: '' },
     contain: { prefix: 'contain-', suffix: '' },
     containSize: { prefix: 'contain-', suffix: '' },
+    transformStyle: { prefix: 'transform-', suffix: '' },
 };
 
 /**

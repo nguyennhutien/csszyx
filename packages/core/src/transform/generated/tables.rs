@@ -585,8 +585,6 @@ pub(crate) fn boolean_class(key: &str) -> Option<&'static str> {
         "containLayout" => Some("contain-layout"),
         "containPaint" => Some("contain-paint"),
         "containStyle" => Some("contain-style"),
-        "transformGpu" => Some("transform-gpu"),
-        "transformCpu" => Some("transform-cpu"),
         "proseInvert" => Some("prose-invert"),
         _ => None,
     }
@@ -1469,6 +1467,8 @@ pub(crate) fn closed_enum_class(key: &str, value: &str) -> Option<&'static str> 
         ("contain", "content") => Some("contain-content"),
         ("containSize", "size") => Some("contain-size"),
         ("containSize", "inline-size") => Some("contain-inline-size"),
+        ("transformStyle", "flat") => Some("transform-flat"),
+        ("transformStyle", "3d") => Some("transform-3d"),
         _ => None,
     }
 }
@@ -1490,6 +1490,7 @@ pub(crate) fn is_closed_enum_key(key: &str) -> bool {
             | "touchPanY"
             | "contain"
             | "containSize"
+            | "transformStyle"
     )
 }
 
@@ -1507,6 +1508,7 @@ pub(crate) fn closed_enum_affix(key: &str) -> Option<(&'static str, &'static str
         "touchPanY" => Some(("touch-pan-", "")),
         "contain" => Some(("contain-", "")),
         "containSize" => Some(("contain-", "")),
+        "transformStyle" => Some(("transform-", "")),
         _ => None,
     }
 }
@@ -1575,6 +1577,7 @@ pub(crate) fn closed_enum_values(key: &str) -> Option<&'static str> {
         "touchPanY" => Some("y, up, down"),
         "contain" => Some("none, strict, content"),
         "containSize" => Some("size, inline-size"),
+        "transformStyle" => Some("flat, 3d"),
         _ => None,
     }
 }

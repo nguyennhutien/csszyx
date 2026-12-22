@@ -2939,11 +2939,6 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
                     },
                 );
             }
-            // transformStyle: 'flat' | '3d' → transform-flat, transform-3d.
-            if key == "transformStyle" {
-                return Some(format!("{prefix}transform-{value}"));
-            }
-
             // Bare numeric fractions (1/2, 3/4) are sizing values, not the
             // `color/op` slash strings the guard below suppresses. Fraction-
             // friendly properties keep them native (w-1/2, basis-1/3). A spacing

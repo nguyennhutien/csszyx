@@ -32411,43 +32411,5 @@
       ]
     },
     "runtime": "backdrop-blur"
-  },
-  {
-    "sz": "{\"transformGpu\":true}",
-    "ir": {
-      "properties": [
-        {
-          "key": "transformGpu",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "boolean",
-            "value": true
-          }
-        }
-      ]
-    },
-    "runtime": "transform-gpu"
-  },
-  {
-    "sz": "{\"transformCpu\":true}",
-    "ir": {
-      "properties": [
-        {
-          "key": "transformCpu",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "boolean",
-            "value": true
-          }
-        }
-      ]
-    },
-    "runtime": "transform-cpu"
   }
 ]

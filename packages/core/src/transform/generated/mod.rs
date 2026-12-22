@@ -261,6 +261,7 @@ mod grouped_key_tables_tests {
             ("touchPanY", "y, up, down", ("touch-pan-", "")),
             ("contain", "none, strict, content", ("contain-", "")),
             ("containSize", "size, inline-size", ("contain-", "")),
+            ("transformStyle", "flat, 3d", ("transform-", "")),
         ] {
             assert_eq!(closed_enum_values(key), Some(values), "{key}");
             assert_eq!(closed_enum_affix(key), Some(affix), "{key}");
