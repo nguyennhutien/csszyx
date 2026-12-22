@@ -14,7 +14,8 @@
 # Usage:
 #   bash scripts/verify-like-ci.sh          # full mirror (~3-5 min)
 #   bash scripts/verify-like-ci.sh --no-e2e # skip the slowest step
-#   bash scripts/verify-like-ci.sh --all    # every lane, whatever changed
+#   bash scripts/verify-like-ci.sh --all    # every lane, whatever changed, and CodeQL
+#   bash scripts/verify-like-ci.sh --codeql # add the CodeQL step to this run
 #   bash scripts/verify-like-ci.sh --capacity  # say which way this machine runs, run nothing
 #
 # The steps run one after the other. On a Linux machine with at least 12
@@ -40,12 +41,17 @@ set -euo pipefail
 
 SKIP_E2E=0
 CAPACITY_ONLY=0
+WITH_CODEQL=0
 CODEQL_RAN=0
 LANES_FLAG=""
 for arg in "$@"; do
     case "$arg" in
         --no-e2e) SKIP_E2E=1 ;;
-        --all) LANES_FLAG="--all" ;;
+        --all)
+            LANES_FLAG="--all"
+            WITH_CODEQL=1
+            ;;
+        --codeql) WITH_CODEQL=1 ;;
         --capacity) CAPACITY_ONLY=1 ;;
         # pnpm 11 passes the `--` of `pnpm verify:ci -- --all` through.
         --) ;;
@@ -467,23 +473,28 @@ if lane code "Diagnostic cost gate, wasm-lane smoke"; then
 fi
 
 # The one reporting service whose findings no lint rule stands in for, and the
-# only one that can be run here rather than waited for. Three outcomes, kept
-# apart on purpose: findings fail the run, a missing CLI does not — it would
-# stop every machine that has not spent the gigabyte — and the closing line
-# below tells the truth about which of those happened. A run that passed
+# only one that can be run here rather than waited for. It runs when asked for,
+# with `--codeql` or `--all`: 140 s of a 320 s run on a 16-core Linux x64 host
+# (2026-12-22), against 4 alerts in the repository's last five months, so a run
+# that did not ask does not pay for it. Three outcomes when it is asked for,
+# kept apart on purpose: findings fail the run, a missing CLI does not — it
+# would stop every machine that has not spent the gigabyte — and the closing
+# line below tells the truth about which of those happened. A run that passed
 # without looking must not read the same as a run that passed.
 join_side
 
-step "CodeQL (the queries GitHub runs, run here instead of after)"
-set +e
-bash scripts/codeql-local.sh
-CODEQL_STATUS=$?
-set -e
-case "$CODEQL_STATUS" in
-    0) CODEQL_RAN=1 ;;
-    2) CODEQL_RAN=0 ;;
-    *) exit "$CODEQL_STATUS" ;;
-esac
+if [ "$WITH_CODEQL" -eq 1 ]; then
+    step "CodeQL (the queries GitHub runs, run here instead of after)"
+    set +e
+    bash scripts/codeql-local.sh
+    CODEQL_STATUS=$?
+    set -e
+    case "$CODEQL_STATUS" in
+        0) CODEQL_RAN=1 ;;
+        2) CODEQL_RAN=0 ;;
+        *) exit "$CODEQL_STATUS" ;;
+    esac
+fi
 
 if [ "$SKIP_E2E" -eq 0 ] && lane runtime "Playwright e2e"; then
     step "Playwright e2e (full suite — slowest step)"
@@ -503,6 +514,9 @@ fi
 
 if [ "$CODEQL_RAN" -eq 1 ]; then
     CLOSING="[verify-like-ci] All steps green, CodeQL included."
+elif [ "$WITH_CODEQL" -eq 0 ]; then
+    NOT_RUN="CodeQL (not asked for): \`pnpm verify:ci -- --codeql\`; $NOT_RUN"
+    CLOSING="[verify-like-ci] All steps green. CodeQL was not asked for and did not run."
 else
     NOT_RUN="CodeQL: \`pnpm codeql:local\`; $NOT_RUN"
     CLOSING="$(
@@ -510,10 +524,13 @@ else
 [verify-like-ci] Every step that ran is green — but CodeQL did NOT run, so this
                  is not the full mirror. Its findings will arrive on the pull
                  request instead, which is the round trip this script exists to
-                 avoid. Install the CLI to close the gap:
+                 avoid. Install the CLI to close the gap. On Linux x64:
 
-                   https://github.com/github/codeql-cli-binaries/releases
-                   (about 1.1 GB compressed, and a few GB unpacked)
+                   mise install
+
+                 On another machine, the bundle for it from
+                   https://github.com/github/codeql-action/releases
+                   (559 MB compressed and 1.4 GB unpacked for Linux x64)
 
                  Then re-run, or run `pnpm codeql:local` on its own.
 PARTIAL
