@@ -150,16 +150,23 @@ test('wasm-pack is one version in the devcontainer and in CI', () => {
     assert.equal(imagePin[1], ciPin[1]);
 });
 
-test('gitleaks is one version in .mise.toml and in the Security workflow', () => {
-    // `pnpm security:secrets` runs the gitleaks .mise.toml installs; CI runs the
-    // one gitleaks-action downloads. Another version can ship other default
-    // rules, so a scan clean here could report a leak in CI.
+test('gitleaks is one version in .mise.toml, the pre-commit hook and the Security workflow', () => {
+    // `pnpm security:secrets` runs the gitleaks .mise.toml installs, the
+    // pre-commit hook the one its `rev` names, CI the one gitleaks-action
+    // downloads. Another version can ship other default rules, so a scan clean
+    // here could report a leak in CI.
     const mise = readFileSync(path.join(root, '.mise.toml'), 'utf8');
+    const preCommit = readFileSync(path.join(root, '.pre-commit-config.yaml'), 'utf8');
     const security = readFileSync(path.join(root, '.github/workflows/security.yml'), 'utf8');
 
     const misePin = mise.match(/^"aqua:gitleaks\/gitleaks" = "(\d+\.\d+\.\d+)"$/m);
+    const hookPin = preCommit.match(
+        /repo: https:\/\/github\.com\/gitleaks\/gitleaks\n\s+rev: v(\d+\.\d+\.\d+)$/m,
+    );
     const ciPin = security.match(/^\s+GITLEAKS_VERSION: "?(\d+\.\d+\.\d+)"?$/m);
     assert.ok(misePin, '.mise.toml must pin an exact gitleaks version');
+    assert.ok(hookPin, '.pre-commit-config.yaml must pin an exact gitleaks rev');
     assert.ok(ciPin, 'security.yml must name an exact gitleaks version');
     assert.equal(misePin[1], ciPin[1]);
+    assert.equal(hookPin[1], ciPin[1]);
 });
