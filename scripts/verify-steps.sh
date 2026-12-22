@@ -80,7 +80,7 @@ whole_number_in() {
 decide_parallel() {
     local meminfo="${1:-/proc/meminfo}" cgroup="${2:-/sys/fs/cgroup}" cpus="${3:-}"
     local membership="${4:-/proc/self/cgroup}"
-    local total_kb free_kb limit="" used="" found quota period dir depth
+    local total_kb free_kb limit="" room="" found used quota period dir depth
     PARALLEL=0
     if [ "${VERIFY_PARALLEL:-}" = 0 ]; then
         PARALLEL_WHY="VERIFY_PARALLEL=0"
@@ -100,7 +100,9 @@ decide_parallel() {
     # A container or a systemd slice can be given less than the machine has,
     # and `nproc` and /proc/meminfo still show the machine. A limit holds for
     # the cgroup this shell is in and for every cgroup above it, so each one up
-    # to the root is read (cgroup v2), and the smallest limit counts.
+    # to the root is read (cgroup v2). The smallest limit counts as the
+    # memory, and the least room under any one limit as what is free: a scope
+    # with room can sit in a slice the other scopes have filled.
     dir="$(awk -F: '$1 == "0" { print $3; exit }' "$membership" 2>/dev/null || true)"
     case "$dir" in *..*) dir="" ;; esac
     dir="$cgroup${dir%/}"
@@ -108,9 +110,13 @@ decide_parallel() {
     depth=0
     while [ "$depth" -lt 32 ]; do
         found="$(whole_number_in "$dir/memory.max")"
-        if [ -n "$found" ] && { [ -z "$limit" ] || [ "$found" -lt "$limit" ]; }; then
-            limit="$found"
+        if [ -n "$found" ]; then
+            [ -n "$limit" ] && [ "$limit" -le "$found" ] || limit="$found"
+            # A use that cannot be read counts as all of it.
             used="$(whole_number_in "$dir/memory.current")"
+            used="${used:-$found}"
+            [ "$used" -le "$found" ] || used="$found"
+            [ -n "$room" ] && [ "$room" -le $((found - used)) ] || room=$((found - used))
         fi
         quota="" period=""
         [ ! -r "$dir/cpu.max" ] || read -r quota period <"$dir/cpu.max" || true
@@ -127,18 +133,17 @@ decide_parallel() {
     if [ -z "$limit" ]; then
         limit="$(whole_number_in "$cgroup/memory/memory.limit_in_bytes")"
         used="$(whole_number_in "$cgroup/memory/memory.usage_in_bytes")"
+        used="${used:-$limit}"
+        [ -z "$limit" ] || [ "$used" -le "$limit" ] || used="$limit"
+        [ -z "$limit" ] || room=$((limit - used))
     fi
     quota="$(whole_number_in "$cgroup/cpu/cpu.cfs_quota_us")"
     period="$(whole_number_in "$cgroup/cpu/cpu.cfs_period_us")"
     if [ -n "$quota" ] && [ -n "$period" ] && [ "$period" -gt 0 ] && [ $((quota / period)) -lt "$cpus" ]; then
         cpus=$((quota / period))
     fi
-    if [ -n "$limit" ] && [ $((limit / 1024)) -lt "$total_kb" ]; then
-        total_kb=$((limit / 1024))
-        used="${used:-$limit}"
-        [ "$used" -le "$limit" ] || used="$limit"
-        [ $(((limit - used) / 1024)) -ge "$free_kb" ] || free_kb=$(((limit - used) / 1024))
-    fi
+    [ -z "$limit" ] || [ $((limit / 1024)) -ge "$total_kb" ] || total_kb=$((limit / 1024))
+    [ -z "$room" ] || [ $((room / 1024)) -ge "$free_kb" ] || free_kb=$((room / 1024))
 
     PARALLEL_WHY="$cpus processors, $((total_kb / 1048576)) GB memory, $((free_kb / 1048576)) GB free"
     [ "$cpus" -ge "$PARALLEL_MIN_CPUS" ] || return 0

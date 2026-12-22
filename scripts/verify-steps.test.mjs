@@ -140,6 +140,16 @@ describe('which machines run side steps beside the others', () => {
                 'user.slice/session.scope/cpu.max': 'max 100000',
             },
         },
+        'a scope with room in a slice that is nearly full': {
+            ...LARGE,
+            membership: '/user.slice/session.scope',
+            cgroup: {
+                'user.slice/memory.max': String(30 * GB * 1024),
+                'user.slice/memory.current': String(26 * GB * 1024),
+                'user.slice/session.scope/memory.max': String(27 * GB * 1024),
+                'user.slice/session.scope/memory.current': String(1 * GB * 1024),
+            },
+        },
         'a meminfo with no numbers in it': {
             ...LARGE,
             meminfo: 'MemTotal: lots\nMemAvailable: $(id)\n',
@@ -166,6 +176,28 @@ describe('which machines run side steps beside the others', () => {
         );
     });
 
+    it('counts the smallest limit and the least room among the cgroups above the shell', {
+        skip: !LINUX,
+    }, () => {
+        const scope = {
+            'user.slice/session.scope/memory.max': String(27 * GB * 1024),
+            'user.slice/session.scope/memory.current': String(1 * GB * 1024),
+        };
+        const slice = usedGb => ({
+            'user.slice/memory.max': String(30 * GB * 1024),
+            'user.slice/memory.current': String(usedGb * GB * 1024),
+        });
+        const inScope = { ...LARGE, membership: '/user.slice/session.scope' };
+        assert.equal(
+            decide({ ...inScope, cgroup: { ...scope, ...slice(26) } }),
+            '0|16 processors, 27 GB memory, 4 GB free',
+        );
+        assert.equal(
+            decide({ ...inScope, cgroup: { ...scope, ...slice(2) } }),
+            '1|16 processors, 27 GB memory, 25 GB free',
+        );
+    });
+
     it('reads the root alone when the membership path leaves the cgroup directory', {
         skip: !LINUX,
     }, () => {
@@ -187,6 +219,20 @@ describe('which machines run side steps beside the others', () => {
             decide({ ...LARGE, cgroup: unlimited }),
             '1|16 processors, 29 GB memory, 25 GB free',
         );
+    });
+
+    it('counts with a number of 18 digits and with none of 19, where arithmetic would wrap', () => {
+        const file = path.join(SCRATCH, 'number');
+        const read = text => {
+            writeFileSync(file, `${text}\n`);
+            return bash('whole_number_in "$1"', { args: [file] }).out.trim();
+        };
+        assert.equal(read('999999999999999999'), '999999999999999999');
+        // What cgroup v1 writes for "no limit".
+        assert.equal(read('9223372036854771712'), '');
+        assert.equal(read('18446744073709551615'), '');
+        assert.equal(read('-1'), '');
+        assert.equal(read('max'), '');
     });
 
     it('keeps every step in line when VERIFY_PARALLEL=0, on any machine', () => {
@@ -215,6 +261,31 @@ describe('the mirror', () => {
         const firstStep = lines.findIndex(line => /^\s*(step|side_step) "/.test(line));
         assert.ok(exported !== -1, 'verify-like-ci.sh has no `export CI=true` line');
         assert.ok(exported < firstStep, 'the first step starts before CI=true is exported');
+    });
+
+    it('moves the Rust report a side step wrote out of coverage/ before vitest empties it, and back after', () => {
+        const lines = readFileSync(MIRROR, 'utf8')
+            .split('\n')
+            .map(line => line.trim());
+        const at = line => {
+            assert.equal(lines.filter(each => each === line).length, 1, `one line: ${line}`);
+            return lines.indexOf(line);
+        };
+        const started = at('side_step "$RUST_COVERAGE_LABEL" rust_coverage');
+        const joined = at('join_side "$RUST_COVERAGE_LABEL"');
+        const movedOut = at('mv coverage/rust-lcov.info "$SIDE_DIR/rust-lcov.info"');
+        const vitest = at('pnpm test:coverage');
+        const movedBack = at('mv "$SIDE_DIR/rust-lcov.info" coverage/rust-lcov.info');
+        const gate = at('pnpm check:patch-coverage');
+        assert.deepEqual(
+            [started, joined, movedOut, vitest, movedBack].slice().sort((a, b) => a - b),
+            [started, joined, movedOut, vitest, movedBack],
+            'start, join, move out, vitest, move back',
+        );
+        assert.ok(
+            gate > movedBack,
+            'the patch gate reads both reports, so it runs after the move back',
+        );
     });
 });
 

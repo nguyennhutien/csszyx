@@ -37,6 +37,7 @@ export default [
             // temporary directory between the listing and the read.
             'target/**',
             'packages/*/target/**',
+            'packages/*/fuzz/target/**',
             '**/.csszyx/**',
             '**/dist/**',
             // Where `tsc -b` emits, since it stopped sharing dist with the
