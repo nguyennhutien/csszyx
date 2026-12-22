@@ -130,6 +130,9 @@ decide_parallel() {
         depth=$((depth + 1))
     done
     # cgroup v1 keeps each kind of limit in a directory of its own.
+    # Read at the root of each kind only: a container shows its own limit there,
+    # which is the case that occurs. A v1 host that limits a slice without a
+    # cgroup namespace is not walked as v2 is above.
     if [ -z "$limit" ]; then
         limit="$(whole_number_in "$cgroup/memory/memory.limit_in_bytes")"
         used="$(whole_number_in "$cgroup/memory/memory.usage_in_bytes")"

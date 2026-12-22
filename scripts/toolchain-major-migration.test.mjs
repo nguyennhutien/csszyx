@@ -129,3 +129,23 @@ test('cargo-llvm-cov pins stay synchronized between the devcontainer and CI', ()
     assert.ok(ciPin, 'coverage.yml must install an exact cargo-llvm-cov version');
     assert.equal(misePin[1], ciPin[1]);
 });
+
+test('wasm-pack is one version in the devcontainer and in CI', () => {
+    // CI downloads the version `install-wasm-pack` names; the devcontainer builds
+    // it with `cargo install`. Left without a version, the Dockerfile takes the
+    // newest release at the next rebuild (0.15.2 on 2026-12-21, CI on 0.14.0), and
+    // the wasm a local build ships is then built by another tool than CI's.
+    const dockerfile = readFileSync(path.join(root, '.devcontainer/Dockerfile'), 'utf8');
+    const action = readFileSync(
+        path.join(root, '.github/actions/install-wasm-pack/action.yml'),
+        'utf8',
+    );
+
+    const imagePin = dockerfile.match(
+        /^RUN cargo install wasm-pack --locked --version (\d+\.\d+\.\d+)$/m,
+    );
+    const ciPin = action.match(/^\s+WASM_PACK_VERSION: v(\d+\.\d+\.\d+)$/m);
+    assert.ok(imagePin, 'the Dockerfile must install an exact wasm-pack version');
+    assert.ok(ciPin, 'install-wasm-pack must name an exact wasm-pack version');
+    assert.equal(imagePin[1], ciPin[1]);
+});

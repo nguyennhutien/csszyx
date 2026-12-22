@@ -40,7 +40,8 @@ RUN curl --proto '=https' --tlsv1.2 -fsS https://sh.rustup.rs -o /tmp/csszyx-rus
     && sh /tmp/csszyx-rustup-init.sh -y --no-modify-path \
     && rm /tmp/csszyx-rustup-init.sh \
     && cargo --version
-RUN cargo install wasm-pack --locked
+# The version CI installs (.github/actions/install-wasm-pack); a test keeps the two equal.
+RUN cargo install wasm-pack --locked --version 0.14.0
 RUN cargo install wasm-bindgen-cli --locked --version 0.2.93
 RUN cargo install cocogitto --locked --version 7.0.0
 
