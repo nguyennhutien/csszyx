@@ -217,6 +217,17 @@ export default defineConfig({
                 baseURL: 'http://localhost:5179',
             },
         },
+        {
+            // The built docs site, under the headers of its `public/_headers`.
+            // One device: the cases are about what a page script loads and
+            // writes, which no viewport changes.
+            name: 'docs-site',
+            testMatch: /docs-site\.spec/,
+            use: {
+                ...devices['Desktop Chrome'],
+                baseURL: 'http://localhost:5182',
+            },
+        },
     ],
 
     /* Run your local dev server before starting the tests */
@@ -301,6 +312,20 @@ export default defineConfig({
             reuseExistingServer: !process.env.CI,
             stdout: 'pipe',
             stderr: 'pipe',
+        },
+        {
+            // The docs site as it is deployed: `astro build`, then a static
+            // server that sends the headers of `apps/docs/public/_headers`.
+            // Never reused, for the reason the CSP server above gives: it
+            // serves `dist/`, and a server left running serves another commit.
+            command:
+                'pnpm --filter @csszyx/docs build && node packages/e2e/docs-site-server.mjs 5182',
+            cwd: '../..',
+            url: 'http://localhost:5182/e/unknown-key',
+            reuseExistingServer: false,
+            stdout: 'pipe',
+            stderr: 'pipe',
+            timeout: 180000,
         },
     ],
 });

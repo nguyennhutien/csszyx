@@ -220,6 +220,18 @@ jobs:
               # the job that runs it. Docs content does not move the gate.
               - 'apps/docs/astro.config.mjs'
               - 'apps/docs/package.json'
+              # The `docs-site` Playwright project opens the page of a
+              # diagnostic id on the built site: the script that page carries,
+              # the route that writes it, and the headers the site is served
+              # with (its Content-Security-Policy decides whether the script
+              # and Pagefind run).
+              - 'apps/docs/src/utils/diagnostic-page.ts'
+              - 'apps/docs/src/pages/e/**'
+              - 'apps/docs/public/_headers'
+              # The page that project expects the search to find: without it
+              # here, a change to that page would fail the case on the next
+              # pull request that starts this job, not on its own.
+              - 'apps/docs/src/content/docs/docs/reference/transforms.mdx'
               - 'scripts/check-mangle-shipped.mjs'
               - 'scripts/check-mangle-shipped.test.mjs'
               - '.github/workflows/ci.yml'
