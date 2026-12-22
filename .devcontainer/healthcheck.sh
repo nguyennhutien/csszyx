@@ -49,6 +49,14 @@ REQUIRED_MISE_TOOLS=(node pnpm rust cargo:cocogitto github:cli/cli github:taiki-
 if [ "${CSSZYX_PERSONAL_DEVCONTAINER:-0}" = "1" ]; then
     REQUIRED_MISE_TOOLS+=(npm:@anthropic-ai/claude-code npm:@openai/codex)
 fi
+# The CodeQL CLI is a tool on Linux x64 only (.mise.toml, `os`). On arm64 mise
+# never lists it as active, so requiring it there would report a repair on
+# every start.
+CODEQL_HERE=0
+if [ "$(uname -m)" = "x86_64" ]; then
+    CODEQL_HERE=1
+    REQUIRED_MISE_TOOLS+=(github:github/codeql-action)
+fi
 
 MISE_LIST_JSON="$(mise list --json 2>/dev/null || printf '{}')"
 MISE_TOOLS_COMPLETE=1
@@ -75,6 +83,9 @@ fi
 RUNTIME_TOOLS=(node pnpm cargo wasm-pack cog gh cargo-llvm-cov vale)
 if [ "${CSSZYX_PERSONAL_DEVCONTAINER:-0}" = "1" ]; then
     RUNTIME_TOOLS+=(claude codex)
+fi
+if [ "$CODEQL_HERE" -eq 1 ]; then
+    RUNTIME_TOOLS+=(codeql)
 fi
 for tool in "${RUNTIME_TOOLS[@]}"; do
     if ! command -v "$tool" >/dev/null 2>&1; then
