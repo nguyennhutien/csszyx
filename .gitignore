@@ -119,6 +119,9 @@ playwright/.cache/
 # .agent/install-codegraph.sh — tracked here so a fresh clone ignores it too.
 .codegraph/
 
+# A developer's own additions to lefthook.yml; lefthook merges the two.
+lefthook-local.yml
+
 # AI agent docs — tracked on internal/docs branch, private remote only.
 # To commit changes: git docs "your message"
 # To view history:   git log internal/docs -- AGENTS.md .agent/
