@@ -216,7 +216,7 @@ function spawnContender(
     lockPath: string,
     barrierPath: string,
     rounds: number,
-): { ready: Promise<void>; seen: Promise<{ acquired: number; named: number; unnamed: number }> } {
+): { ready: Promise<void>; seen: Promise<{ acquired: number; named: number; unnamed: string[] }> } {
     const child = spawn(
         process.execPath,
         ['--import', 'tsx', contendWorkerPath, lockPath, barrierPath, String(rounds)],
@@ -272,7 +272,7 @@ describe('Next safelist lock under contention', { retry: 2 }, () => {
         const seen = await Promise.all(workers.map(worker => worker.seen));
 
         for (const worker of seen) {
-            expect(worker.unnamed).toBe(0);
+            expect(worker.unnamed).toEqual([]);
             expect(worker.acquired + worker.named).toBe(rounds);
             expect(worker.acquired).toBeGreaterThan(0);
         }

@@ -19,7 +19,7 @@ while (!existsSync(barrierPath)) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
 }
 
-const seen = { acquired: 0, named: 0, unnamed: 0 };
+const seen = { acquired: 0, named: 0, unnamed: [] as string[] };
 for (let round = 0; round < Number(roundsValue); round++) {
     try {
         const lock = acquireNextSafelistStateLock(lockPath, {
@@ -33,7 +33,9 @@ for (let round = 0; round < Number(roundsValue); round++) {
         if (error instanceof NextSafelistStateLockedError) {
             seen.named++;
         } else {
-            seen.unnamed++;
+            // What it was, so a failing run on another platform says which error to read.
+            const code = (error as NodeJS.ErrnoException | null)?.code ?? 'no code';
+            seen.unnamed.push(`${code}: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 }
