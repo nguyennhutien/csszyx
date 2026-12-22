@@ -138,14 +138,14 @@ export const TOOLS = [
     {
         name: 'csszyx_lookup',
         description:
-            'Look up how a CSS property or a variant maps to csszyx sz syntax. Search by CSS property name, sz key, variant name (hover, focus-visible, has, group), or keyword. Returns sz key, Tailwind prefix, and usage examples with the class each one writes.',
+            'Look up how a CSS property or a variant maps to csszyx sz syntax. Search by CSS property name, sz key, variant name (hover, focus-visible, has, group), or keyword. Also takes the key an `unknown-key` report names, as written (`transformGpu`) or as its words (`transform gpu`). Returns sz key, Tailwind prefix, and usage examples with the class each one writes.',
         inputSchema: {
             type: 'object' as const,
             properties: {
                 query: {
                     type: 'string' as const,
                     description:
-                        'CSS property name, sz key, or search term. Examples: "background-color", "bg", "padding", "flex-direction"',
+                        'CSS property name, sz key, search term, or a key a report called unknown. Examples: "background-color", "bg", "padding", "flex-direction", "transformGpu"',
                 },
             },
             required: ['query'],

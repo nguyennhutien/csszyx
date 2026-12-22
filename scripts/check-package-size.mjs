@@ -1701,7 +1701,9 @@ export const SIZE_BUDGETS = [
         // whether each class produces CSS (`dead-class` on the entry that
         // writes it), says when it could not, and takes the file the object
         // is written in for the config's per-file overrides.
-        maxGzipBytes: 16_350,
+        // Raised to 16,800 on 2026-12-22, measured 16,521 (16,113 on `main`): `csszyx_lookup` reads a query no term holds as words and ranks the keys by the words they carry.
+        // Raised to 16,900 the same day, measured 16,878: a key the query names whole comes first, and a query no word matches gets the key one edit away.
+        maxGzipBytes: 16_900,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

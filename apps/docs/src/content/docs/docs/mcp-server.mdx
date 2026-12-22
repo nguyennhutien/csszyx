@@ -170,6 +170,29 @@ Input:  "background-color"
 Output: { szKey: "bg", tailwindPrefix: "bg", examples: [...] }
 ```
 
+{/* Left out of the docs search: these words are a sample query, and the page
+    that answers them is the transforms reference. */}
+<div data-pagefind-ignore>
+
+The tool reads a query that is no CSS property, key or variant by itself as
+words:
+`transformGpu`, `transform-gpu` and `transform gpu` are all `transform` and
+`gpu`. The keys that carry the most of those words answer, and an example that
+carries one comes first:
+
+```
+Input:  "transformGpu"
+Output: { szKey: "transform", tailwindPrefix: "transform", examples: [
+  "{ transform: 'gpu' }", "{ transform: 'none' }"
+] }
+```
+
+A key the words name whole comes before the keys that only carry one of them:
+`workBreak` answers `break` first. A query no word matches gets the key one
+edit away, with a `message` that says so: `pading` answers `p`.
+
+</div>
+
 A variant answers with the key `SzProps` types and examples lowered by the
 compiler itself, so each one shows the class it writes. `focus-visible` answers
 `focusVisible`; `has` shows a state of the element inside and a state of this

@@ -2,7 +2,12 @@
  * csszyx_lookup — Look up how a CSS property or keyword maps to an sz key.
  *
  * Accepts CSS property names (kebab-case or camelCase), sz keys, or free-text
- * keywords, and variant names. Builds its search index dynamically from
+ * keywords, and variant names. A query no term holds whole is read as words
+ * (`transformGpu`, `transform-gpu` and `transform gpu` alike), and each key
+ * is ranked by the words its terms, Tailwind prefix and examples carry; a
+ * key whose own name is one of the words comes first. A query no word
+ * matches gets the key one edit away, if there is one.
+ * Builds its search index dynamically from
  * PROPERTY_MAP, SUGGESTION_MAP, SPLIT_SHORTHAND_KEYS and the variant tables
  * (`lookup-variants.ts`) so it never drifts from the actual compiler.
  *
@@ -16,7 +21,9 @@ import {
     SPLIT_SHORTHAND_KEYS,
     SUGGESTION_MAP,
     SZ_DIAGNOSTIC_COMPUTED_VALUES,
+    suggestSzKey,
 } from '@csszyx/compiler';
+import { keyWords } from '@csszyx/compiler/internal';
 import { z } from 'zod';
 
 import { SPECIAL_VARIANT_KEYS, VARIANT_TERMS, variantEntry } from './lookup-variants.js';
@@ -137,6 +144,7 @@ const EXAMPLES: Record<string, string[]> = {
     z: ['{ z: 10 }', "{ z: 'auto' }"],
     overflow: ["{ overflow: 'hidden' }"],
     cursor: ["{ cursor: 'pointer' }"],
+    transform: ["{ transform: 'gpu' }", "{ transform: 'none' }"],
     transition: ["{ transition: 'all' }", "{ transition: 'colors' }"],
     duration: ['{ duration: 300 }'],
     scale: ['{ scale: 150 }', '{ scale: 75 }'],
@@ -151,6 +159,123 @@ const EXAMPLES: Record<string, string[]> = {
 };
 
 // ============================================================================
+// WORD MATCH (a query no term holds whole)
+// ============================================================================
+
+/** What one key is found by: the words of its terms and prefix, and its examples. */
+interface KeyText {
+    words: Set<string>;
+    examples: readonly string[];
+}
+
+/** Every indexed key's text, in index order. Built on the first word match. */
+let keyTexts: Map<string, KeyText> | undefined;
+
+/**
+ * The text each key is found by, built once from the search index.
+ * @returns The text, by sz key, in index order.
+ */
+function textByKey(): Map<string, KeyText> {
+    if (keyTexts !== undefined) {
+        return keyTexts;
+    }
+    keyTexts = new Map();
+    for (const [term, szKeys] of SEARCH_INDEX) {
+        for (const szKey of szKeys) {
+            let text = keyTexts.get(szKey);
+            if (text === undefined) {
+                text = {
+                    words: new Set(keyWords(PROPERTY_MAP[szKey] ?? '')),
+                    examples: EXAMPLES[szKey] ?? [],
+                };
+                keyTexts.set(szKey, text);
+            }
+            for (const word of keyWords(term)) {
+                text.words.add(word);
+            }
+        }
+    }
+    return keyTexts;
+}
+
+/**
+ * The keys that carry the most words of a query, and for each the examples
+ * that carry one, first.
+ *
+ * A word counts for a key when it is a word of one of the key's terms or of
+ * its Tailwind prefix, or a word of one of its examples. Keys that carry
+ * fewer words than the best key are left out, so `bg color` answers `bg`
+ * (both words) and not `bgBlend` (one). Among the keys left, one whose own
+ * name is made of the query's words comes first: `workBreak` answers `break`
+ * before `breakAfter`.
+ *
+ * Cost: `k` keys times `w` query words, each a set lookup plus a pass over
+ * the key's examples (two or three short strings); `k` is the size of the
+ * index, a few hundred. A query with no word, or whose words no key carries,
+ * answers nothing.
+ *
+ * @param words - The query's words.
+ * @returns Up to 5 keys, each with its examples reordered: the keys the
+ * query names whole, then the others, each group in index order.
+ */
+function matchWords(words: readonly string[]): Array<{ szKey: string; examples: string[] }> {
+    let best = 1;
+    let found: Array<{ szKey: string; examples: string[] }> = [];
+    for (const [szKey, text] of textByKey()) {
+        const exampleWords = text.examples.map(example => new Set(keyWords(example)));
+        const carried = words.filter(
+            word => text.words.has(word) || exampleWords.some(set => set.has(word)),
+        ).length;
+        if (carried < best) {
+            continue;
+        }
+        if (carried > best) {
+            best = carried;
+            found = [];
+        }
+        const named = text.examples.filter((_, i) => words.some(word => exampleWords[i].has(word)));
+        found.push({
+            szKey,
+            examples: [...named, ...text.examples.filter(example => !named.includes(example))],
+        });
+    }
+    const named = found.filter(({ szKey }) => keyWords(szKey).every(word => words.includes(word)));
+    return [...named, ...found.filter(key => !named.includes(key))].slice(0, 5);
+}
+
+// ============================================================================
+// TERM MATCH (a query one term is, or holds)
+// ============================================================================
+
+/**
+ * The keys of the term that is the query, or else of the terms that hold it.
+ *
+ * The scan for terms that hold the query stops once 5 keys are found, to
+ * keep the answer short.
+ *
+ * @param query - The query, trimmed and lowercased.
+ * @returns The keys, each once, in index order.
+ */
+function matchTerms(query: string): string[] {
+    const exact = SEARCH_INDEX.get(query);
+    if (exact) {
+        return exact;
+    }
+    const found = new Set<string>();
+    for (const [term, szKeys] of SEARCH_INDEX) {
+        if (found.size >= 5) {
+            break;
+        }
+        if (term.includes(query)) {
+            for (const szKey of szKeys) {
+                found.add(szKey);
+            }
+        }
+    }
+    return [...found];
+}
+
+// ============================================================================
 // TOOL
 // ============================================================================
 
@@ -158,7 +283,7 @@ export const lookupSchema = z.object({
     query: z
         .string()
         .describe(
-            'CSS property name, sz key, variant name, or search term. Examples: "background-color", "bg", "padding", "flex-direction", "has", "focus-visible"',
+            'CSS property name, sz key, variant name, search term, or a key a report called unknown. Examples: "background-color", "bg", "padding", "flex-direction", "has", "focus-visible", "transformGpu"',
         ),
 });
 
@@ -186,8 +311,9 @@ export function handleLookup(input: LookupInput): {
     /**
      * Add an sz key to results if not already present.
      * @param szKey - The sz key to add.
+     * @param examples - Its examples, in the order to show them.
      */
-    function pushResult(szKey: string): void {
+    function pushResult(szKey: string, examples: readonly string[] = EXAMPLES[szKey] ?? []): void {
         if (seen.has(szKey)) {
             return;
         }
@@ -200,26 +326,27 @@ export function handleLookup(input: LookupInput): {
         results.push({
             szKey,
             tailwindPrefix: PROPERTY_MAP[szKey] ?? szKey,
-            examples: (EXAMPLES[szKey] ?? []).slice(0, 2),
+            examples: examples.slice(0, 2),
         });
     }
 
-    // 1. Exact match in search index.
-    const exact = SEARCH_INDEX.get(query);
-    if (exact) {
-        exact.forEach(pushResult);
+    // 1 and 2. A term that is the query, or that holds it.
+    for (const szKey of matchTerms(query)) {
+        pushResult(szKey);
     }
 
-    // 2. Fuzzy match if no exact hit (limited to 5 to avoid context bloat).
+    // 3. No term holds the query whole: rank the keys by the words they carry.
     if (results.length === 0) {
-        for (const [term, szKeys] of SEARCH_INDEX.entries()) {
-            if (results.length >= 5) {
-                break;
-            }
-            if (term.includes(query)) {
-                szKeys.forEach(pushResult);
-            }
+        for (const { szKey, examples } of matchWords([...new Set(keyWords(input.query))])) {
+            pushResult(szKey, examples);
         }
+    }
+
+    // 4. No word matches either: the key one edit away, as the report's own
+    // spelling hint finds it.
+    const nearest = results.length === 0 ? suggestSzKey(input.query.trim()) : null;
+    if (nearest !== null) {
+        pushResult(nearest);
     }
 
     return {
@@ -229,7 +356,13 @@ export function handleLookup(input: LookupInput): {
                 text:
                     results.length > 0
                         ? JSON.stringify(
-                              { query: input.query, results: results.slice(0, 8) },
+                              {
+                                  query: input.query,
+                                  results: results.slice(0, 8),
+                                  ...(nearest !== null && {
+                                      message: `No term or word matches "${input.query}"; \`${nearest}\` is the nearest key by spelling.`,
+                                  }),
+                              },
                               null,
                               2,
                           )
