@@ -61,11 +61,100 @@ shift || true
 # the one case this forgives wrongly is a mutant that leaves behaviour correct
 # but makes the suite more than the multiplier slower, which is worth a human
 # glance when the list changes.
+# What to do with a survivor, printed where the survivor is reported: this
+# output is the one thing every reader of a missed mutant has in front of
+# them, here and in the CI log. Without it the quickest way back to green is a
+# unit test beside the code, and a Rust unit test pins the native build alone,
+# while a corpus case is replayed by the native build and the wasm build.
+#
+# The migrate module is the exception, because the reason does not reach it: it
+# is compiled into the native build only, and its two corpora hold what the
+# engine returned when they were recorded, so a case added there states nothing.
+#
+# The block is one heredoc so the wording check can read all of it, and each
+# line carries the survivors it is for: `C` outside the migrate module, `M`
+# inside it, `F` when the run named which tests to run. A file such as
+# `migrate/class_parser.rs` would otherwise be read as the parse corpus's.
+#
+# Arguments: the ones passed on to cargo-mutants.
+survivor_answers() {
+    local keep=" " after_separator=0 arg
+    grep -q "^${CORE_PREFIX}/migrate/" "$REPORT/missed.txt" 2>/dev/null && keep="${keep}M"
+    grep -qv "^${CORE_PREFIX}/migrate/" "$REPORT/missed.txt" 2>/dev/null && keep="${keep}C"
+    # No report to sort by: print every destination.
+    [ "$keep" = " " ] && keep=" MC"
+    for arg in "$@"; do
+        if [ "$after_separator" = 1 ]; then
+            # Every cargo spelling that names targets; `--all-targets` leaves
+            # none out.
+            case "$arg" in
+                --lib | --doc | --bins | --tests | --examples | --benches) keep="${keep}F" ;;
+                --bin | --test | --example | --bench) keep="${keep}F" ;;
+                --bin=* | --test=* | --example=* | --bench=*) keep="${keep}F" ;;
+            esac
+        elif [ "$arg" = "--" ]; then
+            after_separator=1
+        fi
+    done
+    awk -v keep="$keep" 'index(keep, substr($0, 1, 1)) { print "          " substr($0, 3) }' >&2 <<'ANSWERS'
+ |Each survivor gets one of two answers:
+ |1. An input tells the mutant from the code: add that input where the
+ |   file's build is checked, with the output it must give.
+C|     Outside packages/core/src/migrate/: a case in the corpus both engine
+C|       builds replay, in place of a #[test] beside the code.
+C|         parse:    scripts/gen-rust-parse-parity-corpus.mjs
+C|         lowering: scripts/gen-rust-parity-corpus.mjs
+M|     packages/core/src/migrate/: a #[test] in that file. The module is in
+M|       the native build only, and its corpus holds recorded answers.
+M|       Call the exported entry that reaches the code: parse_class or
+M|       class_name_to_sz_object for one class, transform_source or
+M|       transform_html_source for a source file. Type the expected
+M|       output by hand, not from a run.
+ |2. No input reaches it: the code is dead. Delete it.
+F|This run named the test targets to run (--lib, --test and the like),
+F|so the others did not run and may catch these. Run them again without
+F|that before adding any.
+ANSWERS
+}
+
+# Where cargo-mutants writes its report: `mutants.out` in the directory `-o` or
+# `--output` names, or here. Read from the arguments passed on to it, so a
+# moved report is still the one the answers are sorted by. Sets REPORT.
+REPORT="mutants.out"
+report_dir() {
+    local previous="" arg
+    for arg in "$@"; do
+        case "$arg" in
+            --) break ;;
+            --output=*) REPORT="${arg#--output=}/mutants.out" ;;
+        esac
+        case "$previous" in -o | --output) REPORT="$arg/mutants.out" ;; esac
+        previous="$arg"
+    done
+}
+
+# `file` and `shard` keep cargo-mutants' own exit code, timeouts included; only
+# the two answers are added. cargo-mutants moves the last report aside and
+# writes a new one, so a missed.txt that is still the same file is an earlier
+# run's: this run stopped before it tested anything.
+run_file() {
+    local mutants_exit=0 before
+    report_dir "$@"
+    before="$(ls -i "$REPORT/missed.txt" 2>/dev/null || true)"
+    cargo mutants --in-place "$@" || mutants_exit=$?
+    if [ -s "$REPORT/missed.txt" ] && [ "$(ls -i "$REPORT/missed.txt")" != "$before" ]; then
+        survivor_answers "$@"
+    fi
+    exit "$mutants_exit"
+}
+
 verdict() {
     # Not named `status`: that is read-only in zsh, and this file is sourced
     # by hand often enough for that to bite.
     local exit_code="$1"
-    local outcomes="mutants.out/outcomes.json"
+    shift
+    report_dir "$@"
+    local outcomes="$REPORT/outcomes.json"
 
     if [ ! -f "$outcomes" ]; then
         # No report: the run failed before testing anything — a build break or
@@ -74,18 +163,19 @@ verdict() {
     fi
 
     local missed timeout
-    missed="$(node -e 'const o=require("./mutants.out/outcomes.json");process.stdout.write(String(o.missed))')"
-    timeout="$(node -e 'const o=require("./mutants.out/outcomes.json");process.stdout.write(String(o.timeout))')"
+    missed="$(node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(o.missed))' "$outcomes")"
+    timeout="$(node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(o.timeout))' "$outcomes")"
 
     if [ "$timeout" != "0" ]; then
         echo "[mutants] $timeout mutant(s) timed out — each one stops a loop"
         echo "          advancing, so the suite hangs rather than passing:"
-        grep -E "." mutants.out/timeout.txt 2>/dev/null | sed 's/^/            /'
+        grep -E "." "$REPORT/timeout.txt" 2>/dev/null | sed 's/^/            /'
     fi
 
     if [ "$missed" != "0" ]; then
         echo "[mutants] $missed mutant(s) survived. The suite stayed green with" >&2
-        echo "          the code broken; see mutants.out/missed.txt." >&2
+        echo "          the code broken; see $REPORT/missed.txt." >&2
+        survivor_answers "$@"
         exit 1
     fi
 
@@ -115,21 +205,21 @@ case "$mode" in
 
         echo "[mutants] Diff-scoped run against $(git rev-parse --short "$base")."
         cargo mutants --in-place --in-diff "$diff_file" "$@" || mutants_exit=$?
-        verdict "${mutants_exit:-0}"
+        verdict "${mutants_exit:-0}" "$@"
         ;;
 
     file)
         target="${1:?usage: scripts/mutants.sh file <path>}"
         shift
         echo "[mutants] Full run over $target."
-        exec cargo mutants --in-place -f "$target" "$@"
+        run_file -f "$target" "$@"
         ;;
 
     shard)
         spec="${1:?usage: scripts/mutants.sh shard <i>/<n>}"
         shift
         echo "[mutants] Shard $spec of the full engine run."
-        exec cargo mutants --in-place --shard "$spec" "$@"
+        run_file --shard "$spec" "$@"
         ;;
 
     *)

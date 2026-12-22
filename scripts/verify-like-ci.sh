@@ -490,11 +490,23 @@ if [ "$SKIP_E2E" -eq 0 ] && lane runtime "Playwright e2e"; then
     pnpm --filter @csszyx/e2e exec playwright test
 fi
 
-if [ "$CODEQL_RAN" -eq 1 ]; then
-    echo "[verify-like-ci] All steps green, CodeQL included. Safe to push."
-else
-    cat <<'PARTIAL'
+# What a green run left to CI, named where "green" is read: the jobs this
+# script has no step for, and the steps it skipped on this machine. It once
+# closed with "Safe to push" on a change whose mutation job then failed the
+# pull request.
+# shellcheck disable=SC2086 # LANES_FLAG is empty or one word
+NOT_RUN="$(node scripts/verify-lanes.mjs --not-run $LANES_FLAG)" ||
+    NOT_RUN="the list could not be read: node scripts/verify-lanes.mjs --not-run"
+if [ "$SKIP_E2E" -eq 1 ] && [ "${LANE_RUNTIME:-1}" = 1 ]; then
+    NOT_RUN="Playwright e2e (--no-e2e): \`pnpm verify:ci\`; $NOT_RUN"
+fi
 
+if [ "$CODEQL_RAN" -eq 1 ]; then
+    CLOSING="[verify-like-ci] All steps green, CodeQL included."
+else
+    NOT_RUN="CodeQL: \`pnpm codeql:local\`; $NOT_RUN"
+    CLOSING="$(
+        cat <<'PARTIAL'
 [verify-like-ci] Every step that ran is green — but CodeQL did NOT run, so this
                  is not the full mirror. Its findings will arrive on the pull
                  request instead, which is the round trip this script exists to
@@ -505,4 +517,7 @@ else
 
                  Then re-run, or run `pnpm codeql:local` on its own.
 PARTIAL
+    )"
 fi
+CLOSING="$CLOSING
+[verify-like-ci] Not run here, CI runs them on the pull request: $NOT_RUN"

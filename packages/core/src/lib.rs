@@ -155,7 +155,11 @@ pub fn engine_digest() -> String {
 #[wasm_bindgen]
 #[must_use]
 pub fn html_class_names_json(html: &str) -> String {
-    serde_json::to_string(&html_text::html_class_names(html)).unwrap_or_else(|_| "[]".to_string())
+    serde_json::to_string(&html_text::html_class_names(html))
+        // Crate-owned data always encodes.
+        // coverage:infallible:start
+        .unwrap_or_else(|_| "[]".to_string())
+    // coverage:infallible:end
 }
 
 /// Every text a class attribute string can put in the DOM, as a JSON array
@@ -165,7 +169,10 @@ pub fn html_class_names_json(html: &str) -> String {
 #[must_use]
 pub fn class_attribute_readings_json(raw: &str) -> String {
     serde_json::to_string(&html_text::class_attribute_readings(raw))
+        // Crate-owned data always encodes.
+        // coverage:infallible:start
         .unwrap_or_else(|_| "[]".to_string())
+    // coverage:infallible:end
 }
 
 /// Whole-file source transform across the WASM boundary.
@@ -184,7 +191,10 @@ pub fn transform_source(filename: String, source: String) -> Result<String, JsVa
     let results =
         transform::transform_batch(&files).map_err(|e| JsValue::from_str(&e.to_string()))?;
     serde_json::to_string(&transform::spans::WasmResult::new(&results[0]))
+        // Crate-owned data always encodes.
+        // coverage:infallible:start
         .map_err(|e| JsValue::from_str(&e.to_string()))
+    // coverage:infallible:end
 }
 
 /// Whole-BATCH transform with full options across the WASM boundary.
@@ -205,7 +215,10 @@ pub fn transform_batch_json(files_json: &str, options_json: &str) -> Result<Stri
     let options: transform::TransformOptions =
         serde_json::from_str(options_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let results = transform::transform_batch_with_options(&files, options)
+        // The engine is compiled in here, so the batch returns `Ok`.
+        // coverage:infallible:start
         .map_err(|e| JsValue::from_str(&e.to_string()))?;
+    // coverage:infallible:end
     let results: Vec<_> = results
         .iter()
         .map(transform::spans::WasmResult::new)
@@ -230,7 +243,10 @@ pub fn scan_module_links_json(files_json: &str, query_json: &str) -> Result<Stri
     let query: transform::module_links::ModuleLinksQuery =
         serde_json::from_str(query_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
     serde_json::to_string(&transform::module_links::scan_module_links(&files, query))
+        // Crate-owned data always encodes.
+        // coverage:infallible:start
         .map_err(|e| JsValue::from_str(&e.to_string()))
+    // coverage:infallible:end
 }
 
 /// Global custom-property usages across the WASM boundary: one JSON array per
@@ -249,7 +265,10 @@ pub fn scan_global_var_usages_json(files_json: &str, query_json: &str) -> Result
     serde_json::to_string(&transform::global_var_usages::scan_global_var_usages(
         &files, &query,
     ))
+    // Crate-owned data always encodes.
+    // coverage:infallible:start
     .map_err(|e| JsValue::from_str(&e.to_string()))
+    // coverage:infallible:end
 }
 
 #[cfg(test)]

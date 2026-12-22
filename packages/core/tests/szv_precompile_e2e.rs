@@ -204,6 +204,21 @@ fn a_factory_call_inside_an_sz_attribute_keeps_the_runtime_path() {
 }
 
 #[test]
+fn a_name_that_contains_szr_is_not_counted_as_a_reference() {
+    // The proof counts `szr` as a whole word; `myszr` and `szrx` are other
+    // names, so they leave the import free to move.
+    let source = format!(
+        "{IMPORTS}{FACTORY}const myszr = 1;\nconst szrx = 2;\nexport const x = szr(cardSz({{ pad: 'sm', tone: 'red' }}));\n"
+    );
+    let result = run(&source);
+    assert!(
+        result.code.contains("@csszyx/runtime/core"),
+        "got:\n{}",
+        result.code
+    );
+}
+
+#[test]
 fn a_factory_call_in_a_class_attribute_beside_sz_still_precompiles() {
     // The same element carries both rewrites. Merging around the authored
     // expression instead of over it leaves the call site spliceable.

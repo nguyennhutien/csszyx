@@ -76,6 +76,8 @@ pub(super) const STYLESHEET_ORDER: &[&str] = &[
     "contain-content",
     "contain-none",
     "contain-strict",
+    "transform-3d",
+    "transform-flat",
 ];
 
 /// The class a key and a static value emit, when it is one of the classes

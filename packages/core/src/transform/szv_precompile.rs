@@ -469,8 +469,7 @@ pub(crate) fn compile_szv_table(config: &StaticSzvConfig) -> SzvTable {
     let base = config
         .base
         .as_ref()
-        .map(|object| lower_static_sz_object(object).join(" "))
-        .unwrap_or_default();
+        .map_or_default(|object| lower_static_sz_object(object).join(" "));
     let dimensions = config
         .variants
         .iter()
@@ -1112,9 +1111,12 @@ mod tests {
 
     #[test]
     fn cross_module_decode_tolerates_malformed_payloads() {
-        assert!(decode_cross_module_statics("not json").is_empty());
-        assert!(decode_cross_module_statics("{}").is_empty());
-        assert!(decode_cross_module_statics(r#"[["./styles",[["cardSz","scalar"]]]]"#).is_empty());
+        assert_eq!(decode_cross_module_statics("not json"), []);
+        assert_eq!(decode_cross_module_statics("{}"), []);
+        assert_eq!(
+            decode_cross_module_statics(r#"[["./styles",[["cardSz","scalar"]]]]"#),
+            []
+        );
         for malformed in [
             r#"["bad-entry"]"#,
             r"[[1,[]]]",

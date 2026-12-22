@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { LANES, lanesFor, matching, readFilters, refine } from './verify-lanes.mjs';
+import { parse } from 'yaml';
+
+import {
+    LANES,
+    lanesFor,
+    MIRRORED,
+    matching,
+    NOT_MIRRORED,
+    notRunLine,
+    readFilters,
+    refine,
+} from './verify-lanes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const config = readFilters(
@@ -110,5 +121,100 @@ test('a filter the workflow no longer has stops the decision, so every lane runs
                 }),
             new RegExp(`no \`${name}\` filter`),
         );
+    }
+});
+
+const WORKFLOWS = path.join(ROOT, '.github/workflows');
+const triggers = Object.fromEntries(
+    readdirSync(WORKFLOWS).map(file => [
+        file,
+        parse(readFileSync(path.join(WORKFLOWS, file), 'utf8')).on.pull_request?.paths,
+    ]),
+);
+const change = files => ({ files, filters: config.filters, triggers });
+
+test('every pull-request job is either mirrored or named as not run', () => {
+    const known = new Set([...MIRRORED, ...Object.keys(NOT_MIRRORED)]);
+    const jobs = [];
+    for (const file of readdirSync(WORKFLOWS)) {
+        const workflow = parse(readFileSync(path.join(WORKFLOWS, file), 'utf8'));
+        if (!Object.hasOwn(workflow.on, 'pull_request')) continue;
+        for (const id of Object.keys(workflow.jobs)) jobs.push(`${file}/${id}`);
+    }
+    assert.deepEqual(
+        jobs.filter(job => !known.has(job)),
+        [],
+        'a new pull-request job: give verify-like-ci a step and list it in MIRRORED, or name it in NOT_MIRRORED',
+    );
+    assert.deepEqual(
+        [...known].filter(job => !jobs.includes(job)),
+        [],
+        'a listed job no workflow has',
+    );
+    assert.equal(
+        known.size,
+        MIRRORED.length + Object.keys(NOT_MIRRORED).length,
+        'a job in both lists',
+    );
+});
+
+test('the conditions of the jobs not run are ones the workflows have', () => {
+    for (const [key, { when }] of Object.entries(NOT_MIRRORED)) {
+        if (when?.filter)
+            assert.ok(config.filters[when.filter]?.length > 0, `${key}: ${when.filter}`);
+        if (when?.trigger) assert.ok(triggers[key.split('/')[0]]?.length > 0, `${key}: paths`);
+    }
+});
+
+test('an engine source change names the mutation job first, with its command', () => {
+    const line = notRunLine(change(['packages/core/src/transform/parser.rs']));
+    assert.ok(line.startsWith('Mutation (changed lines): `pnpm mut:diff`; '), line);
+    assert.match(line, /; Fuzzing; /);
+});
+
+test('a change outside the engine sources leaves the mutation job out', () => {
+    for (const file of ['packages/core/tests/parity_corpus.rs', 'packages/cli/src/index.ts']) {
+        assert.doesNotMatch(notRunLine(change([file])), /Mutation|Fuzzing/);
+    }
+    assert.match(
+        notRunLine(change(['packages/cli/src/index.ts'])),
+        /CLI on the other operating systems/,
+    );
+});
+
+test('a job with its own trigger paths is named only for those paths', () => {
+    assert.match(
+        notRunLine(change(['playground/nextjs-16/next.config.ts'])),
+        /Turbopack prod build: `bash scripts\/verify-turbopack-prod\.sh`/,
+    );
+    assert.doesNotMatch(notRunLine(change(['README.md'])), /Turbopack|Release bytes/);
+    // Two jobs of one workflow share a name, and it is printed once.
+    assert.equal(notRunLine(change(['turbo.json'])).split('Release bytes').length, 2);
+});
+
+test('the jobs every pull request runs are always named, commands first', () => {
+    assert.equal(
+        notRunLine(change(['README.md'])),
+        'gitleaks: `pnpm security:secrets`; semgrep: `pnpm security:sast`; Prose (Vale); ' +
+            'Commit Messages (the PR title too); npm audit; dependency review; cargo audit',
+    );
+});
+
+test('a change that is not known names every job', () => {
+    const line = notRunLine(null);
+    for (const { name } of Object.values(NOT_MIRRORED)) assert.ok(line.includes(name), name);
+});
+
+test('every local command named is a script the repository has', () => {
+    const { scripts } = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    for (const { run } of Object.values(NOT_MIRRORED)) {
+        if (!run) continue;
+        const pnpm = /^pnpm ([\w:-]+)$/.exec(run);
+        if (pnpm) assert.ok(scripts[pnpm[1]], run);
+        else
+            assert.doesNotThrow(
+                () => readFileSync(path.join(ROOT, run.replace(/^bash /, ''))),
+                run,
+            );
     }
 });

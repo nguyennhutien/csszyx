@@ -117,6 +117,8 @@ import { RuntimeValueNote } from '../../../../components/RuntimeValueNote.tsx';
   { sz: "{ transform: 'cpu' }", tw: "transform-cpu" },
 ]} />
 
+`transform` and `transformStyle` share the `transform-` prefix, so each takes only its own values. `{ transformStyle: 'gpu' }` still writes `transform-gpu`, and the report names `flat` and `3d`.
+
 ## Examples
 
 ```tsx

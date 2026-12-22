@@ -2939,11 +2939,6 @@ fn format_static_class_value(key: &str, value: &StaticSzValue, prefix: &str) -> 
                     },
                 );
             }
-            // transformStyle: 'flat' | '3d' → transform-flat, transform-3d.
-            if key == "transformStyle" {
-                return Some(format!("{prefix}transform-{value}"));
-            }
-
             // Bare numeric fractions (1/2, 3/4) are sizing values, not the
             // `color/op` slash strings the guard below suppresses. Fraction-
             // friendly properties keep them native (w-1/2, basis-1/3). A spacing
@@ -4869,7 +4864,7 @@ mod tests {
             classes(StaticSzValue::String("-2".into())),
             ["-mask-b-from-2"]
         );
-        assert!(classes(StaticSzValue::Boolean(true)).is_empty());
+        assert_eq!(classes(StaticSzValue::Boolean(true)), [] as [String; 0]);
     }
 
     /// Every arbitrary class a value with a bare `_` lowers into is named, at
@@ -5467,7 +5462,7 @@ mod tests {
         assert_eq!(members("bg", "[#f00]/50"), ["color"]);
         assert_eq!(members("bg", "--c/50"), ["color"]);
         // No slash on a size key, no report.
-        assert!(members("p", "4/50").is_empty());
+        assert_eq!(members("p", "4/50"), [] as [&str; 0]);
     }
 
     /// Only a size held in a variable, with an opacity, is noted.
@@ -5497,9 +5492,9 @@ mod tests {
             findings("shadow", "size", "--s!", fifty()),
             [super::OpacityFinding::VariableShadow]
         );
-        assert!(findings("shadow", "size", "sm", fifty()).is_empty());
-        assert!(findings("shadow", "color", "--s", fifty()).is_empty());
-        assert!(findings("bg", "color", "--c", fifty()).is_empty());
+        assert_eq!(findings("shadow", "size", "sm", fifty()), []);
+        assert_eq!(findings("shadow", "color", "--s", fifty()), []);
+        assert_eq!(findings("bg", "color", "--c", fifty()), []);
         // An `op` that is no opacity is that finding alone.
         assert_eq!(
             findings("shadow", "size", "--s", StaticSzValue::Number(150.0)),
@@ -6024,7 +6019,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["padding"]
         );
-        assert!(lower_static_sz_object(&object).is_empty());
+        assert_eq!(lower_static_sz_object(&object), [] as [String; 0]);
     }
 
     #[test]
@@ -6251,8 +6246,14 @@ mod tests {
         let body = || object(vec![property("p", StaticSzValue::Number(4.0))]);
 
         // Declaration values, not sz keys: nothing to visit.
-        assert!(sz_objects_under("css", object(vec![property("padding", body())])).is_empty());
-        assert!(sz_objects_under("bgImg", object(vec![property("url", body())])).is_empty());
+        assert_eq!(
+            sz_objects_under("css", object(vec![property("padding", body())])),
+            [] as [String; 0]
+        );
+        assert_eq!(
+            sz_objects_under("bgImg", object(vec![property("url", body())])),
+            [] as [String; 0]
+        );
 
         // A plain variant is itself the body.
         assert_eq!(sz_objects_under("hover", body()), ["p"]);
@@ -7188,7 +7189,7 @@ mod tests {
                 object(vec![property("dir", StaticSzValue::String("to-r".into()))]),
             )],
         };
-        assert!(lower_static_sz_object(&missing_gradient).is_empty());
+        assert_eq!(lower_static_sz_object(&missing_gradient), [] as [String; 0]);
     }
 
     #[test]
@@ -7538,7 +7539,10 @@ mod tests {
             build_mask_stop_classes("mask-to", Some(&StaticSzValue::Object(invalid_stop))),
             ["mask-to-red-500"]
         );
-        assert!(build_mask_stop_classes("mask-to", Some(&StaticSzValue::Boolean(true))).is_empty());
+        assert_eq!(
+            build_mask_stop_classes("mask-to", Some(&StaticSzValue::Boolean(true))),
+            [] as [String; 0]
+        );
     }
 
     #[test]
@@ -7577,13 +7581,15 @@ mod tests {
             };
             assert_eq!(build_mask_slot_classes("maskLinear", &slot), [expected]);
         }
-        assert!(build_mask_slot_classes(
-            "maskLinear",
-            &StaticSzObject {
-                properties: vec![property("angle", StaticSzValue::Boolean(true))],
-            },
-        )
-        .is_empty());
+        assert_eq!(
+            build_mask_slot_classes(
+                "maskLinear",
+                &StaticSzObject {
+                    properties: vec![property("angle", StaticSzValue::Boolean(true))],
+                },
+            ),
+            [] as [String; 0]
+        );
         let edge_slot = StaticSzObject {
             properties: vec![property(
                 "x",
@@ -8720,7 +8726,7 @@ mod tests {
                 ]),
             )],
         };
-        assert!(mask_member_hits(&legal).is_empty());
+        assert_eq!(mask_member_hits(&legal), []);
 
         let scalar_edge = StaticSzObject {
             properties: vec![property(
@@ -8728,7 +8734,7 @@ mod tests {
                 object(vec![property("b", StaticSzValue::String("20%".into()))]),
             )],
         };
-        assert!(mask_member_hits(&scalar_edge).is_empty());
+        assert_eq!(mask_member_hits(&scalar_edge), []);
 
         // A slot nested under a variant is still reached — the walk descends
         // through any object that is not itself a slot.
@@ -8753,7 +8759,7 @@ mod tests {
         let scalar = StaticSzObject {
             properties: vec![property("maskLinear", StaticSzValue::Number(45.0))],
         };
-        assert!(mask_member_hits(&scalar).is_empty());
+        assert_eq!(mask_member_hits(&scalar), []);
     }
 
     #[cfg(feature = "native-engine")]

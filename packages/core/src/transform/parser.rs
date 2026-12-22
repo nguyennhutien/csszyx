@@ -966,7 +966,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                     candidates.extend(readable_string_classes(expression, ctx));
                     (
                         StaticSzObject::empty(),
-                        runtime_fallback_span_from_jsx_expression(&container.expression)?,
+                        runtime_fallback_span_from_expression(expression)?,
                         None,
                         false,
                         Vec::new(),
@@ -1061,7 +1061,10 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                             // reports it. The runtime lowers every key of it.
                             (
                                 StaticSzObject::empty(),
-                                runtime_fallback_span_from_jsx_expression(&container.expression)?,
+                                container
+                                    .expression
+                                    .as_expression()
+                                    .and_then(runtime_fallback_span_from_expression)?,
                                 None,
                                 false,
                                 Vec::new(),
@@ -1113,18 +1116,18 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                         Vec::new(),
                     )
                 } else {
-                    let value_span =
-                        runtime_fallback_span_from_jsx_expression(&container.expression)?;
+                    // `sz={}` is the one container with no expression: it has
+                    // no fallback span to write either.
+                    let expression = container.expression.as_expression()?;
+                    let value_span = runtime_fallback_span_from_expression(expression)?;
                     let candidate_classes =
                         candidate_classes_from_jsx_expression(&container.expression, ctx);
                     let deferred_before = self.ir.deferred_variant_keys.len();
-                    if let Some(expression) = container.expression.as_expression() {
-                        collect_branch_deferred_variant_keys(
-                            expression,
-                            ctx,
-                            &mut self.ir.deferred_variant_keys,
-                        );
-                    }
+                    collect_branch_deferred_variant_keys(
+                        expression,
+                        ctx,
+                        &mut self.ir.deferred_variant_keys,
+                    );
                     // A branch key nothing collects is the stronger report, and
                     // it stands for the conditional: the nudge would say the
                     // classes were collected best-effort, never true of that key.
@@ -2199,15 +2202,13 @@ fn lenient_catalog_objects<'a>(
                     seen,
                     depth + 1,
                     budget,
-                );
-                if candidates.is_empty() {
+                )
+                .into_iter();
+                let Some(first) = candidates.next() else {
                     continue;
-                }
-                let rest = candidates.split_off(1);
-                if let Some(first) = candidates.pop() {
-                    merge_static_properties(&mut primary.properties, first.properties);
-                }
-                for extra in rest {
+                };
+                merge_static_properties(&mut primary.properties, first.properties);
+                for extra in candidates {
                     push_catalog_extra(&mut extras, extra, budget);
                 }
             }
@@ -3863,25 +3864,6 @@ const fn estree_expression_type_name(expression: &Expression<'_>) -> &'static st
     }
 }
 
-fn runtime_fallback_span_from_jsx_expression(expression: &JSXExpression<'_>) -> Option<TextSpan> {
-    match expression {
-        JSXExpression::EmptyExpression(_) => None,
-        JSXExpression::TSAsExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        JSXExpression::TSSatisfiesExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        JSXExpression::TSNonNullExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        JSXExpression::ParenthesizedExpression(value) => {
-            runtime_fallback_span_from_expression(&value.expression)
-        }
-        _ => Some(text_span(expression.span())),
-    }
-}
-
 fn runtime_fallback_span_from_expression(expression: &Expression<'_>) -> Option<TextSpan> {
     match expression {
         Expression::TSAsExpression(value) => {
@@ -4145,7 +4127,7 @@ fn candidate_classes_from_object_expression(
                         {
                             let mut next_keys = variant_keys.to_vec();
                             next_keys.push(VariantKey {
-                                name: key.clone(),
+                                name: key,
                                 span: text_span(property.span),
                             });
                             classes.extend(candidate_classes_from_object_expression(
@@ -6459,7 +6441,7 @@ mod tests {
         assert!(parsed.diagnostics.is_empty());
         assert_eq!(parsed.ir.filename, file.filename);
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
-        assert!(parsed.ir.class_attributes.is_empty());
+        assert_eq!(parsed.ir.class_attributes, []);
         assert_eq!(
             parsed.ir.sz_attributes[0].value_span,
             super::TextSpan { start: 34, end: 42 }
@@ -6580,7 +6562,7 @@ export const cls = szr(card({ pad: 'sm' }));";
         );
 
         assert!(parsed.ast_budget_exceeded);
-        assert!(parsed.ir.catalog_sz_objects.is_empty());
+        assert_eq!(parsed.ir.catalog_sz_objects, []);
     }
 
     #[test]
@@ -6961,7 +6943,7 @@ export const cls = szr(localCard({ pad: 'sm' }));";
         let parsed = parse_with_sz_objects(source, &token_registry());
         let attribute = &parsed.ir.sz_attributes[0];
         assert_eq!(attribute.dynamic_css_vars.len(), 1);
-        assert!(attribute.object.properties.is_empty());
+        assert_eq!(attribute.object.properties, []);
     }
 
     #[test]
@@ -7351,7 +7333,7 @@ export const cls = szr(localCard({ pad: 'sm' }));";
         let ternary = &attribute.ternaries[0];
         assert_eq!(ternary.bool_class_key.as_deref(), Some("borderB"));
         assert_eq!(ternary.consequent_classes, ["border-b"]);
-        assert!(ternary.alternate_classes.is_empty());
+        assert_eq!(ternary.alternate_classes, [] as [String; 0]);
         // The bare class must reach the safelist, or Tailwind emits no rule for
         // it and the toggle styles nothing.
         assert_eq!(lower_source_ir_classes(&parsed.ir).classes, ["border-b"]);
@@ -7384,7 +7366,7 @@ export const cls = szr(localCard({ pad: 'sm' }));";
         let ternaries = ternaries_for("on ? undefined : { color: 'muted' }");
 
         assert_eq!(ternaries.len(), 1);
-        assert!(ternaries[0].consequent_classes.is_empty());
+        assert_eq!(ternaries[0].consequent_classes, [] as [String; 0]);
         assert_eq!(ternaries[0].alternate_classes, ["text-muted"]);
     }
 
@@ -7394,7 +7376,7 @@ export const cls = szr(localCard({ pad: 'sm' }));";
 
         assert_eq!(ternaries.len(), 1);
         assert_eq!(ternaries[0].consequent_classes, ["text-muted"]);
-        assert!(ternaries[0].alternate_classes.is_empty());
+        assert_eq!(ternaries[0].alternate_classes, [] as [String; 0]);
     }
 
     #[test]
@@ -7510,14 +7492,17 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         // One arm shorter is inside the cap and still folds, so the refusal is
         // the cap doing its job rather than the chain never working.
-        assert!(!ternaries_for(&chain_of(super::MAX_CONDITIONAL_CHAIN_ARMS)).is_empty());
+        assert_ne!(
+            ternaries_for(&chain_of(super::MAX_CONDITIONAL_CHAIN_ARMS)),
+            [] as [crate::transform::ir::StaticTernaryIr; 0]
+        );
     }
 
     #[test]
     fn parser_shell_refuses_to_fold_an_or_guard() {
         // `||` yields its LEFT operand when the test passes, and that value can
         // itself be a style — folding would silently drop it.
-        assert!(ternaries_for("on || { color: 'muted' }").is_empty());
+        assert_eq!(ternaries_for("on || { color: 'muted' }"), []);
     }
 
     #[test]
@@ -7555,7 +7540,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let parsed = parse_source_shell(&file);
         let attribute = &parsed.ir.sz_attributes[0];
 
-        assert!(attribute.ternaries.is_empty());
+        assert_eq!(attribute.ternaries, []);
         assert_eq!(attribute.dynamic_css_vars.len(), 4);
     }
 
@@ -7591,13 +7576,13 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         assert!(parsed.diagnostics.is_empty());
         assert_eq!(parsed.ir.class_attributes.len(), 1);
-        assert!(parsed.ir.class_attributes[0].value.is_empty());
+        assert_eq!(parsed.ir.class_attributes[0].value, "");
         assert_eq!(
             parsed.ir.class_attributes[0].expression_span,
             Some(super::TextSpan { start: 41, end: 51 })
         );
         let lowered = lower_source_ir_classes(&parsed.ir);
-        assert!(lowered.raw_class_names.is_empty());
+        assert_eq!(lowered.raw_class_names, [] as [String; 0]);
         assert_eq!(lowered.classes, ["p-4", "truncate"]);
     }
 
@@ -7630,9 +7615,9 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         assert!(!parsed.panicked);
         assert!(!parsed.diagnostics.is_empty());
-        assert!(parsed.ir.class_attributes.is_empty());
-        assert!(parsed.ir.style_attributes.is_empty());
-        assert!(parsed.ir.sz_attributes.is_empty());
+        assert_eq!(parsed.ir.class_attributes, []);
+        assert_eq!(parsed.ir.style_attributes, []);
+        assert_eq!(parsed.ir.sz_attributes, []);
     }
 
     #[test]
@@ -7809,7 +7794,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let lowered = lower_source_ir_classes(&parsed.ir);
 
         assert!(parsed.diagnostics.is_empty());
-        assert!(lowered.classes.is_empty());
+        assert_eq!(lowered.classes, [] as [String; 0]);
 
         let mut extras = Vec::new();
         let mut exhausted = super::CatalogExtrasBudget {
@@ -7819,7 +7804,38 @@ export const C = ({ styles }) => <div sz={styles} />;
             value_memo: std::collections::HashMap::new(),
         };
         super::push_catalog_extra(&mut extras, super::StaticSzObject::empty(), &mut exhausted);
-        assert!(extras.is_empty());
+        assert_eq!(extras, []);
+    }
+
+    #[test]
+    fn kebab_case_puts_a_dash_only_before_an_inner_capital() {
+        for (key, kebab) in [("bgColor", "bg-color"), ("Bg", "bg"), ("p", "p")] {
+            assert_eq!(super::kebab_case(key), kebab, "{key}");
+        }
+    }
+
+    #[test]
+    fn szv_catalog_keeps_only_the_consequent_of_a_spread_once_explores_run_out() {
+        use std::fmt::Write as _;
+
+        // The value conditionals spend the shared explore budget first; the
+        // object conditional after them degrades to its consequent.
+        let mut source = String::from(
+            "import { szv } from '@csszyx/runtime'; declare const c: boolean; const styles = szv({ base: {",
+        );
+        for i in 0..=(MAX_CATALOG_BRANCH_EXTRAS + 4) {
+            let _ = write!(source, "p{i}: c ? {i} : {},", i + 1);
+        }
+        source.push_str("...(c ? { m: 1 } : { m: 2 }) } });");
+
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/explore-cap.tsx".to_string(),
+            source,
+        });
+        let lowered = lower_source_ir_classes(&parsed.ir);
+
+        assert!(lowered.classes.contains(&"m-1".to_string()));
+        assert!(!lowered.classes.contains(&"m-2".to_string()));
     }
 
     #[test]
@@ -8466,7 +8482,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let attribute = &parsed.ir.sz_attributes[0];
 
         assert!(!attribute.runtime_fallback);
-        assert!(attribute.dynamic_css_vars.is_empty());
+        assert_eq!(attribute.dynamic_css_vars, []);
         assert_eq!(lower_source_ir_classes(&parsed.ir).classes, ["bg-red-500"]);
         assert!(attribute
             .dropped_dynamic_keys
@@ -8625,7 +8641,7 @@ export const C = ({ styles }) => <div sz={styles} />;
             filename: "/repo/src/Invalid.tsx".to_string(),
             source: "const Invalid = () => <Panel szRecover='sometimes' />;".to_string(),
         });
-        assert!(invalid.ir.recovery_attributes.is_empty());
+        assert_eq!(invalid.ir.recovery_attributes, []);
         // The mode NAME is carried through so the diagnostic can quote the typo
         // back, the way the Babel and the JavaScript lane it replaceds do.
         assert_eq!(
@@ -8647,7 +8663,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let parsed = parse_source_shell(&file);
 
         assert!(parsed.diagnostics.is_empty());
-        assert!(parsed.ir.recovery_attributes.is_empty());
+        assert_eq!(parsed.ir.recovery_attributes, []);
         // A dynamic value is a different failure from a misspelled mode, and the
         // two must stay distinguishable this far down.
         assert_eq!(
@@ -8889,7 +8905,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let lowered = lower_source_ir_classes(&parsed.ir);
 
         assert!(parsed.diagnostics.is_empty());
-        assert!(lowered.classes.is_empty());
+        assert_eq!(lowered.classes, [] as [String; 0]);
         assert!(parsed.ir.sz_attributes[0].rewrites_empty_class);
     }
 
@@ -9045,7 +9061,7 @@ export const C = ({ styles }) => <div sz={styles} />;
             source: source.to_string(),
         });
         assert!(parsed.diagnostics.is_empty(), "{source}");
-        assert!(parsed.ir.szs_diagnostics.is_empty());
+        assert_eq!(parsed.ir.szs_diagnostics, []);
         assert_eq!(parsed.ir.szs_attributes.len(), 1);
         let szs = &parsed.ir.szs_attributes[0];
         assert_eq!(szs.entries.len(), 2);
@@ -9114,7 +9130,7 @@ export const C = ({ styles }) => <div sz={styles} />;
             source: rewritten,
         });
         assert_eq!(second.ir.szs_attributes.len(), 0);
-        assert!(second.ir.szs_diagnostics.is_empty());
+        assert_eq!(second.ir.szs_diagnostics, []);
     }
 
     #[test]
@@ -9150,7 +9166,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         });
         let entry = &parsed.ir.szs_attributes[0].entries[0];
 
-        assert!(parsed.ir.szs_diagnostics.is_empty());
+        assert_eq!(parsed.ir.szs_diagnostics, []);
         assert!(entry.class_name.contains("-m-2"));
         assert!(entry.class_name.contains("hover:p-1"));
         assert!(entry.class_name.contains("[z-index:2]"));
@@ -9309,7 +9325,7 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
-        assert!(parsed.ir.unsupported_sz_attribute_spans.is_empty());
+        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
     }
 
     #[test]
@@ -9322,7 +9338,7 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
-        assert!(parsed.ir.unsupported_sz_attribute_spans.is_empty());
+        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
     }
 
     #[test]
@@ -9389,7 +9405,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let value_text =
             &source[attribute.value_span.start as usize..attribute.value_span.end as usize];
         assert_eq!(value_text, "active ? styles : { p: 8 }");
-        assert!(parsed.ir.unsupported_sz_attribute_spans.is_empty());
+        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
     }
 
     #[test]
@@ -9404,7 +9420,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert!(parsed.diagnostics.is_empty());
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
-        assert!(parsed.ir.unsupported_sz_attribute_spans.is_empty());
+        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
     }
 
     #[test]
@@ -9452,7 +9468,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
         assert_eq!(parsed.ir.sz_attributes[0].value_span.len(), 6);
-        assert!(parsed.ir.unsupported_sz_attribute_spans.is_empty());
+        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
     }
 
     #[test]
@@ -9893,6 +9909,6 @@ export const C = ({ styles }) => <div sz={styles} />;
             codes(Vec::new(), true),
             [(0, r#"{"form":"panicked"}"#.to_string())]
         );
-        assert!(codes(Vec::new(), false).is_empty());
+        assert_eq!(codes(Vec::new(), false), []);
     }
 }

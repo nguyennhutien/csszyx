@@ -178,10 +178,7 @@ fn build_hoist_diagnostic(
     max_depth: Option<usize>,
 ) -> CssVariableHoistDiagnostic {
     CssVariableHoistDiagnostic {
-        name: group
-            .first()
-            .map(|usage| usage.name.clone())
-            .unwrap_or_default(),
+        name: group.first().map_or_default(|usage| usage.name.clone()),
         reason,
         usage_count: group.len(),
         max_depth,
@@ -291,7 +288,7 @@ mod tests {
             CssVariableHoistOptions::default(),
         );
 
-        assert!(plan.is_empty());
+        assert_eq!(plan, []);
     }
 
     #[test]
@@ -311,12 +308,14 @@ mod tests {
             usage(1, 7, "--cz", "blue-500"),
         ];
 
-        assert!(plan_component_variable_hoists(
-            &nodes,
-            &usages,
-            CssVariableHoistOptions { max_depth: 5 },
-        )
-        .is_empty());
+        assert_eq!(
+            plan_component_variable_hoists(
+                &nodes,
+                &usages,
+                CssVariableHoistOptions { max_depth: 5 },
+            ),
+            [] as [crate::transform::css_var_hoist_planner::CssVariableHoistPlan; 0]
+        );
         assert_eq!(
             plan_component_variable_hoists_with_diagnostics(
                 &nodes,
@@ -366,7 +365,7 @@ mod tests {
             CssVariableHoistOptions::default(),
         );
 
-        assert!(plan.is_empty());
+        assert_eq!(plan, []);
         assert_eq!(
             plan_component_variable_hoists_with_diagnostics(
                 &[node(0, None), fragment, node(2, Some(1)), node(3, Some(1)),],
@@ -416,7 +415,7 @@ mod tests {
         let root = node(0, None);
         let node_by_id = HashMap::from([(0, &root)]);
 
-        assert!(ancestor_chain(1, &node_by_id).is_empty());
+        assert_eq!(ancestor_chain(1, &node_by_id), [] as [usize; 0]);
         assert_eq!(distance_to_ancestor(1, 0, &node_by_id), usize::MAX);
     }
 

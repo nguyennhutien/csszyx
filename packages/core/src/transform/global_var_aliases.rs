@@ -389,12 +389,44 @@ mod tests {
     }
 
     #[test]
+    fn a_static_value_takes_an_alias_only_when_it_is_the_whole_name() {
+        let source = "const A=()=><div sz={{bg:'--brand',color:'red-500'}}/>;";
+        let ir = parse_source_shell(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source: source.to_string(),
+        })
+        .ir;
+
+        let result = apply_global_var_aliases(
+            &ir,
+            &[GlobalVarAliasEntry {
+                original: "--brand".to_string(),
+                alias: "--g0".to_string(),
+            }],
+        );
+
+        let values: Vec<_> = result.ir.sz_attributes[0]
+            .object
+            .properties
+            .iter()
+            .map(|property| &property.value)
+            .collect();
+        assert_eq!(
+            values,
+            [
+                &StaticSzValue::String("--g0".to_string()),
+                &StaticSzValue::String("red-500".to_string()),
+            ]
+        );
+    }
+
+    #[test]
     fn returns_the_original_ir_when_no_valid_aliases_exist() {
         let ir = SourceIr::empty("/repo/src/App.tsx".to_string(), 100);
 
         let empty = apply_global_var_aliases(&ir, &[]);
         assert_eq!(empty.ir, ir);
-        assert!(empty.variable_map.is_empty());
+        assert_eq!(empty.variable_map, []);
 
         let invalid = apply_global_var_aliases(
             &ir,
@@ -404,7 +436,7 @@ mod tests {
             }],
         );
         assert_eq!(invalid.ir, ir);
-        assert!(invalid.variable_map.is_empty());
+        assert_eq!(invalid.variable_map, []);
     }
 
     #[test]
@@ -648,6 +680,6 @@ mod tests {
         );
 
         assert_eq!(result.ir, ir);
-        assert!(result.variable_map.is_empty());
+        assert_eq!(result.variable_map, []);
     }
 }

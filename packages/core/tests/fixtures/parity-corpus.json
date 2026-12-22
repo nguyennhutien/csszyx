@@ -1,5 +1,85 @@
 [
   {
+    "sz": "{\"not\":{\"supports\":{\"grid\":\"x\"}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "not",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "supports",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "grid",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "string",
+                            "value": "x"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": ""
+  },
+  {
+    "sz": "{\"maskRadial\":{\"shape\":\"square\"}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maskRadial",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "shape",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "square"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": ""
+  },
+  {
     "sz": "{\"p\":4}",
     "ir": {
       "properties": [
@@ -31157,5 +31237,1179 @@
       ]
     },
     "runtime": "zoom-4"
+  },
+  {
+    "sz": "{\"focusWithin\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "focusWithin",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "focus-within:p-4"
+  },
+  {
+    "sz": "{\"focusVisible\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "focusVisible",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "focus-visible:p-4"
+  },
+  {
+    "sz": "{\"firstOfType\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "firstOfType",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "first-of-type:p-4"
+  },
+  {
+    "sz": "{\"lastOfType\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "lastOfType",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "last-of-type:p-4"
+  },
+  {
+    "sz": "{\"onlyOfType\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "onlyOfType",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "only-of-type:p-4"
+  },
+  {
+    "sz": "{\"onlyChild\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "onlyChild",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "only:p-4"
+  },
+  {
+    "sz": "{\"firstChild\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "firstChild",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "first:p-4"
+  },
+  {
+    "sz": "{\"lastChild\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "lastChild",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "last:p-4"
+  },
+  {
+    "sz": "{\"motionReduce\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "motionReduce",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "motion-reduce:p-4"
+  },
+  {
+    "sz": "{\"motionSafe\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "motionSafe",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "motion-safe:p-4"
+  },
+  {
+    "sz": "{\"contrastMore\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "contrastMore",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "contrast-more:p-4"
+  },
+  {
+    "sz": "{\"contrastLess\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "contrastLess",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "contrast-less:p-4"
+  },
+  {
+    "sz": "{\"firstLine\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "firstLine",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "first-line:p-4"
+  },
+  {
+    "sz": "{\"firstLetter\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "firstLetter",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "first-letter:p-4"
+  },
+  {
+    "sz": "{\"placeholderShown\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "placeholderShown",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "placeholder-shown:p-4"
+  },
+  {
+    "sz": "{\"inRange\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "inRange",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "in-range:p-4"
+  },
+  {
+    "sz": "{\"outOfRange\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "outOfRange",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "out-of-range:p-4"
+  },
+  {
+    "sz": "{\"readOnly\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "readOnly",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "read-only:p-4"
+  },
+  {
+    "sz": "{\"pointerFine\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "pointerFine",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "pointer-fine:p-4"
+  },
+  {
+    "sz": "{\"pointerCoarse\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "pointerCoarse",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "pointer-coarse:p-4"
+  },
+  {
+    "sz": "{\"pointerNone\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "pointerNone",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "pointer-none:p-4"
+  },
+  {
+    "sz": "{\"anyPointerFine\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "anyPointerFine",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "any-pointer-fine:p-4"
+  },
+  {
+    "sz": "{\"anyPointerCoarse\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "anyPointerCoarse",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "any-pointer-coarse:p-4"
+  },
+  {
+    "sz": "{\"anyPointerNone\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "anyPointerNone",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "any-pointer-none:p-4"
+  },
+  {
+    "sz": "{\"userValid\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "userValid",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "user-valid:p-4"
+  },
+  {
+    "sz": "{\"userInvalid\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "userInvalid",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "user-invalid:p-4"
+  },
+  {
+    "sz": "{\"detailsContent\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "detailsContent",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "details-content:p-4"
+  },
+  {
+    "sz": "{\"invertedColors\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "invertedColors",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "inverted-colors:p-4"
+  },
+  {
+    "sz": "{\"forcedColors\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "forcedColors",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "forced-colors:p-4"
+  },
+  {
+    "sz": "{\"screenPortrait\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "screenPortrait",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "portrait:p-4"
+  },
+  {
+    "sz": "{\"@maxSm\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "@maxSm",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "@max-sm:p-4"
+  },
+  {
+    "sz": "{\"@maxMd\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "@maxMd",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "@max-md:p-4"
+  },
+  {
+    "sz": "{\"@maxLg\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "@maxLg",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "@max-lg:p-4"
+  },
+  {
+    "sz": "{\"@maxXl\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "@maxXl",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "@max-xl:p-4"
+  },
+  {
+    "sz": "{\"@max2xl\":{\"p\":4}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "@max2xl",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "p",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "@max-2xl:p-4"
+  },
+  {
+    "sz": "{\"backdropBlur\":true}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropBlur",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "boolean",
+            "value": true
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-blur"
   }
 ]

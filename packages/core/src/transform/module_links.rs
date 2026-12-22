@@ -825,22 +825,34 @@ mod tests {
 
     #[test]
     fn declared_names_are_not_forwards() {
-        assert!(forwards("export const cardSz = { p: 4 };").is_empty());
-        assert!(forwards("const cardSz = { p: 4 };\nexport { cardSz };").is_empty());
+        assert_eq!(forwards("export const cardSz = { p: 4 };"), []);
+        assert_eq!(forwards("const cardSz = { p: 4 };\nexport { cardSz };"), []);
     }
 
     #[test]
     fn type_only_re_exports_are_not_forwards() {
-        assert!(forwards("export type { Card } from './styles';").is_empty());
-        assert!(forwards("export { type Card } from './styles';").is_empty());
+        assert_eq!(forwards("export type { Card } from './styles';"), []);
+        assert_eq!(forwards("export { type Card } from './styles';"), []);
     }
 
     #[test]
     fn types_imported_and_re_exported_in_two_statements_are_not_forwards() {
-        assert!(forwards("import type { Card } from './styles';\nexport { Card };").is_empty());
-        assert!(forwards("import { type Card } from './styles';\nexport { Card };").is_empty());
-        assert!(forwards("import { Card } from './styles';\nexport { type Card };").is_empty());
-        assert!(forwards("import { Card } from './styles';\nexport type { Card };").is_empty());
+        assert_eq!(
+            forwards("import type { Card } from './styles';\nexport { Card };"),
+            []
+        );
+        assert_eq!(
+            forwards("import { type Card } from './styles';\nexport { Card };"),
+            []
+        );
+        assert_eq!(
+            forwards("import { Card } from './styles';\nexport { type Card };"),
+            []
+        );
+        assert_eq!(
+            forwards("import { Card } from './styles';\nexport type { Card };"),
+            []
+        );
     }
 
     #[test]
@@ -875,19 +887,28 @@ mod tests {
 
     #[test]
     fn namespace_import_re_exported_whole_is_not_a_forward() {
-        assert!(forwards("import * as S from './styles';\nexport { S };").is_empty());
+        assert_eq!(
+            forwards("import * as S from './styles';\nexport { S };"),
+            []
+        );
     }
 
     #[test]
     fn star_re_exports_are_not_forwards() {
-        assert!(forwards("export * from './styles';").is_empty());
-        assert!(forwards("export * as S from './styles';").is_empty());
+        assert_eq!(forwards("export * from './styles';"), []);
+        assert_eq!(forwards("export * as S from './styles';"), []);
     }
 
     #[test]
     fn string_names_are_not_forwards() {
-        assert!(forwards("import { \"a-b\" as c } from './styles';\nexport { c };").is_empty());
-        assert!(forwards("export { cardSz as \"a-b\" } from './styles';").is_empty());
+        assert_eq!(
+            forwards("import { \"a-b\" as c } from './styles';\nexport { c };"),
+            []
+        );
+        assert_eq!(
+            forwards("export { cardSz as \"a-b\" } from './styles';"),
+            []
+        );
     }
 
     #[test]
@@ -900,7 +921,10 @@ mod tests {
 
     #[test]
     fn module_without_exports_has_no_forwards() {
-        assert!(forwards("import { cardSz } from './styles';\nconsole.log(cardSz);").is_empty());
+        assert_eq!(
+            forwards("import { cardSz } from './styles';\nconsole.log(cardSz);"),
+            []
+        );
     }
 
     #[test]
@@ -1016,12 +1040,13 @@ mod tests {
 
     #[test]
     fn dynamic_import_of_an_interpolated_template_is_not_a_request() {
-        assert!(
-            css("const t = 'dark';\nconst l = () => import(`./themes/${t}.css`);\n").is_empty()
+        assert_eq!(
+            css("const t = 'dark';\nconst l = () => import(`./themes/${t}.css`);\n"),
+            [] as [String; 0]
         );
-        assert!(
-            css("const suffix = '.js';\nconst l = () => import(`./fake.css${suffix}`);\n")
-                .is_empty()
+        assert_eq!(
+            css("const suffix = '.js';\nconst l = () => import(`./fake.css${suffix}`);\n"),
+            [] as [String; 0]
         );
         assert_eq!(
             css("const l = () => import(`./plain.css`);\n"),
@@ -1047,8 +1072,14 @@ mod tests {
 
     #[test]
     fn dynamic_import_of_an_expression_is_not_a_request() {
-        assert!(css("const p = './a.css';\nconst l = () => import(p);\n").is_empty());
-        assert!(css("const l = () => import(s.css + s);\n").is_empty());
+        assert_eq!(
+            css("const p = './a.css';\nconst l = () => import(p);\n"),
+            [] as [String; 0]
+        );
+        assert_eq!(
+            css("const l = () => import(s.css + s);\n"),
+            [] as [String; 0]
+        );
     }
 
     #[test]
@@ -1070,7 +1101,7 @@ mod tests {
     #[test]
     fn css_imports_ignore_text_that_is_not_an_import() {
         let source = "// import \"./line.css\";\n/* import \"./block.css\"; */\nconst tpl = `import \"./tpl.css\"`;\nexport const C = () => <div>{\"import './jsx.css'\"}</div>;\nconst cjs = require(\"./f.css\");\nconst glob = import.meta.glob(\"./s/*.css\");\nimport \"./theme.scss\";\n";
-        assert!(css(source).is_empty());
+        assert_eq!(css(source), [] as [String; 0]);
     }
 
     #[test]
@@ -1082,7 +1113,10 @@ mod tests {
 
     #[test]
     fn css_imports_skip_a_type_only_request() {
-        assert!(css("import type Sheet from \"./a.css\";\n").is_empty());
+        assert_eq!(
+            css("import type Sheet from \"./a.css\";\n"),
+            [] as [String; 0]
+        );
     }
 
     #[test]
@@ -1113,7 +1147,7 @@ mod tests {
         ];
         let result = scan_module_links(&files, ModuleLinksQuery::default());
         assert_eq!(result[0].css_imports, ["./a.css"]);
-        assert!(result[1].css_imports.is_empty());
+        assert_eq!(result[1].css_imports, [] as [String; 0]);
         assert_eq!(result[2].css_imports, ["./c.css"]);
     }
 
@@ -1207,9 +1241,9 @@ mod tests {
 
     #[test]
     fn a_comment_or_string_loads_nothing() {
-        assert!(
-            loads("/* export * from 'r'; */\n// require('r')\nconst s = \"import('r')\";")
-                .is_empty()
+        assert_eq!(
+            loads("/* export * from 'r'; */\n// require('r')\nconst s = \"import('r')\";"),
+            [] as [(String, Option<String>); 0]
         );
     }
 
@@ -1246,7 +1280,7 @@ mod tests {
             "{:?}",
             links.style_css
         );
-        assert!(links.style_markup.is_empty());
+        assert_eq!(links.style_markup, [] as [String; 0]);
     }
 
     #[test]
@@ -1293,6 +1327,21 @@ mod tests {
         // The parser counts `import r = require('r')` as module syntax, as it
         // does `export =`.
         assert!(links.module_syntax);
+    }
+
+    #[test]
+    fn an_import_equals_with_a_lone_surrogate_is_not_a_load() {
+        // As with `import '\uD800'`: no file can carry that name.
+        let links = facts(
+            "import a = require('./a');\nimport b = require('\\uD800');",
+            "/p/a.ts",
+        );
+        let read: Vec<&str> = links
+            .loads
+            .iter()
+            .map(|load| load.specifier.as_str())
+            .collect();
+        assert_eq!(read, ["./a"]);
     }
 
     #[test]
@@ -1382,7 +1431,7 @@ mod tests {
     fn style_markup_is_a_string_outside_one_that_builds_a_style() {
         let links = facts("const page = '<STYLE>.a {}</STYLE>';", "/p/page.js");
         assert_eq!(links.style_markup, ["<STYLE>.a {}</STYLE>"]);
-        assert!(links.style_css.is_empty());
+        assert_eq!(links.style_css, [] as [String; 0]);
     }
 
     #[test]
@@ -1399,7 +1448,7 @@ mod tests {
         let links = scan_module_links(&files, query).remove(0);
         assert_eq!(links.style_css, [".a {}"]);
         assert_eq!(links.style_markup, ["<style>.b {}</style>"]);
-        assert!(links.loads.is_empty());
+        assert_eq!(links.loads, []);
     }
 
     #[test]
@@ -1409,11 +1458,10 @@ mod tests {
             source: "export const A = () => <style>{'.a {}'}</style>;".to_owned(),
         }];
         let unasked = scan_module_links(&files, ModuleLinksQuery::default()).remove(0);
-        assert!(unasked.style_css.is_empty());
-        assert!(
-            facts("export const A = () => <b>{'.a {}'}</b>;", "/p/a.tsx")
-                .style_css
-                .is_empty()
+        assert_eq!(unasked.style_css, [] as [String; 0]);
+        assert_eq!(
+            facts("export const A = () => <b>{'.a {}'}</b>;", "/p/a.tsx").style_css,
+            [] as [String; 0]
         );
     }
 
@@ -1441,7 +1489,10 @@ mod tests {
         // A stylesheet or forward scan must not pay for the evaluation, and
         // its answer must not change shape because a module exports values.
         let source = "import './a.css';\nexport const card = { p: 4 };";
-        assert!(entry_names(source, ModuleLinksQuery::default()).is_empty());
+        assert_eq!(
+            entry_names(source, ModuleLinksQuery::default()),
+            [] as [String; 0]
+        );
         assert_eq!(entry_names(source, ASK_ENTRIES), ["card"]);
     }
 
@@ -1456,7 +1507,10 @@ mod tests {
 
     #[test]
     fn a_module_without_export_text_is_not_parsed_for_entries() {
-        assert!(entry_names("const card = { p: 4 };", ASK_ENTRIES).is_empty());
+        assert_eq!(
+            entry_names("const card = { p: 4 };", ASK_ENTRIES),
+            [] as [String; 0]
+        );
     }
 
     #[test]

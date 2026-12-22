@@ -990,7 +990,7 @@ mod tests {
         );
         // A name holding a reference the reader cannot tell is left out,
         // and only that name.
-        assert!(html_class_names("<p class=\"a&foo;b\">").is_empty());
+        assert_eq!(html_class_names("<p class=\"a&foo;b\">"), []);
         // A value with no reference and no NUL is the text itself, not a copy.
         assert!(matches!(
             decode_attribute_value("p-4 m-2"),

@@ -807,6 +807,37 @@ mod tests {
     }
 
     #[test]
+    fn renames_only_the_class_that_reads_the_renamed_variable() {
+        // Two conditionals on one element: renaming `flex`'s variable leaves
+        // `p`'s classes as they are, and a chain arm naming the old variable
+        // is renamed with the branches. The parser gives a dynamic variable
+        // no chain arm today; the arm is added so the rename covers every
+        // place a class list lives in the IR.
+        let source =
+            "const A=({active,flex,on})=><div sz={{flex:active?flex:undefined,p:on?4:2}}/>;";
+        let mut ir = parse_source_shell(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source: source.to_string(),
+        })
+        .ir;
+        let old_class = ir.sz_attributes[0].ternaries[0].consequent_classes[0].clone();
+        ir.sz_attributes[0].ternaries[0]
+            .chain_arms
+            .push(super::super::StaticTernaryArmIr {
+                test_span: super::super::TextSpan { start: 0, end: 0 },
+                classes: vec![old_class.clone()],
+            });
+
+        let result = apply_css_variable_mangling(&ir, source, None);
+        let ternaries = &result.ir.sz_attributes[0].ternaries;
+
+        assert!(old_class.contains("--_sz-flex"));
+        assert!(ternaries[0].chain_arms[0].classes[0].contains("--sz"));
+        assert_eq!(ternaries[1].consequent_classes, ["p-4"]);
+        assert_eq!(ternaries[1].alternate_classes, ["p-2"]);
+    }
+
+    #[test]
     fn quoted_custom_property_scanner_and_paren_guard_fail_closed() {
         assert_eq!(
             extract_quoted_custom_property_keys(
@@ -814,7 +845,10 @@ mod tests {
             ),
             ["--first", "--second"]
         );
-        assert!(extract_quoted_custom_property_keys("{'--unterminated").is_empty());
+        assert_eq!(
+            extract_quoted_custom_property_keys("{'--unterminated"),
+            [] as [String; 0]
+        );
         assert_eq!(
             extract_quoted_custom_property_keys(r"{note: 'it\'s', '--reserved': 1}"),
             ["--reserved"]

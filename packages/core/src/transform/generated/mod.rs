@@ -261,6 +261,7 @@ mod grouped_key_tables_tests {
             ("touchPanY", "y, up, down", ("touch-pan-", "")),
             ("contain", "none, strict, content", ("contain-", "")),
             ("containSize", "size, inline-size", ("contain-", "")),
+            ("transformStyle", "flat, 3d", ("transform-", "")),
         ] {
             assert_eq!(closed_enum_values(key), Some(values), "{key}");
             assert_eq!(closed_enum_affix(key), Some(affix), "{key}");
@@ -324,7 +325,7 @@ mod reverse_tables_tests {
     /// table cannot reach, so for those the same lookup must disagree.
     #[test]
     fn every_inverted_prefix_is_what_the_forward_table_lowers_its_key_to() {
-        assert!(!EXTRA_REVERSE_PREFIXES.is_empty());
+        assert_ne!(EXTRA_REVERSE_PREFIXES, [] as [&str; 0]);
         for (prefix, key) in REVERSE_PROPERTY_MAP {
             if EXTRA_REVERSE_PREFIXES.contains(prefix) {
                 assert_ne!(

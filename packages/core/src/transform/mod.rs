@@ -245,6 +245,6 @@ mod tests {
         assert_eq!(results[0].classes, ["p-4"]);
         assert_eq!(results[1].code, files[1].source);
         assert!(!results[1].metadata.transformed);
-        assert!(results[1].classes.is_empty());
+        assert_eq!(results[1].classes, [] as [String; 0]);
     }
 }

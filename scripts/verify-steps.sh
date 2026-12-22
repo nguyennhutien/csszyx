@@ -13,6 +13,7 @@ STEP_NAMES=()
 STEP_SECS=()
 STEP_LABEL=""
 STEP_START=0
+CLOSING=""
 
 step_close() {
     [ -n "$STEP_LABEL" ] || return 0
@@ -50,6 +51,12 @@ step_summary() {
         fi
     done
     printf '  %6s  total\n' "$SECONDS"
+    # After the table, so the last line of a green run is the one that says
+    # what it did not run.
+    if [ "$status" -eq 0 ] && [ -n "$CLOSING" ]; then
+        echo
+        echo "$CLOSING"
+    fi
     [ -z "$SIDE_FAILED" ] || echo "[verify-like-ci] FAILED beside the other steps: $SIDE_FAILED"
 }
 

@@ -27,7 +27,10 @@ fn decode<T: serde::de::DeserializeOwned>(what: &str, text: &str) -> Result<T, S
 /// Encode a payload.
 fn encode<T: serde::Serialize>(value: &T) -> Result<String, String> {
     serde_json::to_string(value)
+        // Every payload here is crate-owned data, which always encodes.
+        // coverage:infallible:start
         .map_err(|error| format!("migrate could not encode its answer: {error}"))
+    // coverage:infallible:end
 }
 
 /// A conversion, with the classes one of migrate's tables decided because
@@ -129,7 +132,7 @@ mod tests {
 
         assert_eq!(value["szObject"]["p"], 4);
         assert_eq!(value["unrecognized"][0], "not-a-tailwind-class");
-        assert!(value["keepInClassName"].as_array().unwrap().is_empty());
+        assert_eq!(value["keepInClassName"], serde_json::json!([]));
     }
 
     #[test]
@@ -145,7 +148,7 @@ mod tests {
             .expect("the map answers"),
         );
         assert_eq!(value["szObject"]["p"], 4);
-        assert!(value["unrecognized"].as_array().unwrap().is_empty());
+        assert_eq!(value["unrecognized"], serde_json::json!([]));
 
         assert!(migrate_class_name(
             "btn",
@@ -188,7 +191,7 @@ mod tests {
             value["szObject"],
             serde_json::json!({ "p": 4, "z": "-auto" })
         );
-        assert!(value["unrecognized"].as_array().unwrap().is_empty());
+        assert_eq!(value["unrecognized"], serde_json::json!([]));
         assert!(value.get("tableVerdicts").is_none(), "{value}");
     }
 

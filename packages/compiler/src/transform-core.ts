@@ -695,9 +695,6 @@ export const BOOLEAN_TO_CLASS: Readonly<Record<string, string>> = /* @__PURE__ *
     containLayout: 'contain-layout',
     containPaint: 'contain-paint',
     containStyle: 'contain-style',
-    // Transforms
-    transformGpu: 'transform-gpu',
-    transformCpu: 'transform-cpu',
     // Misc
     proseInvert: 'prose-invert',
 });
@@ -4144,8 +4141,7 @@ function collectTransformStringProperty(
     let utility: string | null = null;
     if (COMPLEX_TRANSFORM_KEYS.has(key) && isComplexUtilityValue(value)) {
         utility = `${PROPERTY_MAP[key]}-[${normalizeArbitraryValue(value)}]`;
-    } else if (key === 'transformStyle') utility = `transform-${value}`;
-    else if (key === 'perspective') utility = formatPerspective(value);
+    } else if (key === 'perspective') utility = formatPerspective(value);
     else if (key === 'perspectiveOrigin') utility = formatPerspectiveOrigin(value);
     if (utility === null) return false;
     classes.push(`${prefix}${utility}`);
