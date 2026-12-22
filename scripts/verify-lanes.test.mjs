@@ -195,7 +195,7 @@ test('a job with its own trigger paths is named only for those paths', () => {
 test('the jobs every pull request runs are always named, commands first', () => {
     assert.equal(
         notRunLine(change(['README.md'])),
-        'gitleaks: `pnpm security:secrets`; semgrep: `pnpm security:sast`; Prose (Vale); ' +
+        'gitleaks: `pnpm security:secrets`; semgrep: `pnpm security:sast`; ' +
             'Commit Messages (the PR title too); npm audit; dependency review; cargo audit',
     );
 });

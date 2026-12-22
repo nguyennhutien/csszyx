@@ -980,8 +980,7 @@ fn disambiguate(
     if names_untyped_variable_of_another_type(prefix, &shape, &parsed.prop) {
         return None;
     }
-    let nested = shape.paren.is_some_and(|inner| inner.contains('('));
-    (lowers_as_reference(&parsed, nested) && lowers_without_spaces(&parsed)).then_some(parsed)
+    (lowers_as_reference(&parsed) && lowers_without_spaces(&parsed)).then_some(parsed)
 }
 
 /// Whether the class names a custom property with no type (`(--v)`,
@@ -1016,26 +1015,25 @@ fn lowers_without_spaces(parsed: &ParsedClass) -> bool {
         || lowered_class(parsed).is_some_and(|class| !class.contains(char::is_whitespace))
 }
 
-/// Whether a reading written as a `(…)` reference — signed, `-(--v)`, or
-/// type-hinted, `(length:--v)` — lowers to one class that ends in that same
-/// reference, signed the same way.
+/// Whether a reading written as a `(…)` reference, signed (`-(--v)`) or not
+/// (`(length:--v)`), lowers to one class that ends in that same reference,
+/// signed the same way.
 ///
 /// The lowering hoists the sign of a reference for most keys and writes
-/// `-m-(--v)`; for a key it does not (`scale-[-(--v)]`) the class keeps no
-/// meaning, so the class stays in `className` instead. Asking the lowering
-/// itself, rather than listing the keys, keeps the answer right for both
-/// artifacts as the lowering changes. A bare `--v` is the spelling every key
-/// writes back as `(--v)`, and is asked only when the class's reference holds
-/// parens of its own (`nested`): `m: '--v,calc(1px*2)'` lowered to
-/// `m-[--v,calc(1px*2)]`, the word, not the property.
-fn lowers_as_reference(parsed: &ParsedClass, nested: bool) -> bool {
+/// `-m-(--v)`; for a key it does not (`origin-[-(--v)]`) the class keeps no
+/// meaning. A bracket that opens with a paren reads as a reference too:
+/// `origin-[(length:--v)]` is `origin: '(length:--v)'`, and lowers back to
+/// the bracket, which `written_back` alone would accept. Both stay in
+/// `className`.
+/// Asking the lowering itself, rather than listing the keys, keeps the answer
+/// right for both artifacts as the lowering changes.
+fn lowers_as_reference(parsed: &ParsedClass) -> bool {
     let SzValue::String(value) = &parsed.value else {
         return true;
     };
     let (signed, reference) = match value.strip_prefix('-') {
-        Some(rest) if rest.starts_with('(') => (true, rest.to_string()),
-        _ if value.starts_with('(') => (false, value.clone()),
-        _ if nested && value.starts_with("--") => (false, format!("({value})")),
+        Some(rest) if rest.starts_with('(') => (true, rest),
+        _ if value.starts_with('(') => (false, value.as_str()),
         _ => return true,
     };
     lowered_class(parsed).is_some_and(|class| {
@@ -1825,6 +1823,50 @@ mod tests {
         }
         // `perspectiveOrigin: '(length:--v)'` lowers to a bracket around it.
         assert_eq!(prop_value("perspective-origin-(length:--v)"), "null");
+    }
+
+    #[test]
+    fn a_signed_reference_in_a_bracket_stays_in_class_name() {
+        // `-(--v)` is the sz spelling of a negated variable, and the lowering
+        // writes it with the sign before the prefix: `m: '-(--v)'` is
+        // `-m-(--v)`, `calc(var(--v) * -1)`. A key with no negative utility
+        // gets a bracket instead, `origin-[-(--v)]`, which declares the text
+        // `-(--v)`. That class reads back as the same `'-(--v)'`, so only the
+        // missing sign tells it from a negation; it stays as written.
+        for class in [
+            "origin-[-(--v)]",
+            "perspective-origin-[-(--v)]",
+            "ease-[-(--v)]",
+            "animate-[-(--v)]",
+            "content-[-(--v)]",
+            "drop-shadow-[-(--v)]",
+            "bg-size-[-(--v)]",
+            "!list-[-(--v)]",
+        ] {
+            assert_eq!(prop_value(class), "null", "{class}");
+        }
+    }
+
+    #[test]
+    fn a_bracket_that_opens_with_a_paren_stays_in_class_name() {
+        // In sz a value that opens with `(` is a variable reference:
+        // `p: '(length:--v)'` is `p-(length:--v)`. A bracket holding the same
+        // text declares that text, not the variable, and reads back as the
+        // reference's spelling; it stays as written.
+        for class in [
+            "origin-[(length:--v)]",
+            "origin-[(1px)]",
+            "bg-size-[(--v)/2]",
+            "translate-x-[(--v,calc(1px))]",
+            "translate-x-[(1px)_(2px)]",
+            "!translate-x-[(--v)_1px]",
+            "scrollbar-thumb-[(--v,calc(1px))]/50",
+        ] {
+            assert_eq!(prop_value(class), "null", "{class}");
+        }
+        // A bracket holding a bare variable name is not a reference either.
+        assert_eq!(prop_value("m-[--v,calc(1px*2)]"), "null");
+        assert_eq!(prop_value("m-[--v]"), "null");
     }
 
     #[test]
