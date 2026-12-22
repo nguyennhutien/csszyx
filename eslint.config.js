@@ -31,6 +31,14 @@ export default [
             // Agent worktrees are checked out here: a second copy of the repo
             // doubles what `eslint .` parses and runs it out of heap.
             '.claude/**',
+            // What a build writes while `eslint .` may be listing the tree:
+            // cargo's output and the csszyx cache. No source lives in either,
+            // and a listing fails with ENOENT when the build removes a
+            // temporary directory between the listing and the read.
+            'target/**',
+            'packages/*/target/**',
+            'packages/*/fuzz/target/**',
+            '**/.csszyx/**',
             '**/dist/**',
             // Where `tsc -b` emits, since it stopped sharing dist with the
             // bundler. Declaration output belongs to no tsconfig project, so
