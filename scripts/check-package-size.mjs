@@ -1455,8 +1455,8 @@ export const SIZE_BUDGETS = [
         // Raised to 90,975 on 2026-12-17, measured 90,771: the dead-class report (see
         // `./diagnostics`).
         // 91,069 on 2026-12-20, measured 91,069 (90,947 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
-        // 91,200 on 2026-12-22, measured 91,200 (91,069 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held").
-        maxGzipBytes: 91_200,
+        // 91,247 on 2026-12-22, measured 91,247 (91,069 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
+        maxGzipBytes: 91_247,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1484,8 +1484,8 @@ export const SIZE_BUDGETS = [
         // Raised to 80,450 on 2026-12-17, measured 80,252: the dead-class report (see
         // `./diagnostics`).
         // 80,549 on 2026-12-20, measured 80,549 (80,429 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
-        // 80,679 on 2026-12-22, measured 80,679 (80,549 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held").
-        maxGzipBytes: 80_679,
+        // 80,725 on 2026-12-22, measured 80,725 (80,549 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
+        maxGzipBytes: 80_725,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',

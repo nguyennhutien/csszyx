@@ -375,6 +375,26 @@ const LOCK_HOLDER_WAIT_ATTEMPTS = 20;
 const LOCK_HOLDER_WAIT_MS = 5;
 
 /**
+ * Whether a failed advisory lock means another process has the directory.
+ *
+ * proper-lockfile reports a held lock as `ELOCKED`, which it makes from the
+ * `EEXIST` of its `mkdir`. On Windows a `mkdir` on a directory whose removal
+ * has not finished fails with `EPERM` instead (measured on `windows-latest`:
+ * 1 to 5 of 2,000 acquires per process, three processes on one lock), and the
+ * library passes that through. It is the holder releasing, so it is looked at
+ * again like the other; an `EPERM` from any other call is not.
+ *
+ * @param error What `lockSync` threw.
+ * @returns True when the lock is worth another look.
+ */
+function isAdvisoryHeld(error: unknown): boolean {
+    const failure = error as NodeJS.ErrnoException | null;
+    return (
+        failure?.code === 'ELOCKED' || (failure?.code === 'EPERM' && failure.syscall === 'mkdir')
+    );
+}
+
+/**
  * Take the advisory lock, or say who holds it.
  *
  * A held lock whose metadata file is not on disk has a holder that is either
@@ -409,8 +429,7 @@ function lockAdvisory(lockPath: string, staleAfterMs: number): () => void {
             if (existing) {
                 throw new NextSafelistStateLockedError(existing);
             }
-            const held = (error as NodeJS.ErrnoException | null)?.code === 'ELOCKED';
-            if (!held || attempt >= LOCK_HOLDER_WAIT_ATTEMPTS) {
+            if (!isAdvisoryHeld(error) || attempt >= LOCK_HOLDER_WAIT_ATTEMPTS) {
                 throw error;
             }
             sleepSync(LOCK_HOLDER_WAIT_MS);

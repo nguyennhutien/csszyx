@@ -116,6 +116,33 @@ describe('safelist lock failures', () => {
         lock.release();
     });
 
+    it('looks again when Windows refuses the advisory directory its holder is still removing', () => {
+        // `mkdir` on a directory whose removal has not finished fails there
+        // with EPERM, where the library expects EEXIST and reports ELOCKED.
+        vi.mocked(lockfile.lockSync).mockImplementationOnce(() => {
+            throw Object.assign(new Error(`EPERM: operation not permitted, mkdir '${path}.lock'`), {
+                code: 'EPERM',
+                syscall: 'mkdir',
+            });
+        });
+        const lock = acquireNextSafelistStateLock(path, { command: 'second' });
+        expect(readNextSafelistStateLockMetadata(path)?.command).toBe('second');
+        expect(lockfile.lockSync).toHaveBeenCalledTimes(2);
+        lock.release();
+    });
+
+    it('throws at once an EPERM that is not from the advisory mkdir', () => {
+        const error = Object.assign(new Error('EPERM: operation not permitted, open'), {
+            code: 'EPERM',
+            syscall: 'open',
+        });
+        vi.mocked(lockfile.lockSync).mockImplementation(() => {
+            throw error;
+        });
+        expect(() => acquireNextSafelistStateLock(path)).toThrow(error);
+        expect(lockfile.lockSync).toHaveBeenCalledTimes(1);
+    });
+
     it('names the holder once its metadata is on disk, when the first look came before it', () => {
         vi.mocked(lockfile.lockSync)
             .mockImplementationOnce(() => {
