@@ -22,7 +22,7 @@ import { captureWarnings, ENGINES, expectParity } from './engine-parity-harness.
  */
 function expectRoundTrip(className: string, lowered = className): void {
     const { szObject } = migrateRustClassName(className);
-    expectParity(JSON.stringify(szObject), lowered);
+    expectParity(escapeUnsafeChars(JSON.stringify(szObject)), lowered);
 }
 
 /** Every logical size key, by its Tailwind prefix. */
@@ -133,7 +133,7 @@ describe('migrate → lower writes a bracketed class back with no report', () =>
         const { szObject, unrecognized } = migrateRustClassName(className);
         expect(unrecognized).toEqual([]);
         const sz = JSON.stringify(szObject);
-        expectParity(sz, lowered);
+        expectParity(escapeUnsafeChars(sz), lowered);
         for (const [name, engine] of ENGINES) {
             const run = captureWarnings(
                 engine,
@@ -162,7 +162,7 @@ describe('migrate → lower keeps the brackets of a number alone', () => {
             expect(unrecognized).toEqual([]);
             const sz = JSON.stringify(szObject);
             expect(sz).toMatch(/:"\[[-.\d]+\]"/);
-            expectParity(sz, className);
+            expectParity(escapeUnsafeChars(sz), className);
             for (const [name, engine] of ENGINES) {
                 const run = captureWarnings(
                     engine,

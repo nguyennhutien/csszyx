@@ -17,6 +17,18 @@ rust = "1.100.1"
 # the version CI's vale-action installs (.github/workflows/ci.yml); a test in
 # scripts/check-changed-prose.test.mjs fails when the two differ.
 "aqua:errata-ai/vale" = "3.19.0"
+# The CodeQL CLI with its query packs, for `pnpm codeql:local` and the CodeQL
+# step of `pnpm verify:ci`. The bundle, not `github/codeql-cli-binaries`, so the
+# queries are the ones the CLI shipped with, as in CI. No file in this
+# repository names CI's version: `github/codeql-action` takes the bundle the
+# runner image caches, which was 2.27.7 for `main` on 2026-12-22. Read the
+# current one with
+# `gh api 'repos/{owner}/{repo}/code-scanning/analyses?ref=refs/heads/main&per_page=1' --jq '.[0].tool.version'`
+# and move this pin when it differs.
+# Linux x64 only: 559 MB to download and 1.4 GB unpacked, on a host and again
+# in its devcontainer. Elsewhere the tool is skipped and `verify:ci` says
+# CodeQL did not run.
+"github:github/codeql-action" = { version = "2.27.7", version_prefix = "codeql-bundle-v", asset_pattern = "codeql-bundle-linux64.tar.zst", exe = "codeql", os = ["linux/x64"] }
 # gh, spelled out rather than via the `gh` registry shortname: that shortname
 # resolves to the aqua backend, whose attestation check still expects the
 # cli/cli release workflow identity and fails against GitHub's current release
