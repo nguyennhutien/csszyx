@@ -77,7 +77,7 @@ describe('the plugin lane', () => {
         const first = await warnings(root);
         expect(first).toHaveLength(1);
         expect(first[0]).toMatch(/^\[csszyx\] unknown-key: src\/A\.tsx:1:\d+\n/);
-        expect(first[0]).toContain('help: write `break` if you meant it;');
+        expect(first[0]).toContain('help: write `break` if you meant it, or search the docs at ');
 
         const [entry] = cacheEntries(root);
         expect(entry?.result.diagnostics).toEqual([]);

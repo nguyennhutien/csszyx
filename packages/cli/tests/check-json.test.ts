@@ -137,7 +137,7 @@ describe('csszyx check --json', () => {
             line: 1,
             column: 35,
             message: '`nonsenseKey` is not an sz property.',
-            help: "check the spelling; for a custom utility, define it with Tailwind's `@utility`.",
+            help: "check the spelling, or search the docs at https://csszyx.com/e/unknown-key?q=nonsense%20key (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.",
             note: 'the class is still emitted, and it styles nothing unless Tailwind serves that utility.',
             args: { key: 'nonsenseKey' },
             url: 'https://csszyx.com/e/unknown-key',
@@ -411,7 +411,7 @@ describe('csszyx check --json — diagnostic kinds and rule selection', () => {
         // Each labelled line sits under the place, once: the parts come bare
         // and the report indents them, so nothing is indented twice.
         expect(help).toBe(
-            "    help: write `break` if you meant it; for a custom utility, define it with Tailwind's `@utility`.",
+            "    help: write `break` if you meant it, or search the docs at https://csszyx.com/e/unknown-key?q=work%20break (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.",
         );
         expect(note).toBe(
             '    note: the class is still emitted, and it styles nothing unless Tailwind serves that utility.',

@@ -165,7 +165,7 @@ describe('validateDocument — unknown keys', () => {
         expect(diags).toHaveLength(1);
         expect(diags[0].message).toBe(
             '`foo` is not an sz property.\n' +
-                "help: check the spelling; for a custom utility, define it with Tailwind's `@utility`.\n" +
+                "help: check the spelling, or search the docs at https://csszyx.com/e/unknown-key?q=foo (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.\n" +
                 'note: the class is still emitted, and it styles nothing unless Tailwind serves that utility.',
         );
         expect(diags[0].severity).toBe(1);
@@ -209,7 +209,7 @@ describe('validateDocument — unknown keys', () => {
     it('suggests the key a typo most likely means, as the build does', () => {
         const [diagnostic] = diagnosticsFor("const A = () => <div sz={{ wordBrak: 'all' }} />;");
         expect(diagnostic?.message).toContain('help: write `');
-        expect(diagnostic?.message).toContain('` if you meant it;');
+        expect(diagnostic?.message).toContain('` if you meant it, or search the docs at ');
     });
 
     it('warns inside the implicit HTML attribute form', () => {

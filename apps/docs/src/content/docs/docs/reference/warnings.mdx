@@ -403,7 +403,7 @@ of unresolved objects is not supported yet.
 
 | Message | Notes |
 | --- | --- |
-| ``[csszyx] unknown-key: `{key}` is not an sz property.`` — help: ``write `{suggestion}` if you meant it; for a custom utility, define it with Tailwind's `@utility`.`` — note: ``the class is still emitted, and it styles nothing unless Tailwind serves that utility.`` | The class *is* in the DOM — grep for it. With no known key one edit away, the help starts `check the spelling`. |
+| ``[csszyx] unknown-key: `{key}` is not an sz property.`` — help: ``write `{suggestion}` if you meant it{docsSearch}; for a custom utility, define it with Tailwind's `@utility`.`` — note: ``the class is still emitted, and it styles nothing unless Tailwind serves that utility.`` | The class *is* in the DOM — grep for it. With no known key one edit away, the help starts `check the spelling`. `{docsSearch}` is `, or search the docs at`, a link to this id's page that opens a docs search for the words of the key (`workBreak` searches for `work break`), and the name of the MCP tool `csszyx_lookup`, which takes the same words. A key with no word of `a-z` and `0-9` gets no search. |
 | ``[csszyx] removed-key: `{key}` was removed, and nothing is emitted for it.`` — help: ``{note}.`` | The removed key emits no class. Apply the replacement shape from the note. **every mode.** |
 | ``[csszyx] removed-key: `{key}` is an alias of `{canonical}`, and nothing is emitted for its runtime value.`` — help: ``write the values {canonicalAllowed} on `{canonical}`, and any other value on its own key: {groups}.`` | Build only. An alias of a stand-alone key (`touchAction: c`) whose value the build cannot read: some values stand alone, others moved to group keys. A literal branch that moved is named as a moved value instead, and an alias whose every literal stands alone gets the canonical-key row. |
 | ``[csszyx] canonical-key: `{key}` is an alias of `{canonical}`, and nothing is emitted for it.`` — help: ``write `{canonical}`.`` | The alias emits no class; rename it to the canonical key. |
@@ -1969,7 +1969,7 @@ many other keys write the same class. Each is left out when there is none.
   "line": 1,
   "column": 35,
   "message": "`workBreak` is not an sz property.",
-  "help": "write `break` if you meant it; for a custom utility, define it with Tailwind's `@utility`.",
+  "help": "write `break` if you meant it, or search the docs at https://csszyx.com/e/unknown-key?q=work%20break (the MCP tool `csszyx_lookup` takes the same words); for a custom utility, define it with Tailwind's `@utility`.",
   "note": "the class is still emitted, and it styles nothing unless Tailwind serves that utility.",
   "suggestion": "break",
   "args": { "key": "workBreak", "suggestion": "break" },

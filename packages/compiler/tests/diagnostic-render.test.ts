@@ -395,7 +395,7 @@ describe('renderEngineDiagnostics', () => {
         } as SzDiagnosticIssue;
         const [message] = renderEngineDiagnostics([issue], 'src/A.tsx');
         expect(issue.args).toEqual({ key: 'workBreak', suggestion: 'mine' });
-        expect(message).toContain('write `mine` if you meant it;');
+        expect(message).toContain('write `mine` if you meant it, or search the docs at ');
     });
 });
 

@@ -119,6 +119,15 @@ export const COMPUTED = {
         summary: 'A `suggestion` in its `suggested` words, or the `none` words without one.',
         words: { suggested: 'write `{suggestion}` if you meant it', none: 'check the spelling' },
     },
+    docsSearch: {
+        reads: ['key'],
+        summary:
+            'Its `before` words, the words of `key` joined by `%20` (`transformGpu` is `transform%20gpu`; a word is `a-z` and `0-9` only, and no word holds a character past ASCII), then its `after` words. Empty when `key` has no word.',
+        words: {
+            before: ', or search the docs at https://csszyx.com/e/unknown-key?q=',
+            after: ' (the MCP tool `csszyx_lookup` takes the same words)',
+        },
+    },
     parserMessage: {
         reads: ['message'],
         summary: "The parser's `message`, without a closing period of its own.",
@@ -331,7 +340,7 @@ export const DIAGNOSTICS = [
         position: 'site',
         args: { key: STRING, suggestion: OPTIONAL_STRING },
         text: '`{key}` is not an sz property.',
-        help: "{spellingHint}; for a custom utility, define it with Tailwind's `@utility`.",
+        help: "{spellingHint}{docsSearch}; for a custom utility, define it with Tailwind's `@utility`.",
         note: 'the class is still emitted, and it styles nothing unless Tailwind serves that utility.',
         sources: [ENGINE, CORE_TS],
     },

@@ -72,6 +72,15 @@
 // per file measured 104). The lane difference is 36 with the values skipped
 // too: it is the longer spans text, not the reader. Eager stayed within 150.
 //
+// Raised to 158 (eager) on 2026-12-22: the `unknown-key` help names a docs
+// search for the words of the key. Eager measured +141 with the longer
+// sentence alone and, when one loop joins the words, +150 or +151 in most
+// runs and +152 or +153 in about one run of ten (36 runs on one Linux x64
+// host). An array of words joined measured +163, and a `replace`, `split`,
+// `filter` and `map` +208, so 158 passes the loop with 5 over the highest
+// run seen and stops both. Lane stayed at +33 to +35: it renders 20
+// messages a pass.
+//
 // Reads `packages/compiler/dist` and needs the host native addon:
 // `pnpm --filter @csszyx/core native:build` and
 // `pnpm exec turbo run build --filter=@csszyx/compiler`.
@@ -88,7 +97,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const CLEAN_SCAVENGE_CEILING = 102;
 
 /** The most scavenges each workload may run beyond the clean control. */
-export const SCAVENGE_DELTA_BUDGETS = { eager: 150, lane: 37 };
+export const SCAVENGE_DELTA_BUDGETS = { eager: 158, lane: 37 };
 
 /** V8 flags that make the scavenge count repeat: a fixed 1 MB nursery, one thread. */
 export const V8_FLAGS = [
