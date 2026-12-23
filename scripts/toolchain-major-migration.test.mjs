@@ -170,3 +170,43 @@ test('gitleaks is one version in .mise.toml, the pre-commit hook and the Securit
     assert.equal(misePin[1], ciPin[1]);
     assert.equal(hookPin[1], ciPin[1]);
 });
+
+test('CodeQL is one version in .mise.toml and the Security workflow', () => {
+    // `pnpm codeql:local` runs the bundle .mise.toml installs. Left to itself,
+    // `github/codeql-action` takes whichever bundle the runner image caches, so
+    // the version CI runs moves with no change here and a local run then asks
+    // other queries than CI. The workflow names the version and hands `init`
+    // that bundle, which makes it a line this test can read.
+    const mise = readFileSync(path.join(root, '.mise.toml'), 'utf8');
+    const security = readFileSync(path.join(root, '.github/workflows/security.yml'), 'utf8');
+
+    const misePin = mise.match(/^"github:github\/codeql-action" = \{ version = "(\d+\.\d+\.\d+)"/m);
+    const ciPin = security.match(/^\s+CODEQL_VERSION: "?(\d+\.\d+\.\d+)"?$/m);
+    assert.ok(misePin, '.mise.toml must pin an exact CodeQL bundle version');
+    assert.ok(ciPin, 'security.yml must name an exact CodeQL version');
+    assert.equal(misePin[1], ciPin[1]);
+
+    // The name is the version that runs only while `init` is given the bundle of
+    // that name.
+    assert.ok(
+        security.includes(
+            'tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v${{ env.CODEQL_VERSION }}/codeql-bundle-linux64.tar.zst',
+        ),
+        'the init step must take the bundle CODEQL_VERSION names through `tools`',
+    );
+
+    // init, autobuild and analyze are one release of the action.
+    const actionPins = [...security.matchAll(/github\/codeql-action\/\w+@([0-9a-f]{40})/g)].map(
+        use => use[1],
+    );
+    assert.equal(
+        actionPins.length,
+        3,
+        'security.yml is read as using codeql-action in three steps (init, autobuild, analyze); a step added or removed changes this number',
+    );
+    assert.equal(
+        new Set(actionPins).size,
+        1,
+        'every codeql-action step must be pinned to the same commit',
+    );
+});

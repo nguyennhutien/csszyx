@@ -53,12 +53,21 @@ jobs:
       # Full analysis uploads every result; GitHub still compares against the
       # base branch, so the PR check only flags alerts new to the PR.
       CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
+      # The CodeQL bundle this job runs. Without `tools` the action takes the
+      # bundle the runner image caches, which moves with no change in this
+      # repository. Named here so .mise.toml installs the same one for
+      # `pnpm codeql:local`; a test keeps the two in step. Move both together,
+      # to a version the pinned action supports (its release notes say which).
+      CODEQL_VERSION: 2.27.7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
+          # The runner's tool cache is used when it holds this version; the
+          # bundle is downloaded (559 MB) when it does not.
+          tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v${{ env.CODEQL_VERSION }}/codeql-bundle-linux64.tar.zst
           languages: javascript-typescript
           # Default query suite covers security + quality. For security-only
           # (fewer findings, higher signal), use:
@@ -66,10 +75,10 @@ jobs:
           queries: security-and-quality
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
       - name: Run CodeQL analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:javascript-typescript"
 
