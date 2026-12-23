@@ -601,9 +601,8 @@
   {
     "source": "const A = ({ c }) => <div sz={{ bg: { ['color']: 'red-500', op: c ? 50 : 20 } }} />;",
     "classes": [
-      "bg-red-500",
-      "bg:op-20",
-      "bg:op-50"
+      "bg-red-500/20",
+      "bg-red-500/50"
     ],
     "rawClassNames": [],
     "issues": [
@@ -622,9 +621,8 @@
   {
     "source": "const color = 'red-500'; const A = ({ c }) => <div sz={{ bg: { color, op: c ? 50 : 20 } }} />;",
     "classes": [
-      "bg-red-500",
-      "bg:op-20",
-      "bg:op-50"
+      "bg-red-500/20",
+      "bg-red-500/50"
     ],
     "rawClassNames": [],
     "issues": [
@@ -648,6 +646,282 @@
     ],
     "rawClassNames": [],
     "issues": []
+  },
+  {
+    "source": "const A = ({ a, c }) => <div sz={{ bg: { color: a ? 'amber-500' : 'purple-500', op: c ? 50 : 20 } }} />;",
+    "classes": [
+      "bg-amber-500/20",
+      "bg-amber-500/50",
+      "bg-purple-500/20",
+      "bg-purple-500/50"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 33,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ shadow: { size: 'lg', op: c ? 50 : 20 } }} />;",
+    "classes": [
+      "shadow-lg/20",
+      "shadow-lg/50"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ ring: { ...(c ? {} : {}), color: 'pink-500', op: 40 } }} />;",
+    "classes": [
+      "ring-pink-500/40"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ rest }) => <div sz={{ ring: { ...rest, color: 'pink-500', op: 40 } }} />;",
+    "classes": [
+      "ring-pink-500/40"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 33,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ k }) => <div sz={{ bg: { color: k, op: 30 } }} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ k }) => <div sz={{ bg: { color: 'red-500', op: k } }} />;",
+    "classes": [
+      "bg-red-500"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ k }) => <div sz={{ bg: { color: 'red-500', op: 40, [k]: 1 } }} />;",
+    "classes": [
+      "bg-red-500"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = () => <div sz={{ bg: { color: 'red-500', op: 40, toString() {} } }} />;",
+    "classes": [
+      "bg-red-500/40"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 25,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ ring: { ...(c ? 'x' : { op: 40 }), color: 'pink-500' } }} />;",
+    "classes": [
+      "ring-pink-500",
+      "ring-pink-500/40"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ ring: { color: 'pink-500', ...(c ? { color: 'sky-500' } : {}) } }} />;",
+    "classes": [
+      "ring-pink-500",
+      "ring-sky-500"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ c }) => <div sz={{ bg: { color: c === 0 ? 'tone-0' : c === 1 ? 'tone-1' : c === 2 ? 'tone-2' : c === 3 ? 'tone-3' : c === 4 ? 'tone-4' : c === 5 ? 'tone-5' : c === 6 ? 'tone-6' : c === 7 ? 'tone-7' : 'tone-8', op: c === 0 ? 1 : c === 1 ? 2 : c === 2 ? 3 : c === 3 ? 4 : c === 4 ? 5 : c === 5 ? 6 : c === 6 ? 7 : c === 7 ? 8 : 9 } }} />;",
+    "classes": [
+      "bg-tone-0/1",
+      "bg-tone-0/2",
+      "bg-tone-0/3",
+      "bg-tone-0/4",
+      "bg-tone-0/5",
+      "bg-tone-0/6",
+      "bg-tone-0/7",
+      "bg-tone-0/8",
+      "bg-tone-0/9",
+      "bg-tone-1/1",
+      "bg-tone-1/2",
+      "bg-tone-1/3",
+      "bg-tone-1/4",
+      "bg-tone-1/5",
+      "bg-tone-1/6",
+      "bg-tone-1/7",
+      "bg-tone-1/8",
+      "bg-tone-1/9",
+      "bg-tone-2/1",
+      "bg-tone-2/2",
+      "bg-tone-2/3",
+      "bg-tone-2/4",
+      "bg-tone-2/5",
+      "bg-tone-2/6",
+      "bg-tone-2/7",
+      "bg-tone-2/8",
+      "bg-tone-2/9",
+      "bg-tone-3/1",
+      "bg-tone-3/2",
+      "bg-tone-3/3",
+      "bg-tone-3/4",
+      "bg-tone-3/5",
+      "bg-tone-3/6",
+      "bg-tone-3/7",
+      "bg-tone-3/8",
+      "bg-tone-3/9",
+      "bg-tone-4/1",
+      "bg-tone-4/2",
+      "bg-tone-4/3",
+      "bg-tone-4/4",
+      "bg-tone-4/5",
+      "bg-tone-4/6",
+      "bg-tone-4/7",
+      "bg-tone-4/8",
+      "bg-tone-4/9",
+      "bg-tone-5/1",
+      "bg-tone-5/2",
+      "bg-tone-5/3",
+      "bg-tone-5/4",
+      "bg-tone-5/5",
+      "bg-tone-5/6",
+      "bg-tone-5/7",
+      "bg-tone-5/8",
+      "bg-tone-5/9",
+      "bg-tone-6/1",
+      "bg-tone-6/2",
+      "bg-tone-6/3",
+      "bg-tone-6/4",
+      "bg-tone-6/5",
+      "bg-tone-6/6",
+      "bg-tone-6/7",
+      "bg-tone-6/8",
+      "bg-tone-6/9",
+      "bg-tone-7/1"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ObjectExpression",
+          "path": ""
+        }
+      }
+    ]
   },
   {
     "source": "const A = () => <div sz={{ justify: \"flex-end\" }} />;",

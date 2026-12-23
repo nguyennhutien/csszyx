@@ -4169,29 +4169,20 @@ fn candidate_classes_from_object_expression(
                             }
                         }
                         // Nested object under a PROPERTY key (`bg: { … }`) that
-                        // is not fully static: walk it WITH the parent key. The
-                        // old keyless walk compiled `color: 'black'` as a bare
-                        // `{ color }` → a junk `text-black` candidate, while the
-                        // class the runtime actually produces (`bg-black/30`)
-                        // never reached the safelist.
+                        // is not fully static: lowered whole at the parent
+                        // key, once per reading. A keyless walk compiled
+                        // `color: 'black'` as a bare `{ color }`, a junk
+                        // `text-black`; a walk of one member at a time wrote
+                        // `bg-black` and `bg:op-30` for the `bg-black/30` the
+                        // runtime writes.
                         Expression::ObjectExpression(nested) => {
-                            if let Some(ternary) =
-                                color_opacity_ternary_from_object(&key, nested, ctx, variant_keys)
-                            {
-                                classes.extend(ternary.consequent_classes);
-                                classes.extend(
-                                    ternary.chain_arms.into_iter().flat_map(|arm| arm.classes),
-                                );
-                                classes.extend(ternary.alternate_classes);
-                            } else {
-                                classes.extend(candidate_classes_from_keyed_object(
-                                    std::slice::from_ref(&key),
-                                    text_span(property.span),
-                                    nested,
-                                    ctx,
-                                    variant_keys,
-                                ));
-                            }
+                            classes.extend(candidate_classes_from_keyed_object(
+                                &key,
+                                text_span(property.span),
+                                nested,
+                                ctx,
+                                variant_keys,
+                            ));
                         }
                         _ => {
                             if let Some(static_property) =
@@ -4237,95 +4228,146 @@ fn candidate_classes_from_object_expression(
     classes
 }
 
-/// Best-effort candidates for a nested object under a chain of PROPERTY keys:
-/// each resolvable leaf (and each static conditional branch) compiles at its
-/// full key path, so `bg: { color: 'black' }` yields `bg-black`, never a
-/// keyless junk `text-black`. Unresolvable members are skipped — candidates
-/// are a safelist best-effort for runtime-fallback shapes, which always carry
-/// a build diagnostic.
+/// Most readings one object under a property key contributes to the safelist.
+///
+/// Each conditional member doubles the readings, so an object of `n`
+/// conditionals has `2^n`. The product is cut here; a value object has two or
+/// three members, and the cut keeps the walk linear in the source for the
+/// object nobody writes by hand.
+const KEYED_OBJECT_READINGS: usize = 64;
+
+/// Best-effort candidates for a nested object under a PROPERTY key: the object
+/// is lowered whole at that key, once for each reading of it the build can
+/// make, so `bg: { color, op: c ? 50 : 20 }` yields `bg-red-500/50` and
+/// `bg-red-500/20`, the classes the runtime writes. Members form one class
+/// together (`color` with `op`, `size` with `op`), so no member is lowered
+/// alone. Candidates are a safelist best-effort for runtime-fallback shapes,
+/// which always carry a build diagnostic.
+///
+/// Cost: `n` is the number of members under the key, at any depth. Each
+/// reading is lowered once and there are at most [`KEYED_OBJECT_READINGS`] of
+/// them per object level, so the walk is `O(n)` lowerings; the worst case is
+/// an object of conditionals only, which stops at the cap. Total on every
+/// object the parser accepts, and the same on both artifacts: the parse corpus
+/// replays it on each.
 fn candidate_classes_from_keyed_object(
-    path: &[String],
+    key: &str,
     key_span: TextSpan,
     object: &ObjectExpression<'_>,
     ctx: ResolveContext<'_>,
     variant_keys: &[VariantKey],
 ) -> Vec<String> {
-    fn leaf_classes(
-        path: &[String],
-        key_span: TextSpan,
-        value: StaticSzValue,
-        variant_keys: &[VariantKey],
-    ) -> Vec<String> {
-        let mut wrapped = value;
-        for key in path.iter().skip(1).rev() {
-            wrapped = StaticSzValue::Object(StaticSzObject {
-                properties: vec![StaticSzProperty {
-                    key: key.clone(),
-                    span: TextSpan { start: 0, end: 0 },
-                    value: wrapped,
-                }],
-            });
-        }
-        conditional_property_classes(&path[0], key_span, wrapped, variant_keys)
-    }
-
     let mut classes = Vec::new();
-    for property in &object.properties {
-        let ObjectPropertyKind::ObjectProperty(prop) = property else {
-            continue;
-        };
-        let Some(sub_key) = static_property_key(&prop.key) else {
-            continue;
-        };
-        let mut next_path = path.to_vec();
-        next_path.push(sub_key);
-        match unwrap_expression(&prop.value) {
-            Expression::ObjectExpression(nested) => {
-                classes.extend(candidate_classes_from_keyed_object(
-                    &next_path,
-                    key_span,
-                    nested,
-                    ctx,
-                    variant_keys,
-                ));
-            }
-            Expression::ConditionalExpression(conditional) => {
-                for branch in [&conditional.consequent, &conditional.alternate] {
-                    if let Some(value) = static_value_from_expression(branch, ctx) {
-                        classes.extend(leaf_classes(
-                            &next_path[..next_path.len() - 1],
-                            key_span,
-                            StaticSzValue::Object(StaticSzObject {
-                                properties: vec![StaticSzProperty {
-                                    key: next_path[next_path.len() - 1].clone(),
-                                    span: TextSpan { start: 0, end: 0 },
-                                    value,
-                                }],
-                            }),
-                            variant_keys,
-                        ));
-                    }
-                }
-            }
-            _ => {
-                if let Some(value) = static_value_from_expression(&prop.value, ctx) {
-                    classes.extend(leaf_classes(
-                        &next_path[..next_path.len() - 1],
-                        key_span,
-                        StaticSzValue::Object(StaticSzObject {
-                            properties: vec![StaticSzProperty {
-                                key: next_path[next_path.len() - 1].clone(),
-                                span: TextSpan { start: 0, end: 0 },
-                                value,
-                            }],
-                        }),
-                        variant_keys,
-                    ));
-                }
-            }
+    for reading in keyed_object_readings(object, ctx) {
+        if !reading.properties.is_empty() {
+            classes.extend(conditional_property_classes(
+                key,
+                key_span,
+                StaticSzValue::Object(reading),
+                variant_keys,
+            ));
         }
     }
     classes
+}
+
+/// The values the build can read for one member: both branches of a
+/// conditional, every reading of an object, or the one static value. Empty
+/// when only the runtime knows it.
+fn member_readings(expression: &Expression<'_>, ctx: ResolveContext<'_>) -> Vec<StaticSzValue> {
+    match unwrap_expression(expression) {
+        Expression::ConditionalExpression(conditional) => {
+            let mut readings = member_readings(&conditional.consequent, ctx);
+            readings.extend(member_readings(&conditional.alternate, ctx));
+            readings.truncate(KEYED_OBJECT_READINGS);
+            readings
+        }
+        Expression::ObjectExpression(object) => keyed_object_readings(object, ctx)
+            .into_iter()
+            .map(StaticSzValue::Object)
+            .collect(),
+        _ => static_value_from_expression(expression, ctx)
+            .into_iter()
+            .collect(),
+    }
+}
+
+/// Every reading of an object the build can make: one object per combination
+/// of its members' readings, in source order, a later member replacing an
+/// earlier one of the same key as a spread does at runtime.
+///
+/// A member only the runtime knows is left out, and `op` goes with it: `op`
+/// modifies the class a sibling names, and alone it is `bg:op-30`, a class
+/// nothing serves. A spread only the runtime knows leaves the members beside
+/// it in place.
+fn keyed_object_readings(
+    object: &ObjectExpression<'_>,
+    ctx: ResolveContext<'_>,
+) -> Vec<StaticSzObject> {
+    let mut readings = vec![StaticSzObject {
+        properties: Vec::new(),
+    }];
+    let mut runtime_member = false;
+    for property in &object.properties {
+        let (key, values) = match property {
+            ObjectPropertyKind::ObjectProperty(prop) => {
+                let key = static_property_key(&prop.key);
+                let values = match key {
+                    Some(_) => member_readings(&prop.value, ctx),
+                    None => Vec::new(),
+                };
+                if values.is_empty() {
+                    runtime_member = true;
+                }
+                (key, values)
+            }
+            // A method names no class.
+            ObjectPropertyKind::MethodProperty(_) => continue,
+            ObjectPropertyKind::SpreadProperty(spread) => {
+                (None, member_readings(&spread.argument, ctx))
+            }
+        };
+        if values.is_empty() {
+            continue;
+        }
+        let mut next = Vec::new();
+        'readings: for reading in &readings {
+            for value in &values {
+                if next.len() == KEYED_OBJECT_READINGS {
+                    break 'readings;
+                }
+                let mut reading = reading.clone();
+                match (&key, value) {
+                    (Some(key), value) => set_member(&mut reading, key, value),
+                    (None, StaticSzValue::Object(spread)) => {
+                        for member in &spread.properties {
+                            set_member(&mut reading, &member.key, &member.value);
+                        }
+                    }
+                    // A spread of anything else adds no member.
+                    (None, _) => {}
+                }
+                next.push(reading);
+            }
+        }
+        readings = next;
+    }
+    if runtime_member {
+        for reading in &mut readings {
+            reading.properties.retain(|member| member.key != "op");
+        }
+    }
+    readings
+}
+
+/// Set one member of a reading, in place of an earlier one of the same key.
+fn set_member(reading: &mut StaticSzObject, key: &str, value: &StaticSzValue) {
+    reading.properties.retain(|member| member.key != key);
+    reading.properties.push(StaticSzProperty {
+        key: key.to_string(),
+        span: TextSpan { start: 0, end: 0 },
+        value: value.clone(),
+    });
 }
 
 fn candidate_classes_from_array_expression(

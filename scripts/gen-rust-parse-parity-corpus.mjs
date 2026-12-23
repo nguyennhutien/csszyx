@@ -136,6 +136,22 @@ const sources = [
     "const A = ({ c }) => <div sz={{ bg: { ['color']: 'red-500', op: c ? 50 : 20 } }} />;",
     "const color = 'red-500'; const A = ({ c }) => <div sz={{ bg: { color, op: c ? 50 : 20 } }} />;",
     "const A = ({ c }) => <div sz={{ bg: { color: 'red-500', op: c ? 50 : 20 } }} />;",
+    // A value object left to the runtime is collected whole, once per
+    // reading: `color` and `op` (or `size` and `op`) are one class. A member
+    // only the runtime knows takes `op` out with it, and a spread only the
+    // runtime knows leaves the members beside it.
+    "const A = ({ a, c }) => <div sz={{ bg: { color: a ? 'amber-500' : 'purple-500', op: c ? 50 : 20 } }} />;",
+    "const A = ({ c }) => <div sz={{ shadow: { size: 'lg', op: c ? 50 : 20 } }} />;",
+    "const A = ({ c }) => <div sz={{ ring: { ...(c ? {} : {}), color: 'pink-500', op: 40 } }} />;",
+    "const A = ({ rest }) => <div sz={{ ring: { ...rest, color: 'pink-500', op: 40 } }} />;",
+    'const A = ({ k }) => <div sz={{ bg: { color: k, op: 30 } }} />;',
+    "const A = ({ k }) => <div sz={{ bg: { color: 'red-500', op: k } }} />;",
+    "const A = ({ k }) => <div sz={{ bg: { color: 'red-500', op: 40, [k]: 1 } }} />;",
+    "const A = () => <div sz={{ bg: { color: 'red-500', op: 40, toString() {} } }} />;",
+    "const A = ({ c }) => <div sz={{ ring: { ...(c ? 'x' : { op: 40 }), color: 'pink-500' } }} />;",
+    "const A = ({ c }) => <div sz={{ ring: { color: 'pink-500', ...(c ? { color: 'sky-500' } : {}) } }} />;",
+    // Nine colours by nine opacities are 81 readings; the walk stops at 64.
+    "const A = ({ c }) => <div sz={{ bg: { color: c === 0 ? 'tone-0' : c === 1 ? 'tone-1' : c === 2 ? 'tone-2' : c === 3 ? 'tone-3' : c === 4 ? 'tone-4' : c === 5 ? 'tone-5' : c === 6 ? 'tone-6' : c === 7 ? 'tone-7' : 'tone-8', op: c === 0 ? 1 : c === 1 ? 2 : c === 2 ? 3 : c === 3 ? 4 : c === 4 ? 5 : c === 5 ? 6 : c === 6 ? 7 : c === 7 ? 8 : 9 } }} />;",
     // A flexbox spelling on an alignment key has no class; the report names
     // the Tailwind value instead. One record per spelling the hint table maps.
     'const A = () => <div sz={{ justify: "flex-end" }} />;',
