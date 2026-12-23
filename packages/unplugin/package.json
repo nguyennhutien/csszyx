@@ -87,13 +87,13 @@
     "@csszyx/svelte-adapter": "workspace:*",
     "@csszyx/types": "workspace:*",
     "@csszyx/vue-adapter": "workspace:*",
-    "ignore": "7.0.14",
+    "ignore": "7.0.18",
     "minimatch": "^11.0.8",
-    "postcss": "^8.5.32",
-    "postcss-selector-parser": "^7.1.7",
+    "postcss": "^8.5.35",
+    "postcss-selector-parser": "^7.2.1",
     "postcss-value-parser": "^4.2.0",
     "proper-lockfile": "^4.1.2",
-    "unplugin": "^3.7.0"
+    "unplugin": "^3.8.0"
   },
   "peerDependencies": {
     "@csszyx/runtime": "workspace:*",
