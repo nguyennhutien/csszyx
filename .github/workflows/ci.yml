@@ -218,7 +218,7 @@ jobs:
           echo "list=$(jq -c . .vale/files.json)" >> "$GITHUB_OUTPUT"
 
       - name: Run Vale on added lines
-        uses: errata-ai/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
+        uses: errata-ai/vale-action@c8d0903ea2284a85b26b152d5527817dab41f796 # v3.0.1
         with:
           version: 3.19.0
           sync: false
