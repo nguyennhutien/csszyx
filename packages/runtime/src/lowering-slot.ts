@@ -29,8 +29,8 @@ import { RUNTIME_PREFIX_CONFLICT, szRender } from '@csszyx/compiler/report';
  * Lowers sz input to its className string (mangle-aware).
  *
  * An ARRAY is a run of adjacent objects from one composition site; the
- * lowerer deep-merges them before transforming, so a later element holding
- * only part of a fused value overrides that part instead of lowering alone.
+ * lowerer merges them before transforming, so a later key replaces the
+ * earlier one as it does in a static `sz` array.
  */
 export type SzLowering = (szProp: object | readonly object[]) => string;
 

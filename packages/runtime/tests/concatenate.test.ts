@@ -158,6 +158,29 @@ describe('_szMerge', () => {
             // biome-ignore lint/suspicious/noSparseArray: the hole IS the case
             ['hole between objects', [{ p: 4 }, , { p: 8 }], 'p-8'],
             ['partial fusion override', [{ p: 4, gap: 2 }, { p: 8 }], 'p-8 gap-2'],
+            [
+                'a later colour object replaces the earlier one whole',
+                [{ bg: { color: 'red-500', op: 50 } }, { bg: { color: 'blue-500' } }],
+                'bg-blue-500',
+            ],
+            [
+                'a later gradient replaces the earlier one whole',
+                [{ bgImg: { gradient: 'linear', dir: 45 } }, { bgImg: { gradient: 'radial' } }],
+                'bg-radial',
+            ],
+            [
+                'a variant still merges inside',
+                [
+                    { hover: { bg: { color: 'red-500', op: 50 }, p: 2 } },
+                    { hover: { bg: 'blue-500' } },
+                ],
+                'hover:bg-blue-500 hover:p-2',
+            ],
+            [
+                'a mask layer still merges inside',
+                [{ maskLinear: { from: '20%' } }, { maskLinear: { to: '80%' } }],
+                'mask-linear-from-20% mask-linear-to-80%',
+            ],
         ])('%s', (_name, input, expected) => {
             expect(_sz(input as never)).toBe(expected);
         });

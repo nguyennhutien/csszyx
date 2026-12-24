@@ -165,19 +165,21 @@ export interface SzObject {
 }
 
 /**
- * Deep-merge two sz objects for array composition (`sz={[a, b]}` = later
- * wins). Merging is DEEP per key path: a later leaf value replaces an earlier
- * one at the same path, while sibling keys survive — `[{ hover: { bg: 'red' } },
- * { hover: { p: 2 } }]` keeps `hover:bg-red` AND gains `hover:p-2`. This is the
- * build-time mirror of `szcn`'s class-level group merge (same property → later
- * wins, different properties co-exist), so the static and runtime lanes of
- * array composition agree. Deliberately NOT `{ ...a, ...b }`: a shallow merge
- * would drop every earlier declaration under a variant the later object also
- * touches, which no CSS mental model expects.
+ * Merge two sz objects for array composition (`sz={[a, b]}` = later wins).
+ *
+ * A later value replaces the earlier value of the same key, whole: a value
+ * written as an object (`{ color, op }`, `{ size, op }`, a gradient) is one
+ * value, so `[{ bg: { color: 'red-500', op: 50 } }, { bg: { color: 'blue-500' } }]`
+ * is `bg-blue-500`, as it is when the second element arrives at run time and
+ * `szcn` replaces the class. Three kinds of key hold keys of their own and
+ * merge inside instead: a variant (`[{ hover: { bg: 'red-500' } }, { hover: {
+ * p: 2 } }]` keeps both), `css`, and a mask layer. Deliberately not
+ * `{ ...a, ...b }`, which would drop every earlier declaration under a variant
+ * the later object also touches.
  *
  * @param target - Earlier element (lower precedence). Not mutated.
  * @param source - Later element (higher precedence). Not mutated.
- * @returns A new deep-merged sz object.
+ * @returns A new merged sz object.
  * @internal Used by csszyx's own packages; not a stable API.
  */
 export function deepMergeSzObjects(target: SzObject, source: SzObject): SzObject {
@@ -187,11 +189,13 @@ export function deepMergeSzObjects(target: SzObject, source: SzObject): SzObject
     const incoming = keysSettledAway(source);
     for (const [key, value] of Object.entries(source)) {
         const existing = result[key];
+        // A key with a utility prefix holds one value, whatever its shape.
         const merged =
             existing !== null &&
             typeof existing === 'object' &&
             value !== null &&
-            typeof value === 'object'
+            typeof value === 'object' &&
+            own(PROPERTY_MAP, key) === undefined
                 ? deepMergeSzObjects(existing, value)
                 : value;
         // A later stand-alone keyword or group key drops the side of its family

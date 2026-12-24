@@ -663,12 +663,16 @@ values (a forwarded [`szsc`](/docs/compound-components/#the-szs-prop--style-inte
 slot).
 
 ```tsx
-// Fully static — deep-merged at build, compiled to ONE className, zero runtime
+// Fully static — merged at build, compiled to ONE className, zero runtime
 <div sz={[{ text: 'base', p: 4 }, { text: 'lg' }]} />
 // → className="text-lg p-4"           (text-lg overrode text-base)
 
 <div sz={[{ hover: { bg: 'red-500' } }, { hover: { p: 2 } }]} />
-// → className="hover:bg-red-500 hover:p-2"   (deep merge: siblings survive)
+// → className="hover:bg-red-500 hover:p-2"   (a variant merges inside)
+
+// A value written as an object is one value: the later one replaces it whole
+<div sz={[{ bg: { color: 'red-500', op: 50 } }, { bg: { color: 'blue-500' } }]} />
+// → className="bg-blue-500"           (the opacity went with its colour)
 
 // Anything else — composed at runtime (same later-wins rule, applied per
 // property group, mangle-safe). The compiler injects `_szcn`, a generated

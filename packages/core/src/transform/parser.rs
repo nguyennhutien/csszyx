@@ -5920,9 +5920,9 @@ fn merge_static_property(properties: &mut Vec<StaticSzProperty>, incoming: Stati
     }
 }
 
-/// Deep merge for sz ARRAY composition (`sz={[a, b]}` = later wins): a later
-/// leaf value replaces an earlier one at the same key path, while sibling keys
-/// survive — the build-time mirror of `szcn`'s class-level group merge.
+/// Merge for sz ARRAY composition (`sz={[a, b]}` = later wins): a later value
+/// replaces the earlier value of the same key whole, and a variant, `css` or a
+/// mask layer merges inside — the build-time mirror of `szcn`'s class merge.
 /// Deliberately separate from [`merge_static_property`], which keeps JS
 /// object-spread (shallow) semantics for spreads inside ONE object literal.
 ///
@@ -6007,10 +6007,16 @@ fn merge_static_property_deep(
 }
 
 /// Merge a later value into the property it overrides, at that property's place.
+///
+/// A key with a utility prefix holds one value, so a later `{ color }`
+/// replaces an earlier `{ color, op }` whole. A variant, `css` and a mask
+/// layer hold keys of their own and merge inside.
 fn merge_in_place(existing: &mut StaticSzProperty, incoming: StaticSzProperty) {
     let key = existing.key.clone();
     match (&mut existing.value, incoming.value) {
-        (StaticSzValue::Object(existing_object), StaticSzValue::Object(incoming_object)) => {
+        (StaticSzValue::Object(existing_object), StaticSzValue::Object(incoming_object))
+            if super::generated::tables::property_prefix(&key).is_none() =>
+        {
             drop_displaced_sub_keys(&key, existing_object, &incoming_object);
             merge_static_properties_deep(
                 &mut existing_object.properties,
@@ -6143,9 +6149,8 @@ fn static_object_from_array_expression(
         if is_falsy_style_literal(unwrapped) {
             continue;
         }
-        // Deep merge (later leaf wins per key path, sibling keys survive):
-        // sz array composition is LATER WINS, mirroring szcn's class-level
-        // group merge — not JS spread's shallow replace.
+        // sz array composition is LATER WINS per key, with variants merged
+        // inside, mirroring szcn's class merge — not JS spread's shallow replace.
         merge_static_properties_deep(
             &mut properties,
             array_element_static_object(unwrapped, ctx)?.properties,

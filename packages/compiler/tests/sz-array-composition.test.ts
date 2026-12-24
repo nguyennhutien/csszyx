@@ -65,6 +65,42 @@ const FIXTURES: Fixture[] = [
         classes: ['hover:bg-red-500', 'hover:p-2'],
     },
     {
+        name: 'a later colour object replaces the earlier one whole, its opacity too',
+        attr: 'sz={[{ bg: { color: "red-500", op: 50 } }, { bg: { color: "blue-500" } }]}',
+        expectDiv: '<div className="bg-blue-500" />',
+        classes: ['bg-blue-500'],
+    },
+    {
+        name: 'a later colour object replaces the earlier one under a variant',
+        attr: 'sz={[{ hover: { bg: { color: "red-500", op: 50 }, p: 2 } }, { hover: { bg: { color: "blue-500" } } }]}',
+        expectDiv: '<div className="hover:bg-blue-500 hover:p-2" />',
+        classes: ['hover:bg-blue-500', 'hover:p-2'],
+    },
+    {
+        name: 'a later shadow size object replaces the earlier one whole',
+        attr: 'sz={[{ shadow: { size: "sm", op: 50 } }, { shadow: { size: "lg" } }]}',
+        expectDiv: '<div className="shadow-lg" />',
+        classes: ['shadow-lg'],
+    },
+    {
+        name: 'a later gradient replaces the earlier one whole, its direction too',
+        attr: 'sz={[{ bgImg: { gradient: "linear", dir: 45 } }, { bgImg: { gradient: "radial" } }]}',
+        expectDiv: '<div className="bg-radial" />',
+        classes: ['bg-radial'],
+    },
+    {
+        name: 'a mask layer still merges inside',
+        attr: 'sz={[{ maskLinear: { from: "20%" } }, { maskLinear: { to: "80%" } }]}',
+        expectDiv: '<div className="mask-linear-from-20% mask-linear-to-80%" />',
+        classes: ['mask-linear-from-20%', 'mask-linear-to-80%'],
+    },
+    {
+        name: 'css declarations still merge inside',
+        attr: 'sz={[{ css: { zIndex: 1, touchAction: "none" } }, { css: { zIndex: 2 } }]}',
+        expectDiv: '<div className="[z-index:2] [touch-action:none]" />',
+        classes: ['[z-index:2]', '[touch-action:none]'],
+    },
+    {
         name: 'identifier element deep-merges like an inline object',
         attr: 'sz={[BASE, { p: 8 }]}',
         expectDiv: '<div className="p-8 m-1" />',
