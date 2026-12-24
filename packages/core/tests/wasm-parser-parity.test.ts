@@ -81,7 +81,7 @@ describe('wasm parser artifact', () => {
         expect(typeof wasm?.transform_batch_json).toBe('function');
     });
 
-    it('replays the parse-parity corpus with the same classes and issues as the engine records', () => {
+    it('replays the parse-parity corpus with the same classes, class names and issues as the engine records', () => {
         const wasm = loadParserWasm();
         expect(wasm, MISSING).not.toBeNull();
         if (!wasm) return;
@@ -91,12 +91,18 @@ describe('wasm parser artifact', () => {
             const result = JSON.parse(
                 wasm.transform_source('corpus.tsx', record.source),
             ) as WasmTransformResult;
-            const got = sortedUnique(result.classes);
-            const expected = sortedUnique(record.classes);
-            if (got.join(' ') !== expected.join(' ')) {
-                mismatches.push(
-                    `${record.source}\n  expected ${JSON.stringify(expected)}\n  got      ${JSON.stringify(got)}`,
-                );
+            const classLists = [
+                ['classes', record.classes, result.classes],
+                ['rawClassNames', record.rawClassNames, result.raw_class_names],
+            ] as const;
+            for (const [field, recorded, returned] of classLists) {
+                const expected = JSON.stringify(sortedUnique(recorded));
+                const got = JSON.stringify(sortedUnique(returned));
+                if (got !== expected) {
+                    mismatches.push(
+                        `${record.source}\n  ${field} expected ${expected}\n  ${field} got      ${got}`,
+                    );
+                }
             }
             // The same bytes as the native artifact recorded: key order included.
             const { issues } = storeEngineSpans(decodeEngineSpans(record.source, result.spans));

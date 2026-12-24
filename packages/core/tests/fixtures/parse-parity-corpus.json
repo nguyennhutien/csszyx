@@ -1691,5 +1691,71 @@
     "classes": [],
     "rawClassNames": [],
     "issues": []
+  },
+  {
+    "source": "const A = () => <div sz={{ '1.x': 2 }} />;",
+    "classes": [
+      "1.x-2"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "unknown-key",
+        "start": 27,
+        "args": {
+          "key": "1.x"
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ x }) => <div sz={`p-4 ${x}`} />;",
+    "classes": [],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 30,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "TemplateLiteral",
+          "path": ""
+        }
+      }
+    ]
+  },
+  {
+    "source": "const A = ({ x }) => <div sz={({ ...x, p: 4 })! as T} />;",
+    "classes": [
+      "p-4"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "unresolvable-spread",
+        "start": 31,
+        "args": {}
+      }
+    ]
+  },
+  {
+    "source": "const S = { a: { p: 4 } }; const A = ({ rest }) => <div sz={[S.a, ...rest]} />;",
+    "classes": [
+      "p-4"
+    ],
+    "rawClassNames": [],
+    "issues": [
+      {
+        "code": "fallback-nudge",
+        "start": 60,
+        "args": {
+          "site": "sz",
+          "shape": "other",
+          "detail": "ArrayExpression",
+          "path": ""
+        }
+      }
+    ]
   }
 ]
