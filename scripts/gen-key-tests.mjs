@@ -10,9 +10,11 @@
  *   forward:  transform(<documented sz>)        === <Tailwind class>
  *   reverse:  transform(classNameToSzObject(c)) === c   (migrate is exact inverse)
  *
- * Only pairs that round-trip at generation time are emitted, so the matrix is
- * green by construction; the committed JSON then guards against future drift and
- * `--check` fails CI if regenerating would change it.
+ * Only pairs that round-trip at generation time are emitted. A row the compiler
+ * does not reproduce is left out here and fails
+ * packages/tailwind-oracle/tests/spec-snippet-rows.test.ts, which holds every row
+ * to its class and to the CSS Tailwind writes for it. The committed JSON guards
+ * against later drift, and `--check` fails CI if regenerating would change it.
  *
  * Usage:
  *   node --import tsx/esm scripts/gen-key-tests.mjs           # write JSON
@@ -38,7 +40,7 @@ const snippetsDir = join(repoRoot, 'docs/specs/snippets');
 const outPath = join(repoRoot, 'packages/cli/tests/generated/sz-key-cases.json');
 
 // Classes that look like utilities but are not (custom CSS imports, demo markers).
-const SKIP_CLASSES = new Set(["import './custom.css'", 'tw-text-center', 'tab-active', 'N/A']);
+const SKIP_CLASSES = new Set(["import './custom.css'", 'tab-active', 'N/A']);
 const TW_TOKEN_RE = /^!?(?:[\w-]+:)*[\w\-./[\]()@#%:]+$/;
 const CSS_FN_RE = /^(?:calc|var|url|rgb|rgba|hsl|hsla|oklch|color|env|min|max|clamp)\(/;
 
@@ -94,7 +96,18 @@ const PLACEHOLDER_SUBS = [
     [/<number>/g, '4'],
     [/<fraction>/g, '1/2'],
     [/<percentage>/g, '50%'],
+    [/<int>/g, '4'],
+    [/<decimal>/g, '12.5'],
 ];
+
+/**
+ * Writes a concrete value for every placeholder of a class or sz literal.
+ * @param text Text from either column.
+ * @returns The text with no known placeholder left.
+ */
+export function fillPlaceholders(text) {
+    return PLACEHOLDER_SUBS.reduce((filled, [re, value]) => filled.replace(re, value), text);
+}
 
 /**
  * Concretizes a class token, substituting a single supported placeholder kind.
@@ -119,9 +132,7 @@ function concretizeClass(cls) {
  * @returns Parsed object or null.
  */
 function concretizeSz(lit) {
-    let s = lit;
-    for (const [re, val] of PLACEHOLDER_SUBS) s = s.replace(re, val);
-    return parseSzProp(s);
+    return parseSzProp(fillPlaceholders(lit));
 }
 
 /**
@@ -137,7 +148,9 @@ function splitTableRow(line) {
 }
 const isTableRow = l => l.trim().startsWith('|');
 const isSeparatorRow = l => /^\|\s*:?-+/.test(l.trim());
-const stripMarkdown = t => t.replace(/`/g, '').replace(/\*\*/g, '').replace(/\*/g, '').trim();
+const stripMarkdown = t => t.replace(/[`*]/g, '').trim();
+/** The text of each code span in a cell; `*` is literal inside one. */
+const codeSpans = cell => [...cell.matchAll(/`([^`]+)`/g)].map(m => m[1].trim());
 
 /**
  * Splits a Tailwind cell into individual class tokens, respecting backticks and
@@ -146,7 +159,7 @@ const stripMarkdown = t => t.replace(/`/g, '').replace(/\*\*/g, '').replace(/\*/
  * @returns Class token strings.
  */
 export function classTokens(cell) {
-    const ticked = [...cell.matchAll(/`([^`]+)`/g)].map(m => m[1].trim());
+    const ticked = codeSpans(cell);
     const raw = ticked.length ? ticked : [stripMarkdown(cell)];
     return raw.flatMap(splitClassChunk);
 }
@@ -179,53 +192,54 @@ function pushTrimmedSlice(tokens, source, start, end) {
     if (token) tokens.push(token);
 }
 
-/** Remove the prose-only trailing `etc` marker from a spec example. */
-function removeEtcSuffix(value) {
-    const withoutPeriod = value.endsWith('.') ? value.slice(0, -1) : value;
-    if (!withoutPeriod.endsWith('etc')) return value;
-    const prefix = withoutPeriod.slice(0, -3);
-    return /\s/.test(prefix.at(-1) ?? '') ? prefix.trimEnd() : value;
-}
-
 /**
- * Parses an `sz` prop object literal from a spec cell into a plain object.
- * Mirrors scripts/spec-to-tests.ts parseSzProp.
- * @param raw Raw sz-column fragment.
- * @returns Parsed object or null.
+ * Parses an `sz` object literal from a spec cell into a plain object.
+ *
+ * One left-to-right pass quotes the keys and rewrites the strings, so text
+ * inside a string is never read as a key and either quote may hold the other.
+ * @param raw Object literal, as written in its code span.
+ * @returns Parsed object, or null when it is not a literal (a spread, a variable).
  */
 export function parseSzProp(raw) {
-    let cleaned = stripMarkdown(raw).trim();
-    cleaned = removeEtcSuffix(cleaned);
-    if (!cleaned.startsWith('{') || !cleaned.endsWith('}')) return null;
-    if (/\{\s*\.\.\.\s*\}/.test(cleaned) || /\{\s*\.\.\./.test(cleaned)) return null;
-    const strings = [];
-    cleaned = cleaned.replace(/"([^"]*)"/g, (_m, c) => {
-        strings.push(c);
-        return `"__STR_${strings.length - 1}__"`;
-    });
-    cleaned = cleaned.replace(/'([^']*)'/g, (_m, c) => {
-        strings.push(c);
-        return `"__STR_${strings.length - 1}__"`;
-    });
-    cleaned = cleaned.replace(/([{,]\s*)([a-z_$][\w$]*)\s*:/gi, '$1"$2":');
-    cleaned = cleaned.replace(/"__STR_(\d+)__"/g, (_m, i) => `"${strings[parseInt(i, 10)]}"`);
+    const json = raw
+        .trim()
+        .replace(
+            /"([^"]*)"|'([^']*)'|([{,]\s*)([a-z_$][\w$]*)(?=\s*:)/gi,
+            (_match, double, single, before, key) =>
+                key ? `${before}"${key}"` : JSON.stringify(double ?? single),
+        );
     try {
-        return JSON.parse(cleaned);
+        const value = JSON.parse(json);
+        return value && typeof value === 'object' ? value : null;
     } catch {
         return null;
     }
 }
 
 /**
- * Extracts every top-level `{...}` object literal from an sz-column cell.
+ * Extracts every `sz` object literal from an sz-column cell: one per code span.
  * @param cell Raw sz-column cell.
- * @returns Array of object-literal substrings.
+ * @returns Object-literal texts.
  */
 export function szObjectLiterals(cell) {
-    const objs = [];
-    const re = /\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g;
-    for (const m of cell.matchAll(re)) objs.push(m[0]);
-    return objs;
+    return codeSpans(cell).filter(span => span.startsWith('{'));
+}
+
+/**
+ * The text of an sz-column cell that holds a `{` {@link szObjectLiterals}
+ * reads no object from: an object outside a code span, an array, a whole
+ * `sz={{…}}` attribute. Such a cell teaches a spelling no check lowers.
+ * @param cell Raw sz-column cell.
+ * @returns One sentence naming the cell, or nothing when every brace stands in
+ * an object literal.
+ */
+function unreadSzCell(cell) {
+    // Spans are paired as `codeSpans` pairs them, so both read one cell alike.
+    return cell
+        .replace(/`([^`]+)`/g, (span, text) => (text.trim().startsWith('{') ? '' : span))
+        .includes('{')
+        ? [`${cell} holds a \`{\` that no object literal in a code span accounts for`]
+        : [];
 }
 
 const roundTrip = cls => transform(classNameToSzObject(cls).szObject).className;
@@ -236,30 +250,95 @@ function ensureKey(keys, key) {
     return keys[key];
 }
 
+/** The headers a class column is written under. */
+const CLASS_HEADER_RE = /^(?:tailwind.*(?:class|output).*|tailwind|output class|example output)$/i;
+
+/**
+ * Tables that explain `sz` in prose: an sz column, and no class a row is held
+ * to. Each is named by its header, so a new table with an sz column and a
+ * class header this reader does not know is reported, not skipped.
+ */
+const PROSE_TABLES = new Set([
+    'Concept | Traditional Class Issue | sz Solution | Explanation',
+    'Concept | Tailwind v4 Approach | sz Equivalent | Note',
+    'Concept | Tailwind Scanner (Regex) | sz Compiler (AST) | Note',
+    'Component props type | sz typed?',
+]);
+
 function readTableColumns(cells) {
-    const tw = cells.findIndex(cell => /tailwind/i.test(cell) && /(class|output)/i.test(cell));
-    const sz = cells.findIndex(cell => /\bsz\b/i.test(cell));
-    return tw >= 0 && sz >= 0 ? { tw, sz } : null;
+    const cls = cells.findIndex(cell => CLASS_HEADER_RE.test(cell));
+    const sz = cells.flatMap((cell, index) => (/\bsz\b/i.test(cell) ? [index] : []));
+    if (cls >= 0) return { cls, sz };
+    const header = cells.map(stripMarkdown).join(' | ');
+    return sz.length > 0 && !PROSE_TABLES.has(header) ? { header } : null;
+}
+
+/**
+ * Every row of a snippet table that has a class column.
+ *
+ * A row above a separator is a header, and its columns hold until the next
+ * header: some tables group their rows with blank lines. Every sz column
+ * counts, so an alias column is read like the canonical one; a table with none
+ * gives rows with no object.
+ *
+ * What the reader cannot hold to a class is named in `unread`, never dropped:
+ * an sz cell with a brace outside an object literal, and, on its header line,
+ * a table with an sz column and no class column that is not listed as prose.
+ * @param markdown Snippet file text.
+ * @returns The rows, each with its 1-based line, class tokens, sz object
+ * literals, and what could not be read.
+ */
+export function snippetRows(markdown) {
+    const rows = [];
+    const lines = markdown.split('\n');
+    let columns = null;
+    for (const [index, line] of lines.entries()) {
+        if (!isTableRow(line) || isSeparatorRow(line)) continue;
+        const cells = splitTableRow(line);
+        if (isSeparatorRow(lines[index + 1] ?? '')) {
+            columns = readTableColumns(cells);
+            if (columns?.header === undefined) continue;
+            rows.push({
+                line: index + 1,
+                classes: [],
+                objects: [],
+                unread: [`a table with an \`sz\` column and no class column: ${columns.header}`],
+            });
+            columns = null;
+            continue;
+        }
+        if (!columns) continue;
+        rows.push({
+            line: index + 1,
+            classes: classTokens(cells[columns.cls] ?? ''),
+            objects: columns.sz.flatMap(column => szObjectLiterals(cells[column] ?? '')),
+            unread: columns.sz.flatMap(column => unreadSzCell(cells[column] ?? '')),
+        });
+    }
+    return rows;
+}
+
+/**
+ * Every snippet file, in name order.
+ * @returns Each file's name and text.
+ */
+export function snippetFiles() {
+    return readdirSync(snippetsDir)
+        .filter(file => file.endsWith('.md'))
+        .sort(compareStrings)
+        .map(file => ({ file, markdown: readFileSync(join(snippetsDir, file), 'utf8') }));
 }
 
 /**
  * Pairs one documented class with one documented sz object.
  *
- * A row is dropped for two very different reasons, and telling them apart is
- * the point of the `drift` result. Either the row could not be read at all — a
- * placeholder no substitution makes concrete, a cell with no sz key — which is
- * expected and silent; or the row WAS read and the compiler disagreed with it.
- *
- * The second used to be silent too, and that is a hole: this fixture exists to
- * hold the compiler to the snippets, and dropping the rows the compiler fails
- * means the generated suite can only ever contain cases that already pass. Six
- * rows were being discarded that way, each one a real defect — `{ grow: 2.5 }`
- * documented as `grow-[2.5]` and emitted as `grow-2.5`, a class Tailwind serves
- * nothing for.
+ * A row listing several of each is paired by index, which is wrong whenever the
+ * cells list their values in a different order, so a mismatch here means only
+ * "not a case"; the snippet-row gate judges the row as a whole.
  *
  * @param rawClass Raw Tailwind-class cell.
  * @param rawObject Raw sz-literal cell.
- * @returns The pair, a drift report, or null when the row is unreadable.
+ * @returns The pair, or null when it is unreadable or does not match.
  */
 function verifiedForwardPair(rawClass, rawObject) {
     const cls = concretizeClass(rawClass);
@@ -267,33 +346,18 @@ function verifiedForwardPair(rawClass, rawObject) {
     const sz = concretizeSz(rawObject);
     const key = topKey(sz);
     if (!sz || !key) return null;
-    let emitted;
     try {
-        emitted = transform(sz).className;
-    } catch (error) {
-        return { drift: { key, sz, documented: cls, emitted: `threw ${error.name}` } };
+        return transform(sz).className === cls ? { key, sz, class: cls } : null;
+    } catch {
+        return null;
     }
-    if (emitted === cls) return { key, sz, class: cls };
-    return { drift: { key, sz, documented: cls, emitted } };
 }
 
-function recordForwardPairs(keys, classes, objects, drifts) {
+function recordForwardPairs(keys, classes, objects) {
     const pairCount = Math.min(classes.length, objects.length);
-    // A row listing several classes and several sz objects is paired by index,
-    // which is right often enough to be worth doing and wrong often enough that
-    // a mismatch on such a row says nothing: `align-baseline | align-middle`
-    // beside `{ align: 'baseline' } | { align: 'middle' }` pairs correctly only
-    // if both cells list their values in the same order. Only a row with
-    // exactly one of each can report drift, because only there does a mismatch
-    // mean the compiler disagrees rather than the pairing being wrong.
-    const pairingIsCertain = classes.length === 1 && objects.length === 1;
     for (let index = 0; index < pairCount; index++) {
         const pair = verifiedForwardPair(classes[index], objects[index]);
         if (!pair) continue;
-        if (pair.drift) {
-            if (pairingIsCertain) drifts.push(pair.drift);
-            continue;
-        }
         ensureKey(keys, pair.key).forward.set(JSON.stringify([pair.key, pair.class]), {
             sz: pair.sz,
             class: pair.class,
@@ -324,31 +388,13 @@ function canonicalKey(className) {
     }
 }
 
-function collectSnippetFile(file, keys, reverseCandidates, drifts) {
-    const lines = readFileSync(join(snippetsDir, file), 'utf8').split('\n');
-    let columns = null;
-    for (const line of lines) {
-        if (!isTableRow(line) || isSeparatorRow(line)) continue;
-        const cells = splitTableRow(line);
-        const detected = readTableColumns(cells);
-        if (detected) {
-            columns = detected;
-            continue;
+function collectSnippetCases(keys, reverseCandidates) {
+    for (const { markdown } of snippetFiles()) {
+        for (const { classes, objects } of snippetRows(markdown)) {
+            recordForwardPairs(keys, classes, objects);
+            recordReverseCandidates(reverseCandidates, classes);
         }
-        if (!columns) continue;
-        const classes = classTokens(cells[columns.tw] ?? '');
-        const szCell = cells[columns.sz] ?? '';
-        const objects = szCell.includes('{') ? szObjectLiterals(szCell) : [];
-        recordForwardPairs(keys, classes, objects, drifts);
-        recordReverseCandidates(reverseCandidates, classes);
     }
-}
-
-function collectSnippetCases(keys, reverseCandidates, drifts) {
-    const files = readdirSync(snippetsDir)
-        .filter(file => file.endsWith('.md'))
-        .sort();
-    for (const file of files) collectSnippetFile(file, keys, reverseCandidates, drifts);
 }
 
 function indexDocumentedClasses(keys) {
@@ -387,11 +433,10 @@ function collect() {
     const keys = {}; // key -> { forward: Map<sig,{sz,class}>, reverse: Set<class> }
     const reverseSkipped = [];
     const reverseCandidates = new Set();
-    const drifts = [];
-    collectSnippetCases(keys, reverseCandidates, drifts);
+    collectSnippetCases(keys, reverseCandidates);
     const classToDocKey = indexDocumentedClasses(keys);
     bucketReverseCases(keys, reverseCandidates, reverseSkipped, classToDocKey);
-    return { keys, reverseSkipped, drifts };
+    return { keys, reverseSkipped };
 }
 
 /**
@@ -400,7 +445,7 @@ function collect() {
  * @returns The full JSON object to emit.
  */
 function build() {
-    const { keys, reverseSkipped, drifts } = collect();
+    const { keys, reverseSkipped } = collect();
 
     const outKeys = {};
     for (const k of Object.keys(keys).sort()) {
@@ -425,23 +470,6 @@ function build() {
             'GENERATED by scripts/gen-key-tests.mjs from docs/specs/snippets. Do not edit by hand. Run pnpm gen:key-tests.',
         keyCount: Object.keys(outKeys).length,
         reverseSkippedCount: new Set(reverseSkipped).size,
-        // Rows the snippets document that the compiler does not reproduce.
-        // Recorded rather than discarded: a fixture that silently drops the
-        // rows its subject fails can only ever contain cases that pass.
-        // `snippet-drift.test.ts` holds this list to a named, explained set.
-        drifted: [...drifts]
-            .sort((a, b) =>
-                compareStrings(
-                    `${a.key}${JSON.stringify(a.sz)}`,
-                    `${b.key}${JSON.stringify(b.sz)}`,
-                ),
-            )
-            .map(drift => ({
-                key: drift.key,
-                sz: drift.sz,
-                documented: drift.documented,
-                emitted: drift.emitted,
-            })),
         keys: outKeys,
         exempt,
     };

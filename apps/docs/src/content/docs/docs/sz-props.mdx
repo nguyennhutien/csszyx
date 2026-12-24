@@ -534,7 +534,7 @@ them to `[prop:value]` arbitrary-property classes automatically.
 The `css` key accepts all `CSS.Properties` keys plus CSS custom properties (`--*`) — full IDE autocomplete and typo protection.
 
 :::caution[Not a shortcut for standard props]
-`css: {}` bypasses sz-layer mapping entirely. `{ css: { backgroundColor: 'red' } }` outputs `[background-color:red]`, not `bg-red`. Use `{ bg: 'red' }` for standard Tailwind utilities — only reach for `css: {}` when there is genuinely no sz prop for the property.
+`css: {}` bypasses sz-layer mapping entirely. `{ css: { backgroundColor: 'red' } }` outputs `[background-color:red]`, not `bg-red-500`. Use `{ bg: 'red-500' }` for standard Tailwind utilities — only reach for `css: {}` when there is genuinely no sz prop for the property.
 :::
 
 ## Conditional Values

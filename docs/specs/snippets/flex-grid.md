@@ -6,30 +6,30 @@ Controlling flex and grid layouts.
 
 Controlling initial size of flex items.
 
-| Concept             | CSS Rule                                       | Tailwind v4 Class              | `sz` Prop (Object Syntax) | Note                                                                             |
-| :------------------ | :--------------------------------------------- | :----------------------------- | :------------------------ | :------------------------------------------------------------------------------- |
-| **Auto**            | `flex-basis: auto`                             | `basis-auto`                   | `{ basis: 'auto' }`       |                                                                                  |
-| **Full**            | `flex-basis: 100%`                             | `basis-full`                   | `{ basis: 'full' }`       |                                                                                  |
-| **Spacing Scale**   | `flex-basis: calc(var(--spacing) * <number>);` | `basis-<number>` (any integer) | `{ basis: <number> }`     | v4: fully dynamic, no static scale, accept any integer or 0.5-step decimal bare. |
-| **Fraction**        | `flex-basis: calc(<fraction> * 100%)`          | `basis-<fraction>`             | `{ basis: '<fraction>' }` | v4: accept any integer/integer fraction (string) bare.                           |
-| **Container (3XS)** | `flex-basis: 16rem`                            | `basis-3xs`                    | `{ basis: '3xs' }`        |                                                                                  |
-| **Container (2XS)** | `flex-basis: 18rem`                            | `basis-2xs`                    | `{ basis: '2xs' }`        |                                                                                  |
-| **Container (XS)**  | `flex-basis: 20rem`                            | `basis-xs`                     | `{ basis: 'xs' }`         |                                                                                  |
-| **Container (SM)**  | `flex-basis: 24rem`                            | `basis-sm`                     | `{ basis: 'sm' }`         |                                                                                  |
-| **Container (MD)**  | `flex-basis: 28rem`                            | `basis-md`                     | `{ basis: 'md' }`         |                                                                                  |
-| **Container (LG)**  | `flex-basis: 32rem`                            | `basis-lg`                     | `{ basis: 'lg' }`         |                                                                                  |
-| **Container (XL)**  | `flex-basis: 36rem`                            | `basis-xl`                     | `{ basis: 'xl' }`         |                                                                                  |
-| **Container (2XL)** | `flex-basis: 42rem`                            | `basis-2xl`                    | `{ basis: '2xl' }`        |                                                                                  |
-| **Container (3XL)** | `flex-basis: 48rem`                            | `basis-3xl`                    | `{ basis: '3xl' }`        |                                                                                  |
-| **Container (4XL)** | `flex-basis: 56rem`                            | `basis-4xl`                    | `{ basis: '4xl' }`        |                                                                                  |
-| **Container (5XL)** | `flex-basis: 64rem`                            | `basis-5xl`                    | `{ basis: '5xl' }`        |                                                                                  |
-| **Container (6XL)** | `flex-basis: 72rem`                            | `basis-6xl`                    | `{ basis: '6xl' }`        |                                                                                  |
-| **Container (7XL)** | `flex-basis: 80rem`                            | `basis-7xl`                    | `{ basis: '7xl' }`        |                                                                                  |
-| **Zero**            | `flex-basis: 0px`                              | `basis-0`                      | `{ basis: 0 }`            |                                                                                  |
-| **Px**              | `flex-basis: 1px`                              | `basis-px`                     | `{ basis: 'px' }`         |                                                                                  |
-| **Arbitrary**       | `flex-basis: 14.28%`                           | `basis-[14.28%]`               | `{ basis: '14.28%' }`     |                                                                                  |
-| **Arbitrary**       | `flex-basis: 2.5/4`                            | `basis-[2.5/4]`                | `{ basis: '2.5/4' }`      |                                                                                  |
-| **CSS Variable**    | `flex-basis: var(--basis)`                     | `basis-(--basis)`              | `{ basis: '--basis' }`    | **Sugar**: Auto-detects `--`.                                                    |
+| Concept             | CSS Rule                                       | Tailwind v4 Class              | `sz` Prop (Object Syntax)       | Note                                                                             |
+| :------------------ | :--------------------------------------------- | :----------------------------- | :------------------------------ | :------------------------------------------------------------------------------- |
+| **Auto**            | `flex-basis: auto`                             | `basis-auto`                   | `{ basis: 'auto' }`             |                                                                                  |
+| **Full**            | `flex-basis: 100%`                             | `basis-full`                   | `{ basis: 'full' }`             |                                                                                  |
+| **Spacing Scale**   | `flex-basis: calc(var(--spacing) * <number>);` | `basis-<number>` (any integer) | `{ basis: <number> }`           | v4: fully dynamic, no static scale, accept any integer or 0.5-step decimal bare. |
+| **Fraction**        | `flex-basis: calc(<fraction> * 100%)`          | `basis-<fraction>`             | `{ basis: '<fraction>' }`       | v4: accept any integer/integer fraction (string) bare.                           |
+| **Container (3XS)** | `flex-basis: 16rem`                            | `basis-3xs`                    | `{ basis: '3xs' }`              |                                                                                  |
+| **Container (2XS)** | `flex-basis: 18rem`                            | `basis-2xs`                    | `{ basis: '2xs' }`              |                                                                                  |
+| **Container (XS)**  | `flex-basis: 20rem`                            | `basis-xs`                     | `{ basis: 'xs' }`               |                                                                                  |
+| **Container (SM)**  | `flex-basis: 24rem`                            | `basis-sm`                     | `{ basis: 'sm' }`               |                                                                                  |
+| **Container (MD)**  | `flex-basis: 28rem`                            | `basis-md`                     | `{ basis: 'md' }`               |                                                                                  |
+| **Container (LG)**  | `flex-basis: 32rem`                            | `basis-lg`                     | `{ basis: 'lg' }`               |                                                                                  |
+| **Container (XL)**  | `flex-basis: 36rem`                            | `basis-xl`                     | `{ basis: 'xl' }`               |                                                                                  |
+| **Container (2XL)** | `flex-basis: 42rem`                            | `basis-2xl`                    | `{ basis: '2xl' }`              |                                                                                  |
+| **Container (3XL)** | `flex-basis: 48rem`                            | `basis-3xl`                    | `{ basis: '3xl' }`              |                                                                                  |
+| **Container (4XL)** | `flex-basis: 56rem`                            | `basis-4xl`                    | `{ basis: '4xl' }`              |                                                                                  |
+| **Container (5XL)** | `flex-basis: 64rem`                            | `basis-5xl`                    | `{ basis: '5xl' }`              |                                                                                  |
+| **Container (6XL)** | `flex-basis: 72rem`                            | `basis-6xl`                    | `{ basis: '6xl' }`              |                                                                                  |
+| **Container (7XL)** | `flex-basis: 80rem`                            | `basis-7xl`                    | `{ basis: '7xl' }`              |                                                                                  |
+| **Zero**            | `flex-basis: 0px`                              | `basis-0`                      | `{ basis: 0 }`                  |                                                                                  |
+| **Px**              | `flex-basis: 1px`                              | `basis-px`                     | `{ basis: 'px' }`               |                                                                                  |
+| **Arbitrary**       | `flex-basis: 14.28%`                           | `basis-[14.28%]`               | `{ basis: '14.28%' }`           |                                                                                  |
+| **Arbitrary**       | `flex-basis: calc(2.5 / 4 * 100%)`             | `basis-[calc(2.5/4*100%)]`     | `{ basis: 'calc(2.5/4*100%)' }` |                                                                                  |
+| **CSS Variable**    | `flex-basis: var(--basis)`                     | `basis-(--basis)`              | `{ basis: '--basis' }`          | **Sugar**: Auto-detects `--`.                                                    |
 
 ## Flex Direction
 
@@ -80,17 +80,17 @@ Controlling flex item shrinking.
 
 Controlling flex item resizing behaviour.
 
-| Concept          | CSS Rule                        | Tailwind v4 Class | `sz` Prop (Object Syntax) | Note                                                        |
-| :--------------- | :------------------------------ | :---------------- | :------------------------ | :---------------------------------------------------------- |
-| **1**            | `flex: <number> 1 0%`           | `flex-<number>`   | `{ flex: <number> }`      | v4: fully dynamic, no static scale, accept any integer bare |
-| **Fraction**     | `flex: calc(<fraction> * 100%)` | `flex-<fraction>` | `{ flex: '<fraction>' }`  | v4: accept any integer/integer fraction (string) bare.      |
-| **Auto**         | `flex: auto`                    | `flex-auto`       | `{ flex: 'auto' }`        |                                                             |
-| **Initial**      | `flex: 0 auto`                  | `flex-initial`    | `{ flex: 'initial' }`     |                                                             |
-| **None**         | `flex: none`                    | `flex-none`       | `{ flex: 'none' }`        |                                                             |
-| **Arbitrary**    | `flex: 3.5`                     | `flex-[3.5]`      | `{ flex: '[3.5]' }`       | custom number: brackets                                     |
-| **Arbitrary**    | `flex: 3.5/4` (not working)     | `flex-[3.5/4]`    | `{ flex: '3.5/4' }`       | not integer/integer fraction                                |
-| **Arbitrary**    | `flex: 2 2 0%`                  | `flex-[2_2_0%]`   | `{ flex: '2 2 0%' }`      |                                                             |
-| **CSS Variable** | `flex: var(--flex)`             | `flex-(--flex)`   | `{ flex: '--flex' }`      | **Sugar**: Auto-detects `--`.                               |
+| Concept          | CSS Rule                        | Tailwind v4 Class         | `sz` Prop (Object Syntax)      | Note                                                        |
+| :--------------- | :------------------------------ | :------------------------ | :----------------------------- | :---------------------------------------------------------- |
+| **1**            | `flex: <number> 1 0%`           | `flex-<number>`           | `{ flex: <number> }`           | v4: fully dynamic, no static scale, accept any integer bare |
+| **Fraction**     | `flex: calc(<fraction> * 100%)` | `flex-<fraction>`         | `{ flex: '<fraction>' }`       | v4: accept any integer/integer fraction (string) bare.      |
+| **Auto**         | `flex: auto`                    | `flex-auto`               | `{ flex: 'auto' }`             |                                                             |
+| **Initial**      | `flex: 0 auto`                  | `flex-initial`            | `{ flex: 'initial' }`          |                                                             |
+| **None**         | `flex: none`                    | `flex-none`               | `{ flex: 'none' }`             |                                                             |
+| **Arbitrary**    | `flex: 3.5`                     | `flex-[3.5]`              | `{ flex: '[3.5]' }`            | custom number: brackets                                     |
+| **Arbitrary**    | `flex: calc(3.5 / 4 * 100%)`    | `flex-[calc(3.5/4*100%)]` | `{ flex: 'calc(3.5/4*100%)' }` | not integer/integer fraction                                |
+| **Arbitrary**    | `flex: 2 2 0%`                  | `flex-[2_2_0%]`           | `{ flex: '2 2 0%' }`           |                                                             |
+| **CSS Variable** | `flex: var(--flex)`             | `flex-(--flex)`           | `{ flex: '--flex' }`           | **Sugar**: Auto-detects `--`.                               |
 
 ## Order
 
@@ -308,16 +308,16 @@ Controlling placement along the cross axis.
 
 Controlling flex item alignment cross axis.
 
-| Concept           | CSS Rule                     | Tailwind v4 Class     | `sz` Prop (Canonical)        | `sz` Prop (Alias)         |
-| :---------------- | :--------------------------- | :-------------------- | :--------------------------- | :------------------------ |
-| **Start**         | `align-items: flex-start`    | `items-start`         | `{ items: 'start' }`         | `{ alignItems: 'start' }` |
-| **End**           | `align-items: flex-end`      | `items-end`           | `{ items: 'end' }`           |                           |
-| **End Safe**      | `align-items: safe end`      | `items-end-safe`      | `{ items: 'end-safe' }`      |                           |
-| **Center**        | `align-items: center`        | `items-center`        | `{ items: 'center' }`        |                           |
-| **Center Safe**   | `align-items: safe center`   | `items-center-safe`   | `{ items: 'center-safe' }`   |                           |
-| **Baseline**      | `align-items: baseline`      | `items-baseline`      | `{ items: 'baseline' }`      |                           |
-| **Baseline Last** | `align-items: last baseline` | `items-baseline-last` | `{ items: 'baseline-last' }` |                           |
-| **Stretch**       | `align-items: stretch`       | `items-stretch`       | `{ items: 'stretch' }`       |                           |
+| Concept           | CSS Rule                     | Tailwind v4 Class     | `sz` Prop (Canonical)        |
+| :---------------- | :--------------------------- | :-------------------- | :--------------------------- |
+| **Start**         | `align-items: flex-start`    | `items-start`         | `{ items: 'start' }`         |
+| **End**           | `align-items: flex-end`      | `items-end`           | `{ items: 'end' }`           |
+| **End Safe**      | `align-items: safe end`      | `items-end-safe`      | `{ items: 'end-safe' }`      |
+| **Center**        | `align-items: center`        | `items-center`        | `{ items: 'center' }`        |
+| **Center Safe**   | `align-items: safe center`   | `items-center-safe`   | `{ items: 'center-safe' }`   |
+| **Baseline**      | `align-items: baseline`      | `items-baseline`      | `{ items: 'baseline' }`      |
+| **Baseline Last** | `align-items: last baseline` | `items-baseline-last` | `{ items: 'baseline-last' }` |
+| **Stretch**       | `align-items: stretch`       | `items-stretch`       | `{ items: 'stretch' }`       |
 
 ## Align Self
 

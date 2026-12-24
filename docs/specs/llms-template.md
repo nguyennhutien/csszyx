@@ -205,11 +205,11 @@ sz={{ peer: { aria: { checked: { bg: 'blue-100' } } } }}
 ### Data / ARIA attributes
 
 ```tsx
-sz={{ data: { active: { bg: 'blue' } } }}
-// → className="data-[active]:bg-blue"
+sz={{ data: { active: { bg: 'blue-500' } } }}
+// → className="data-[active]:bg-blue-500"
 
-sz={{ aria: { expanded: { color: 'blue' } } }}
-// → className="aria-expanded:text-blue"
+sz={{ aria: { expanded: { color: 'blue-500' } } }}
+// → className="aria-expanded:text-blue-500"
 ```
 
 ### Pseudo-elements
@@ -233,7 +233,7 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 ```tsx
 // ❌ CSS property names as keys — use sz keys
 { padding: 4 }               // Wrong → { p: 4 }
-{ backgroundColor: 'blue' }  // Wrong → { bg: 'blue' }
+{ backgroundColor: 'blue-500' }  // Wrong → { bg: 'blue-500' }
 { flexDirection: 'col' }     // Wrong → { flexDir: 'col' }
 { marginTop: 4 }             // Wrong → { mt: 4 }
 { fontSize: 'lg' }           // Wrong → { text: 'lg' }

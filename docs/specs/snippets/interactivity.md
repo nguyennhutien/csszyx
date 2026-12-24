@@ -257,11 +257,11 @@ Utilities for controlling whether the user can select text in an element.
 
 Utilities for hinting to the browser how an element will change.
 
-| Concept       | CSS Rule                | Tailwind v4 Class                             | `sz` Prop (Object Syntax) | Note |
-| :------------ | :---------------------- | :-------------------------------------------- | :------------------------ | :--- |
-| **Keywords**  | `will-change: (etc)`    | `will-change-auto`, `will-change-scroll`(etc) | `{ willChange: 'auto' }`  |      |
-| **Arbitrary** | `will-change: <v>`      | `will-change-[<v>]`                           | `{ willChange: '<v>' }`   |      |
-| **Variable**  | `will-change: var(--c)` | `will-change-(--c)`                           | `{ willChange: '--c' }`   |      |
+| Concept       | CSS Rule                | Tailwind v4 Class                             | `sz` Prop (Object Syntax)   | Note |
+| :------------ | :---------------------- | :-------------------------------------------- | :-------------------------- | :--- |
+| **Keywords**  | `will-change: (etc)`    | `will-change-auto`, `will-change-scroll`(etc) | `{ willChange: 'auto' }`    |      |
+| **Arbitrary** | `will-change: opacity`  | `will-change-[opacity]`                       | `{ willChange: 'opacity' }` |      |
+| **Variable**  | `will-change: var(--c)` | `will-change-(--c)`                           | `{ willChange: '--c' }`     |      |
 
 ## Scrollbar Width (v4.3)
 
@@ -277,11 +277,11 @@ Utilities for controlling the scrollbar width.
 
 Utilities for controlling the scrollbar thumb and track colors.
 
-| Concept      | CSS Rule                        | Tailwind v4 Class        | `sz` Prop (Object Syntax)      | Note |
-| :----------- | :------------------------------ | :----------------------- | :----------------------------- | :--- |
-| **Thumb**    | `scrollbar-color: <color> ...`  | `scrollbar-thumb-<name>` | `{ scrollbarThumb: '<name>' }` |      |
-| **Track**    | `scrollbar-color: ... <color>`  | `scrollbar-track-<name>` | `{ scrollbarTrack: '<name>' }` |      |
-| **Variable** | `scrollbar-color: var(--c) ...` | `scrollbar-thumb-(--c)`  | `{ scrollbarThumb: '--c' }`    |      |
+| Concept      | CSS Rule                        | Tailwind v4 Class         | `sz` Prop (Object Syntax)       | Note |
+| :----------- | :------------------------------ | :------------------------ | :------------------------------ | :--- |
+| **Thumb**    | `scrollbar-color: <color> ...`  | `scrollbar-thumb-red-500` | `{ scrollbarThumb: 'red-500' }` |      |
+| **Track**    | `scrollbar-color: ... <color>`  | `scrollbar-track-red-500` | `{ scrollbarTrack: 'red-500' }` |      |
+| **Variable** | `scrollbar-color: var(--c) ...` | `scrollbar-thumb-(--c)`   | `{ scrollbarThumb: '--c' }`     |      |
 
 ## Scrollbar Gutter (v4.3)
 
@@ -309,5 +309,5 @@ Utilities for controlling the width of tab characters.
 | Concept       | CSS Rule             | Tailwind v4 Class | `sz` Prop (Object Syntax) | Note |
 | :------------ | :------------------- | :---------------- | :------------------------ | :--- |
 | **Number**    | `tab-size: <number>` | `tab-<number>`    | `{ tabSize: <number> }`   |      |
-| **Arbitrary** | `tab-size: <v>`      | `tab-[<v>]`       | `{ tabSize: '<v>' }`      |      |
+| **Arbitrary** | `tab-size: 20px`     | `tab-[20px]`      | `{ tabSize: '20px' }`     |      |
 | **Variable**  | `tab-size: var(--t)` | `tab-(--t)`       | `{ tabSize: '--t' }`      |      |
