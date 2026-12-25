@@ -55,8 +55,8 @@ const FIXTURES: Fixture[] = [
     {
         name: 'static same-key override (later wins)',
         attr: 'sz={[{ text: "base", p: 4 }, { text: "lg" }]}',
-        expectDiv: '<div className="text-lg p-4" />',
-        classes: ['text-lg', 'p-4'],
+        expectDiv: '<div className="p-4 text-lg" />',
+        classes: ['p-4', 'text-lg'],
     },
     {
         name: 'static deep variant merge (sibling leaves survive)',
@@ -73,8 +73,8 @@ const FIXTURES: Fixture[] = [
     {
         name: 'a later colour object replaces the earlier one under a variant',
         attr: 'sz={[{ hover: { bg: { color: "red-500", op: 50 }, p: 2 } }, { hover: { bg: { color: "blue-500" } } }]}',
-        expectDiv: '<div className="hover:bg-blue-500 hover:p-2" />',
-        classes: ['hover:bg-blue-500', 'hover:p-2'],
+        expectDiv: '<div className="hover:p-2 hover:bg-blue-500" />',
+        classes: ['hover:p-2', 'hover:bg-blue-500'],
     },
     {
         name: 'a later shadow size object replaces the earlier one whole',
@@ -89,6 +89,24 @@ const FIXTURES: Fixture[] = [
         classes: ['bg-radial'],
     },
     {
+        name: 'a key set again moves to the end, after what was written between',
+        attr: 'sz={[{ p: 4 }, { pt: 8 }, { p: 2 }]}',
+        expectDiv: '<div className="pt-8 p-2" />',
+        classes: ['pt-8', 'p-2'],
+    },
+    {
+        name: 'a variant set again moves to the end and keeps its earlier keys',
+        attr: 'sz={[{ hover: { p: 4 } }, { m: 1 }, { hover: { pt: 8 } }]}',
+        expectDiv: '<div className="m-1 hover:p-4 hover:pt-8" />',
+        classes: ['m-1', 'hover:p-4', 'hover:pt-8'],
+    },
+    {
+        name: 'a mask stop keeps its position when a later element sets its colour',
+        attr: 'sz={[{ maskLinear: { from: { at: "20%", color: "red-500" } } }, { maskLinear: { from: { color: "blue-500" } } }]}',
+        expectDiv: '<div className="mask-linear-from-20% mask-linear-from-blue-500" />',
+        classes: ['mask-linear-from-20%', 'mask-linear-from-blue-500'],
+    },
+    {
         name: 'a mask layer still merges inside',
         attr: 'sz={[{ maskLinear: { from: "20%" } }, { maskLinear: { to: "80%" } }]}',
         expectDiv: '<div className="mask-linear-from-20% mask-linear-to-80%" />',
@@ -97,14 +115,14 @@ const FIXTURES: Fixture[] = [
     {
         name: 'css declarations still merge inside',
         attr: 'sz={[{ css: { zIndex: 1, touchAction: "none" } }, { css: { zIndex: 2 } }]}',
-        expectDiv: '<div className="[z-index:2] [touch-action:none]" />',
-        classes: ['[z-index:2]', '[touch-action:none]'],
+        expectDiv: '<div className="[touch-action:none] [z-index:2]" />',
+        classes: ['[touch-action:none]', '[z-index:2]'],
     },
     {
         name: 'identifier element deep-merges like an inline object',
         attr: 'sz={[BASE, { p: 8 }]}',
-        expectDiv: '<div className="p-8 m-1" />',
-        classes: ['p-8', 'm-1'],
+        expectDiv: '<div className="m-1 p-8" />',
+        classes: ['m-1', 'p-8'],
     },
     {
         name: 'class-string element → szcn lane',
@@ -222,7 +240,7 @@ describe('sz array composition — later wins (lane parity)', () => {
         const attr =
             'sz={[{ md: { hover: { bg: "red-500", p: 2 } } }, { md: { hover: { bg: "blue-500" } } }]}';
         const wasm = run(transformWasm as ParityEngine, attr);
-        expect(wasm.div).toBe('<div className="md:hover:bg-blue-500 md:hover:p-2" />');
+        expect(wasm.div).toBe('<div className="md:hover:p-2 md:hover:bg-blue-500" />');
         if (RUST_LANE) {
             expect(run(transformRust as ParityEngine, attr).code).toBe(wasm.code);
         }

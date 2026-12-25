@@ -36,7 +36,7 @@ function jsx(engine: Parameters<typeof captureWarnings>[0], sz: string) {
 }
 
 describe('a later layer overrides a key an earlier layer holds', () => {
-    it('the merge settles the family, and every key keeps its place', () => {
+    it('the merge settles the family, and a key set again takes the later place', () => {
         const merged = deepMergeSzObjects(
             { contain: 'strict', containPaint: true },
             { contain: 'none' },
@@ -48,13 +48,12 @@ describe('a later layer overrides a key an earlier layer holds', () => {
             Object.keys(
                 deepMergeSzObjects({ touchPanX: 'x', touchPanY: 'up' }, { touchPanX: 'left' }),
             ),
-        ).toEqual(['touchPanX', 'touchPanY']);
-        // Merging an object with itself changes nothing it lowers to.
+        ).toEqual(['touchPanY', 'touchPanX']);
         expect(
             Object.keys(
                 deepMergeSzObjects({ p: 2, m: 1, hover: { p: 1 } }, { p: 4, hover: { m: 2 } }),
             ),
-        ).toEqual(['p', 'm', 'hover']);
+        ).toEqual(['m', 'p', 'hover']);
     });
 
     it('the merge keeps the stand-alone keyword beside an inactive later group', () => {

@@ -183,6 +183,20 @@ export interface SzObject {
  * @internal Used by csszyx's own packages; not a stable API.
  */
 export function deepMergeSzObjects(target: SzObject, source: SzObject): SzObject {
+    return mergeSzLayer(target, source, false);
+}
+
+/**
+ * One level of {@link deepMergeSzObjects}.
+ *
+ * @param target - Earlier level. Not mutated.
+ * @param source - Later level. Not mutated.
+ * @param fields - Whether the level is inside a mask layer or `css`, where a
+ *   name is a field of its parent and never an sz key: `from` there is a mask
+ *   stop, whose position and colour are two values.
+ * @returns The merged level, a key set again at the end.
+ */
+function mergeSzLayer(target: SzObject, source: SzObject, fields: boolean): SzObject {
     // Each layer settles its own stand-alone keywords first, as it would lowered
     // alone; the merge then lets the later layer's keys replace the earlier's.
     const result = withoutShadowedKeys(target);
@@ -195,18 +209,18 @@ export function deepMergeSzObjects(target: SzObject, source: SzObject): SzObject
             typeof existing === 'object' &&
             value !== null &&
             typeof value === 'object' &&
-            own(PROPERTY_MAP, key) === undefined
-                ? deepMergeSzObjects(existing, value)
+            (fields || own(PROPERTY_MAP, key) === undefined)
+                ? mergeSzLayer(existing, value, fields || key === 'css' || MASK_SLOT_KEYS.has(key))
                 : value;
         // A later stand-alone keyword or group key drops the side of its family
-        // it replaces. Its place then decides nothing: both layers are settled,
-        // so the merged level never holds the two sides of a family at once,
-        // and the key keeps its place as every other key does — merging
-        // reorders no class it does not have to.
+        // it replaces. Both layers are settled, so the merged level never
+        // holds the two sides of a family at once.
         if (value !== undefined && value !== null && value !== false) {
             for (const other of keysDisplacedBy(key)) delete result[other];
         }
-        if (incoming.has(key)) delete result[key];
+        // A key set again moves to the end, as its declaration would in CSS:
+        // `[{ p: 4 }, { pt: 8 }, { p: 2 }]` reads `pt` then `p`.
+        delete result[key];
         // A key its own layer settled away still did its work above — a
         // stand-alone keyword resets the earlier layers' groups — but is not kept.
         if (incoming.has(key)) continue;

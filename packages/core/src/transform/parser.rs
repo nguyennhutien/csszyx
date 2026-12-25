@@ -5935,13 +5935,24 @@ fn merge_static_properties_deep(
     properties: &mut Vec<StaticSzProperty>,
     incoming: impl IntoIterator<Item = StaticSzProperty>,
 ) {
+    merge_static_layer(properties, incoming, false);
+}
+
+/// One level of [`merge_static_properties_deep`]. `fields` is set inside a
+/// mask layer or `css`, where a name is a field of its parent and never an sz
+/// key: `from` there is a mask stop, whose position and colour are two values.
+fn merge_static_layer(
+    properties: &mut Vec<StaticSzProperty>,
+    incoming: impl IntoIterator<Item = StaticSzProperty>,
+    fields: bool,
+) {
     drop_settled_properties(properties);
     let incoming = StaticSzObject {
         properties: incoming.into_iter().collect(),
     };
     let settled = super::lower::settle_global_keywords(&incoming).skipped;
     for (index, property) in incoming.properties.into_iter().enumerate() {
-        merge_static_property_deep(properties, property, settled.contains(&index));
+        merge_static_property_deep(properties, property, settled.contains(&index), fields);
     }
 }
 
@@ -5963,68 +5974,65 @@ fn drop_settled_properties(properties: &mut Vec<StaticSzProperty>) {
     });
 }
 
-/// Merge one later property into the merged level, at the place the key
-/// already holds. A key of a stand-alone keyword family drops the side of its
-/// family it replaces; a key its own layer settled away still drops what it
-/// replaces but is not kept. Mirrors `deepMergeSzObjects`.
+/// Merge one later property into the merged level. A key set again moves to
+/// the end, as its declaration would in CSS: `[{ p: 4 }, { pt: 8 }, { p: 2 }]`
+/// reads `pt` then `p`. A key of a stand-alone keyword family drops the side
+/// of its family it replaces; a key its own layer settled away still drops
+/// what it replaces but is not kept. Mirrors `deepMergeSzObjects`.
 fn merge_static_property_deep(
     properties: &mut Vec<StaticSzProperty>,
     incoming: StaticSzProperty,
     settled_away: bool,
+    fields: bool,
 ) {
     let global = super::generated::tables::global_keyword_for_group(&incoming.key);
     let groups = super::generated::tables::global_keyword_groups(&incoming.key);
-    if global.is_none() && groups.is_none() {
-        match properties
-            .iter_mut()
-            .find(|property| property.key == incoming.key)
-        {
-            Some(existing) => merge_in_place(existing, incoming),
-            None => properties.push(incoming),
-        }
-        return;
-    }
-    if incoming.value != StaticSzValue::Boolean(false) {
+    if (global.is_some() || groups.is_some()) && incoming.value != StaticSzValue::Boolean(false) {
         properties.retain(|property| {
             Some(property.key.as_str()) != global
                 && !groups
                     .is_some_and(|groups| groups.split(' ').any(|group| group == property.key))
         });
     }
-    let position = properties
+    let existing = properties
         .iter()
-        .position(|property| property.key == incoming.key);
-    // Both layers are settled, so the merged level never holds the two sides
-    // of a family at once and the key's place decides nothing: it keeps it.
-    match (position, settled_away) {
-        (Some(index), true) => {
-            properties.remove(index);
-        }
-        (Some(index), false) => properties[index] = incoming,
-        (None, true) => {}
-        (None, false) => properties.push(incoming),
+        .position(|property| property.key == incoming.key)
+        .map(|index| properties.remove(index));
+    if settled_away {
+        return;
     }
+    properties.push(match existing {
+        Some(existing) => merged_property(existing, incoming, fields),
+        None => incoming,
+    });
 }
 
-/// Merge a later value into the property it overrides, at that property's place.
+/// A later value merged into the property it overrides.
 ///
 /// A key with a utility prefix holds one value, so a later `{ color }`
 /// replaces an earlier `{ color, op }` whole. A variant, `css` and a mask
 /// layer hold keys of their own and merge inside.
-fn merge_in_place(existing: &mut StaticSzProperty, incoming: StaticSzProperty) {
-    let key = existing.key.clone();
+fn merged_property(
+    mut existing: StaticSzProperty,
+    incoming: StaticSzProperty,
+    fields: bool,
+) -> StaticSzProperty {
+    let key = incoming.key.as_str();
+    let merges_inside = fields || super::generated::tables::property_prefix(key).is_none();
     match (&mut existing.value, incoming.value) {
         (StaticSzValue::Object(existing_object), StaticSzValue::Object(incoming_object))
-            if super::generated::tables::property_prefix(&key).is_none() =>
+            if merges_inside =>
         {
-            drop_displaced_sub_keys(&key, existing_object, &incoming_object);
-            merge_static_properties_deep(
+            drop_displaced_sub_keys(key, existing_object, &incoming_object);
+            merge_static_layer(
                 &mut existing_object.properties,
                 incoming_object.properties,
+                fields || matches!(key, "css" | "maskLinear" | "maskRadial" | "maskConic"),
             );
         }
         (existing_value, incoming_value) => *existing_value = incoming_value,
     }
+    existing
 }
 
 /// Sub-keys of one property that write the SAME CSS custom property, so only
@@ -8784,8 +8792,8 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert_eq!(
             lowered.classes,
             [
-                "hover:p-4",
                 "hover:m-1",
+                "hover:p-4",
                 "hover:bg-red-500",
                 "focus:w-2",
                 "focus:h-3",

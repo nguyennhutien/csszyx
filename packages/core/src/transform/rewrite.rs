@@ -1484,7 +1484,7 @@ mod tests {
             ),
             (
                 "export const App = () => <div sz={{ p: 4, bg: 'blue-500' }} sz={{ p: 2 }} />;",
-                "export const App = () => <div className=\"p-2 bg-blue-500\" />;",
+                "export const App = () => <div className=\"bg-blue-500 p-2\" />;",
             ),
             (
                 "export const App = () => <div sz={{ p: 4 }} id=\"x\" sz={{ p: 2 }} />;",
@@ -2105,14 +2105,14 @@ mod tests {
 
     #[test]
     fn keeps_array_entries_as_composed_style_objects() {
-        // Later-wins deep merge: the later element's `p: 4` replaces `p: 2`
-        // at the same key path; `m: 1` survives.
+        // Later wins: the later element's `p: 4` replaces `p: 2` and takes
+        // the later place; `m: 1` survives.
         let source = "const App = () => <div sz={[{ p: 2, m: 1 }, { p: 4 }]} />;";
         let rewritten = rewrite(source).expect("rewritten");
 
         assert_eq!(
             rewritten,
-            "const App = () => <div className=\"p-4 m-1\" />;"
+            "const App = () => <div className=\"m-1 p-4\" />;"
         );
     }
 

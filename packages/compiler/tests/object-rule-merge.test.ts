@@ -60,6 +60,9 @@ describe('the object rule with a merge table', () => {
         ['{ pb: 2, px: 2, p: 4 }', 'className="p-4"'],
         ['[{ pb: 2 }, { p: 4 }]', 'className="p-4"'],
         ['[{ w: 4 }, { size: 8 }]', 'className="size-8"'],
+        // A key set again takes the later place, so it covers what was
+        // written between.
+        ['[{ p: 4 }, { pb: 2 }, { p: 4 }]', 'className="p-4"'],
     ])('drops what a later key covers: %s', (sz, expected) => {
         for (const [name, code] of emit(sz, { mergeTable: TABLE })) {
             expect(code, name).toContain(expected);

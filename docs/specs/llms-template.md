@@ -348,7 +348,9 @@ forwarded `szsc` slot) pass through `_szPart`.
 Key ORDER matters across keys too: in a static `sz` object or array a later key
 replaces an earlier key whose CSS it fully covers, read from the project's
 compiled Tailwind — `{ pb: 2, p: 4 }` → `p-4`. Write the refinement last:
-`{ p: 4, pb: 2 }` → `p-4 pb-2`. A class in another variant never covers one
+`{ p: 4, pb: 2 }` → `p-4 pb-2`. In an array, a key set again takes the later
+place: `[{ p: 4 }, { pt: 8 }, { p: 2 }]` reads `pt` then `p` and gives `p-2`.
+A class in another variant never covers one
 outside it, and an `!important` class and a plain one never replace each other;
 only Tailwind's own utilities merge — a class from `@utility`, a plugin or
 plain CSS, or one a selector names — in the project's CSS, a component's
@@ -362,7 +364,7 @@ Array composition:
 
 ```tsx
 <div sz={[{ text: "base", p: 4 }, { text: "lg" }]} />
-// → className="text-lg p-4"   (text-lg overrode text-base at build)
+// → className="p-4 text-lg"   (text-lg replaced text-base, at the later place)
 
 <div
   sz={[
