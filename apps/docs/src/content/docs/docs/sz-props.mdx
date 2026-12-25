@@ -152,6 +152,11 @@ with the spread — so it emits `p-4 pb-2` and removes nothing. In an array each
 element is a later layer, so a key set again takes the later place:
 `sz={[{ pb: 2 }, { p: 4 }, { pb: 3 }]}` reads `p` then `pb` and emits
 `p-4 pb-3`, and `sz={[{ p: 4 }, { pt: 8 }, { p: 2 }]}` emits `p-2`.
+In an array the build folds, an `!important` value and a plain one of the same
+key both stay: `sz={[{ p: '4!' }, { p: 2 }]}` emits `p-4! p-2`. Three keys keep
+the later value alone: `contain`, `nums` and `touch`. An array the browser
+merges, one with a spread (`sz={[...base, { p: 2 }]}`) or one that is an element
+of another array, holds one value for each key and keeps the later one, `p-2`.
 
 Which key covers which is read from your project's compiled Tailwind stylesheet,
 not from key names: `border: 2` sets a width and `border: 'red-500'` a colour. A

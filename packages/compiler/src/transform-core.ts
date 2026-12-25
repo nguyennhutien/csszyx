@@ -179,29 +179,31 @@ export interface SzObject {
  *
  * @param target - Earlier element (lower precedence). Not mutated.
  * @param source - Later element (higher precedence). Not mutated.
- * @param fields - Set by the recursion inside a mask layer, where a
- *   name is a field of its parent and never an sz key: `from` there is a mask
- *   stop, whose position and colour are two values.
+ * @param level - Set by the recursion: what the names of this level are
+ *   ({@link szLevelUnder}). Left out, they are sz keys, the only level where a
+ *   name with a utility prefix holds one value.
  * @returns A new merged sz object, a key set again at the end.
  * @internal Used by csszyx's own packages; not a stable API.
  */
-export function deepMergeSzObjects(target: SzObject, source: SzObject, fields?: boolean): SzObject {
+export function deepMergeSzObjects(target: SzObject, source: SzObject, level = 0): SzObject {
     // Each layer settles its own stand-alone keywords first, as it would lowered
     // alone; the merge then lets the later layer's keys replace the earlier's.
-    const result = withoutShadowedKeys(target);
-    const incoming = keysSettledAway(source);
+    // A keyword and its groups are a family as sz keys only: `data: { touch,
+    // touchPanX }` holds two attribute names.
+    const result = level ? { ...target } : withoutShadowedKeys(target);
+    const incoming = level ? undefined : keysSettledAway(source);
     for (const [key, value] of Object.entries(source)) {
         const existing = result[key];
         // A key with a utility prefix holds one value, whatever its shape; no
         // prefix is empty.
         const merged =
-            isRecordValue(existing) && isRecordValue(value) && (fields || !own(PROPERTY_MAP, key))
-                ? deepMergeSzObjects(existing, value, fields || MASK_SLOT_KEYS.has(key))
+            isRecordValue(existing) && isRecordValue(value) && (level || !own(PROPERTY_MAP, key))
+                ? deepMergeSzObjects(existing, value, szLevelUnder(level, key))
                 : value;
         // A later stand-alone keyword or group key drops the side of its family
         // it replaces. Both layers are settled, so the merged level never
         // holds the two sides of a family at once.
-        if (value !== undefined && value !== null && value !== false) {
+        if (!level && value !== undefined && value !== null && value !== false) {
             for (const other of keysDisplacedBy(key)) delete result[other];
         }
         // A key set again moves to the end, as its declaration would in CSS:
@@ -209,10 +211,38 @@ export function deepMergeSzObjects(target: SzObject, source: SzObject, fields?: 
         delete result[key];
         // A key its own layer settled away still did its work above — a
         // stand-alone keyword resets the earlier layers' groups — but is not kept.
-        if (incoming.has(key)) continue;
+        if (incoming?.has(key)) continue;
         result[key] = dropDisplacedSubKeys(key, merged, value);
     }
     return result;
+}
+
+/**
+ * What the names of the object under `key` are, `key` being a name of a level
+ * of kind `level`. Mirrors `SzLevel::under` in `lower.rs`, the one reading
+ * the engine's collectors and its merge share: `0` sz keys, `1` the
+ * parameters of `supports`/`data`/`aria`/`has`/`min`/`max` (each names an
+ * object of sz keys), `2` what `group`/`peer` holds, `3` what a scope name
+ * holds, `4` what `not` holds, `5` fields all the way down (`css`, a gradient,
+ * a mask layer).
+ * @param level - The kind of the level `key` is a name of.
+ * @param key - A name of that level.
+ * @returns The kind of the level under it.
+ */
+function szLevelUnder(level: number, key: string): number {
+    if (level === 5) return 5;
+    if (level === 1) return 0;
+    const attributes = key === 'has' || key === 'data' || key === 'aria';
+    if (level === 2) {
+        if (attributes) return 1;
+        return isArbitraryGroupPeerKey(key) || isKnownVariantKey(key) ? 0 : 3;
+    }
+    if (level === 3) return +attributes;
+    if (level === 4) return +(key === 'supports' || key === 'has');
+    if (key === 'css' || key === 'bgImg' || MASK_SLOT_KEYS.has(key)) return 5;
+    if (key === 'group' || key === 'peer') return 2;
+    if (key === 'not') return 4;
+    return +(attributes || key === 'supports' || key === 'min' || key === 'max');
 }
 
 /**

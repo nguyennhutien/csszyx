@@ -25597,6 +25597,25 @@
     "runtime": "ring-0"
   },
   {
+    "sz": "{\"ringColor\":\"blue-500\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "ringColor",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "blue-500"
+          }
+        }
+      ]
+    },
+    "runtime": "ring-blue-500"
+  },
+  {
     "sz": "{\"rotate\":-45}",
     "ir": {
       "properties": [
@@ -30654,6 +30673,126 @@
       ]
     },
     "runtime": "text-[16px]"
+  },
+  {
+    "sz": "{\"text\":\"lg\",\"leading\":7}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "lg"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 7
+          }
+        }
+      ]
+    },
+    "runtime": "text-lg/7"
+  },
+  {
+    "sz": "{\"text\":\"sm\",\"leading\":1.5}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "sm"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 1.5
+          }
+        }
+      ]
+    },
+    "runtime": "text-sm/1.5"
+  },
+  {
+    "sz": "{\"text\":\"sm\",\"leading\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "sm"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "text-sm/[1.5]"
+  },
+  {
+    "sz": "{\"text\":\"xl\",\"leading\":\"1.5rem\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "xl"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "1.5rem"
+          }
+        }
+      ]
+    },
+    "runtime": "text-xl/[1.5rem]"
   },
   {
     "sz": "{\"text\":\"xs\"}",

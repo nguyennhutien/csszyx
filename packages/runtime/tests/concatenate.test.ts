@@ -185,6 +185,35 @@ describe('_szMerge', () => {
                 ],
                 'mask-linear-from-20% mask-linear-from-blue-500',
             ],
+            // The build keeps both classes for these (`p-4! p-2`, ADR 0026
+            // decision 3), and so does `_szcn`. This lane merges objects, which
+            // hold one value per key, so the later value replaces the earlier
+            // one. It is reached only by a spread or a nested array.
+            [
+                'an important value, then a plain one: the later replaces',
+                [{ p: '4!' }, { p: 2 }],
+                'p-2',
+            ],
+            [
+                'a plain value, then an important one: the later replaces',
+                [{ p: 4 }, { p: '2!' }],
+                'p-2!',
+            ],
+            ['two important values: the later wins', [{ p: '4!' }, { p: '2!' }], 'p-2!'],
+            [
+                'a group name spelled like a key is a name: its states merge',
+                [
+                    { group: { content: { hover: { p: 4 } } } },
+                    { group: { content: { hover: { m: 1 } } } },
+                ],
+                'group-hover/content:p-4 group-hover/content:m-1',
+            ],
+            [
+                'a data attribute spelled like a key is a name',
+                [{ data: { size: { p: 2 } } }, { data: { size: { m: 2 } } }],
+                'data-[size]:p-2 data-[size]:m-2',
+            ],
+            ['`false` turns a key off', [{ pt: '4!', m: 1 }, { pt: false }], 'm-1'],
             [
                 'a mask layer still merges inside',
                 [{ maskLinear: { from: '20%' } }, { maskLinear: { to: '80%' } }],

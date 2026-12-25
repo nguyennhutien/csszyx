@@ -115,6 +115,10 @@ function problemsOf(row: SnippetCase, dead: ReadonlySet<string>): string[] {
         problems.push(`${row.text} writes \`${cls}\`, which its row does not name`);
     }
     if (row.lanes.some(lane => lane.length === 0)) problems.push(`${row.text} writes no class`);
+    // The row is held on each lane, not on what the lanes write between them.
+    if (new Set(row.lanes.map(lane => lane.join(' '))).size > 1) {
+        problems.push(`${row.text} is written differently by the lanes`);
+    }
     return problems;
 }
 
@@ -157,8 +161,13 @@ describe('the sz objects of the spec snippets', async () => {
     ];
 
     it('each writes a class its row names, and every class has CSS', () => {
-        const found = judge(snippetFiles());
+        const files = snippetFiles();
+        const found = judge(files);
         expect(found.map(({ at, problem }) => `${at} ${problem}`)).toEqual([]);
+        // A table with no sz header gives no object and no problem, and so
+        // does a row dropped from a table. The count is held exactly, so an
+        // object the reader stops reading changes this number.
+        expect(lowerSnippets(files)).toHaveLength(1517);
     });
 
     it.each([
@@ -202,6 +211,23 @@ describe('the sz objects of the spec snippets', async () => {
         ],
     ])('judges %s', (_name, row, expected) => {
         expect(judge(table(row)).map(({ problem }) => problem)).toEqual(expected);
+    });
+
+    it('names an object the lanes write differently, though each class is named', () => {
+        const row: SnippetCase = {
+            at: 'x.md:3',
+            text: '{ p: 4, m: 1 }',
+            documented: ['p-4', 'm-1'],
+            lanes: [
+                ['p-4', 'm-1'],
+                ['p-4', 'm-1'],
+                ['m-1', 'p-4'],
+            ],
+        };
+        expect(problemsOf(row, new Set())).toEqual([
+            '{ p: 4, m: 1 } is written differently by the lanes',
+        ]);
+        expect(problemsOf({ ...row, lanes: [row.lanes?.[0] ?? []] }, new Set())).toEqual([]);
     });
 
     it('names a table with an sz column and no class column', () => {

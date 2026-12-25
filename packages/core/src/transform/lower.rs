@@ -336,7 +336,7 @@ fn value_literal(value: &StaticSzValue) -> String {
 /// brackets, one leaf of a chain) is not where the author wrote a key, and a
 /// mark it left would own the class of the property it was called for. Every
 /// lowering into a list other than the caller's goes through here.
-fn lower_scratch(object: &StaticSzObject, prefix: &str) -> Vec<String> {
+pub(super) fn lower_scratch(object: &StaticSzObject, prefix: &str) -> Vec<String> {
     let outer = PROPERTY_MARKS.with(|marks| marks.replace(None));
     let mut classes = Vec::new();
     lower_object_into(object, prefix, &mut classes);
@@ -764,44 +764,90 @@ pub(crate) fn collect_globals_before_groups(
     }
 }
 
-/// Call `visit` with each object under `key` that holds sz keys, as the
-/// lowering reads them.
+/// What the names of one object level are, as the lowering reads them.
 ///
-/// A variant's object is one. A parametric variant (`group`, `peer`, `data`,
-/// `aria`, `has`, `not`, `supports`) and a breakpoint stem (`min`, `max`) hold
-/// parameters, each naming an object of sz keys; a parameter is a name, never
-/// an sz key, and one whose value is not an object lowers nothing. `group` and
-/// `peer` take a second level where the lowering does (`has`/`data`/`aria`
-/// and a named scope's states), `not` under its `supports`. `css` and `bgImg`
-/// hold declaration values. Mirrors `lower_object_into`'s dispatch to
-/// `lower_group_peer_variant`, `lower_not_variant`, `lower_has_variant`,
-/// `lower_aria_variant`, `lower_bracket_param_variant` and
-/// `lower_breakpoint_variant`, so a collector reaches every object that
-/// lowers and no parameter.
+/// A level of sz keys is the only one where a name is judged as a key: a
+/// collector reports it there, and the array merge replaces its value whole
+/// there. Every other level holds names an author or the CSS grammar chose,
+/// whatever they are spelled like. One description for the collectors
+/// ([`for_each_sz_object_in`]) and for the merge of `sz` layers
+/// (`parser.rs`), so the two cannot read one object differently. Mirrors
+/// `lower_object_into`'s dispatch to `lower_group_peer_variant`,
+/// `lower_not_variant`, `lower_has_variant`, `lower_aria_variant`,
+/// `lower_bracket_param_variant` and `lower_breakpoint_variant`.
+#[cfg(any(feature = "native-engine", test))]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SzLevel {
+    /// sz keys: properties and variants.
+    SzKeys,
+    /// The parameters of `supports`, `data`, `aria`, `has`, `min` and `max`:
+    /// each names an object of sz keys, and one whose value is not an object
+    /// lowers nothing.
+    Parameters,
+    /// What `group` / `peer` holds: `has`/`data`/`aria`, a selector, a state,
+    /// or a scope name.
+    GroupScope,
+    /// What a scope name holds (`group: { card: … }`): its states, and
+    /// `has`/`data`/`aria` a level further down.
+    GroupName,
+    /// What `not` holds: a state, or `supports` / `has` with their parameters.
+    NotScope,
+    /// Fields, all the way down: the declarations of `css`, a gradient, and a
+    /// mask layer's `from`, `to`, `angle` and sides, read by its own lowering.
+    Fields,
+}
+
+#[cfg(any(feature = "native-engine", test))]
+impl SzLevel {
+    /// The level the object under `key` is, `key` being a name of this level.
+    pub(crate) fn under(self, key: &str) -> Self {
+        let attributes = matches!(key, "has" | "data" | "aria");
+        match self {
+            Self::Fields => Self::Fields,
+            Self::SzKeys => match key {
+                "css" | "bgImg" | "maskLinear" | "maskRadial" | "maskConic" => Self::Fields,
+                "group" | "peer" => Self::GroupScope,
+                "not" => Self::NotScope,
+                "supports" | "min" | "max" | "has" | "data" | "aria" => Self::Parameters,
+                _ => Self::SzKeys,
+            },
+            Self::GroupScope | Self::GroupName if attributes => Self::Parameters,
+            Self::NotScope if matches!(key, "supports" | "has") => Self::Parameters,
+            Self::GroupScope if is_group_peer_name(key) => Self::GroupName,
+            Self::Parameters | Self::GroupScope | Self::GroupName | Self::NotScope => Self::SzKeys,
+        }
+    }
+}
+
+/// Call `visit` with each object under `key` that holds sz keys, as the
+/// lowering reads them ([`SzLevel`]): a variant's object is one, a parameter
+/// is a name and never an sz key, and a level of fields holds none.
+///
+/// Cost: linear in the objects under `key`.
 #[cfg(any(feature = "native-engine", test))]
 pub(crate) fn for_each_sz_object_in(
     key: &str,
     nested: &StaticSzObject,
     visit: &mut dyn FnMut(&StaticSzObject),
 ) {
-    match key {
-        // Objects of fields, not sz keys: a mask layer's `from`, `to`,
-        // `angle` and sides are read by the layer's own lowering.
-        "css" | "bgImg" | "maskLinear" | "maskRadial" | "maskConic" => {}
-        "group" | "peer" => for_each_group_peer_body(nested, visit),
-        "not" => {
-            for (condition, body) in object_children(nested) {
-                if matches!(condition, "supports" | "has") {
-                    object_children(body).for_each(|(_, inner)| visit(inner));
-                } else {
-                    visit(body);
-                }
+    for_each_sz_object_at(SzLevel::SzKeys.under(key), nested, visit);
+}
+
+/// The walk of [`for_each_sz_object_in`], from an object of a known level.
+#[cfg(any(feature = "native-engine", test))]
+fn for_each_sz_object_at(
+    level: SzLevel,
+    object: &StaticSzObject,
+    visit: &mut dyn FnMut(&StaticSzObject),
+) {
+    match level {
+        SzLevel::SzKeys => visit(object),
+        // Fields stay fields at every depth, so nothing under them is visited.
+        _ => {
+            for (key, child) in object_children(object) {
+                for_each_sz_object_at(level.under(key), child, visit);
             }
         }
-        "supports" | "data" | "aria" | "has" | "min" | "max" => {
-            object_children(nested).for_each(|(_, body)| visit(body));
-        }
-        _ => visit(nested),
     }
 }
 
@@ -814,30 +860,6 @@ fn is_group_peer_name(key: &str) -> bool {
         && !key.starts_with(['.', '#', '[', ':'])
         && !is_known_variant(key)
         && !is_known_variant(get_variant_prefix(key).as_ref())
-}
-
-/// The sz objects of a `group` / `peer` object, as
-/// `lower_group_peer_variant` lowers them: `has`/`data`/`aria` hold
-/// attributes, a selector or a known variant holds the body, and any other
-/// key is a scope name whose states hold the bodies, `has`/`data`/`aria` a
-/// level further down.
-#[cfg(any(feature = "native-engine", test))]
-fn for_each_group_peer_body(object: &StaticSzObject, visit: &mut dyn FnMut(&StaticSzObject)) {
-    for (key, nested) in object_children(object) {
-        if matches!(key, "has" | "data" | "aria") {
-            object_children(nested).for_each(|(_, body)| visit(body));
-        } else if !is_group_peer_name(key) {
-            visit(nested);
-        } else {
-            for (state, body) in object_children(nested) {
-                if matches!(state, "has" | "data" | "aria") {
-                    object_children(body).for_each(|(_, inner)| visit(inner));
-                } else {
-                    visit(body);
-                }
-            }
-        }
-    }
 }
 
 /// The keys whose `{ size, op }` object writes a shadow with its opacity

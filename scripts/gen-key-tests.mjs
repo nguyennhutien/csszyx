@@ -251,7 +251,10 @@ function ensureKey(keys, key) {
 }
 
 /** The headers a class column is written under. */
-const CLASS_HEADER_RE = /^(?:tailwind.*(?:class|output).*|tailwind|output class|example output)$/i;
+const CLASS_HEADER_RE =
+    /^(?:tailwind.*(?:class|output).*|tailwind|output class|example output|output)$/i;
+/** The headers an sz column is written under. */
+const SZ_HEADER_RE = /\bsz\b|^input$/i;
 
 /**
  * Tables that explain `sz` in prose: an sz column, and no class a row is held
@@ -267,7 +270,7 @@ const PROSE_TABLES = new Set([
 
 function readTableColumns(cells) {
     const cls = cells.findIndex(cell => CLASS_HEADER_RE.test(cell));
-    const sz = cells.flatMap((cell, index) => (/\bsz\b/i.test(cell) ? [index] : []));
+    const sz = cells.flatMap((cell, index) => (SZ_HEADER_RE.test(cell) ? [index] : []));
     if (cls >= 0) return { cls, sz };
     const header = cells.map(stripMarkdown).join(' | ');
     return sz.length > 0 && !PROSE_TABLES.has(header) ? { header } : null;
