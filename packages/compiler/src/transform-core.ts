@@ -179,38 +179,24 @@ export interface SzObject {
  *
  * @param target - Earlier element (lower precedence). Not mutated.
  * @param source - Later element (higher precedence). Not mutated.
- * @returns A new merged sz object.
- * @internal Used by csszyx's own packages; not a stable API.
- */
-export function deepMergeSzObjects(target: SzObject, source: SzObject): SzObject {
-    return mergeSzLayer(target, source, false);
-}
-
-/**
- * One level of {@link deepMergeSzObjects}.
- *
- * @param target - Earlier level. Not mutated.
- * @param source - Later level. Not mutated.
- * @param fields - Whether the level is inside a mask layer or `css`, where a
+ * @param fields - Set by the recursion inside a mask layer, where a
  *   name is a field of its parent and never an sz key: `from` there is a mask
  *   stop, whose position and colour are two values.
- * @returns The merged level, a key set again at the end.
+ * @returns A new merged sz object, a key set again at the end.
+ * @internal Used by csszyx's own packages; not a stable API.
  */
-function mergeSzLayer(target: SzObject, source: SzObject, fields: boolean): SzObject {
+export function deepMergeSzObjects(target: SzObject, source: SzObject, fields?: boolean): SzObject {
     // Each layer settles its own stand-alone keywords first, as it would lowered
     // alone; the merge then lets the later layer's keys replace the earlier's.
     const result = withoutShadowedKeys(target);
     const incoming = keysSettledAway(source);
     for (const [key, value] of Object.entries(source)) {
         const existing = result[key];
-        // A key with a utility prefix holds one value, whatever its shape.
+        // A key with a utility prefix holds one value, whatever its shape; no
+        // prefix is empty.
         const merged =
-            existing !== null &&
-            typeof existing === 'object' &&
-            value !== null &&
-            typeof value === 'object' &&
-            (fields || own(PROPERTY_MAP, key) === undefined)
-                ? mergeSzLayer(existing, value, fields || key === 'css' || MASK_SLOT_KEYS.has(key))
+            isRecordValue(existing) && isRecordValue(value) && (fields || !own(PROPERTY_MAP, key))
+                ? deepMergeSzObjects(existing, value, fields || MASK_SLOT_KEYS.has(key))
                 : value;
         // A later stand-alone keyword or group key drops the side of its family
         // it replaces. Both layers are settled, so the merged level never

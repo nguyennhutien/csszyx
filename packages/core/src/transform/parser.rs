@@ -5939,7 +5939,7 @@ fn merge_static_properties_deep(
 }
 
 /// One level of [`merge_static_properties_deep`]. `fields` is set inside a
-/// mask layer or `css`, where a name is a field of its parent and never an sz
+/// mask layer, where a name is a field of its parent and never an sz
 /// key: `from` there is a mask stop, whose position and colour are two values.
 fn merge_static_layer(
     properties: &mut Vec<StaticSzProperty>,
@@ -6027,7 +6027,7 @@ fn merged_property(
             merge_static_layer(
                 &mut existing_object.properties,
                 incoming_object.properties,
-                fields || matches!(key, "css" | "maskLinear" | "maskRadial" | "maskConic"),
+                fields || matches!(key, "maskLinear" | "maskRadial" | "maskConic"),
             );
         }
         (existing_value, incoming_value) => *existing_value = incoming_value,
