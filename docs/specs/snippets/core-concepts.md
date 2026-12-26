@@ -17,14 +17,14 @@ Simple property-value mappings.
 
 ## State Modifiers (Hover, Focus)
 
-Handling pseudo-classes using nested objects or string prefixes.
+Handling pseudo-classes using nested objects.
 
-| Concept              | CSS Rule (Simplified)                 | Tailwind v4 Class           | `sz` Prop (Canonical)       | `sz` Prop (Object Syntax)                    |
-| :------------------- | :------------------------------------ | :-------------------------- | :-------------------------- | :------------------------------------------- |
-| **Hover State**      | `&:hover { background-color: (etc) }` | `hover:bg-sky-700`          | `{ hover: 'bg-sky-700' }`   | `{ hover: { bg: 'sky-700' } }`               |
-| **Focus State**      | `&:focus { outline: (etc) }`          | `focus:outline-none`        | `{ focus: 'outline-none' }` | `{ focus: { outline: 'none' } }`             |
-| **Active State**     | `&:active { opacity: 0.8 }`           | `active:opacity-80`         | `{ active: 'opacity-80' }`  | `{ active: { opacity: 80 } }`                |
-| **Disabled + Hover** | `&:disabled:hover { (etc) }`          | `disabled:hover:bg-sky-500` | N/A (Complex string)        | `{ disabled: { hover: { bg: 'sky-500' } } }` |
+| Concept              | CSS Rule (Simplified)                 | Tailwind v4 Class           | `sz` Prop (Object Syntax)                    |
+| :------------------- | :------------------------------------ | :-------------------------- | :------------------------------------------- |
+| **Hover State**      | `&:hover { background-color: (etc) }` | `hover:bg-sky-700`          | `{ hover: { bg: 'sky-700' } }`               |
+| **Focus State**      | `&:focus { outline: (etc) }`          | `focus:outline-none`        | `{ focus: { outline: 'none' } }`             |
+| **Active State**     | `&:active { opacity: 0.8 }`           | `active:opacity-80`         | `{ active: { opacity: 80 } }`                |
+| **Disabled + Hover** | `&:disabled:hover { (etc) }`          | `disabled:hover:bg-sky-500` | `{ disabled: { hover: { bg: 'sky-500' } } }` |
 
 ## Responsive Design (Breakpoints)
 
@@ -257,27 +257,22 @@ Data and state attributes.
 | **Open**            | `open:bg-white`             | `{ open: { bg: 'white' } }`                 |      |
 | **Inert**           | `inert:opacity-50`          | `{ inert: { opacity: 50 } }`                |      |
 
-## Variant String Shorthand
+## Variant keys in Tailwind's spelling
 
-A **string value under a variant key** is a ready-made Tailwind utility to
-prefix — the variant chains onto it with `:`. Use it when the utility has no
-sz key spelling (e.g. `sr-only`) or when you already have the exact class.
-Works for every variant form, not just the simple names.
+A quoted key can name a variant in the form Tailwind writes it. Its value is
+an object of sz keys, as under any variant.
 
-| Concept                    | Tailwind v4 Class                      | `sz` Prop (Object Syntax)                       | Note                                             |
-| :------------------------- | :------------------------------------- | :---------------------------------------------- | :----------------------------------------------- |
-| **Known variant**          | `hover:translate-x-full`               | `{ hover: 'translate-x-full' }`                 |                                                  |
-| **Arbitrary data variant** | `data-[ending-style]:translate-x-full` | `{ 'data-[ending-style]': 'translate-x-full' }` |                                                  |
-| **Bare data variant**      | `data-open:sr-only`                    | `{ 'data-open': 'sr-only' }`                    | Attribute presence (Tailwind v4).                |
-| **Bare ARIA state**        | `aria-checked:opacity-50`              | `{ 'aria-checked': 'opacity-50' }`              | Built-in ARIA set only; others use `[...]`.      |
-| **Scope compound**         | `group-hover:translate-x-full`         | `{ 'group-hover': 'translate-x-full' }`         | Also `peer-*`, `not-*` with a known state.       |
-| **Arbitrary selector**     | `[&>li]:translate-x-full`              | `{ '[&>li]': 'translate-x-full' }`              |                                                  |
-| **Arbitrary breakpoint**   | `min-[900px]:flex`                     | `{ 'min-[900px]': 'flex' }`                     | Also `max-[...]`, `supports-[...]`, `has-[...]`. |
+| Concept                    | Tailwind v4 Class                      | `sz` Prop (Object Syntax)                           | Note                                             |
+| :------------------------- | :------------------------------------- | :-------------------------------------------------- | :----------------------------------------------- |
+| **Arbitrary data variant** | `data-[ending-style]:translate-x-full` | `{ 'data-[ending-style]': { translateX: 'full' } }` |                                                  |
+| **Bare data variant**      | `data-open:sr-only`                    | `{ 'data-open': { srOnly: true } }`                 | Attribute presence (Tailwind v4).                |
+| **Bare ARIA state**        | `aria-checked:opacity-50`              | `{ 'aria-checked': { opacity: 50 } }`               | Built-in ARIA set only: others use `[...]`.      |
+| **Scope compound**         | `group-hover:translate-x-full`         | `{ 'group-hover': { translateX: 'full' } }`         | Also `peer-*`, `not-*` with a known state.       |
+| **Arbitrary selector**     | `[&>li]:translate-x-full`              | `{ '[&>li]': { translateX: 'full' } }`              |                                                  |
+| **Arbitrary breakpoint**   | `min-[900px]:flex`                     | `{ 'min-[900px]': { display: 'flex' } }`            | Also `max-[...]`, `supports-[...]`, `has-[...]`. |
 
-The string is emitted verbatim after the variant — csszyx does not validate it
-against Tailwind's utility set, so prefer sz keys where one exists. A key that
-is not a variant keeps its property meaning: `{ 'not-italic': true }` is still
-the font-style utility.
+`not-*` is a variant only with a known state: `not-italic` is the font-style
+utility, written `{ fontStyle: 'normal' }`.
 
 Negative utility keywords under a variant place the minus on the utility:
 `{ hover: { translateX: '-full' } }` → `hover:-translate-x-full`. Arbitrary

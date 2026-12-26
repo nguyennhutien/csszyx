@@ -24,12 +24,12 @@ declare module 'react' {
      */
     interface HTMLAttributes<T> {
         /**
-         * csszyx styling prop — Tailwind CSS via object syntax or class string.
+         * csszyx styling prop — a style object, or an array of them.
          *
          * @example
          * ```tsx
          * <div sz={{ p: 4, bg: 'blue-500', hover: { bg: 'blue-700' } }} />
-         * <div sz="p-4 bg-blue-500 hover:bg-blue-700" />
+         * <div sz={[{ p: 4 }, isActive && { bg: 'blue-500' }]} />
          * ```
          */
         sz?: SzPropValue;
@@ -60,7 +60,7 @@ declare module 'react' {
      */
     interface SVGAttributes<T> {
         /**
-         * csszyx styling prop — Tailwind CSS via object syntax or class string.
+         * csszyx styling prop — a style object, or an array of them.
          *
          * @example
          * ```tsx
