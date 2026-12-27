@@ -346,8 +346,10 @@ function checkBoundedDepth(
 /**
  * Creates a variant-based sz object factory with strong TypeScript inference.
  *
- * The factory returns `SzProps` — the type `sz={...}` takes — so its result
- * goes into `sz=`, `szr()`, or another row without a cast. Rows are checked
+ * Call the factory in one wrapper, `szr(factory(selection))`: the build turns
+ * that call into a table of class strings. The factory returns `SzProps`, so
+ * `sz={factory(...)}` renders the same, but it lowers the object in the
+ * browser and adds that code to the bundle. Rows are checked
  * like `sz={...}`: an unknown key (also nested, e.g. `hover: { bgg }`) or a bad
  * value is a compile error, and the dimension/option names are inferred and
  * checked at the call site. A row shared between configs is declared
@@ -360,13 +362,13 @@ function checkBoundedDepth(
  *
  * @example
  * ```tsx
- * import { szv } from 'csszyx';
+ * import { szcn, szr, szv } from 'csszyx';
  *
  * const buttonSz = szv({
  *   base: { display: 'inline-flex', items: 'center', rounded: 'md', weight: 'medium' },
  *   variants: {
  *     variant: {
- *       default: { bg: 'primary', text: 'primary-foreground' },
+ *       default: { bg: 'primary', color: 'primary-foreground' },
  *       outline: { border: true, borderColor: 'blue-500', bg: 'transparent' },
  *       ghost:   { hover: { bg: 'accent' } },
  *     },
@@ -379,18 +381,13 @@ function checkBoundedDepth(
  *   defaultVariants: { variant: 'default', size: 'md' },
  * });
  *
- * // Usage — consistent with sz prop, TypeScript catches invalid values
- * <button sz={buttonSz({ variant: 'outline', size: 'sm' })} />
+ * // One wrapper per factory; every other place uses its class string.
+ * const buttonCls = (selection?: Parameters<typeof buttonSz>[0]) => szr(buttonSz(selection));
  *
- * // Compose with sz array syntax
- * <button sz={[
- *   buttonSz({ variant: props.variant, size: props.size }),
- *   isLoading && { opacity: 50, cursor: 'wait' },
- * ]} />
+ * <button className={buttonCls({ variant: 'outline', size: 'sm' })} />
  *
- * // With @csszyx/dynamic for fully runtime-resolved styling
- * const { sz } = useSz();
- * <button className={sz(buttonSz({ variant: props.variant }))} />
+ * // With a class from the caller, last = wins
+ * <button className={szcn(buttonCls({ variant, size }), className)} />
  * ```
  */
 export function szv<const V extends VariantSchema>(

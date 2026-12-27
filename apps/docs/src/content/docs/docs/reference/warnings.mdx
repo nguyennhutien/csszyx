@@ -632,8 +632,8 @@ is fully build-time.
 ```
 
 **A real set of options — name them with [`szv`](/docs/szv/).** Read the factory
-through [`szr`](/docs/reusing-styles/) on `className`: that is the position the
-compiler resolves at build time.
+through one [`szr`](/docs/reusing-styles/) wrapper and put its result in
+`className`: that is the position the compiler resolves at build time.
 
 ```tsx
 const alignSz = szv({
@@ -647,7 +647,9 @@ const alignSz = szv({
     },
 });
 
-<div className={szr(alignSz({ align: side }))} />
+const alignCls = (selection?: Parameters<typeof alignSz>[0]) => szr(alignSz(selection));
+
+<div className={alignCls({ align: side })} />
 // → className="p-4 text-left" | "p-4 text-center" | "p-4 text-right"
 // all three safelisted, no runtime helper
 ```
@@ -655,8 +657,8 @@ const alignSz = szv({
 <Aside type="caution" title="`sz={alignSz({…})}` also works, but not at build time">
 Passing the factory result straight to `sz=` produces the right CSS — the
 classes are still safelisted — but the class *selection* runs through `_sz()` on
-every render, and the build reports a fallback whose advice ("convert to
-`szv()`") is already taken. Use `className={szr(…)}` until that is fixed.
+every render, and the object lowering joins the browser bundle. The report still says to
+convert the call to `szv()`. For a factory that is one already, write the wrapper instead.
 </Aside>
 
 **An open-ended value from data — [`dynamic()`](/docs/dynamic/).** Only when the
@@ -763,8 +765,8 @@ The last two also fire from the precompiled fast path, with identical wording.
   note: a development build renders an empty string in its place.
 ```
 
-`szv()` returns an sz object, not a class string. Either pass it to `sz=`, or
-wrap it: `className={szr(someSzv({ … }))}`.
+`szv()` returns an sz object. Call it in one [wrapper](/docs/szv/) that turns it into a class
+string with `szr(…)`, and write `className={someCls({ … })}`.
 
 ## szr & the string helpers
 

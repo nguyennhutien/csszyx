@@ -50,9 +50,9 @@ test('the fixture holds every kind of change the lanes tell apart', () => {
     }
 });
 
-for (const { pr, title, files, gates, ci } of cases) {
+for (const { pr, title, files, gates, ci, since } of cases) {
     test(`#${pr} gets the lanes CI ran for it (${title})`, () => {
-        assert.deepEqual(lanesFor({ files, gates, config }), ci);
+        assert.deepEqual(lanesFor({ files, gates, config }), { ...ci, ...since?.ci });
     });
 }
 

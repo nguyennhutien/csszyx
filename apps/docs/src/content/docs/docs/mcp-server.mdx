@@ -252,6 +252,12 @@ that styles nothing.
 { "source": "export const A = () => <div sz={{ p: 4 }} />;" }
 ```
 
+A `loweringNote` in the answer says the module lowers `sz` objects in the browser, about
+16&nbsp;KB gzipped for the first one in an app. The note names
+the cause and what to change, such as the [wrapper](/docs/szv/) for a `szv` factory. A
+forwarded class or a slot is a supported use with the same cost. The preview sees one file, so it
+also notes a `szv` factory from another file, which a build reads.
+
 Pass `filename` when the parser matters — the extension selects it, so JSX needs
 a `.tsx` name. It defaults to `preview.tsx`.
 

@@ -37,11 +37,13 @@ Concatenates, filters falsy — the hand-written name for what the compiler
 injects as `_sz`.
 
 ```tsx
-import { szr, szv } from "@csszyx/runtime";
+import { szcn, szr, szv } from "@csszyx/runtime";
 
 const cardSz = szv({ variants: { pad: { lg: { p: 8 } } } });
+const cardCls = (selection?: Parameters<typeof cardSz>[0]) =>
+  szr(cardSz(selection));
 
-<div className={szr(cardSz({ pad: "lg" }), isActive && "active")} />;
+<div className={szcn(cardCls({ pad: "lg" }), isActive && "active")} />;
 ```
 
 ### `szcn(...classes)` — merge with last-wins override
@@ -76,11 +78,13 @@ esbuild family), where `szcn` only drops exact repeats.
 
 ### `szv(config)` — variant authoring
 
-Type-safe variant factory (the CVA equivalent for sz objects). Every variant
-combination is extracted and safelisted at build time.
+Type-safe variant factory (the CVA equivalent for sz objects). The build
+extracts and safelists every variant combination. Call the factory in one `szr`
+wrapper only: a csszyx build turns that call into a lookup in a table of class strings,
+while `sz={buttonSz(…)}` lowers the object in the browser.
 
 ```tsx
-import { szv } from "@csszyx/runtime";
+import { szr, szv } from "@csszyx/runtime";
 
 const buttonSz = szv({
   base: { display: "inline-flex", rounded: "md" },
@@ -93,7 +97,10 @@ const buttonSz = szv({
   defaultVariants: { intent: "primary" },
 });
 
-<button sz={buttonSz({ intent: "danger" })} />;
+const buttonCls = (selection?: Parameters<typeof buttonSz>[0]) =>
+  szr(buttonSz(selection));
+
+<button className={buttonCls({ intent: "danger" })} />;
 ```
 
 ### `splitBox(className)` — route one className to nested elements

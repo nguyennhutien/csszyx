@@ -1703,7 +1703,10 @@ export const SIZE_BUDGETS = [
         // is written in for the config's per-file overrides.
         // Raised to 16,800 on 2026-12-22, measured 16,521 (16,113 on `main`): `csszyx_lookup` reads a query no term holds as words and ranks the keys by the words they carry.
         // Raised to 16,900 the same day, measured 16,878: a key the query names whole comes first, and a query no word matches gets the key one edit away.
-        maxGzipBytes: 16_900,
+        // Raised to 17,950 on 2026-12-26, measured 17,807: the instructions, both prompts and the preview state one `szv` form, with a whole example.
+        // Raised to 18,350 the same day, measured 18,348: the preview names each cause of the lowering, a `szr` left on the full entry included, and the example has its prop types.
+        // Raised to 18,450 on 2026-12-27, measured 18,437: the preview says where a factory or a wrapper called in `sz` goes, and names a config that does not compile.
+        maxGzipBytes: 18_450,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

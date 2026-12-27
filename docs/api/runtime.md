@@ -28,9 +28,9 @@ Use the **lite** runtime when bundle size is critical. It only accepts pre-compi
 `szr` resolves sz object(s) and/or class strings into a single mangle-aware
 className, filtering falsy values (clsx-style). It is the PUBLIC, hand-written
 name; `_sz` is the identical helper the compiler injects (the `_` marks generated
-code — do not hand-author it). Use `szr` when you build a className from `szv`
-factory output or sz objects (e.g. a code-split layout that resolves variants at
-the leaf). `szr` CONCATENATES; to merge with last-wins override on a same-utility
+code — do not hand-author it). Use `szr` in the one wrapper
+that reads a `szv` factory, `const cardCls = (selection?: Parameters<typeof cardSz>[0]) => szr(cardSz(selection))`, or to
+build a className from sz objects. `szr` CONCATENATES; to merge with last-wins override on a same-utility
 conflict use [`szcn()`](/docs/reference/runtime/#szcnclasses--mangle-aware-override-merge). `szr` accepts sz OBJECTS; `szcn` accepts STRINGS.
 
 **Signature:**

@@ -42,6 +42,7 @@ import {
 } from './compiler-version.js';
 import { getPrompt, listPrompts } from './prompts/index.js';
 import { listResources, readResource } from './resources/index.js';
+import { SZV_RULE } from './szv-form.js';
 import { batchSchema, handleBatch } from './tools/batch.js';
 import { compilePreviewSchema, handleCompilePreview } from './tools/compile-preview.js';
 import { expandSchema, handleExpand } from './tools/expand.js';
@@ -67,7 +68,7 @@ export const server = new McpServer(
         version: VERSION,
     },
     {
-        instructions: compilerInstructions(COMPILER_VERSIONS),
+        instructions: `${compilerInstructions(COMPILER_VERSIONS)}\n\n${SZV_RULE}`,
         capabilities: {
             tools: {},
             resources: {},
@@ -212,7 +213,7 @@ export const TOOLS = [
     {
         name: 'csszyx_compile_preview',
         description:
-            'Compile a whole SOURCE MODULE and report what csszyx made of it: the rewritten code, the classes, the diagnostics, and the runtime helpers left over. Use this when the question is about the code AROUND the sz prop — whether a szv factory precompiles, whether a value stays dynamic, whether a key is unknown. For a bare sz object, use csszyx_expand instead.',
+            'Compile a whole SOURCE MODULE and report what csszyx made of it: the rewritten code, the classes, the diagnostics, and the runtime helpers left over. Use this when the question is about the code AROUND the sz prop — whether a szv factory precompiles into a table of class strings (`__szvPick` or the class string in the code, no `loweringNote`), whether a value stays dynamic, whether a key is unknown. For a bare sz object, use csszyx_expand instead.',
         inputSchema: {
             type: 'object' as const,
             properties: {

@@ -37,8 +37,7 @@ Config](/docs/tenant-themes/) compares `dynamic()` with two paths that need no r
 | Use case | Approach |
 |----------|----------|
 | Styles defined in source code | `sz` prop (build-time, zero runtime) |
-| Conditional / variant styles (finite, known) | `szv()` + `sz` array syntax (build-time) |
-| Resolving `szv` output to a className by hand | `szr()` (build-time-safe, mangle-aware) |
+| Conditional / variant styles (finite, known) | `szv()` read through one `szr()` wrapper: `className={buttonCls({ size })}` (build-time) |
 | Styles from JSON / API / user config (unbounded) | `@csszyx/dynamic` (runtime injection) — escape hatch |
 
 ## Install

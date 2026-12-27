@@ -1,5 +1,5 @@
 {
-  "about": "What CI ran for merged pull requests, read from each head commit on 2026-12-18: the files, the pkg_code and lock_code answers from the Detect Changes log, and whether the Test, Rust Check and E2E jobs and the szv cost and Tailwind matrix steps ran. Refresh with the GitHub API (actions jobs, check runs); a filter change that moves one of these is a change to review, not a fixture to overwrite.",
+  "about": "What CI ran for merged pull requests, read from each head commit on 2026-12-18: the files, the pkg_code and lock_code answers from the Detect Changes log, and whether the Test, Rust Check and E2E jobs and the szv cost and Tailwind matrix steps ran. Refresh with the GitHub API (actions jobs, check runs); a filter change that moves one of these is a change to review, not a fixture to overwrite: `since` holds the lanes it moved on purpose, and why.",
   "cases": [
     {
       "pr": 549,
@@ -57,6 +57,10 @@
         "runtime": false,
         "szv": false,
         "tw": false
+      },
+      "since": {
+        "why": "the page prints szv factories, whose code the Test job compiles since 2026-12-26",
+        "ci": { "code": true }
       }
     },
     {

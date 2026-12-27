@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getPrompt, listPrompts } from '../src/prompts/index';
+import { SZV_EXAMPLE, SZV_RULE } from '../src/szv-form';
 
 describe('mcp prompts', () => {
     it('lists both guided-workflow prompts with a required argument each', () => {
@@ -32,6 +33,14 @@ describe('mcp prompts', () => {
         expect(result.messages[0].content.text).toContain(
             'Component description: a responsive card component',
         );
+    });
+
+    it.each(['migrate_component', 'create_component'])('teaches the szv wrapper in %s', name => {
+        expect(getPrompt(name, {}).messages[0].content.text).toContain(SZV_RULE);
+    });
+
+    it('shows a whole szv component in create_component', () => {
+        expect(getPrompt('create_component', {}).messages[0].content.text).toContain(SZV_EXAMPLE);
     });
 
     it('throws for an unknown prompt name', () => {

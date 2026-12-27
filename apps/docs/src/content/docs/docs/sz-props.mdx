@@ -66,11 +66,12 @@ Three ways to write it, all fully build-time:
 // 1. Two or three options — a ternary between literals
 <div sz={{ p: 4, textAlign: centered ? 'center' : 'left' }} />
 
-// 2. A real set of options — name them with szv, read through szr
+// 2. A real set of options — name them with szv, read through one szr wrapper
 const alignSz = szv({ variants: { align: {
     left: { textAlign: 'left' }, center: { textAlign: 'center' },
 } } });
-<div className={szr(alignSz({ align: side }))} />
+const alignCls = (selection?: Parameters<typeof alignSz>[0]) => szr(alignSz(selection));
+<div className={alignCls({ align: side })} />
 
 // 3. Genuinely open-ended data — dynamic(), which injects CSS at runtime
 ```
@@ -703,18 +704,25 @@ function Card({ title, szsc }: SzsProps<"title"> & { title: string }) {
 }
 ```
 
-Array syntax is especially useful with [`szv()`](/docs/szv) variant objects:
+A component with [`szv()`](/docs/szv) variants puts the wrapper's class string in the
+array, first or last by which side wins:
 
 ```tsx
-import { szv } from "csszyx";
+import { szr, szv } from "csszyx";
 
-const btn = szv({
+const btnSz = szv({
   base: { px: 4, py: 2, rounded: "md" },
   variants: { intent: { primary: { bg: "blue-600", color: "white" } } },
 });
+const btnCls = (selection?: Parameters<typeof btnSz>[0]) => szr(btnSz(selection));
 
-<button sz={[btn({ intent: "primary" }), isLoading && { opacity: 50 }]} />;
+<button sz={[btnCls({ intent: "primary" }), { mt: 2 }]} />;
 ```
+
+An array with a function call or a prop in it loads the object lowering in the browser,
+about 16 KB gzipped, because either one could give an object. When nothing in the array is
+an object you write, use `className={szcn(btnCls({ … }), className)}`, which takes strings
+only.
 
 :::note[Falsy values]
 Inside an array, `false`, `null`, `undefined`, and `0` are silently skipped —

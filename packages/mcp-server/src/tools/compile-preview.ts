@@ -12,10 +12,11 @@
  */
 
 import { projectAnswers } from '@csszyx/cli';
-import { transformSource } from '@csszyx/compiler/engine';
+import { type ModuleLoad, scanModuleLinks, transformSource } from '@csszyx/compiler/engine';
 import { underscoreSpaceMessage } from '@csszyx/unplugin/diagnostics';
 import { z } from 'zod';
 
+import { type LoweringCauses, loweringNote } from '../szv-form.js';
 import { underscoreSpaceAnswers, underscoreUncheckedNote } from './underscore-space.js';
 
 export const compilePreviewSchema = z.object({
@@ -46,6 +47,7 @@ interface CompilerFlags {
     usesRuntime: boolean;
     usesMerge: boolean;
     usesSzPart: boolean;
+    szPartArgsProvable: boolean;
     usesSzcn: boolean;
     usesSzvPick: boolean;
     usesSzvPick1: boolean;
@@ -103,6 +105,61 @@ function mergesSomewhere(result: {
         result.mergeGroups.some(group => group.classes.length > 1) ||
         (result.mergeOverrides?.length ?? 0) > 0
     );
+}
+
+/** The entries whose `szr` lowers objects; the build moves a proven `szr` to `/core`. */
+const LOWERING_ENTRIES: ReadonlySet<string> = new Set(['csszyx', '@csszyx/runtime']);
+
+/**
+ * Whether a module reads `szr` from a full csszyx entry, as the engine's parse
+ * lists its loads: a load with no name (a namespace) reads every export.
+ *
+ * @param loads - What the module loads.
+ * @returns True when it is read.
+ */
+function readsFullSzr(loads: readonly ModuleLoad[]): boolean {
+    return loads.some(
+        load =>
+            LOWERING_ENTRIES.has(load.specifier) &&
+            !load.bare &&
+            (load.name == null || load.name === 'szr'),
+    );
+}
+
+/** What the report of a factory that could not be compiled says. */
+const CONFIG_FAILS = 'its config fails at';
+
+/**
+ * The note for a module whose build loads the object lowering, or null.
+ *
+ * `_sz` and `_szMerge` always load it, and `_szPart` does unless the engine
+ * proved every value it takes a class string: the condition the plugin picks
+ * the runtime entry by. A `szr` the author wrote loads it too when the engine
+ * could not prove its arguments, which shows as the import it left on the full
+ * entry.
+ *
+ * @param result - What the compiler returned.
+ * @param filename - The module's name, which picks the parser.
+ * @returns The note, or null when the browser lowers no object for it.
+ */
+function loweringNoteFor(
+    result: CompilerFlags & { code: string; diagnostics: readonly string[] },
+    filename: string,
+): string | null {
+    const scans = scanModuleLinks([{ filename, source: result.code }], { moduleFacts: true });
+    // A module that does not parse comes back as written, so its imports say
+    // nothing about a build; the parse error is the answer.
+    if (scans.some(links => links.parseFailed)) return null;
+    const loads = scans.flatMap(links => links.loads);
+    const causes: LoweringCauses = {
+        openSz:
+            result.usesRuntime ||
+            result.usesMerge ||
+            (result.usesSzPart && !result.szPartArgsProvable),
+        szrTakesObjects: readsFullSzr(loads),
+        configFails: result.diagnostics.some(text => text.includes(CONFIG_FAILS)),
+    };
+    return causes.openSz || causes.szrTakesObjects ? loweringNote(causes) : null;
 }
 
 /**
@@ -222,6 +279,7 @@ export async function handleCompilePreview(
     const set = input.classPrefix === undefined ? read : await answers.prefix();
     const given = input.classPrefix === undefined || set.unread !== null ? null : input.classPrefix;
     const { result, warnings } = compileWithDiagnostics(input.source, filename, classPrefix);
+    const lowering = loweringNoteFor(result, filename);
     // The build names an `_` its Tailwind reads as a space; a preview asked
     // before the code is written says so too, from the same stylesheets.
     const underscore = await underscoreSpaceAnswers(
@@ -250,6 +308,7 @@ export async function handleCompilePreview(
                         runtimeHelpers: RUNTIME_HELPERS.filter(
                             ([, flag]) => result[flag] === true,
                         ).map(([name]) => name),
+                        ...(lowering === null ? {} : { loweringNote: lowering }),
                         // Echoed so the reader knows which vocabulary the classes are in.
                         classPrefix,
                         classPrefixFrom,
