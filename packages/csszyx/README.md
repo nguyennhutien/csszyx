@@ -88,10 +88,11 @@ The `sz` prop accepts an object where keys are Tailwind property names and value
 ## Variants with `szv`
 
 For a finite enum prop (severity, size, intent), declare the variants once —
-every combination is compiled and safelisted at build time:
+the build compiles and safelists every combination. Read the factory through one
+`szr` wrapper, so the build turns each look into a class string:
 
 ```tsx
-import { szv } from "csszyx";
+import { szr, szv } from "csszyx";
 
 const calloutSz = szv({
   variants: {
@@ -103,8 +104,14 @@ const calloutSz = szv({
   defaultVariants: { severity: "info" },
 });
 
-<div sz={calloutSz({ severity })} />;
+const calloutCls = (selection?: Parameters<typeof calloutSz>[0]) =>
+  szr(calloutSz(selection));
+
+<div className={calloutCls({ severity })} />;
 ```
+
+Keep the factory out of `sz={…}`: that adds the object lowering to the browser bundle,
+about 16 KB gzipped. The [`szv()` guide](https://csszyx.com/docs/szv/) has the rules.
 
 The factory returns `SzProps`, and every row is checked like `sz={…}`: an unknown
 key (also nested, e.g. `hover: { bgg: … }`) or a bad value is a compile error. A row

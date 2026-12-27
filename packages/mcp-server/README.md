@@ -72,16 +72,16 @@ saying so, and the server's instructions say it at startup.
 
 ## Tools
 
-| Tool                     | Purpose                                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `csszyx_expand`          | Expand one `sz` object into a Tailwind class string                                             |
-| `csszyx_batch`           | Expand many `sz` objects in one call                                                            |
-| `csszyx_reverse`         | Convert a Tailwind class string back into an `sz` object                                        |
-| `csszyx_validate`        | Validate an `sz` object; reports unknown props, CSS-name mistakes and dead classes              |
-| `csszyx_lookup`          | Look up how a CSS property/keyword or a variant (`has`, `focus-visible`) maps to an `sz` key    |
-| `csszyx_migrate`         | Rewrite a JSX/TSX snippet's `className` attributes into `sz` props                              |
-| `csszyx_theme`           | Parse `@theme` CSS blocks and categorize design tokens                                          |
-| `csszyx_compile_preview` | Compile a whole source module and report the classes, diagnostics, and leftover runtime helpers |
+| Tool                     | Purpose                                                                                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `csszyx_expand`          | Expand one `sz` object into a Tailwind class string                                                                                     |
+| `csszyx_batch`           | Expand many `sz` objects in one call                                                                                                    |
+| `csszyx_reverse`         | Convert a Tailwind class string back into an `sz` object                                                                                |
+| `csszyx_validate`        | Validate an `sz` object and report unknown props, CSS-name mistakes and dead classes                                                    |
+| `csszyx_lookup`          | Look up how a CSS property/keyword or a variant (`has`, `focus-visible`) maps to an `sz` key                                            |
+| `csszyx_migrate`         | Rewrite a JSX/TSX snippet's `className` attributes into `sz` props                                                                      |
+| `csszyx_theme`           | Parse `@theme` CSS blocks and categorize design tokens                                                                                  |
+| `csszyx_compile_preview` | Compile a whole source module and report the classes, diagnostics, leftover runtime helpers and whether the browser lowers `sz` objects |
 
 ## Resources
 

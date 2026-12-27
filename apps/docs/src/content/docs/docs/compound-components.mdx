@@ -301,10 +301,40 @@ A compiled slot gets the same value checks as `sz`: `szs={{ root: { p: 1.8 } }}`
 is reported at build time and by `csszyx check` as `off-scale-value`, just as
 `sz={{ p: 1.8 }}` is.
 
-Need a slot to vary at runtime? Compute the variants with [`szv`](/docs/szv/)
-and pass the **result** into `sz` on the child — `szs` itself stays static.
+### A part with variants
 
-Other rules:
+`szs` stays static, so a part that changes with a prop takes its variants from
+[`szv`](/docs/szv/). Read the factory through one wrapper, and put the consumer's
+slot last:
+
+```tsx
+import type { SzsProps } from '@csszyx/types';
+import { szcn, szr, szv } from 'csszyx';
+
+const headerSz = szv({
+  base: { display: 'flex', items: 'center', gap: 2 },
+  variants: {
+    tone: {
+      plain:   { bg: 'gray-50', color: 'gray-900' },
+      warning: { bg: 'amber-50', color: 'amber-900' },
+    },
+  },
+  defaultVariants: { tone: 'plain' },
+});
+const headerCls = (selection?: Parameters<typeof headerSz>[0]) => szr(headerSz(selection));
+
+type CardProps = { title: string; tone?: 'plain' | 'warning' } & SzsProps<'header'>;
+
+function Card({ title, tone, szsc }: CardProps) {
+  return <header className={szcn(headerCls({ tone }), szsc?.header)}>{title}</header>;
+}
+```
+
+The wrapper returns a class string from a table the build writes. Calling the factory
+in `sz` renders the same classes and adds the object lowering to your bundle. See
+[Where to call the factory](/docs/szv/#where-to-call-the-factory).
+
+### Other rules
 
 - **Custom components only.** A host element (`<div szs={…}>`) has no slots —
   TypeScript rejects it and the transform leaves it unchanged.

@@ -5,6 +5,8 @@
  * through common csszyx workflows.
  */
 
+import { SZV_CONFIG_RULES, SZV_EXAMPLE, SZV_RULE } from '../szv-form.js';
+
 /**
  * Return all prompts served by this MCP server.
  * @returns Array of prompt definitions with name, description, and arguments.
@@ -87,7 +89,9 @@ Key csszyx rules:
 - Scope variants: { group: { hover: { bg: 'blue-700' } } } → group-hover:bg-blue-700 (also peer)
 - Conditional/feature variants: { has: { checked: { ... } } } → has-[:checked]:…, { supports: { 'display:grid': { ... } } } → supports-[display:grid]:… (also not/data/aria)
 - Type-safe keys: the sz prop type is CLOSED — an unknown/typo key (e.g. { bgColor: 'red' }, canonical is { bg: 'red' }) is a TypeScript error, so a literal sz object is caught by tsc/CI. To force a brand-new Tailwind utility csszyx has no key for yet, opt out with // @ts-expect-error on that line (the runtime still emits the class). Arbitrary variants (@container, min-[320px], [&>span]) are allowed by pattern.
-- Custom breakpoints are typed from CSS: define it once in Tailwind @theme (e.g. @theme { --breakpoint-tablet: 40rem }) and csszyx auto-generates the type so { tablet: { ... } } type-checks — no manual declaration.`,
+- Custom breakpoints are typed from CSS: define it once in Tailwind @theme (e.g. @theme { --breakpoint-tablet: 40rem }) and csszyx auto-generates the type so { tablet: { ... } } type-checks — no manual declaration.
+- ${SZV_RULE}
+- ${SZV_CONFIG_RULES}`,
                         },
                     },
                 ],
@@ -105,12 +109,13 @@ Key csszyx rules:
 Component description: ${args.description ?? 'a responsive card component'}
 
 Please:
-1. Generate a complete React component using sz props (NOT className/Tailwind)
+1. Generate a complete React component using sz props (NOT Tailwind class strings; className is only for a szv wrapper or a class the caller passes)
 2. Use the csszyx_lookup tool to verify prop names for any CSS properties
 3. Include responsive breakpoints using nested variants: { md: { ... } }
 4. Include hover/focus states using nested variants: { hover: { ... } }
 5. Include dark mode support: { dark: { ... } }
-6. Use the csszyx_expand tool to verify the generated sz objects
+6. If the component has variants (size, intent, a loading or disabled look), use szv in the form below
+7. Use the csszyx_expand tool to verify the generated sz objects, and csszyx_compile_preview for a component with szv: its answer has no diagnostics, and no loweringNote unless it forwards a class or a slot through sz
 
 Key csszyx syntax:
 - <div sz={{ p: 4, bg: 'blue-500', hover: { bg: 'blue-700' } }} />
@@ -118,7 +123,15 @@ Key csszyx syntax:
 - <div sz={{ md: { gridCols: 3 }, gridCols: 1, gap: 6 }} />
 - <div sz={{ dark: { bg: 'gray-900', color: 'white' } }} />
 - <div sz={{ bg: { color: 'blue-500', op: 50 }, w: '1/2' }} />  (color opacity + fraction)
-- <div sz={{ group: { hover: { bg: 'blue-700' } } }} />  (group/peer scope variants)`,
+- <div sz={{ group: { hover: { bg: 'blue-700' } } }} />  (group/peer scope variants)
+
+Variants:
+- ${SZV_RULE}
+- ${SZV_CONFIG_RULES}
+
+\`\`\`tsx
+${SZV_EXAMPLE}
+\`\`\``,
                         },
                     },
                 ],

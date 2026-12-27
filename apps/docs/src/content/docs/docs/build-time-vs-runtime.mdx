@@ -56,7 +56,7 @@ aren't already in your built stylesheet.
 | Helper | What it is | Build-time or runtime |
 | --- | --- | --- |
 | `sz={{ … }}` (literal) | the prop | **build-time** — compiler extracts + safelists |
-| [`szv`](/docs/szv/) | variant factory → sz **object** | **build-time** — the compiler extracts the `szv({…})` config (see below); the factory call merges objects at runtime, but the CSS is built |
+| [`szv`](/docs/szv/) | variant factory → sz **object** | **build-time** — the compiler extracts the `szv({…})` config (see below), and `szr(factory({…}))` becomes a lookup in a table of class strings. Called in `sz=`, the factory merges objects in the browser |
 | [`splitBox`](/docs/box-model-splitbox/) (string) | partitions a className **string** | **runtime** routing only — operates on classes already resolved elsewhere; emits no new CSS |
 | `splitBoxSz` (object) | partitions an sz **object** | **runtime** routing only — the classes' CSS comes from their static source, not from this call |
 | [`dynamic()`](/docs/dynamic/) | resolves an sz object → className, injects CSS | **runtime** — the only helper that generates CSS in the browser |

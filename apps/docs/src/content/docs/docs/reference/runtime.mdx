@@ -51,16 +51,16 @@ error naming the missing export, not a silent `undefined`.
 Resolves multiple class strings or SzObjects into a single mangle-aware className.
 Falsy values (`false`, `null`, `undefined`) are skipped. `szr` is the public,
 hand-written name; `_sz` is the identical helper the compiler injects (the `_`
-marks generated code — do not hand-author it). Reach for `szr` when you build a
-className from `szv` factory output (e.g. a code-split layout that resolves
-variants at the leaf). `szr` concatenates; to merge with last-wins override on a
+marks generated code — do not hand-author it). Reach for `szr` in the
+[wrapper of a `szv` factory](/docs/szv/), which returns the className. `szr` concatenates. To merge with last-wins override on a
 same-utility conflict use `szcn` (mangle-aware className merge).
 
 ```ts twoslash
-import { szr, szv } from '@csszyx/runtime';
+import { szcn, szr, szv } from '@csszyx/runtime';
 
 const cardSz = szv({ variants: { pad: { lg: { p: 8 } } } });
-const cls = szr(cardSz({ pad: 'lg' }), 'bg-blue-500', false, null, 'text-white');
+const cardCls = (selection?: Parameters<typeof cardSz>[0]) => szr(cardSz(selection));
+const cls = szcn(cardCls({ pad: 'lg' }), 'bg-blue-500', false, null, 'text-white');
 ```
 
 **Usage:**
@@ -81,9 +81,8 @@ const hasError = false;
 ## Bundle-Slim Entries and Build Optimizations
 
 The main `@csszyx/runtime` entry stays fully standalone: `szr({ p: 4 })` works
-with no plugin and no extra import, and that guarantee is exactly why importing
-`szr` from it ships the browser transform (~13&nbsp;KB gz) — the object branch
-must be able to lower anything. The build removes that cost automatically
+with no plugin and no extra import. Because of that guarantee, importing `szr` from it
+ships the browser transform, about 16 KB gzipped. The build removes that cost automatically
 whenever it can PROVE objects never flow:
 
 - **`@csszyx/runtime/core`** — the concat family (`szr`, `_sz`, `_sz2`, `_sz3`,
@@ -113,8 +112,8 @@ whenever it can PROVE objects never flow:
   at startup. An object reaching a slim helper without it throws an error that
   names this exact line — never silently unstyled markup.
 
-`szv` factories join in: a file-local (or, in production builds, an IMPORTED)
-factory with a fully literal config compiles per key — a static selection
+`szv` factories join in: a file-local or imported factory with a fully
+literal config, called inside `szr(…)`, compiles per key — a static selection
 becomes the final class string at build time, a dynamic one becomes a
 `__szvPick(table, selection)` lookup (~40× faster per render than the object
 path) — as long as no two co-occurring branches touch the same property, since
@@ -124,9 +123,9 @@ narrows further to `__szvPick1(table, "direction", dir)`, which skips both the
 per-render selection object and the walk over every other dimension (measured
 ~4× faster again on a five-dimension table). That narrowing needs the table to
 carry no `defaultVariants`, since a default makes the omitted dimensions
-contribute classes too. The cross-module half runs in production builds only
-and resolves RELATIVE import specifiers; dev keeps the unoptimized behavior so
-nothing can go stale under HMR.
+contribute classes too. On the Vite dev server, a file that
+calls `szr(importedFactory(…))` keeps the old table after you edit the factory,
+until the server restarts. Import the wrapper instead.
 
 All of it is conservative by construction: every uncertain shape keeps the
 current code, so the worst case is byte-for-byte today's output. Mirrors of
@@ -307,7 +306,17 @@ How the table reaches the browser depends on the lane:
 | webpack, Next.js (webpack) | bundled with the app, settled again on every compilation |
 | Next.js (Turbopack) | `.csszyx/merge-registration.mjs`, written by `csszyx next prebuild` and kept current by `csszyx next watch`; the modules that call `szcn` import it |
 | jest | the same file (its `.cjs` twin), as the last build or `csszyx next prebuild` left it — run one before the suite. `@csszyx/unplugin/jest` loads it; a suite with its own transformer requires it from a `setupFiles` entry. See [Testing](/docs/testing/#a-suite-that-keeps-its-own-transformer). |
-| esbuild, Rspack, Rsbuild, Rolldown, Farm, Bun | none — `szcn` only drops exact repeats |
+| Rspack, Rsbuild, Rolldown on its own, Farm, Bun | none: `szcn` only drops exact repeats |
+| esbuild | none, and a bundle that calls `szcn` stops with `Could not resolve "@csszyx/runtime"` |
+
+#### Lanes without a merge table
+
+On the last two rows a caller's class does not replace the component's. Put the choice in a
+`szv` dimension (`size: { sm, lg }`) and pass a value, so no two classes set one property. On
+esbuild, join strings without `szcn`: `` className={`${buttonCls({ size })} ${className ?? ''}`} ``.
+
+The table is not supported on these lanes yet. If you need one,
+[open an issue](https://github.com/nguyennhutien/csszyx/issues) that names the bundler.
 
 A project with more than one Tailwind entry (several files that
 `@import "tailwindcss"`) merges a pair only when **every** entry agrees on what
@@ -554,19 +563,19 @@ Creates a type-safe variant factory that returns sz objects. CVA-equivalent for 
 ```ts
 function szv<V extends VariantSchema>(
   config: SzvConfig<V>
-): (selection?: VariantSelection<V>) => SzObject
+): (selection?: VariantSelection<V>) => SzProps
 ```
 
 ```ts
-import { szv } from '@csszyx/runtime';
+import { szr, szv } from '@csszyx/runtime';
 // or:
-import { szv } from 'csszyx';
+import { szr, szv } from 'csszyx';
 
 const buttonSz = szv({
   base: { display: 'inline-flex', items: 'center', rounded: 'md' },
   variants: {
     variant: {
-      default: { bg: 'primary', text: 'primary-foreground' },
+      default: { bg: 'primary', color: 'primary-foreground' },
       outline: { border: true, borderColor: 'blue-500' },
     },
     size: {
@@ -577,8 +586,13 @@ const buttonSz = szv({
   defaultVariants: { variant: 'default', size: 'md' },
 });
 
-<button sz={buttonSz({ variant: 'outline', size: 'sm' })} />
+const buttonCls = (selection?: Parameters<typeof buttonSz>[0]) => szr(buttonSz(selection));
+
+<button className={buttonCls({ variant: 'outline', size: 'sm' })} />
 ```
+
+Call the factory inside `szr`, in one wrapper. `sz={buttonSz({ … })}` renders the same
+classes and adds the object lowering to the bundle, about 16 KB gzipped.
 
 TypeScript infers valid keys/values from the config literal — no manual annotations needed.
 See the [szv() guide](/docs/szv) for full docs.
@@ -602,7 +616,9 @@ const itemSz = szv({
   defaultVariants: { idx: 0, color: 'normal' },
 });
 
-<div sz={itemSz({ idx: 1, color: 'reverse' })} />
+const itemCls = (selection?: Parameters<typeof itemSz>[0]) => szr(itemSz(selection));
+
+<div className={itemCls({ idx: 1, color: 'reverse' })} />
 // → "rounded-sm shrink-0 opacity-70 bg-[#a78bfa]"
 ```
 
@@ -622,9 +638,9 @@ Pass an array to the `sz` prop to compose multiple sz objects with conditional i
   isDisabled && { opacity: 50, cursor: 'not-allowed' },
 ]} />
 
-// Compose szv() output with extra overrides
+// Compose szv() variants with extra overrides: the wrapper, never the factory
 <button sz={[
-  buttonSz({ variant: props.variant }),
+  buttonCls({ variant: props.variant }),
   isLoading && { opacity: 50, cursor: 'wait' },
 ]} />
 ```

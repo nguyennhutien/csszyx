@@ -490,7 +490,9 @@ Pick is for CONCRETE tags only. On a generic component (`E extends ElementType`)
 augmentation and resolves order-dependently (sz can flip optional→required when an
 unrelated file changes). Generic wrappers declare the prop directly — `sz?: SzInput`
 (from `csszyx`) — which is stable and is the forwarding type. A szv factory returns
-`SzProps`, so `sz={someSzv({ v })}` type-checks against `SzPropValue` and `SzInput` alike.
+`SzProps`, which type-checks as `SzPropValue` and `SzInput` alike. Read it through one
+`szr(someSz(selection))` wrapper into `className` rather than in `sz`, which would bundle the
+object lowering.
 
 The augmentation must be in scope (a `/// <reference types="@csszyx/types/jsx" />`
 or the project's `csszyx-env.d.ts`), otherwise `sz` is not a key of

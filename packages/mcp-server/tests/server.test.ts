@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { handleCliFlags, isEntrypoint, server, startWhenEntrypoint, TOOLS } from '../src/index.js';
+import { SZV_RULE } from '../src/szv-form';
 import { handleCompilePreview } from '../src/tools/compile-preview';
 import { warmUp } from './helpers/warm-up';
 
@@ -49,6 +50,10 @@ describe('MCP request handlers over an in-memory transport', () => {
 
     afterAll(async () => {
         await client.close();
+    });
+
+    it('states the szv form in the instructions a client reads at startup', () => {
+        expect(client.getInstructions()).toContain(SZV_RULE);
     });
 
     it('names the compiler that answered on every tool reply', async () => {

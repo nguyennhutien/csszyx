@@ -256,6 +256,12 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 { p: 'p-4' }                 // Wrong → { p: 4 }
 { bg: 'bg-blue-500' }        // Wrong → { bg: 'blue-500' }
 
+// ❌ A szv factory in sz — same look, 16 KB gzipped more JavaScript
+<button sz={buttonSz({ size })} />               // ❌ Wrong → className={buttonCls({ size })}
+<button sz={[buttonSz({ size }), className]} />  // ❌ Wrong → className={szcn(buttonCls({ size }), className)}
+// ✅ Call the factory in ONE wrapper that returns a class string
+const buttonCls = (selection?: Parameters<typeof buttonSz>[0]) => szr(buttonSz(selection));
+
 // ❌ Mixing className= and sz= on the same element
 <div className="p-4" sz={{ m: 2 }} />  // Wrong — use sz only
 
@@ -797,7 +803,9 @@ Pick is for CONCRETE tags only. On a generic component (`E extends ElementType`)
 augmentation and resolves order-dependently (sz can flip optional→required when an
 unrelated file changes). Generic wrappers declare the prop directly — `sz?: SzInput`
 (from `csszyx`) — which is stable and is the forwarding type. A szv factory returns
-`SzProps`, so `sz={someSzv({ v })}` type-checks against `SzPropValue` and `SzInput` alike.
+`SzProps`, which type-checks as `SzPropValue` and `SzInput` alike. Read it through one
+`szr(someSz(selection))` wrapper into `className` rather than in `sz`, which would bundle the
+object lowering.
 
 The augmentation must be in scope (a `/// <reference types="@csszyx/types/jsx" />`
 or the project's `csszyx-env.d.ts`), otherwise `sz` is not a key of
@@ -3858,14 +3866,11 @@ Full guide: `/docs/reusing-styles`
 
 ## szv() — Variant Authoring
 
-CVA-equivalent. A factory returns `SzProps`, the same type `sz={…}` takes, so its
-result goes into `sz=`, `szr()`, or another row without a cast. TypeScript infers the
-dimension and option names from the config — no manual type annotations needed — and
-checks every row like `sz={…}`: an unknown key (top level or nested, e.g.
-`hover: { bgg: … }`) or a bad value is a compile error. Numeric variant keys are supported.
+CVA-equivalent, for a component with a known set of looks. THE form — copy it:
 
 ```tsx
-import { szv } from "csszyx";
+import { szcn, szr, szv } from "csszyx";
+import type { ReactNode } from "react";
 
 const buttonSz = szv({
   base: {
@@ -3875,37 +3880,87 @@ const buttonSz = szv({
     weight: "medium",
   },
   variants: {
-    variant: {
-      default: { bg: "primary", text: "primary-foreground" },
-      outline: { border: true, borderColor: "blue-500", bg: "transparent" },
-      ghost: { hover: { bg: "accent" } },
+    intent: {
+      primary: { bg: "blue-600", color: "white" },
+      danger: { bg: "red-600", color: "white" },
+      outline: {
+        border: true,
+        borderColor: "gray-300",
+        hover: { bg: "gray-50" },
+      },
     },
     size: {
       sm: { h: 9, px: 3, text: "sm" },
-      md: { h: 10, px: 4 },
-      lg: { h: 11, px: 8 },
+      md: { h: 10, px: 4, text: "sm" },
+      lg: { h: 11, px: 8, text: "base" },
     },
+    state: { idle: {}, loading: { opacity: 50, cursor: "wait" } },
   },
-  defaultVariants: { variant: "default", size: "md" },
+  defaultVariants: { intent: "primary", size: "md", state: "idle" },
 });
 
-<button sz={buttonSz({ variant: "outline", size: "sm" })} />;
+// ONE wrapper per factory. Export this, not the factory.
+export const buttonCls = (selection?: Parameters<typeof buttonSz>[0]) =>
+  szr(buttonSz(selection));
 
-// Numeric keys — e.g. index-based opacity variants
-const itemSz = szv({
-  base: { rounded: "sm", shrink: 0 },
-  variants: {
-    idx: { 0: { opacity: 50 }, 1: { opacity: 70 }, 2: { opacity: 90 } },
-  },
-  defaultVariants: { idx: 0 },
-});
-<div sz={itemSz({ idx: 1 })} />; // → "rounded-sm shrink-0 opacity-70"
+// Prop types come from the factory; there is no `VariantProps` helper.
+type ButtonLook = NonNullable<Parameters<typeof buttonSz>[0]>;
+type ButtonProps = Omit<ButtonLook, "state"> & {
+  loading?: boolean;
+  className?: string;
+  children?: ReactNode;
+};
 
-// TypeScript catches invalid values:
-buttonSz({ variant: "invalid" }); // ❌ TS error: '"invalid"' not assignable
+export function Button({
+  intent,
+  size,
+  loading,
+  className,
+  children,
+}: ButtonProps) {
+  return (
+    <button
+      className={szcn(
+        buttonCls({ intent, size, state: loading ? "loading" : "idle" }),
+        className, // the caller's class, last = wins
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 ```
 
-A row shared between configs is declared `as const` (or typed `SzProps`), as for
+Rules:
+
+1. Call the factory ONLY inside its wrapper. The wrapper returns a string → `className`.
+   Another file imports the wrapper: `<a className={buttonCls({ intent: "outline" })}>`.
+   `sz={buttonSz(…)}` renders the same but bundles the object lowering (16 KB gzipped)
+   and takes that factory's table from its wrapper in that file. `className={buttonSz(…)}` is
+   an object: no class. The wrapper takes the selection only, and `szcn` joins its result:
+   `szr(buttonCls(…), className)` bundles the lowering again.
+2. A condition is a dimension (`state: { idle, loading }`), not `loading && { … }`.
+   A boolean prop picks a name: `state: loading ? "loading" : "idle"`.
+3. A CSS property lives in ONE place: `px` in `base` and in `size`, or in two
+   dimensions, stops the precompile (`fallback-missing-css … fails at base.px`). Drop it
+   from `base`, set it in every value of the dimension. `text` + `leading` are one property.
+4. `color` = text colour, `text` = text size.
+5. Rows are object literals in the config. A row that names a constant, spreads or calls
+   type-checks but stays at runtime.
+6. Also an `sz` object to compose? `sz={[buttonCls({ size }), { mt: 2 }, className]}` — the
+   wrapper in the array, never the factory. This bundles the lowering (a call or a prop
+   in an `sz` array could be an object), so prefer rule 1 with `szcn`.
+7. A tenant's colour: name a CSS variable, `brand: { bg: "--tenant-bg" }`, and set
+   `--tenant-bg` on the page. A row unknown at build → `dynamic(purifySz(row))`. Tailwind writes
+   a `@theme inline` token as its value, so overriding it on the page does nothing.
+
+A name left out, `null` or `undefined` takes its value from `defaultVariants`. Numeric keys work: `idx: { 0: { opacity: 50 }, 1: { opacity: 70 } }`,
+`itemCls({ idx: 1 })`. TypeScript infers the names from the config, and rejects
+`buttonCls({ intent: "invalid" })`. It checks every row like `sz={…}`: an unknown key (top
+level or nested, e.g. `hover: { bgg: … }`) or a bad value is a compile error.
+
+To keep the table, repeat a shared row as a literal in each config (rule 5). A named row
+type-checks when declared `as const` (or typed `SzProps`), as for
 `sz={row}`: `const pill = { display: "inline-flex", px: 3 } as const;`. Without
 `as const` the values widen, and the row fails inside `szv` exactly as at `sz={row}`
 for any key with a closed value type (`{ display: string }` is not a display value);
@@ -3990,8 +4045,7 @@ are compiler-injected, do not hand-author them):
 
 - **`szr(...)`** — resolve sz OBJECT(s) and/or class strings → a mangle-aware
   className (concatenates, filters falsy). The hand-name for the injected `_sz`.
-  Reach for it to build a className from `szv` factory output (e.g. a code-split
-  layout that declares variants in a `.ts` module and resolves them in a `.tsx`).
+  Reach for it in the one wrapper that reads a `szv` factory (see szv() above).
 - **`szcn(...)`** — merge className STRINGS with last-wins override on a
   same-utility conflict, mangle-aware (the Box-level merge). Contract:
   - Variants isolate: `szcn('md:gap-2','gap-8')` keeps both; same variant+utility → last wins.
@@ -4020,7 +4074,9 @@ are compiler-injected, do not hand-author them):
   - Fail-safe: a class the table has no entry for is NEVER dropped (only an
     exact repeat is). That covers classes built only at runtime
     (`` `gap-${n}` ``) and every class on a lane with no table: esbuild,
-    Rspack, Rsbuild, Rolldown, Farm, Bun. Turbopack gets the table from
+    Rspack, Rsbuild, Rolldown, Farm, Bun. There, pass a `szv` value, not a
+    class to override. esbuild cannot bundle a `szcn` call at all yet, so join
+    with a template string. Turbopack gets the table from
     `csszyx next prebuild` / `csszyx next watch`; jest reads the file the last
     build wrote (`.csszyx/merge-registration.cjs`, `.mjs` for native-ESM jest),
     through `@csszyx/unplugin/jest` or, without it, a `setupFiles` entry that
@@ -4033,17 +4089,12 @@ are compiler-injected, do not hand-author them):
 - `szr` takes sz OBJECTS and concatenates; `szcn` takes STRINGS and overrides.
 
 ```tsx
-import { szr, szv, szcn } from '@csszyx/runtime';
+import { szcn, szr } from '@csszyx/runtime';
 
-const cardSz = szv({ variants: { pad: { lg: { p: 8 } } } });
+// Join a class from a prop, a variable or a call → szcn (szr would bundle the lowering)
+<div className={szcn('base-class', className)} />
 
-// Resolve szv factory output → className (the split / no-`sz=` use case)
-<div className={szr(cardSz({ pad: 'lg' }), isWide && stackSz({ gap: 'xl' }))} />
-
-// Concatenate class strings
-<div className={szr('base-class', conditionalClass)} />
-
-// Conditional class — plain JS conditionals compose with szr
+// Literals and conditions on literals → szr
 <div className={szr('base-class', isActive && 'active-class')} />
 <div className={isActive ? 'active-class' : 'inactive-class'} />
 
@@ -4182,7 +4233,8 @@ OBJECT via `@csszyx/compiler/browser` (pure JS, no JSX parsing).
 Helper build-time/runtime:
 
 - `sz={{…}}` literal → build-time (extracted + safelisted).
-- `szv` → build-time: the compiler extracts the `szv({…})` config from its
+- `szv` → build-time, read through one `szr(factory(selection))` wrapper into `className`:
+  each call becomes a table lookup. The compiler extracts the `szv({…})` config from its
   DECLARATION, regardless of how the factory output is used (direct sz=, through
   splitBoxSz, or unused). Indirection does NOT break safelisting.
 - `splitBox`/`splitBoxSz` → RUNTIME routing only (pure JS). They re-partition

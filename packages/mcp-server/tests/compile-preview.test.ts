@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SZV_EXAMPLE } from '../src/szv-form';
 import { handleCompilePreview } from '../src/tools/compile-preview';
 import { project, removeProjects } from './helpers/project';
 import { warmUp } from './helpers/warm-up';
@@ -142,6 +143,151 @@ describe('csszyx_compile_preview', () => {
         expect(await preview('export const A = () => <div sz={{ p: 4 }} />;')).not.toHaveProperty(
             'mergeNote',
         );
+    });
+
+    it('compiles the szv example this server teaches to a table, with nothing to say', async () => {
+        const data = await preview(SZV_EXAMPLE);
+        expect(data.runtimeHelpers).toEqual(['__szvPick']);
+        expect(data.diagnostics).toEqual([]);
+        expect(data).not.toHaveProperty('loweringNote');
+    });
+
+    const FACTORY =
+        "import { szcn, szr, szv } from 'csszyx'; const boxSz = szv({ base: { m: 1 }, variants: { size: { sm: { p: 2 } } } }); ";
+    const WRAPPER = 'const boxCls = selection => szr(boxSz(selection)); ';
+    /** What each cause is told, by a phrase only that text holds. */
+    const FORM = 'szr(buttonSz(selection))';
+    const STRINGS_ONLY = 'join a prop or a function call with `szcn`';
+    const FORWARDING = 'is supported and has this cost';
+    const CONFIG = 'Set each CSS property in one dimension only';
+    const BAD =
+        'const badSz = szv({ base: { p: 1 }, variants: { size: { sm: { p: 2 } } } }); const badCls = selection => szr(badSz(selection)); ';
+
+    it.each([
+        [
+            'a szv factory called in sz',
+            `${FACTORY} export const A = ({ size }) => <b sz={boxSz({ size })} />;`,
+            [FORM, FORWARDING],
+        ],
+        [
+            'a factory in an sz array',
+            `${FACTORY} export const A = ({ size, on }) => <b sz={[boxSz({ size }), on && { m: 1 }]} />;`,
+            [FORM, FORWARDING],
+        ],
+        [
+            'a config that sets one property twice',
+            "import { szr, szv } from 'csszyx'; const boxSz = szv({ base: { p: 1 }, variants: { size: { sm: { p: 2 } } } }); export const boxCls = selection => szr(boxSz(selection));",
+            [CONFIG],
+        ],
+        [
+            'a row that names a constant',
+            "import { szr, szv } from 'csszyx'; const row = { p: 2 }; const boxSz = szv({ variants: { size: { sm: row } } }); export const boxCls = selection => szr(boxSz(selection));",
+            [CONFIG],
+        ],
+        [
+            'a wrapper that takes the class of the caller too',
+            `${FACTORY} export const boxCls = (selection, c) => szr(boxSz(selection), c);`,
+            [STRINGS_ONLY],
+        ],
+        [
+            'a wrapper read through a second szr',
+            `${FACTORY}${WRAPPER} export const A = ({ on }) => <b className={szr(boxCls(), on && 'x')} />;`,
+            [STRINGS_ONLY],
+        ],
+        [
+            'an object given to szr beside a wrapper',
+            `${FACTORY}${WRAPPER} export const A = ({ c }) => <b className={szcn(boxCls(), szr({ mt: 2 }), c)} />;`,
+            [STRINGS_ONLY],
+        ],
+        [
+            'a class joined with szr from the runtime package',
+            "import { szr } from '@csszyx/runtime'; export const A = ({ c }) => <b className={szr('a', c)} />;",
+            [STRINGS_ONLY],
+        ],
+        [
+            'szr read through a namespace',
+            "import * as z from 'csszyx'; export const A = ({ c }) => <b className={z.szr('a', c)} />;",
+            [STRINGS_ONLY],
+        ],
+        [
+            'a factory of another file',
+            "import { szr } from 'csszyx'; import { boxSz } from './box'; export const boxCls = selection => szr(boxSz(selection));",
+            [STRINGS_ONLY, 'import the wrapper'],
+        ],
+        [
+            'a forwarded class beside sz',
+            'export const A = ({ className }) => <b className={className} sz={{ p: 4 }} />;',
+            [FORM, FORWARDING],
+        ],
+        [
+            'a slot in an sz array',
+            'export const A = ({ szsc }) => <b sz={[{ p: 4 }, szsc?.root]} />;',
+            [FORM, FORWARDING],
+        ],
+        [
+            'a forwarded class beside a wrapper that has its table',
+            `${FACTORY}${WRAPPER} export const A = ({ className }) => <i className={className} sz={{ p: 4 }}><b className={boxCls()} /></i>;`,
+            [FORM, FORWARDING],
+        ],
+        [
+            'a factory of another file in an sz array',
+            "import { boxSz } from './box'; export const A = ({ size, c }) => <b sz={[boxSz({ size }), c]} />;",
+            [FORM, FORWARDING],
+        ],
+        [
+            'a second factory called in sz beside one that has its table',
+            `${FACTORY}${WRAPPER} const rowSz = szv({ variants: { size: { sm: { p: 3 } } } }); export const A = ({ size }) => <b className={boxCls()}><i sz={rowSz({ size })} /></b>;`,
+            [FORM, FORWARDING],
+        ],
+        [
+            'a wrapper in sz',
+            `${FACTORY}${WRAPPER} export const A = ({ size }) => <b sz={boxCls({ size })} />;`,
+            [FORM, FORWARDING],
+        ],
+        [
+            'a second factory whose config fails',
+            `${FACTORY}${WRAPPER}${BAD} export const A = () => <b className={boxCls()}><i className={badCls()} /></b>;`,
+            [CONFIG],
+        ],
+        [
+            'a forwarded class beside a factory whose selection is static',
+            `${FACTORY} export const A = ({ c }) => <i sz={[{ p: 4 }, c]}><b className={szr(boxSz({ size: 'sm' }))} /></i>;`,
+            [FORM, FORWARDING],
+        ],
+        [
+            'a forwarded class beside a factory the file only exports',
+            "import { szv } from 'csszyx'; export const boxSz = szv({ variants: { size: { sm: { p: 2 } } } }); export const A = ({ c }) => <i sz={[{ p: 4 }, c]} />;",
+            [FORM, FORWARDING],
+        ],
+    ])('names the cause when the browser lowers objects: %s', async (_label, source, said) => {
+        const note = String((await preview(source)).loweringNote);
+        expect(note).toContain('16 KB gzipped');
+        const texts = [FORM, STRINGS_ONLY, FORWARDING, CONFIG, 'import the wrapper'];
+        const allowed = said.includes(STRINGS_ONLY) ? [...said, 'import the wrapper'] : said;
+        expect(texts.filter(text => note.includes(text) && !allowed.includes(text))).toEqual([]);
+        for (const text of said) expect(note).toContain(text);
+    });
+
+    it.each([
+        [
+            'no part needs the part helper',
+            "export const A = ({ on }) => <b sz={[on ? 'p-2' : 'p-4', { m: 1 }]} />;",
+        ],
+        [
+            'the part helper takes only strings',
+            'export const A = ({ n }) => <b sz={[`p-${n}`, { m: 1 }]} />;',
+        ],
+        [
+            'szr joins only strings',
+            "import { szr } from 'csszyx'; export const A = ({ on }) => <b className={szr('a', on && 'b')} />;",
+        ],
+        [
+            'szr is only named as a type',
+            "import type { szr } from 'csszyx'; export type R = typeof szr; export const A = () => <b sz={{ p: 4 }} />;",
+        ],
+        ['the module does not parse', `${FACTORY}${WRAPPER} export const A = (<b;`],
+    ])('adds no lowering note when %s', async (_label, source) => {
+        expect(await preview(source)).not.toHaveProperty('loweringNote');
     });
 
     it('reports the runtime helper a dynamic spacing value falls back to', async () => {

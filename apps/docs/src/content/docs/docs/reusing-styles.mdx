@@ -286,10 +286,10 @@ For predefined variant systems (intent, size, state…), use
 [`szv()`](/docs/szv) instead of manual conditionals:
 
 ```tsx
-import { szv } from 'csszyx';
+import { szr, szv } from 'csszyx';
 
-const btn = szv({
-    base: { px: 4, py: 2, rounded: 'md', weight: 'medium' },
+const btnSz = szv({
+    base: { rounded: 'md', weight: 'medium' },
     variants: {
         intent: {
             primary: { bg: 'blue-600', color: 'white' },
@@ -303,8 +303,13 @@ const btn = szv({
     defaultVariants: { intent: 'primary', size: 'sm' },
 });
 
-<button sz={btn({ intent: 'ghost', size: 'lg' })} />
+const btnCls = (selection?: Parameters<typeof btnSz>[0]) => szr(btnSz(selection));
+
+<button className={btnCls({ intent: 'ghost', size: 'lg' })} />
 ```
+
+Call the factory in its wrapper only: the build then picks each look from a table of
+class strings. The [`szv()` guide](/docs/szv/) has the rules that keep it there.
 
 `szv()` handles the conditional logic and TypeScript inference — you define styles once,
 use them everywhere.
