@@ -116,9 +116,14 @@
         "test/**",
         "*.config.js",
         "*.config.ts",
-        "$TURBO_ROOT$/apps/docs/src/content/docs/docs/reference/*.mdx",
+        // The pages `szv-docs-examples.test.ts` compiles the code of.
+        "$TURBO_ROOT$/apps/docs/src/content/docs/**/*.mdx",
+        "$TURBO_ROOT$/docs/api/*.md",
+        "$TURBO_ROOT$/docs/specs/*.md",
+        "$TURBO_ROOT$/docs/specs/snippets/*.md",
+        "$TURBO_ROOT$/packages/*/README.md",
+        "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/packages/types/src/config.ts",
-        "$TURBO_ROOT$/packages/unplugin/README.md",
         // `dev-warning-guard.test.ts` reads the sources of every package that
         // reports a diagnostic, not only its own; the shared lines cover it.
         "$TURBO_ROOT$/packages/*/src/**",
