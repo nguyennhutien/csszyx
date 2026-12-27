@@ -1221,9 +1221,8 @@ export function omit(classes: string, selector: BoxSelector): string {
 }
 
 // ── sz-object partitioning ──────────────────────────────────────────────────
-// The string functions above route an emitted className. A component that stays
-// sz-native (e.g. via `szv`) holds an sz OBJECT, not a string, and bridging
-// through a className loses `szv`'s auto-safelisting. The functions below
+// The string functions above route an emitted className. A component can also
+// hold an sz OBJECT at run time, not a string. The functions below
 // partition the sz object directly, using the same generated box-role map keyed
 // by sz prop key (`BOX_ROLE_BY_KEY`), so a key lands on the same side its
 // emitted class would: `splitBoxSz(x)` ≡ `splitBox(compile(x))` by construction.

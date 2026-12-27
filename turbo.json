@@ -214,6 +214,28 @@
         "$TURBO_ROOT$/vitest.base.ts"
       ]
     },
+    // `spec-snippet-rows.test.ts` lowers the tables of the spec snippets, read
+    // through the key-test generator, so a snippet edit must re-run it.
+    //
+    // KEEP outputs AND inputs IN SYNC WITH `test` ABOVE. A package-specific task
+    // config REPLACES the generic one rather than merging into it.
+    "@csszyx/tailwind-oracle#test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"],
+      "inputs": [
+        "src/**",
+        "tests/**",
+        "test/**",
+        "*.config.js",
+        "*.config.ts",
+        "$TURBO_ROOT$/docs/specs/snippets/*.md",
+        "$TURBO_ROOT$/scripts/gen-key-tests.mjs",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/tests/**",
+        "$TURBO_ROOT$/packages/*/test/**",
+        "$TURBO_ROOT$/vitest.base.ts"
+      ]
+    },
     "test:watch": {
       "cache": false,
       "persistent": true

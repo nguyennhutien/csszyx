@@ -52,7 +52,7 @@ Controlling the font width.
 | Font Stretch Keyword   | `font-stretch: condensed`       | `font-stretch-condensed`       | `{ fontStretch: 'condensed' }`       | Keywords keep the `font-stretch-` prefix; `font-condensed` is not a Tailwind class. |
 | Font Stretch Keyword   | `font-stretch: expanded`        | `font-stretch-expanded`        | `{ fontStretch: 'expanded' }`        |                                                                                     |
 | Font Stretch Keyword   | `font-stretch: ultra-condensed` | `font-stretch-ultra-condensed` | `{ fontStretch: 'ultra-condensed' }` |                                                                                     |
-| Font Stretch Arbitrary | `font-stretch: 110%`            | `font-stretch-[110%]`          | `{ fontStretch: '110%' }`            |                                                                                     |
+| Font Stretch Arbitrary | `font-stretch: 110%`            | `font-stretch-110%`            | `{ fontStretch: '110%' }`            |                                                                                     |
 | CSS Variable           | `font-stretch: var(--s)`        | `font-stretch-(--s)`           | `{ fontStretch: '--s' }`             |                                                                                     |
 
 ## Font Variant Numeric

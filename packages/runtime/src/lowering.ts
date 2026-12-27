@@ -56,10 +56,9 @@ export function lowerSz(szProp: object | readonly object[]): string {
     // JSX boundary — a named type with specific keys is assignable to `object` but
     // not to `SzObject`'s `{ [k]: SzValue }` index signature. The runtime lowers
     // recognized keys and ignores the rest, so the cast is sound.
-    // A run of adjacent objects from one composition site deep-merges FIRST, so
-    // a later element holding only part of a fused value (`{ bg: { op: 80 } }`)
-    // overrides that part instead of lowering on its own into a dead class.
-    // This mirrors how the compiler folds a static `sz={[a, b]}` array.
+    // A run of adjacent objects from one composition site merges FIRST, as the
+    // compiler folds a static `sz={[a, b]}` array: a later key replaces the
+    // earlier one, and a later variant adds to the earlier variant's keys.
     const merged = Array.isArray(szProp)
         ? (szProp as readonly object[]).reduce((a, b) =>
               deepMergeSzObjects(a as SzObject, b as SzObject),

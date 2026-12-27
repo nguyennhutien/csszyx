@@ -5731,11 +5731,11 @@ mod tests {
                 "[{ numSpacing: 'tabular' }, { nums: 'normal', numFigure: 'oldstyle' }]",
                 "oldstyle-nums",
             ),
-            // Other keys merge where they stand, family keys too.
-            ("[{ p: 2, m: 1 }, { p: 4 }]", "p-4 m-1"),
+            // A key set again takes the later place, family keys too.
+            ("[{ p: 2, m: 1 }, { p: 4 }]", "m-1 p-4"),
             (
                 "[{ touchPanX: 'x', p: 1 }, { touchPanX: 'left' }]",
-                "touch-pan-left p-1",
+                "p-1 touch-pan-left",
             ),
             // A keyword its own layer settled away still drops the earlier one.
             (

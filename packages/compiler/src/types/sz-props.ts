@@ -2164,15 +2164,17 @@ export type SzArrayElement = SzProps | string | false | null | undefined;
 
 /**
  * All accepted forms of the `sz` prop:
- * - A plain Tailwind class string: `sz="p-4 bg-blue-500"`
  * - A style object: `sz={{ p: 4, bg: 'blue-500' }}`
  * - An array of style objects for composition: `sz={[layout, text, isActive && active]}`
+ * - A class string that comes from elsewhere, such as a forwarded `className`
+ *   or the result of `szcn(...)`. Nothing checks it, so it is not the place
+ *   to write Tailwind classes by hand.
  *
  * @example
  * ```tsx
- * <div sz="p-4 bg-blue-500 hover:bg-blue-700" />
  * <div sz={{ p: 4, bg: 'blue-500' }} />
  * <div sz={[base, isActive && activeStyle]} />
+ * <div sz={[base, className]} />
  * ```
  *
  * The array member is `readonly` because `as const` is the authoring advice

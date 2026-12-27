@@ -24,7 +24,9 @@ use std::time::Instant;
 
 use super::{
     lone_surrogate::lone_surrogate_string,
-    lower::{dynamic_css_var_class, is_removed_sz_key, is_variant_key, lower_static_sz_object},
+    lower::{
+        dynamic_css_var_class, is_removed_sz_key, is_variant_key, lower_static_sz_object, SzLevel,
+    },
     ClassAttributeIr, DeferredVariantKeyIr, DroppedKeyReason, DroppedSzKeyIr,
     DuplicateSzAttributeIr, DynamicCssVarCategory, DynamicCssVarIr, DynamicGroupConflictIr,
     JsxOpeningElementIr, RecoveryAttributeIr, RecoveryMode, SafeStyleSpreadBranchIr,
@@ -5920,9 +5922,9 @@ fn merge_static_property(properties: &mut Vec<StaticSzProperty>, incoming: Stati
     }
 }
 
-/// Deep merge for sz ARRAY composition (`sz={[a, b]}` = later wins): a later
-/// leaf value replaces an earlier one at the same key path, while sibling keys
-/// survive — the build-time mirror of `szcn`'s class-level group merge.
+/// Merge for sz ARRAY composition (`sz={[a, b]}` = later wins): a later value
+/// replaces the earlier value of the same key whole, and a variant, `css` or a
+/// mask layer merges inside — the build-time mirror of `szcn`'s class merge.
 /// Deliberately separate from [`merge_static_property`], which keeps JS
 /// object-spread (shallow) semantics for spreads inside ONE object literal.
 ///
@@ -5935,13 +5937,33 @@ fn merge_static_properties_deep(
     properties: &mut Vec<StaticSzProperty>,
     incoming: impl IntoIterator<Item = StaticSzProperty>,
 ) {
-    drop_settled_properties(properties);
+    merge_static_layer(properties, incoming, SzLevel::SzKeys);
+}
+
+/// One level of [`merge_static_properties_deep`]. What the names of the level
+/// are is the lowering's own reading ([`SzLevel`]), never a guess from a
+/// name's spelling.
+///
+/// Cost: O(keys of the layer x keys merged so far) per level; the input is one
+/// author-written array, a handful of keys.
+fn merge_static_layer(
+    properties: &mut Vec<StaticSzProperty>,
+    incoming: impl IntoIterator<Item = StaticSzProperty>,
+    names: SzLevel,
+) {
     let incoming = StaticSzObject {
         properties: incoming.into_iter().collect(),
     };
-    let settled = super::lower::settle_global_keywords(&incoming).skipped;
+    // A stand-alone keyword and its groups are a family as sz keys only:
+    // `data: { touch, touchPanX }` holds two attribute names.
+    let settled = if names == SzLevel::SzKeys {
+        drop_settled_properties(properties);
+        super::lower::settle_global_keywords(&incoming).skipped
+    } else {
+        Vec::new()
+    };
     for (index, property) in incoming.properties.into_iter().enumerate() {
-        merge_static_property_deep(properties, property, settled.contains(&index));
+        merge_static_property_deep(properties, property, settled.contains(&index), names);
     }
 }
 
@@ -5963,62 +5985,114 @@ fn drop_settled_properties(properties: &mut Vec<StaticSzProperty>) {
     });
 }
 
-/// Merge one later property into the merged level, at the place the key
-/// already holds. A key of a stand-alone keyword family drops the side of its
-/// family it replaces; a key its own layer settled away still drops what it
-/// replaces but is not kept. Mirrors `deepMergeSzObjects`.
+/// Merge one later property into the merged level. A key set again moves to
+/// the end, as its declaration would in CSS: `[{ p: 4 }, { pt: 8 }, { p: 2 }]`
+/// reads `pt` then `p`. A key of a stand-alone keyword family drops the side
+/// of its family it replaces; a key its own layer settled away still drops
+/// what it replaces but is not kept. Mirrors `deepMergeSzObjects`.
+///
+/// An `!important` class and a plain one of one sz key never replace each
+/// other (`p-4!` beside `p-2`), so a later value replaces only the earlier
+/// value of its own importance ([`written_importance`]) and the other
+/// stays at the place it was written. `false` turns the key off and replaces both. The TypeScript merge
+/// returns one object, which holds one value per key, and does not mirror
+/// this part; it runs only for a spread or a nested array at run time.
 fn merge_static_property_deep(
     properties: &mut Vec<StaticSzProperty>,
     incoming: StaticSzProperty,
     settled_away: bool,
+    names: SzLevel,
 ) {
+    let sz_keys = names == SzLevel::SzKeys;
     let global = super::generated::tables::global_keyword_for_group(&incoming.key);
     let groups = super::generated::tables::global_keyword_groups(&incoming.key);
-    if global.is_none() && groups.is_none() {
-        match properties
-            .iter_mut()
-            .find(|property| property.key == incoming.key)
-        {
-            Some(existing) => merge_in_place(existing, incoming),
-            None => properties.push(incoming),
-        }
-        return;
-    }
-    if incoming.value != StaticSzValue::Boolean(false) {
+    if sz_keys
+        && (global.is_some() || groups.is_some())
+        && incoming.value != StaticSzValue::Boolean(false)
+    {
         properties.retain(|property| {
             Some(property.key.as_str()) != global
                 && !groups
                     .is_some_and(|groups| groups.split(' ').any(|group| group == property.key))
         });
     }
-    let position = properties
+    let property = sz_keys && super::generated::tables::property_prefix(&incoming.key).is_some();
+    // The lowering is asked only here, of a key an earlier layer set: almost
+    // no key is set twice. A value that writes no class, `false` among them,
+    // is neither important nor plain: it replaces, and is replaced by, any
+    // value of its key.
+    let replaces = |earlier: &StaticSzProperty| {
+        earlier.key == incoming.key
+            && (!sz_keys || {
+                let importance = written_importance(&incoming, property);
+                importance.is_none()
+                    || written_importance(earlier, property)
+                        .is_none_or(|earlier| Some(earlier) == importance)
+            })
+    };
+    let existing = properties
         .iter()
-        .position(|property| property.key == incoming.key);
-    // Both layers are settled, so the merged level never holds the two sides
-    // of a family at once and the key's place decides nothing: it keeps it.
-    match (position, settled_away) {
-        (Some(index), true) => {
-            properties.remove(index);
-        }
-        (Some(index), false) => properties[index] = incoming,
-        (None, true) => {}
-        (None, false) => properties.push(incoming),
+        .position(replaces)
+        .map(|index| properties.remove(index));
+    properties.retain(|earlier| !replaces(earlier));
+    if settled_away {
+        return;
     }
+    let later_span = incoming.span;
+    properties.push(match existing {
+        Some(mut existing) => {
+            match (&mut existing.value, incoming.value) {
+                // A name that is no property holds names of its own and merges
+                // inside, at the place the earlier element wrote it.
+                (StaticSzValue::Object(earlier), StaticSzValue::Object(later)) if !property => {
+                    drop_displaced_sub_keys(&existing.key, earlier, &later);
+                    merge_static_layer(
+                        &mut earlier.properties,
+                        later.properties,
+                        names.under(&existing.key),
+                    );
+                }
+                // A property holds one value, whatever its shape: a later
+                // `{ color }` replaces an earlier `{ color, op }` whole, and
+                // takes the later span, so a report about the value names the
+                // element that spells it.
+                (earlier, later) => {
+                    *earlier = later;
+                    existing.span = later_span;
+                }
+            }
+            existing
+        }
+        None => incoming,
+    });
 }
 
-/// Merge a later value into the property it overrides, at that property's place.
-fn merge_in_place(existing: &mut StaticSzProperty, incoming: StaticSzProperty) {
-    let key = existing.key.clone();
-    match (&mut existing.value, incoming.value) {
-        (StaticSzValue::Object(existing_object), StaticSzValue::Object(incoming_object)) => {
-            drop_displaced_sub_keys(&key, existing_object, &incoming_object);
-            merge_static_properties_deep(
-                &mut existing_object.properties,
-                incoming_object.properties,
-            );
-        }
-        (existing_value, incoming_value) => *existing_value = incoming_value,
+/// Whether the class the lowering writes for this value of an sz key is
+/// `!important`, or `None` when it writes no class. The lowering is asked, not
+/// the value: what a `!` means is its to say (the modifier on most keys, a
+/// part of the declaration value on a custom property), and the merge holds
+/// no reading of its own.
+///
+/// Asked through [`lower_scratch`], the lowering's own way to lower into a
+/// list other than the caller's: the answer leaves no mark and no merge group
+/// behind, so the dead-class report never places a class at a value that was
+/// only asked about. An object under a key with no utility prefix is a level
+/// of names, never a value, and is not asked. Cost: one lowering of one
+/// property, and only for a key set twice. The scratch list holds a class as
+/// written, before the trim every emitted class gets, so the `!` is looked for
+/// before any trailing space.
+fn written_importance(property: &StaticSzProperty, has_prefix: bool) -> Option<bool> {
+    if matches!(property.value, StaticSzValue::Object(_)) && !has_prefix {
+        return Some(false);
     }
+    let alone = StaticSzObject {
+        properties: vec![property.clone()],
+    };
+    let classes = super::lower::lower_scratch(&alone, "");
+    if classes.is_empty() {
+        return None;
+    }
+    Some(classes.iter().any(|class| class.trim_end().ends_with('!')))
 }
 
 /// Sub-keys of one property that write the SAME CSS custom property, so only
@@ -6143,9 +6217,8 @@ fn static_object_from_array_expression(
         if is_falsy_style_literal(unwrapped) {
             continue;
         }
-        // Deep merge (later leaf wins per key path, sibling keys survive):
-        // sz array composition is LATER WINS, mirroring szcn's class-level
-        // group merge — not JS spread's shallow replace.
+        // sz array composition is LATER WINS per key, with variants merged
+        // inside, mirroring szcn's class merge — not JS spread's shallow replace.
         merge_static_properties_deep(
             &mut properties,
             array_element_static_object(unwrapped, ctx)?.properties,
@@ -8764,6 +8837,137 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert_eq!(lowered.classes, ["p-4", "rounded-lg", "bg-blue-500"]);
     }
 
+    /// The classes a static `sz` array lowers to.
+    fn static_array_classes(sz: &str) -> Vec<String> {
+        let source = format!("const App=()=> <div sz={{{sz}}} />;");
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source,
+        });
+        assert!(parsed.diagnostics.is_empty(), "{sz}");
+        lower_source_ir_classes(&parsed.ir).classes
+    }
+
+    #[test]
+    fn a_replaced_value_keeps_the_span_of_the_later_element() {
+        let source = "const App=()=> <div sz={[{ bg: { color: 'red-500' } }, { bg: { op: 80 } }, { hover: { p: 4 } }, { hover: { m: 1 } }]} />;";
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source: source.to_string(),
+        });
+        let properties = &parsed.ir.sz_attributes[0].object.properties;
+        let start_of = |key: &str| {
+            properties
+                .iter()
+                .find(|property| property.key == key)
+                .map(|property| property.span.start as usize)
+        };
+        // A property is the later element's, where its value is spelled.
+        assert_eq!(start_of("bg"), source.find("bg: { op"));
+        // A variant merges inside and stays where it was first written.
+        assert_eq!(start_of("hover"), source.find("hover: { p"));
+    }
+
+    #[test]
+    fn an_important_value_and_a_plain_one_of_one_key_both_stay() {
+        for (sz, expected) in [
+            ("[{ p: '4!' }, { p: 2 }]", "p-4! p-2"),
+            ("[{ p: 4 }, { p: '2!' }]", "p-4 p-2!"),
+            // The later important value replaces the kept one, not the plain one.
+            ("[{ p: '4!' }, { p: 2 }, { p: '8!' }]", "p-2 p-8!"),
+            ("[{ p: '4!' }, { p: '2!' }]", "p-2!"),
+            // Under a variant each value keeps its written place too.
+            (
+                "[{ hover: { p: '4!', m: '1!' }, w: 1 }, { hover: { p: 2 } }, { hover: { m: 2 } }]",
+                "w-1 hover:p-4! hover:m-1! hover:p-2 hover:m-2",
+            ),
+            // A value object carries the modifier on its colour.
+            (
+                "[{ bg: { color: 'red-500!', op: 50 } }, { bg: { color: 'blue-500' } }]",
+                "bg-red-500/50! bg-blue-500",
+            ),
+            // `false` turns the key off, whatever its importance.
+            ("[{ pt: '4!', m: 1 }, { pt: 2 }, { pt: false }]", "m-1"),
+            // The name of a group, a peer or an attribute is a name even when
+            // it is spelled like a key.
+            (
+                "[{ group: { content: { hover: { p: 4 } } } }, { group: { content: { hover: { m: 1 } } } }]",
+                "group-hover/content:p-4 group-hover/content:m-1",
+            ),
+            (
+                "[{ data: { size: { p: 2 } } }, { data: { size: { m: 2 } } }]",
+                "data-[size]:p-2 data-[size]:m-2",
+            ),
+            ("[{ shadow: { size: 'lg!' } }, { shadow: 'sm' }]", "shadow-lg! shadow-sm"),
+            // A mask stop keeps its position when a later element sets its
+            // colour: its names are fields, all the way down.
+            (
+                "[{ maskLinear: { from: { at: '20%', color: 'red-500' } } }, { maskLinear: { from: { color: 'blue-500' } } }]",
+                "mask-linear-from-20% mask-linear-from-blue-500",
+            ),
+            // An object under a variant is a level, never an important value,
+            // whatever it holds.
+            (
+                "[{ hover: { color: 'red-500!', p: 4 } }, { hover: { p: 2 } }]",
+                "hover:text-red-500! hover:p-2",
+            ),
+            // A trailing `!` is read on a key with no utility prefix too.
+            (
+                "[{ alignContent: 'center!' }, { alignContent: 'start' }]",
+                "content-center! content-start",
+            ),
+            // On a custom property the lowering keeps a trailing `!` in the
+            // value, so nothing is important and the later value replaces.
+            ("[{ '--x': 'z!' }, { '--x': 'b' }]", "[--x:b]"),
+            // A variant's class string is a class: its `!` is the modifier.
+            (
+                "[{ hover: 'underline!' }, { hover: 'italic' }]",
+                "hover:underline! hover:italic",
+            ),
+            // The lowering trims a class string, so the space is no part of it.
+            (
+                "[{ hover: 'underline! ' }, { hover: 'italic' }]",
+                "hover:underline! hover:italic",
+            ),
+            // A value that writes no class is replaced by any later value.
+            (
+                "[{ fontStyle: 'bogus!' }, { fontStyle: 'italic!' }]",
+                "italic!",
+            ),
+            // And it replaces any earlier one: it is the later value of its key.
+            ("[{ fontStyle: 'italic!' }, { fontStyle: 'bogus' }]", ""),
+            // Both names of a family in one element, under `data`: two names.
+            (
+                "[{ data: { touch: { p: 4 }, touchPanX: { m: 1 } } }, { data: { open: { p: 1 } } }]",
+                "data-[touch]:p-4 data-[touchPanX]:m-1 data-[open]:p-1",
+            ),
+            // A keyword and its group are a family as sz keys, and two names
+            // under `data`.
+            (
+                "[{ data: { touch: { p: 4 } } }, { data: { touchPanX: { m: 1 } } }]",
+                "data-[touch]:p-4 data-[touchPanX]:m-1",
+            ),
+            // An attribute named like a breakpoint stem holds sz keys.
+            (
+                "[{ data: { min: { bg: { color: 'red-500', op: 50 } } } }, { data: { min: { bg: { color: 'blue-500' } } } }]",
+                "data-[min]:bg-blue-500",
+            ),
+            // So is a breakpoint a project names like a key, under `min`.
+            (
+                "[{ min: { content: { p: 2 } } }, { min: { content: { m: 2 } } }]",
+                "min-content:p-2 min-content:m-2",
+            ),
+            // A mask layer's names are fields: nothing is kept there, and a
+            // later stop replaces the earlier one.
+            (
+                "[{ maskLinear: { from: '20%!' } }, { maskLinear: { from: '40%' } }]",
+                "mask-linear-from-40%",
+            ),
+        ] {
+            assert_eq!(static_array_classes(sz).join(" "), expected, "{sz}");
+        }
+    }
+
     #[test]
     fn parser_shell_deep_merges_nested_static_array_objects() {
         let source = "const App=()=> <div sz={[{ hover: { p: 2, m: 1 }, focus: { w: 2 } }, { hover: { p: 4, bg: 'red-500' }, focus: { h: 3 } }]} />;";
@@ -8779,8 +8983,8 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert_eq!(
             lowered.classes,
             [
-                "hover:p-4",
                 "hover:m-1",
+                "hover:p-4",
                 "hover:bg-red-500",
                 "focus:w-2",
                 "focus:h-3",

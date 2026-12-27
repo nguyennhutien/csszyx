@@ -792,8 +792,9 @@ Neither decodes a mangled token — call `szDecode` first on a production build.
 ## `splitBoxSz(sz, options?)` — sz-Object Routing
 
 The sz-object twin of `splitBox`: partitions an **sz object** (not a className)
-into `{ outer, inner }` sz objects, so a component built with `szv` stays
-sz-native and keeps the compiler's auto-safelisting. Each key routes to the same
+into `{ outer, inner }` sz objects for nested `sz` props, which lower them in
+the browser. A component that has a class string, from `className` or from a
+`szr` wrapper, uses `splitBox` and ships no lowering. Each key routes to the same
 side its emitted class would — `splitBoxSz(x)` ≡ `splitBox(compile(x))`.
 
 ```ts
@@ -832,7 +833,7 @@ instead of class token. `classifySzKey('css')` returns `undefined` on purpose,
 and the scans match `css` only by its own name.
 
 ```ts
-function classifySzKey(key: string): { role: 'outer' | 'inner'; category: string } | undefined
+function classifySzKey(key: string, value?: SzValue): { role: 'outer' | 'inner'; category: string } | undefined
 function hasSz(sz: SzInput, selector: BoxSelector): boolean
 function pickSz(sz: SzInput, selector: BoxSelector): SzObject
 function omitSz(sz: SzInput, selector: BoxSelector): SzObject

@@ -120,11 +120,11 @@ Utilities for controlling whether the back face of an element is visible when tu
 
 Utilities for controlling the 3D perspective of an element.
 
-| Concept       | CSS Rule                | Tailwind v4 Class                                          | `sz` Prop (Object Syntax)  | Note |
-| :------------ | :---------------------- | :--------------------------------------------------------- | :------------------------- | :--- |
-| **Scale**     | `perspective: 250px`    | `perspective-none`, `perspective-xs`(etc)`perspective-2xl` | `{ perspective: 'xs' }`    |      |
-| **Arbitrary** | `perspective: 500px`    | `perspective-[500px]`                                      | `{ perspective: '500px' }` |      |
-| **Variable**  | `perspective: var(--p)` | `perspective-(--p)`                                        | `{ perspective: '--p' }`   |      |
+| Concept       | CSS Rule                | Tailwind v4 Class     | `sz` Prop (Object Syntax)  | Note |
+| :------------ | :---------------------- | :-------------------- | :------------------------- | :--- |
+| **Scale**     | `perspective: 300px`    | `perspective-near`    | `{ perspective: 'near' }`  |      |
+| **Arbitrary** | `perspective: 500px`    | `perspective-[500px]` | `{ perspective: '500px' }` |      |
+| **Variable**  | `perspective: var(--p)` | `perspective-(--p)`   | `{ perspective: '--p' }`   |      |
 
 ## Perspective Origin
 

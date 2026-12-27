@@ -205,11 +205,11 @@ sz={{ peer: { aria: { checked: { bg: 'blue-100' } } } }}
 ### Data / ARIA attributes
 
 ```tsx
-sz={{ data: { active: { bg: 'blue' } } }}
-// → className="data-[active]:bg-blue"
+sz={{ data: { active: { bg: 'blue-500' } } }}
+// → className="data-[active]:bg-blue-500"
 
-sz={{ aria: { expanded: { color: 'blue' } } }}
-// → className="aria-expanded:text-blue"
+sz={{ aria: { expanded: { color: 'blue-500' } } }}
+// → className="aria-expanded:text-blue-500"
 ```
 
 ### Pseudo-elements
@@ -233,7 +233,7 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 ```tsx
 // ❌ CSS property names as keys — use sz keys
 { padding: 4 }               // Wrong → { p: 4 }
-{ backgroundColor: 'blue' }  // Wrong → { bg: 'blue' }
+{ backgroundColor: 'blue-500' }  // Wrong → { bg: 'blue-500' }
 { flexDirection: 'col' }     // Wrong → { flexDir: 'col' }
 { marginTop: 4 }             // Wrong → { mt: 4 }
 { fontSize: 'lg' }           // Wrong → { text: 'lg' }
@@ -299,8 +299,8 @@ compile error, so typos and legacy CSS-property names are caught by `tsc` (run
 ```
 
 Arbitrary variants are allowed by pattern: `{ '@container': {…} }`, `{ 'min-[320px]': {…} }`,
-`{ '[&>span]': {…} }`. A STRING value under any variant key is a ready-made utility the
-variant prefixes with `:` — `{ 'data-[open]': 'sr-only' }` → `data-[open]:sr-only`. **Custom breakpoints are typed from your CSS** — define one once in
+`{ '[&>span]': {…} }`. The value under a variant key is an object of sz keys:
+`{ 'data-[open]': { srOnly: true } }` → `data-[open]:sr-only`. **csszyx types custom breakpoints from your CSS** — define one once in
 Tailwind `@theme` and csszyx auto-generates the type:
 
 ```css
@@ -334,8 +334,11 @@ Works inside `dynamic()` at runtime.
 
 Pass an array to the `sz` prop to compose styles with LATER-WINS semantics: on
 the same property, a later element overrides an earlier one. All-static-object
-arrays deep-merge at build time (later leaf wins per key path, sibling keys
-survive) into one className with zero runtime. Arrays containing class strings,
+arrays merge at build time into one className with zero runtime: a later value
+replaces the earlier value of the same key whole (`{ bg: { color: 'blue-500' } }`
+after `{ bg: { color: 'red-500', op: 50 } }` is `bg-blue-500`, the opacity goes
+with its colour), while a variant, `css` and a mask layer merge inside
+(`hover: { p: 2 }` keeps an earlier `hover: { bg: 'red-500' }`). Arrays containing class strings,
 `cond && …` guards, or dynamic values compose at runtime through `_szcn(...)`
 — a compiler-injected helper (the `_` prefix marks generated code you never
 hand-author; it is the unmemoized twin of the authorable `szcn`), applying the
@@ -345,7 +348,9 @@ forwarded `szsc` slot) pass through `_szPart`.
 Key ORDER matters across keys too: in a static `sz` object or array a later key
 replaces an earlier key whose CSS it fully covers, read from the project's
 compiled Tailwind — `{ pb: 2, p: 4 }` → `p-4`. Write the refinement last:
-`{ p: 4, pb: 2 }` → `p-4 pb-2`. A class in another variant never covers one
+`{ p: 4, pb: 2 }` → `p-4 pb-2`. In an array, a key set again takes the later
+place: `[{ p: 4 }, { pt: 8 }, { p: 2 }]` reads `pt` then `p` and gives `p-2`.
+A class in another variant never covers one
 outside it, and an `!important` class and a plain one never replace each other;
 only Tailwind's own utilities merge — a class from `@utility`, a plugin or
 plain CSS, or one a selector names — in the project's CSS, a component's
@@ -359,7 +364,7 @@ Array composition:
 
 ```tsx
 <div sz={[{ text: "base", p: 4 }, { text: "lg" }]} />
-// → className="text-lg p-4"   (text-lg overrode text-base at build)
+// → className="p-4 text-lg"   (text-lg replaced text-base, at the later place)
 
 <div
   sz={[
@@ -731,8 +736,10 @@ omit("p-2 overflow-y-auto flex", "overflow"); // "p-2 flex"
 // content: `${inner} flex-1 min-h-0 overflow-y-auto`
 
 // sz-OBJECT routing: splitBoxSz partitions an sz OBJECT (not a className) into
-// { outer, inner } sz objects — keeps a szv-based component sz-native and routes
-// each key to the same side its class would (splitBoxSz(x) ≡ splitBox(compile(x))).
+// { outer, inner } sz objects for nested sz= props, which lower them in the
+// browser (keeps the object lowering in the bundle). A szv component reads its
+// factory through the szr wrapper and calls splitBox on the class string.
+// Each key goes to the side its class would (splitBoxSz(x) ≡ splitBox(compile(x))).
 splitBoxSz({ m: 4, px: 2 }); // { outer: { m: 4 }, inner: { px: 2 } }
 splitBoxSz({ gap: 2, hover: { px: 1 }, md: { m: 4 } }); // variants route by inner prop; split when they disagree
 splitBoxSz({ grow: 2, self: "center" }, { inner: ["grow", "self"] }); // item utils (grow/order/self/col-span) are OUTER by default; this forces them back to the content
@@ -836,8 +843,9 @@ receives (the compiled app sz); forward it to a DOM tag
 `dynamic(sz)` inside a component (makes every consumer runtime). (2) a multi-part
 component receives ONE className and routes it with `splitBox(className)` (STRING),
 combining with its own base classes on plain className (don't mix sz= and
-className= on one element). `splitBoxSz` (object) is only for routing an sz object
-the component builds internally (e.g. from szv) onto nested sz= props.
+className= on one element). `splitBoxSz` (object) is only for an sz object the
+component holds at run time. Its halves go onto nested sz= props, which lower them
+in the browser. A szv component calls `splitBox` on its `szr` wrapper's string.
 
 ## Security — untrusted sz
 

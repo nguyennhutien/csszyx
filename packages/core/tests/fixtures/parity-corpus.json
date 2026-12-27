@@ -7489,6 +7489,101 @@
     "runtime": "bg-linear-to-r"
   },
   {
+    "sz": "{\"--MyToken\":1}",
+    "ir": {
+      "properties": [
+        {
+          "key": "--MyToken",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 1
+          }
+        }
+      ]
+    },
+    "runtime": "[--MyToken:1]"
+  },
+  {
+    "sz": "{\"--my-alpha\":0.18}",
+    "ir": {
+      "properties": [
+        {
+          "key": "--my-alpha",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 0.18
+          }
+        }
+      ]
+    },
+    "runtime": "[--my-alpha:0.18]"
+  },
+  {
+    "sz": "{\"--my-color\":\"red\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "--my-color",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "red"
+          }
+        }
+      ]
+    },
+    "runtime": "[--my-color:red]"
+  },
+  {
+    "sz": "{\"--my-cols\":\"[a] 1fr [b]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "--my-cols",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[a] 1fr [b]"
+          }
+        }
+      ]
+    },
+    "runtime": "[--my-cols:[a]_1fr_[b]]"
+  },
+  {
+    "sz": "{\"--my-edge\":\"1px solid red\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "--my-edge",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "1px solid red"
+          }
+        }
+      ]
+    },
+    "runtime": "[--my-edge:1px_solid_red]"
+  },
+  {
     "sz": "{\"--my-var\":\"10px\"}",
     "ir": {
       "properties": [
@@ -8287,6 +8382,25 @@
     "runtime": "backdrop-blur-(--c)"
   },
   {
+    "sz": "{\"backdropBlur\":\"3xl\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropBlur",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "3xl"
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-blur-3xl"
+  },
+  {
     "sz": "{\"backdropBlur\":\"4px\"}",
     "ir": {
       "properties": [
@@ -8382,6 +8496,25 @@
     "runtime": "backdrop-brightness-0"
   },
   {
+    "sz": "{\"backdropBrightness\":200}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropBrightness",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 200
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-brightness-200"
+  },
+  {
     "sz": "{\"backdropBrightness\":\"[1.25]\"}",
     "ir": {
       "properties": [
@@ -8437,6 +8570,25 @@
       ]
     },
     "runtime": "backdrop-contrast-0"
+  },
+  {
+    "sz": "{\"backdropContrast\":200}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropContrast",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 200
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-contrast-200"
   },
   {
     "sz": "{\"backdropContrast\":\"[1.5]\"}",
@@ -8572,6 +8724,25 @@
     "runtime": "backdrop-grayscale-0"
   },
   {
+    "sz": "{\"backdropGrayscale\":100}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropGrayscale",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 100
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-grayscale-100"
+  },
+  {
     "sz": "{\"backdropGrayscale\":\"50%\"}",
     "ir": {
       "properties": [
@@ -8646,6 +8817,25 @@
       ]
     },
     "runtime": "backdrop-hue-rotate-0"
+  },
+  {
+    "sz": "{\"backdropHueRotate\":180}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropHueRotate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 180
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-hue-rotate-180"
   },
   {
     "sz": "{\"backdropHueRotate\":\"90deg\"}",
@@ -8724,6 +8914,25 @@
     "runtime": "backdrop-invert-0"
   },
   {
+    "sz": "{\"backdropInvert\":100}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropInvert",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 100
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-invert-100"
+  },
+  {
     "sz": "{\"backdropInvert\":\"25%\"}",
     "ir": {
       "properties": [
@@ -8781,6 +8990,25 @@
     "runtime": "backdrop-opacity-0"
   },
   {
+    "sz": "{\"backdropOpacity\":100}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropOpacity",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 100
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-opacity-100"
+  },
+  {
     "sz": "{\"backdropOpacity\":\"75%\"}",
     "ir": {
       "properties": [
@@ -8836,6 +9064,25 @@
       ]
     },
     "runtime": "backdrop-saturate-0"
+  },
+  {
+    "sz": "{\"backdropSaturate\":200}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropSaturate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 200
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-saturate-200"
   },
   {
     "sz": "{\"backdropSaturate\":\"[1.5]\"}",
@@ -8912,6 +9159,25 @@
       ]
     },
     "runtime": "backdrop-sepia-0"
+  },
+  {
+    "sz": "{\"backdropSepia\":100}",
+    "ir": {
+      "properties": [
+        {
+          "key": "backdropSepia",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 100
+          }
+        }
+      ]
+    },
+    "runtime": "backdrop-sepia-100"
   },
   {
     "sz": "{\"backdropSepia\":\"50%\"}",
@@ -14374,6 +14640,138 @@
     "runtime": "contrast-[1.5]"
   },
   {
+    "sz": "{\"css\":{\"--my-color\":\"red\"}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "css",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "--my-color",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "red"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "[--my-color:red]"
+  },
+  {
+    "sz": "{\"css\":{\"touchAction\":\"none\"}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "css",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "touchAction",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "none"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "[touch-action:none]"
+  },
+  {
+    "sz": "{\"css\":{\"writingMode\":\"vertical-lr\"}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "css",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "writingMode",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "vertical-lr"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "[writing-mode:vertical-lr]"
+  },
+  {
+    "sz": "{\"css\":{\"zIndex\":10}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "css",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "zIndex",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "number",
+                    "value": 10
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "[z-index:10]"
+  },
+  {
     "sz": "{\"cursor\":\"--c\"}",
     "ir": {
       "properties": [
@@ -16235,6 +16633,25 @@
     "runtime": "font-stretch-100%"
   },
   {
+    "sz": "{\"fontStretch\":\"110%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "fontStretch",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "110%"
+          }
+        }
+      ]
+    },
+    "runtime": "font-stretch-110%"
+  },
+  {
     "sz": "{\"fontStretch\":\"125%\"}",
     "ir": {
       "properties": [
@@ -16499,6 +16916,25 @@
       ]
     },
     "runtime": "from-[-4%]"
+  },
+  {
+    "sz": "{\"fromPos\":\"12.5%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "fromPos",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "12.5%"
+          }
+        }
+      ]
+    },
+    "runtime": "from-[12.5%]"
   },
   {
     "sz": "{\"fromPos\":\"300px\"}",
@@ -17164,6 +17600,25 @@
       ]
     },
     "runtime": "h-4"
+  },
+  {
+    "sz": "{\"h\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "h",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "h-4/4"
   },
   {
     "sz": "{\"h\":\"3px\"}",
@@ -19445,6 +19900,25 @@
     "runtime": "mask-(--my-mask)"
   },
   {
+    "sz": "{\"mask\":\"url(/img.png)\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "mask",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "url(/img.png)"
+          }
+        }
+      ]
+    },
+    "runtime": "mask-[url(/img.png)]"
+  },
+  {
     "sz": "{\"mask\":\"none\"}",
     "ir": {
       "properties": [
@@ -19737,6 +20211,247 @@
       ]
     },
     "runtime": "-mask-linear-45"
+  },
+  {
+    "sz": "{\"maskLinear\":{\"b\":{\"from\":{\"at\":\"--c\"}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maskLinear",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "b",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "from",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "at",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "string",
+                                    "value": "--c"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "mask-b-from-(--c)"
+  },
+  {
+    "sz": "{\"maskLinear\":{\"b\":{\"from\":{\"color\":\"--c\"}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maskLinear",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "b",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "from",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "color",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "string",
+                                    "value": "--c"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "mask-b-from-(color:--c)"
+  },
+  {
+    "sz": "{\"maskLinear\":{\"b\":{\"from\":\"20%\"}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maskLinear",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "b",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "from",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "string",
+                            "value": "20%"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "mask-b-from-20%"
+  },
+  {
+    "sz": "{\"maskLinear\":{\"b\":{\"from\":{\"color\":\"red-500\",\"op\":30}}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maskLinear",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "b",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "from",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "object",
+                            "value": {
+                              "properties": [
+                                {
+                                  "key": "color",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "string",
+                                    "value": "red-500"
+                                  }
+                                },
+                                {
+                                  "key": "op",
+                                  "span": {
+                                    "start": 0,
+                                    "end": 0
+                                  },
+                                  "value": {
+                                    "kind": "number",
+                                    "value": 30
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "mask-b-from-red-500/30"
   },
   {
     "sz": "{\"maskLinear\":{\"angle\":45}}",
@@ -20569,6 +21284,25 @@
     "runtime": "max-h-4"
   },
   {
+    "sz": "{\"maxH\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maxH",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "max-h-4/4"
+  },
+  {
     "sz": "{\"maxH\":\"3px\"}",
     "ir": {
       "properties": [
@@ -20852,6 +21586,25 @@
       ]
     },
     "runtime": "max-w-4"
+  },
+  {
+    "sz": "{\"maxW\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "maxW",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "max-w-4/4"
   },
   {
     "sz": "{\"maxW\":\"4xl\"}",
@@ -21386,6 +22139,25 @@
     "runtime": "min-h-4"
   },
   {
+    "sz": "{\"minH\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "minH",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "min-h-4/4"
+  },
+  {
     "sz": "{\"minH\":\"3px\"}",
     "ir": {
       "properties": [
@@ -21631,6 +22403,25 @@
       ]
     },
     "runtime": "min-w-4"
+  },
+  {
+    "sz": "{\"minW\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "minW",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "min-w-4/4"
   },
   {
     "sz": "{\"minW\":\"fit\"}",
@@ -22695,6 +23486,63 @@
       ]
     },
     "runtime": "opacity-(--o)"
+  },
+  {
+    "sz": "{\"opacity\":50}",
+    "ir": {
+      "properties": [
+        {
+          "key": "opacity",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 50
+          }
+        }
+      ]
+    },
+    "runtime": "opacity-50"
+  },
+  {
+    "sz": "{\"opacity\":88}",
+    "ir": {
+      "properties": [
+        {
+          "key": "opacity",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 88
+          }
+        }
+      ]
+    },
+    "runtime": "opacity-88"
+  },
+  {
+    "sz": "{\"opacity\":999}",
+    "ir": {
+      "properties": [
+        {
+          "key": "opacity",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 999
+          }
+        }
+      ]
+    },
+    "runtime": "opacity-999"
   },
   {
     "sz": "{\"opacity\":\"[.33]\"}",
@@ -23818,6 +24666,25 @@
     "runtime": "perspective-[500px]"
   },
   {
+    "sz": "{\"perspective\":\"near\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "perspective",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "near"
+          }
+        }
+      ]
+    },
+    "runtime": "perspective-near"
+  },
+  {
     "sz": "{\"perspectiveOrigin\":\"25% 25%\"}",
     "ir": {
       "properties": [
@@ -24728,6 +25595,25 @@
       ]
     },
     "runtime": "ring-0"
+  },
+  {
+    "sz": "{\"ringColor\":\"blue-500\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "ringColor",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "blue-500"
+          }
+        }
+      ]
+    },
+    "runtime": "ring-blue-500"
   },
   {
     "sz": "{\"rotate\":-45}",
@@ -27827,6 +28713,44 @@
     "runtime": "scrollbar-thumb-(--c)"
   },
   {
+    "sz": "{\"scrollbarThumb\":\"red-500\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "scrollbarThumb",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "red-500"
+          }
+        }
+      ]
+    },
+    "runtime": "scrollbar-thumb-red-500"
+  },
+  {
+    "sz": "{\"scrollbarTrack\":\"red-500\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "scrollbarTrack",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "red-500"
+          }
+        }
+      ]
+    },
+    "runtime": "scrollbar-track-red-500"
+  },
+  {
     "sz": "{\"select\":\"all\"}",
     "ir": {
       "properties": [
@@ -28590,6 +29514,25 @@
       ]
     },
     "runtime": "size-4"
+  },
+  {
+    "sz": "{\"size\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "size",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "size-4/4"
   },
   {
     "sz": "{\"size\":\"3px\"}",
@@ -29618,6 +30561,25 @@
     "runtime": "tab-4"
   },
   {
+    "sz": "{\"tabSize\":\"20px\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "tabSize",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "20px"
+          }
+        }
+      ]
+    },
+    "runtime": "tab-[20px]"
+  },
+  {
     "sz": "{\"tableLayout\":\"auto\"}",
     "ir": {
       "properties": [
@@ -29711,6 +30673,126 @@
       ]
     },
     "runtime": "text-[16px]"
+  },
+  {
+    "sz": "{\"text\":\"lg\",\"leading\":7}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "lg"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 7
+          }
+        }
+      ]
+    },
+    "runtime": "text-lg/7"
+  },
+  {
+    "sz": "{\"text\":\"sm\",\"leading\":1.5}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "sm"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "number",
+            "value": 1.5
+          }
+        }
+      ]
+    },
+    "runtime": "text-sm/1.5"
+  },
+  {
+    "sz": "{\"text\":\"sm\",\"leading\":\"[1.5]\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "sm"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "[1.5]"
+          }
+        }
+      ]
+    },
+    "runtime": "text-sm/[1.5]"
+  },
+  {
+    "sz": "{\"text\":\"xl\",\"leading\":\"1.5rem\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "xl"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "1.5rem"
+          }
+        }
+      ]
+    },
+    "runtime": "text-xl/[1.5rem]"
   },
   {
     "sz": "{\"text\":\"xs\"}",
@@ -29983,6 +31065,25 @@
       ]
     },
     "runtime": "to-4%"
+  },
+  {
+    "sz": "{\"toPos\":\"12.5%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "toPos",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "12.5%"
+          }
+        }
+      ]
+    },
+    "runtime": "to-[12.5%]"
   },
   {
     "sz": "{\"toPos\":\"300px\"}",
@@ -30460,6 +31561,25 @@
     "runtime": "transition-normal"
   },
   {
+    "sz": "{\"translate\":\"-4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "translate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "-4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "-translate-4/4"
+  },
+  {
     "sz": "{\"translate\":\"3d\"}",
     "ir": {
       "properties": [
@@ -30498,6 +31618,44 @@
     "runtime": "translate-4"
   },
   {
+    "sz": "{\"translate\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "translate",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "translate-4/4"
+  },
+  {
+    "sz": "{\"translateX\":\"-4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "translateX",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "-4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "-translate-x-4/4"
+  },
+  {
     "sz": "{\"translateX\":\"--t\"}",
     "ir": {
       "properties": [
@@ -30515,6 +31673,25 @@
       ]
     },
     "runtime": "translate-x-(--t)"
+  },
+  {
+    "sz": "{\"translateX\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "translateX",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "translate-x-4/4"
   },
   {
     "sz": "{\"translateX\":\"5px\"}",
@@ -30574,6 +31751,25 @@
     "runtime": "translate-x-px"
   },
   {
+    "sz": "{\"translateY\":\"-4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "translateY",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "-4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "-translate-y-4/4"
+  },
+  {
     "sz": "{\"translateY\":4}",
     "ir": {
       "properties": [
@@ -30591,6 +31787,25 @@
       ]
     },
     "runtime": "translate-y-4"
+  },
+  {
+    "sz": "{\"translateY\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "translateY",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "translate-y-4/4"
   },
   {
     "sz": "{\"translateZ\":4}",
@@ -30669,6 +31884,25 @@
     "runtime": "via-4%"
   },
   {
+    "sz": "{\"viaPos\":\"12.5%\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "viaPos",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "12.5%"
+          }
+        }
+      ]
+    },
+    "runtime": "via-[12.5%]"
+  },
+  {
     "sz": "{\"viaPos\":\"300px\"}",
     "ir": {
       "properties": [
@@ -30724,6 +31958,25 @@
       ]
     },
     "runtime": "w-(--w)"
+  },
+  {
+    "sz": "{\"w\":\"4/4\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "w",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4/4"
+          }
+        }
+      ]
+    },
+    "runtime": "w-4/4"
   },
   {
     "sz": "{\"w\":\"27px\"}",
@@ -31123,6 +32376,25 @@
       ]
     },
     "runtime": "will-change-(--c)"
+  },
+  {
+    "sz": "{\"willChange\":\"opacity\"}",
+    "ir": {
+      "properties": [
+        {
+          "key": "willChange",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "opacity"
+          }
+        }
+      ]
+    },
+    "runtime": "will-change-[opacity]"
   },
   {
     "sz": "{\"willChange\":\"auto\"}",

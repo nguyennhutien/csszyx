@@ -370,7 +370,12 @@ export const SIZE_BUDGETS = [
         // Raised to 20,550 on 2026-12-03, measured 20,519 (20,471 on `main`):
         // a negative mask stop keeps its sign in a spacing `calc` bracket (TASK-13.129).
         // Raised to 20,600 on 2026-12-04, measured 20,552 (20,538 on `main`, same container): a radial `bgImg` direction number is written bare and a numeric-string `op` is its number (TASK-13.143, 13.145).
-        maxGzipBytes: 20_600,
+        // Raised to 21,000 on 2026-12-26, measured 20,687 (20,598 before): the
+        // `sz` array merge reads what the names of a level are (`szLevelUnder`,
+        // the mirror of `SzLevel` in `lower.rs`), so the run-time `_sz([...])`
+        // merge treats a group, peer or attribute name spelled like a key as
+        // the engine does. A switch over regex tests measured 29 B larger.
+        maxGzipBytes: 21_000,
         // Measured 2026-10-08: 15,104 / 346 / 675 / 366 / 257 / 691.
         // `./browser` raised from 15,250 the same day: the special-key box
         // roles took it to 15,104, 146 under, so it went back to the usual
@@ -463,7 +468,9 @@ export const SIZE_BUDGETS = [
             // Raised to 20,200 on 2026-11-27, measured 19,942 (see esbuild).
             // Raised to 20,400 on 2026-12-03, measured 20,384 (see esbuild).
             // Raised to 20,450 on 2026-12-03, measured 20,414 (see esbuild).
-            maxGzipBytes: 20_450,
+            // Raised to 20,800 on 2026-12-26, measured 20,499 (20,400 before):
+            // `szLevelUnder` (see esbuild).
+            maxGzipBytes: 20_800,
             entryBudgets: {
                 // 16,589 on 2026-11-07 with grid line names lowering (see the
                 // esbuild union), so raised from 16,650. 17,021 on 2026-11-21
@@ -577,7 +584,9 @@ export const SIZE_BUDGETS = [
         // `length:` hint (see the compiler's `./browser` budget).
         // Raised to 47,425 on 2026-12-03, measured 47,389: a numeric string in an
         // object member lowers like its number (see the compiler's `./browser`).
-        maxGzipBytes: 47_425,
+        // Raised to 47,750 on 2026-12-26, measured 47,450 (47,369 before):
+        // `szLevelUnder` (see the compiler's `./browser`).
+        maxGzipBytes: 47_750,
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
     // The wasm build of the parser is the fourth surface: not browser code,
@@ -1623,7 +1632,13 @@ export const SIZE_BUDGETS = [
         // measured 66,420: each key's value in spans format 2 (see `./engine`).
         // Raised to 66,900 on 2026-12-22, measured 66,630 (66,422 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
         // Raised to 66,950 the same day, measured 66,921: the `unknown-key` help leaves its docs search out for a key with no ASCII word, so the clause is a computed value.
-        maxGzipBytes: 66_950,
+        // Raised to 67,300 on 2026-12-26, measured 66,979 (66,949 before): the
+        // `sz` array merge reads the level a name is on, so a group, peer or
+        // attribute name spelled like a key (`group: { content }`) merges
+        // inside instead of being replaced whole. One recursion argument and
+        // the names of the parametric variants; three spellings were
+        // measured and this is the smallest.
+        maxGzipBytes: 67_300,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',

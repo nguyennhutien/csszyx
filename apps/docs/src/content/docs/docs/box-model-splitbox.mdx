@@ -514,22 +514,63 @@ pick('m-4 p-2 bg-white', 'outer');  // "m-4 bg-white"
 omit('p-2 overflow-y-auto flex', 'overflow'); // "p-2 flex"
 ```
 
-## Staying sz-native: `splitBoxSz`
+## When you hold an sz object: `splitBoxSz`
 
-`splitBox` partitions a className **string**. But a component that stays
-sz-native — building styles with [`szv`](/docs/reusing-styles/) so the compiler
-statically safelists every variant — holds an **sz object**, not a string.
-Bridging through a className to reach `splitBox` throws that auto-safelisting
-away.
+`splitBox` partitions a className **string**, and a string is what a component
+usually has. `sz` on a component reaches it as `className`. A
+[`szv`](/docs/szv/) factory read through its `szr` wrapper gives a string too,
+from a table the build writes:
 
-`splitBoxSz` partitions the sz object **directly**, into `{ outer, inner }` sz
-objects you hand straight to nested `sz` props:
+```tsx
+import { splitBox } from '@csszyx/runtime/split';
+import { szr, szv } from 'csszyx';
+import type { ReactNode } from 'react';
+
+const panelSz = szv({
+  base: { m: 4, p: 4, rounded: 'xl' },
+  variants: {
+    tone: {
+      quiet: { bg: 'slate-100' },
+      loud:  { bg: 'blue-600', color: 'white' },
+    },
+  },
+  defaultVariants: { tone: 'quiet' },
+});
+
+export const panelCls = (selection?: Parameters<typeof panelSz>[0]) =>
+  szr(panelSz(selection));
+
+type PanelProps = NonNullable<Parameters<typeof panelSz>[0]> & { children?: ReactNode };
+
+export function Panel({ tone, children }: PanelProps) {
+  const { outer, inner } = splitBox(panelCls({ tone }));
+  return (
+    <div className={outer}>
+      <div className={inner}>{children}</div>
+    </div>
+  );
+}
+// tone="loud" → outer "m-4 rounded-xl bg-blue-600", inner "p-4 text-white"
+```
+
+`splitBoxSz` is for the case where the component holds an sz **object** at run
+time, such as the object a `szv` factory returns before any wrapper reads it. It
+partitions the object **directly**, into `{ outer, inner }` sz objects for
+nested `sz` props. Those props lower the objects in the browser, which keeps the
+object lowering in the bundle, about 16&nbsp;KB gzipped, where the wrapper above
+does not ([Where to call the factory](/docs/szv/#where-to-call-the-factory)).
+The classes get their CSS from the `szv` config on both routes.
 
 ```ts
 import { splitBoxSz } from '@csszyx/runtime';
 
 splitBoxSz({ m: 4, px: 2 });
 // → { outer: { m: 4 }, inner: { px: 2 } }
+```
+
+```tsx
+const { outer, inner } = splitBoxSz(look);
+<div sz={outer}><div sz={inner}>{children}</div></div>
 ```
 
 It routes each key to the **same side** its emitted class would land on, so
@@ -607,16 +648,11 @@ splitBoxSz({ m: 4, css: { writingMode: 'vertical-lr' } }, { inner: ['css'] });
 The toolkit has sz-object twins as well — `classifySzKey(key, value?)`, `hasSz`,
 `pickSz`, `omitSz` — reading the same generated truth keyed by sz prop instead of
 class token. Pass the value to `classifySzKey` for a key whose side depends on it
-(`classifySzKey('overflow', 'hidden')` → outer). The whole component stays sz-native end to end:
+(`classifySzKey('overflow', 'hidden')` → outer).
 
-```tsx
-import { splitBoxSz } from '@csszyx/runtime';
-
-function Box({ sz, children }) {
-  const { outer, inner } = splitBoxSz(sz);
-  return <div sz={outer}><div sz={inner}>{children}</div></div>;
-}
-```
+`splitBoxSz` does not take the `sz` a caller writes on your component: the build
+turns that attribute into `className` before the component runs, so a prop named
+`sz` arrives empty. Read `className` with `splitBox` for it.
 
 ## Why this is a csszyx superpower
 

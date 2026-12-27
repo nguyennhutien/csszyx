@@ -145,12 +145,18 @@ Without this, both classes reach the element and the stylesheet decides.
 Tailwind writes the shorthand's rule first, so `{ pb: 2, p: 4 }` used to render
 a 0.5rem bottom padding whatever order you wrote.
 
-"Later" is the key's place in the finished object, which is where it first
-appears. A spread, and a key repeated across array elements, keep that first
-place: with `const card = { p: 8 }`, `sz={{ ...card, pb: 2, p: 4 }}` is the
-object `{ p: 4, pb: 2 }` — `p` came in with the spread — so it emits `p-4 pb-2`
-and removes nothing, and `sz={[{ pb: 2 }, { p: 4 }, { pb: 3 }]}` is
-`{ pb: 3, p: 4 }` and emits `p-4`.
+"Later" is the key's place in the finished object. Inside one object that is
+where the key first appears, as in JavaScript: with `const card = { p: 8 }`,
+`sz={{ ...card, pb: 2, p: 4 }}` is the object `{ p: 4, pb: 2 }` — `p` came in
+with the spread — so it emits `p-4 pb-2` and removes nothing. In an array each
+element is a later layer, so a key set again takes the later place:
+`sz={[{ pb: 2 }, { p: 4 }, { pb: 3 }]}` reads `p` then `pb` and emits
+`p-4 pb-3`, and `sz={[{ p: 4 }, { pt: 8 }, { p: 2 }]}` emits `p-2`.
+In an array the build folds, an `!important` value and a plain one of the same
+key both stay: `sz={[{ p: '4!' }, { p: 2 }]}` emits `p-4! p-2`. Three keys keep
+the later value alone: `contain`, `nums` and `touch`. An array the browser
+merges, one with a spread (`sz={[...base, { p: 2 }]}`) or one that is an element
+of another array, holds one value for each key and keeps the later one, `p-2`.
 
 Which key covers which is read from your project's compiled Tailwind stylesheet,
 not from key names: `border: 2` sets a width and `border: 'red-500'` a colour. A
@@ -534,7 +540,7 @@ them to `[prop:value]` arbitrary-property classes automatically.
 The `css` key accepts all `CSS.Properties` keys plus CSS custom properties (`--*`) — full IDE autocomplete and typo protection.
 
 :::caution[Not a shortcut for standard props]
-`css: {}` bypasses sz-layer mapping entirely. `{ css: { backgroundColor: 'red' } }` outputs `[background-color:red]`, not `bg-red`. Use `{ bg: 'red' }` for standard Tailwind utilities — only reach for `css: {}` when there is genuinely no sz prop for the property.
+`css: {}` bypasses sz-layer mapping entirely. `{ css: { backgroundColor: 'red' } }` outputs `[background-color:red]`, not `bg-red-500`. Use `{ bg: 'red-500' }` for standard Tailwind utilities — only reach for `css: {}` when there is genuinely no sz prop for the property.
 :::
 
 ## Conditional Values
@@ -663,12 +669,16 @@ values (a forwarded [`szsc`](/docs/compound-components/#the-szs-prop--style-inte
 slot).
 
 ```tsx
-// Fully static — deep-merged at build, compiled to ONE className, zero runtime
+// Fully static — merged at build, compiled to ONE className, zero runtime
 <div sz={[{ text: 'base', p: 4 }, { text: 'lg' }]} />
-// → className="text-lg p-4"           (text-lg overrode text-base)
+// → className="p-4 text-lg"           (text-lg replaced text-base, at the later place)
 
 <div sz={[{ hover: { bg: 'red-500' } }, { hover: { p: 2 } }]} />
-// → className="hover:bg-red-500 hover:p-2"   (deep merge: siblings survive)
+// → className="hover:bg-red-500 hover:p-2"   (a variant merges inside)
+
+// A value written as an object is one value: the later one replaces it whole
+<div sz={[{ bg: { color: 'red-500', op: 50 } }, { bg: { color: 'blue-500' } }]} />
+// → className="bg-blue-500"           (the opacity went with its colour)
 
 // Anything else — composed at runtime (same later-wins rule, applied per
 // property group, mangle-safe). The compiler injects `_szcn`, a generated

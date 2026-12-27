@@ -124,12 +124,12 @@ describe('_szMerge', () => {
     });
 
     it('should apply utility-aware merging after resolving sz objects', () => {
-        // Adjacent objects deep-merge before they lower, so the surviving `p`
-        // keeps its ORIGINAL position instead of being appended after `gap`.
-        // This is the order the compiler produces for the same static array,
-        // and class order fixes production mangle ids — the two lanes have to
-        // agree or the same source yields different tokens per build path.
-        expect(_szMerge({ p: 4, gap: 2 }, { p: 8 })).toBe('p-8 gap-2');
+        // Adjacent objects merge before they lower, and a key set again takes
+        // the later place, after `gap`. This is the order the compiler
+        // produces for the same static array, and class order fixes production
+        // mangle ids — the two lanes have to agree or the same source yields
+        // different tokens per build path.
+        expect(_szMerge({ p: 4, gap: 2 }, { p: 8 })).toBe('gap-2 p-8');
     });
 
     it('should handle multiple spaces', () => {
@@ -157,7 +157,68 @@ describe('_szMerge', () => {
             ['false between objects', [{ p: 4 }, false, { p: 8 }], 'p-8'],
             // biome-ignore lint/suspicious/noSparseArray: the hole IS the case
             ['hole between objects', [{ p: 4 }, , { p: 8 }], 'p-8'],
-            ['partial fusion override', [{ p: 4, gap: 2 }, { p: 8 }], 'p-8 gap-2'],
+            ['partial fusion override', [{ p: 4, gap: 2 }, { p: 8 }], 'gap-2 p-8'],
+            [
+                'a later colour object replaces the earlier one whole',
+                [{ bg: { color: 'red-500', op: 50 } }, { bg: { color: 'blue-500' } }],
+                'bg-blue-500',
+            ],
+            [
+                'a later gradient replaces the earlier one whole',
+                [{ bgImg: { gradient: 'linear', dir: 45 } }, { bgImg: { gradient: 'radial' } }],
+                'bg-radial',
+            ],
+            [
+                'a variant still merges inside',
+                [
+                    { hover: { bg: { color: 'red-500', op: 50 }, p: 2 } },
+                    { hover: { bg: 'blue-500' } },
+                ],
+                'hover:p-2 hover:bg-blue-500',
+            ],
+            ['a key set again moves to the end', [{ p: 4 }, { pt: 8 }, { p: 2 }], 'pt-8 p-2'],
+            [
+                'a mask stop keeps its position when its colour changes',
+                [
+                    { maskLinear: { from: { at: '20%', color: 'red-500' } } },
+                    { maskLinear: { from: { color: 'blue-500' } } },
+                ],
+                'mask-linear-from-20% mask-linear-from-blue-500',
+            ],
+            // The build keeps both classes for these (`p-4! p-2`, ADR 0026
+            // decision 3), and so does `_szcn`. This lane merges objects, which
+            // hold one value per key, so the later value replaces the earlier
+            // one. It is reached only by a spread or a nested array.
+            [
+                'an important value, then a plain one: the later replaces',
+                [{ p: '4!' }, { p: 2 }],
+                'p-2',
+            ],
+            [
+                'a plain value, then an important one: the later replaces',
+                [{ p: 4 }, { p: '2!' }],
+                'p-2!',
+            ],
+            ['two important values: the later wins', [{ p: '4!' }, { p: '2!' }], 'p-2!'],
+            [
+                'a group name spelled like a key is a name: its states merge',
+                [
+                    { group: { content: { hover: { p: 4 } } } },
+                    { group: { content: { hover: { m: 1 } } } },
+                ],
+                'group-hover/content:p-4 group-hover/content:m-1',
+            ],
+            [
+                'a data attribute spelled like a key is a name',
+                [{ data: { size: { p: 2 } } }, { data: { size: { m: 2 } } }],
+                'data-[size]:p-2 data-[size]:m-2',
+            ],
+            ['`false` turns a key off', [{ pt: '4!', m: 1 }, { pt: false }], 'm-1'],
+            [
+                'a mask layer still merges inside',
+                [{ maskLinear: { from: '20%' } }, { maskLinear: { to: '80%' } }],
+                'mask-linear-from-20% mask-linear-to-80%',
+            ],
         ])('%s', (_name, input, expected) => {
             expect(_sz(input as never)).toBe(expected);
         });

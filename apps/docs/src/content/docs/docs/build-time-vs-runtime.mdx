@@ -195,8 +195,9 @@ function ScrollArea({ className = '', children }) {
 
 `splitBox` takes a **string** for exactly this reason — by the time the app's `sz`
 reaches the component it is already a className string. (`splitBoxSz`, which takes
-an **object**, is for routing an sz object the component builds *internally* — e.g.
-from a `szv` — onto nested `sz=` props before they compile.) Don't mix `sz=` and
+an **object**, is for an sz object the component holds at run time. It routes the
+halves onto nested `sz=` props, which lower them in the browser. A component built
+on a `szv` factory reads it through its `szr` wrapper and calls `splitBox`.) Don't mix `sz=` and
 `className=` on the same element; keep a component's base and the routed override
 in one channel (plain `className` literals, as above).
 

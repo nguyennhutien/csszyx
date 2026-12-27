@@ -1984,6 +1984,36 @@ Whether the class is served is the build's `dead-class` check.
 
 **The edit.** Update the snapshots.
 
+## An `sz` array replaces a key's whole value
+
+Since 0.18.1. In a static `sz` array a later element sets a key again. It
+used to merge into the earlier value member by member and keep the key at its
+first place. Now it replaces the value whole and takes the later place, as a
+later declaration does in CSS. Variants, `css` and mask layers still merge
+inside.
+
+| `sz` | 0.18.0 | 0.18.1 |
+| --- | --- | --- |
+| `[{ bg: { color: 'red-500', op: 50 } }, { bg: { color: 'blue-500' } }]` | `bg-blue-500/50` | `bg-blue-500` |
+| `[{ bg: { color: 'red-500' } }, { bg: { op: 80 } }]` | `bg-red-500/80` | `bg:op-80`, reported as `property-object` |
+| `[{ text: 'base', p: 4 }, { text: 'lg' }]` | `text-lg p-4` | `p-4 text-lg` |
+| `[{ p: 4 }, { pt: 8 }, { p: 2 }]` | `p-2 pt-8` | `p-2` |
+| `[{ p: '4!' }, { p: 2 }]` | `p-2` | `p-4! p-2` |
+
+An opacity belongs to its colour, so a later element that changes one writes
+both: `{ bg: { color: 'red-500', op: 80 } }`.
+
+The first three rows also hold for an array the browser merges: one with a
+spread, such as `sz={[...base, { bg: { op: 80 } }]}`, or one that is an element
+of another array. The build reports `bg:op-80` there as `dead-class`, not as
+`property-object`. That merge holds one value for each key, so the last row
+gives `p-2` in such an array, as in 0.18.0. With a spread it removes no class, so
+the fourth row gives `pt-8 p-2`. `contain`, `nums` and `touch` keep the later
+value in every array.
+
+**The edit.** Write the colour beside every `op` in an array element, and
+update the snapshots whose class order changed.
+
 ## classNameToSzObject takes an options object
 
 `classNameToSzObject` from `@csszyx/cli` took the migration map as a second

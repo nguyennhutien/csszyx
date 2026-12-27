@@ -281,6 +281,18 @@ export function runtimeCase(sz: SzObject): LaneOutput {
 }
 
 /**
+ * The class list an element carries: `className="…"`, or `className={"…"}`
+ * when a class holds a quote.
+ *
+ * @param attributes - The element's attributes, as the engine wrote them.
+ * @returns The class list, empty when there is none.
+ */
+function classNameAttribute(attributes: string): string {
+    const match = /className=(?:"([^"]*)"|\{("(?:[^"\\]|\\.)*")\})/.exec(attributes);
+    return match?.[1] ?? (match?.[2] ? (JSON.parse(match[2]) as string) : '');
+}
+
+/**
  * Every shape of one key on one engine artifact, in one module.
  *
  * Each element sits on a line of its own and carries its index, so a class
@@ -305,10 +317,10 @@ export function engineCases(
     const code = result.code ?? '';
     const reportedLines = new Set((result.issues ?? []).map(issue => issue.line));
     const elements = new Map(
-        [...code.matchAll(/<p data-i="(\d+)"([^>]*)\/>/g)].map(match => [match[1], match[2]]),
+        [...code.matchAll(/^<p data-i="(\d+)"(.*)\/>$/gm)].map(match => [match[1], match[2]]),
     );
     return shapes.map((_, index) => ({
-        className: /className="([^"]*)"/.exec(elements.get(String(index)) ?? '')?.[1] ?? '',
+        className: classNameAttribute(elements.get(String(index)) ?? ''),
         reported: reportedLines.has(index + 2),
     }));
 }

@@ -133,15 +133,13 @@ function szJoin(classes: SzInput[], depth: number): string {
         return resolveJoinedInput(classes[0], depth);
     }
 
-    // A RUN of adjacent sz objects goes to the lowerer together so it can deep
+    // A RUN of adjacent sz objects goes to the lowerer together so it can
     // merge them the way the compiler folds a static `sz={[a, b]}` array.
     // `deepMergeSzObjects` exists to keep "the static and runtime lanes of
     // array composition agree", and lowering each element on its own broke
-    // that: a later element carrying only PART of a fused value
-    // (`{ bg: { op: 80 } }` overriding an earlier `{ bg: { color, op } }`) means
-    // nothing alone, so it lowered to the dead `bg:op-80` instead of
-    // re-opacifying the colour. Strings are opaque class lists with nothing to
-    // merge INTO, so they flush the run and concatenate.
+    // that: `[{ p: 4 }, { p: 8 }]` kept both classes and the stylesheet's
+    // order decided. Strings are opaque class lists with nothing to merge
+    // INTO, so they flush the run and concatenate.
     //
     // The merge itself lives in the lowering module, not here: it is only ever
     // needed when an object is present, and an object already requires that
