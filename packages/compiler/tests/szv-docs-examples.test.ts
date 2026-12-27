@@ -407,6 +407,7 @@ describe('szv examples in the docs', () => {
     it('reads the pages that teach it', () => {
         expect(PAGE_BLOCKS.map(([page]) => page)).toEqual(
             expect.arrayContaining([
+                'apps/docs/src/content/docs/docs/box-model-splitbox.mdx',
                 'apps/docs/src/content/docs/docs/compound-components.mdx',
                 'apps/docs/src/content/docs/docs/reference/runtime.mdx',
                 'apps/docs/src/content/docs/docs/reusing-styles.mdx',
@@ -431,6 +432,7 @@ describe('szv examples in the docs', () => {
         );
         expect(components.map(block => block.at.replace(/:\d+$/, ''))).toEqual(
             expect.arrayContaining([
+                'apps/docs/src/content/docs/docs/box-model-splitbox.mdx',
                 'apps/docs/src/content/docs/docs/szv.mdx',
                 'docs/specs/llms-template.md',
             ]),

@@ -158,6 +158,7 @@ jobs:
               # The pages that print or call a `szv` factory: szv-docs-examples.test.ts
               # compiles their code. scripts/szv-doc-pages.test.mjs fails when
               # one is missing here.
+              - 'apps/docs/src/content/docs/docs/box-model-splitbox.mdx'
               - 'apps/docs/src/content/docs/docs/compound-components.mdx'
               - 'apps/docs/src/content/docs/docs/reference/runtime.mdx'
               - 'apps/docs/src/content/docs/docs/reference/warnings.mdx'

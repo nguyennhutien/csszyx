@@ -1008,8 +1008,10 @@ omit("p-2 overflow-y-auto flex", "overflow"); // "p-2 flex"
 // content: `${inner} flex-1 min-h-0 overflow-y-auto`
 
 // sz-OBJECT routing: splitBoxSz partitions an sz OBJECT (not a className) into
-// { outer, inner } sz objects — keeps a szv-based component sz-native and routes
-// each key to the same side its class would (splitBoxSz(x) ≡ splitBox(compile(x))).
+// { outer, inner } sz objects for nested sz= props, which lower them in the
+// browser (keeps the object lowering in the bundle). A szv component reads its
+// factory through the szr wrapper and calls splitBox on the class string.
+// Each key goes to the side its class would (splitBoxSz(x) ≡ splitBox(compile(x))).
 splitBoxSz({ m: 4, px: 2 }); // { outer: { m: 4 }, inner: { px: 2 } }
 splitBoxSz({ gap: 2, hover: { px: 1 }, md: { m: 4 } }); // variants route by inner prop; split when they disagree
 splitBoxSz({ grow: 2, self: "center" }, { inner: ["grow", "self"] }); // item utils (grow/order/self/col-span) are OUTER by default; this forces them back to the content
@@ -1113,8 +1115,9 @@ receives (the compiled app sz); forward it to a DOM tag
 `dynamic(sz)` inside a component (makes every consumer runtime). (2) a multi-part
 component receives ONE className and routes it with `splitBox(className)` (STRING),
 combining with its own base classes on plain className (don't mix sz= and
-className= on one element). `splitBoxSz` (object) is only for routing an sz object
-the component builds internally (e.g. from szv) onto nested sz= props.
+className= on one element). `splitBoxSz` (object) is only for an sz object the
+component holds at run time. Its halves go onto nested sz= props, which lower them
+in the browser. A szv component calls `splitBox` on its `szr` wrapper's string.
 
 ## Security — untrusted sz
 
