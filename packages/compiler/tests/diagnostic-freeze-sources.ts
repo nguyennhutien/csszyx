@@ -96,6 +96,16 @@ export const FREEZE_SOURCES: ReadonlyArray<FreezeSource> = [
     shared('unresolvable-spread', 'spread'),
     shared('style-override', 'spread'),
     shared('runtime-value', 'no-var-form'),
+    {
+        code: 'runtime-value',
+        variant: 'unread-object',
+        source: 'export const A = ({ a, x, y }) => <div sz={{ bg: a ? { color: x, op: 50 } : y }} />;',
+    },
+    {
+        code: 'runtime-value',
+        variant: 'unfollowed-option',
+        source: 'export const A = ({ a, b, x, y }) => <div sz={{ p: a ? (b ? x : undefined) : y }} />;',
+    },
     shared('off-scale-value', 'spacing-step'),
     {
         code: 'off-scale-value',

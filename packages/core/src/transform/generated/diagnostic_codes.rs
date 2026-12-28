@@ -39,7 +39,7 @@ pub enum DiagnosticCode {
     NonVariantObject,
     /// A field a structured value (a mask layer, a colour object) does not take.
     UnknownField,
-    /// A runtime value on a key with no CSS-variable utility.
+    /// A runtime value the key, or the CSS variable written for it, cannot carry.
     RuntimeValue,
     /// A spread in an sz object the build cannot resolve.
     UnresolvableSpread,
@@ -212,7 +212,7 @@ pub mod issue {
     pub fn canonical_key_alias(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::CanonicalKey,
-            Args::default().text("form", "alias").text("key", key),
+            Args::of_form("alias").text("key", key),
         )
     }
 
@@ -222,7 +222,7 @@ pub mod issue {
     pub fn canonical_key_font(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::CanonicalKey,
-            Args::default().text("form", "font").text("key", key),
+            Args::of_form("font").text("key", key),
         )
     }
 
@@ -232,9 +232,7 @@ pub mod issue {
     pub fn canonical_key_scrollbar_color(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::CanonicalKey,
-            Args::default()
-                .text("form", "scrollbar-color")
-                .text("key", key),
+            Args::of_form("scrollbar-color").text("key", key),
         )
     }
 
@@ -247,8 +245,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RemovedKey,
-            Args::default()
-                .text("form", "runtime-alias")
+            Args::of_form("runtime-alias")
                 .text("key", key)
                 .optional_text("replacement", replacement),
         )
@@ -263,8 +260,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RemovedKey,
-            Args::default()
-                .text("form", "sugar-replaced")
+            Args::of_form("sugar-replaced")
                 .text("key", key)
                 .optional_text("replacement", replacement),
         )
@@ -276,8 +272,7 @@ pub mod issue {
     pub fn removed_key_sugar(key: &str, replacement: Option<&str>) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RemovedKey,
-            Args::default()
-                .text("form", "sugar")
+            Args::of_form("sugar")
                 .text("key", key)
                 .optional_text("replacement", replacement),
         )
@@ -289,8 +284,7 @@ pub mod issue {
     pub fn removed_key_removed(key: &str, replacement: Option<&str>) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RemovedKey,
-            Args::default()
-                .text("form", "removed")
+            Args::of_form("removed")
                 .text("key", key)
                 .optional_text("replacement", replacement),
         )
@@ -302,8 +296,7 @@ pub mod issue {
     pub fn removed_key_replaced(key: &str, replacement: Option<&str>) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RemovedKey,
-            Args::default()
-                .text("form", "replaced")
+            Args::of_form("replaced")
                 .text("key", key)
                 .optional_text("replacement", replacement),
         )
@@ -328,8 +321,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ClosedEnumValue,
-            Args::default()
-                .text("form", "sibling-group")
+            Args::of_form("sibling-group")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("suggestion", suggestion)
@@ -350,8 +342,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ClosedEnumValue,
-            Args::default()
-                .text("form", "dead")
+            Args::of_form("dead")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("suggestion", suggestion)
@@ -372,8 +363,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ClosedEnumValue,
-            Args::default()
-                .text("form", "css-value")
+            Args::of_form("css-value")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("suggestion", suggestion)
@@ -394,8 +384,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ClosedEnumValue,
-            Args::default()
-                .text("form", "font-style")
+            Args::of_form("font-style")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("suggestion", suggestion)
@@ -416,8 +405,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ClosedEnumValue,
-            Args::default()
-                .text("form", "font-smoothing")
+            Args::of_form("font-smoothing")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("suggestion", suggestion)
@@ -438,8 +426,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ClosedEnumValue,
-            Args::default()
-                .text("form", "flag")
+            Args::of_form("flag")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("suggestion", suggestion)
@@ -464,8 +451,7 @@ pub mod issue {
         debug_assert!(important.is_none_or(|v| ["!"].contains(&v)));
         (
             DiagnosticCode::SlashOpacityString,
-            Args::default()
-                .text("form", "same-key")
+            Args::of_form("same-key")
                 .text("key", key)
                 .text("member", member)
                 .optional_text("owner", owner)
@@ -492,8 +478,7 @@ pub mod issue {
         debug_assert!(important.is_none_or(|v| ["!"].contains(&v)));
         (
             DiagnosticCode::SlashOpacityString,
-            Args::default()
-                .text("form", "colour-key")
+            Args::of_form("colour-key")
                 .text("key", key)
                 .text("member", member)
                 .optional_text("owner", owner)
@@ -519,8 +504,7 @@ pub mod issue {
         debug_assert!(important.is_none_or(|v| ["!"].contains(&v)));
         (
             DiagnosticCode::ColorSlashOpacity,
-            Args::default()
-                .text("form", "op-given")
+            Args::of_form("op-given")
                 .text("key", key)
                 .text("member", member)
                 .text("base", base)
@@ -545,8 +529,7 @@ pub mod issue {
         debug_assert!(important.is_none_or(|v| ["!"].contains(&v)));
         (
             DiagnosticCode::ColorSlashOpacity,
-            Args::default()
-                .text("form", "op-absent")
+            Args::of_form("op-absent")
                 .text("key", key)
                 .text("member", member)
                 .text("base", base)
@@ -566,8 +549,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::OffScaleValue,
-            Args::default()
-                .text("form", "step")
+            Args::of_form("step")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("percent", percent),
@@ -584,8 +566,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::OffScaleValue,
-            Args::default()
-                .text("form", "fraction")
+            Args::of_form("fraction")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("percent", percent),
@@ -620,7 +601,7 @@ pub mod issue {
     pub fn has_argument_variant_has(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasArgumentVariant,
-            Args::default().text("form", "has").text("key", key),
+            Args::of_form("has").text("key", key),
         )
     }
 
@@ -630,7 +611,7 @@ pub mod issue {
     pub fn has_argument_variant_group(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasArgumentVariant,
-            Args::default().text("form", "group").text("key", key),
+            Args::of_form("group").text("key", key),
         )
     }
 
@@ -640,7 +621,7 @@ pub mod issue {
     pub fn has_argument_variant_peer(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasArgumentVariant,
-            Args::default().text("form", "peer").text("key", key),
+            Args::of_form("peer").text("key", key),
         )
     }
 
@@ -650,7 +631,7 @@ pub mod issue {
     pub fn has_argument_variant_not(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasArgumentVariant,
-            Args::default().text("form", "not").text("key", key),
+            Args::of_form("not").text("key", key),
         )
     }
 
@@ -660,8 +641,7 @@ pub mod issue {
     pub fn has_nested_state_has(argument: &str, state: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasNestedState,
-            Args::default()
-                .text("form", "has")
+            Args::of_form("has")
                 .text("argument", argument)
                 .text("state", state),
         )
@@ -673,8 +653,7 @@ pub mod issue {
     pub fn has_nested_state_group(argument: &str, state: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasNestedState,
-            Args::default()
-                .text("form", "group")
+            Args::of_form("group")
                 .text("argument", argument)
                 .text("state", state),
         )
@@ -686,8 +665,7 @@ pub mod issue {
     pub fn has_nested_state_peer(argument: &str, state: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasNestedState,
-            Args::default()
-                .text("form", "peer")
+            Args::of_form("peer")
                 .text("argument", argument)
                 .text("state", state),
         )
@@ -699,8 +677,7 @@ pub mod issue {
     pub fn has_nested_state_not(argument: &str, state: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::HasNestedState,
-            Args::default()
-                .text("form", "not")
+            Args::of_form("not")
                 .text("argument", argument)
                 .text("state", state),
         )
@@ -733,13 +710,33 @@ pub mod issue {
         )
     }
 
-    /// `runtime-value`: A runtime value on a key with no CSS-variable utility.
+    /// `runtime-value` (`no-utility`): A runtime value the key, or the CSS variable written for it, cannot carry.
     #[must_use]
     #[inline]
-    pub fn runtime_value(key: &str) -> (DiagnosticCode, Args) {
+    pub fn runtime_value_no_utility(key: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RuntimeValue,
-            Args::default().text("key", key),
+            Args::of_form("no-utility").text("key", key),
+        )
+    }
+
+    /// `runtime-value` (`unread-object`): A runtime value the key, or the CSS variable written for it, cannot carry.
+    #[must_use]
+    #[inline]
+    pub fn runtime_value_unread_object(key: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::RuntimeValue,
+            Args::of_form("unread-object").text("key", key),
+        )
+    }
+
+    /// `runtime-value` (`unfollowed-option`): A runtime value the key, or the CSS variable written for it, cannot carry.
+    #[must_use]
+    #[inline]
+    pub fn runtime_value_unfollowed_option(key: &str) -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::RuntimeValue,
+            Args::of_form("unfollowed-option").text("key", key),
         )
     }
 
@@ -761,20 +758,14 @@ pub mod issue {
     #[must_use]
     #[inline]
     pub fn szs_slot_map_host_element() -> (DiagnosticCode, Args) {
-        (
-            DiagnosticCode::SzsSlotMap,
-            Args::default().text("form", "host-element"),
-        )
+        (DiagnosticCode::SzsSlotMap, Args::of_form("host-element"))
     }
 
     /// `szs-slot-map` (`unreadable-slot`): An szs slot map the build cannot read, or one on a host element.
     #[must_use]
     #[inline]
     pub fn szs_slot_map_unreadable_slot() -> (DiagnosticCode, Args) {
-        (
-            DiagnosticCode::SzsSlotMap,
-            Args::default().text("form", "unreadable-slot"),
-        )
+        (DiagnosticCode::SzsSlotMap, Args::of_form("unreadable-slot"))
     }
 
     /// `sz-recover` (`non-literal`): An szRecover value the build cannot read.
@@ -783,9 +774,7 @@ pub mod issue {
     pub fn sz_recover_non_literal(mode: Option<&str>) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::SzRecover,
-            Args::default()
-                .text("form", "non-literal")
-                .optional_text("mode", mode),
+            Args::of_form("non-literal").optional_text("mode", mode),
         )
     }
 
@@ -795,9 +784,7 @@ pub mod issue {
     pub fn sz_recover_unknown_mode(mode: Option<&str>) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::SzRecover,
-            Args::default()
-                .text("form", "unknown-mode")
-                .optional_text("mode", mode),
+            Args::of_form("unknown-mode").optional_text("mode", mode),
         )
     }
 
@@ -856,8 +843,7 @@ pub mod issue {
         );
         (
             DiagnosticCode::MovedValue,
-            Args::default()
-                .text("form", "value")
+            Args::of_form("value")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("layerKey", layer_key),
@@ -877,8 +863,7 @@ pub mod issue {
         );
         (
             DiagnosticCode::MovedValue,
-            Args::default()
-                .text("form", "mask-layer")
+            Args::of_form("mask-layer")
                 .text("key", key)
                 .text("value", value)
                 .optional_text("layerKey", layer_key),
@@ -911,8 +896,7 @@ pub mod issue {
     pub fn runtime_family_conflict_key_first(key: &str, other: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RuntimeFamilyConflict,
-            Args::default()
-                .text("form", "key-first")
+            Args::of_form("key-first")
                 .text("key", key)
                 .text("other", other),
         )
@@ -924,8 +908,7 @@ pub mod issue {
     pub fn runtime_family_conflict_other_first(key: &str, other: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::RuntimeFamilyConflict,
-            Args::default()
-                .text("form", "other-first")
+            Args::of_form("other-first")
                 .text("key", key)
                 .text("other", other),
         )
@@ -1004,8 +987,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::MergeClassifierUnavailable,
-            Args::default()
-                .text("form", "unreadable")
+            Args::of_form("unreadable")
                 .optional_text("error", error)
                 .optional_count("tableFormat", table_format),
         )
@@ -1020,8 +1002,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::MergeClassifierUnavailable,
-            Args::default()
-                .text("form", "format-mismatch")
+            Args::of_form("format-mismatch")
                 .optional_text("error", error)
                 .optional_count("tableFormat", table_format),
         )
@@ -1036,8 +1017,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ParseError,
-            Args::default()
-                .text("form", "syntax")
+            Args::of_form("syntax")
                 .optional_text("message", message)
                 .optional_count("errorCount", error_count),
         )
@@ -1052,8 +1032,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ParseError,
-            Args::default()
-                .text("form", "summary")
+            Args::of_form("summary")
                 .optional_text("message", message)
                 .optional_count("errorCount", error_count),
         )
@@ -1068,8 +1047,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ParseError,
-            Args::default()
-                .text("form", "panicked")
+            Args::of_form("panicked")
                 .optional_text("message", message)
                 .optional_count("errorCount", error_count),
         )
@@ -1084,8 +1062,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ParseError,
-            Args::default()
-                .text("form", "expression")
+            Args::of_form("expression")
                 .optional_text("message", message)
                 .optional_count("errorCount", error_count),
         )
@@ -1100,8 +1077,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::ParseError,
-            Args::default()
-                .text("form", "prescan")
+            Args::of_form("prescan")
                 .optional_text("message", message)
                 .optional_count("errorCount", error_count),
         )
@@ -1128,20 +1104,14 @@ pub mod issue {
     #[must_use]
     #[inline]
     pub fn ast_budget_transform() -> (DiagnosticCode, Args) {
-        (
-            DiagnosticCode::AstBudget,
-            Args::default().text("form", "transform"),
-        )
+        (DiagnosticCode::AstBudget, Args::of_form("transform"))
     }
 
     /// `ast-budget` (`prescan`): A file over the AST budget, left unchanged.
     #[must_use]
     #[inline]
     pub fn ast_budget_prescan() -> (DiagnosticCode, Args) {
-        (
-            DiagnosticCode::AstBudget,
-            Args::default().text("form", "prescan"),
-        )
+        (DiagnosticCode::AstBudget, Args::of_form("prescan"))
     }
 
     /// `mangle-vars-hoist-skipped`: A CSS variable mangleVars could not hoist to a component.
@@ -1170,8 +1140,7 @@ pub mod issue {
     pub fn bracketed_value_unwrap(key: &str, value: &str, inner: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::BracketedValue,
-            Args::default()
-                .text("form", "unwrap")
+            Args::of_form("unwrap")
                 .text("key", key)
                 .text("value", value)
                 .text("inner", inner),
@@ -1184,8 +1153,7 @@ pub mod issue {
     pub fn bracketed_value_escape(key: &str, value: &str, inner: &str) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::BracketedValue,
-            Args::default()
-                .text("form", "escape")
+            Args::of_form("escape")
                 .text("key", key)
                 .text("value", value)
                 .text("inner", inner),
@@ -1202,8 +1170,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::BracketedValue,
-            Args::default()
-                .text("form", "type-hint")
+            Args::of_form("type-hint")
                 .text("key", key)
                 .text("value", value)
                 .text("inner", inner),
@@ -1243,8 +1210,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::OpacityValue,
-            Args::default()
-                .text("form", "range")
+            Args::of_form("range")
                 .text("key", key)
                 .text("op", op)
                 .optional_text("percent", percent),
@@ -1261,8 +1227,7 @@ pub mod issue {
     ) -> (DiagnosticCode, Args) {
         (
             DiagnosticCode::OpacityValue,
-            Args::default()
-                .text("form", "fraction")
+            Args::of_form("fraction")
                 .text("key", key)
                 .text("op", op)
                 .optional_text("percent", percent),
@@ -1695,12 +1660,30 @@ mod tests {
             args.to_json(),
             r#"{"owner":"owner","member":"member","allowed":["allowed"]}"#
         );
-        let (code, args) = issue::runtime_value("key");
+        let (code, args) = issue::runtime_value_no_utility("key");
         assert_eq!(code, DiagnosticCode::RuntimeValue);
-        assert_eq!(args.to_json(), r#"{"key":"key"}"#);
-        let (code, args) = issue::runtime_value("key");
+        assert_eq!(args.to_json(), r#"{"form":"no-utility","key":"key"}"#);
+        let (code, args) = issue::runtime_value_no_utility("key");
         assert_eq!(code, DiagnosticCode::RuntimeValue);
-        assert_eq!(args.to_json(), r#"{"key":"key"}"#);
+        assert_eq!(args.to_json(), r#"{"form":"no-utility","key":"key"}"#);
+        let (code, args) = issue::runtime_value_unread_object("key");
+        assert_eq!(code, DiagnosticCode::RuntimeValue);
+        assert_eq!(args.to_json(), r#"{"form":"unread-object","key":"key"}"#);
+        let (code, args) = issue::runtime_value_unread_object("key");
+        assert_eq!(code, DiagnosticCode::RuntimeValue);
+        assert_eq!(args.to_json(), r#"{"form":"unread-object","key":"key"}"#);
+        let (code, args) = issue::runtime_value_unfollowed_option("key");
+        assert_eq!(code, DiagnosticCode::RuntimeValue);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"unfollowed-option","key":"key"}"#
+        );
+        let (code, args) = issue::runtime_value_unfollowed_option("key");
+        assert_eq!(code, DiagnosticCode::RuntimeValue);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"unfollowed-option","key":"key"}"#
+        );
         let (code, args) = issue::unresolvable_spread();
         assert_eq!(code, DiagnosticCode::UnresolvableSpread);
         assert_eq!(args.to_json(), "{}");

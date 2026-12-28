@@ -379,6 +379,12 @@ impl<'a> DeclaratorScope<'a> {
         SelectedMember::Unknown
     }
 
+    /// Whether an expression is a same-file object literal, written there or
+    /// read through bindings and named-property reads.
+    pub fn is_object_literal_before(&self, expression: &'a Expression<'a>) -> bool {
+        self.object_literal(expression, MEMBER_READ_DEPTH).is_some()
+    }
+
     /// The object literal an expression is, through wrappers, same-file
     /// bindings and named-property reads. `depth` bounds a binding that
     /// reads itself.

@@ -591,6 +591,18 @@ is not treated as absent—it remains a valid value.
 // absent:  no flex utility and no --_sz-flex value
 ```
 
+An object option made of literals keeps its own class beside the variable:
+
+```tsx
+<div sz={{ bg: dimmed ? { color: "black", op: 50 } : tone }} />
+// className={dimmed ? "bg-black/50" : "bg-(--_sz-bg)"}
+```
+
+With a runtime member (`{ color: tone, op: 50 }`) the object has no class to
+compile to, and the build reports it as `runtime-value`. It also reports an
+absent option between `?` and `:`. Write
+`a ? (b ? x : undefined) : y` as `!a ? y : b ? x : undefined`.
+
 Keys whose value is a **boolean** are the exception — `border` and every side,
 `ring`, `outline`, `shadow`, `truncate`. They toggle a bare class rather than
 carrying a value, so a runtime value on them compiles to a conditional class

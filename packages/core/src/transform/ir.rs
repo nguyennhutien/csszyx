@@ -496,9 +496,10 @@ pub struct RuntimeFallbackDiagnosticIr {
 
 /// Why a dynamic property was dropped before CSS-variable lowering.
 ///
-/// Both shapes end the same way — no class, no variable — but they are not the
-/// same message: one says the key is gone, the other says the key is fine and
-/// only this value shape cannot be expressed.
+/// The first three end the same way — no class, no variable — but they are not
+/// the same message: one says the key is gone, another that the key is fine and
+/// only this value shape cannot be expressed. The last two are about one option
+/// of a ternary, and the span is that option's.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DroppedKeyReason {
     /// The key itself was removed from the sz API.
@@ -511,6 +512,12 @@ pub enum DroppedKeyReason {
     /// collector cannot see: a ternary with a `true` branch, or a runtime
     /// value. Its message names the canonical `{ key: value }`.
     RemovedSugar,
+    /// The key keeps its CSS variable, and one option of its ternary is an
+    /// object with a member the build cannot read, which sets no variable.
+    UnreadObject,
+    /// The key keeps its CSS variable, and one option of a ternary the build
+    /// does not follow sets none: it is absent, or an object.
+    UnfollowedOption,
 }
 
 /// Dynamic property dropped before CSS-variable lowering, with no static value
@@ -519,9 +526,9 @@ pub enum DroppedKeyReason {
 pub struct DroppedSzKeyIr {
     /// Authoring key, as written.
     pub key: String,
-    /// Full source property span.
+    /// The source property, or the option a reason about one option names.
     pub span: TextSpan,
-    /// Which of the two drops this was.
+    /// Which drop this was.
     #[serde(default)]
     pub reason: DroppedKeyReason,
     /// The string literals the value can take (ternary branches included),

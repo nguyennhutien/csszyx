@@ -72,11 +72,14 @@ describe('renderSzDiagnosticParts', () => {
             docs: 'https://csszyx.com/e/canonical-key',
         });
         expect(
-            renderSzDiagnosticParts({ code: 'runtime-value', args: { key: 'gridArea' } }, computed),
+            renderSzDiagnosticParts(
+                { code: 'runtime-value', args: { form: 'no-utility', key: 'gridArea' } },
+                computed,
+            ),
         ).toEqual({
             text: '`gridArea` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.',
             help: 'write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.',
-            note: 'no class or variable is emitted for `gridArea`.',
+            note: 'the build emits no class or variable for `gridArea`.',
             docs: 'https://csszyx.com/e/runtime-value',
         });
     });
@@ -98,7 +101,10 @@ describe('renderSzDiagnosticParts', () => {
     });
 
     it('lays the terminal body out from the same parts', () => {
-        const diagnostic = { code: 'runtime-value', args: { key: 'gridArea' } } as const;
+        const diagnostic = {
+            code: 'runtime-value',
+            args: { form: 'no-utility', key: 'gridArea' },
+        } as const;
         const { text, help, note } = renderSzDiagnosticParts(diagnostic, computed);
         expect(renderSzDiagnosticBody(diagnostic, computed)).toBe(
             `${text}\n  help: ${help}\n  note: ${note}`,

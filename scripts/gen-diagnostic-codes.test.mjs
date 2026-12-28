@@ -648,7 +648,7 @@ test('each engine form gets a constructor that names its args in registry order'
     assert.match(rust, /pub fn mangle_vars_hoist_skipped_b\(/);
     assert.match(
         rust,
-        /Args::default\(\)\.text\("form", "a"\)\.text\("name", name\)\.count\("usageCount", usage_count\)/,
+        /Args::of_form\("a"\)\.text\("name", name\)\.count\("usageCount", usage_count\)/,
     );
     assert.match(rust, /debug_assert!\(\["no-lca", "max-depth"\]\.contains\(&reason\)\);/);
     assert.match(rust, /\.optional_count\("maxDepth", max_depth\)\.list\("parts", parts\)/);

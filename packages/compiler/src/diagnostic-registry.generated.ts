@@ -226,10 +226,20 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
     {
         "id": "runtime-value",
         "position": "site",
-        "args": "key",
-        "text": "`{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.",
-        "help": "write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.",
-        "note": "no class or variable is emitted for `{key}`."
+        "args": "form key",
+        "text": {
+            "no-utility": "`{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.",
+            "unread-object": "This option of `{key}` applies no style: the build cannot read every member of the object, and a CSS variable cannot hold an object.",
+            "unfollowed-option": "This option of `{key}` leaves its CSS variable unset, and the class that reads the variable stays on the element."
+        },
+        "help": {
+            "no-utility": "write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.",
+            "unread-object": "write each member as a literal or a local constant, or use `dynamic()` for open-ended data.",
+            "unfollowed-option": "write `a ? (b ? x : undefined) : y` as `!a ? y : b ? x : undefined`: the build picks a class per option along the `:` side, up to nine conditions."
+        },
+        "note": {
+            "no-utility": "the build emits no class or variable for `{key}`."
+        }
     },
     {
         "id": "unresolvable-spread",

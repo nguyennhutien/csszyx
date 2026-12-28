@@ -689,7 +689,8 @@ fn is_numeric_key(key: &str) -> bool {
         && frac.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Report every property whose runtime value had no Tailwind var form.
+/// Report every property whose runtime value had no Tailwind var form, and
+/// every option that sets nothing on a key that has one.
 ///
 /// Kept apart from the unknown/removed pass because the advice is different:
 /// the key is right, the value shape is not, and the way out is to name the
@@ -700,10 +701,14 @@ fn var_hostile_diagnostics(ir: &super::SourceIr) -> Diagnostics {
     let mut out = Diagnostics::default();
     for attribute in &ir.sz_attributes {
         for dropped in &attribute.dropped_dynamic_keys {
-            if dropped.reason != DroppedKeyReason::NoVarForm {
-                continue;
-            }
-            out.push_issue(issue::runtime_value(&dropped.key), dropped.span.start);
+            let key = &dropped.key;
+            let report = match dropped.reason {
+                DroppedKeyReason::NoVarForm => issue::runtime_value_no_utility(key),
+                DroppedKeyReason::UnreadObject => issue::runtime_value_unread_object(key),
+                DroppedKeyReason::UnfollowedOption => issue::runtime_value_unfollowed_option(key),
+                DroppedKeyReason::RemovedKey | DroppedKeyReason::RemovedSugar => continue,
+            };
+            out.push_issue(report, dropped.span.start);
         }
     }
     out
@@ -2494,8 +2499,77 @@ mod tests {
         };
         // A supported key with one unsupported value shape must not read as a
         // typo, or the author goes looking for a misspelling that is not there.
-        assert_eq!(diagnostic, r#"runtime-value {"key":"textAlign"}"#);
+        assert_eq!(
+            diagnostic,
+            r#"runtime-value {"form":"no-utility","key":"textAlign"}"#
+        );
         assert_eq!(*line, 1, "{diagnostic}");
+    }
+
+    /// The options of one conditional share a css variable; an object writes
+    /// its own class, and an option that sets nothing is reported at its place.
+    #[test]
+    fn each_option_beside_a_runtime_value_writes_its_own_class() {
+        let run = |value: &str| {
+            let file = TransformFile {
+                filename: "/repo/src/Options.tsx".to_string(),
+                source: format!("const App = ({{ a, b, x, y }}) => <div sz={{{{ {value} }}}} />;"),
+            };
+            let result = transform_static_classes_with_options(
+                &file,
+                0,
+                super::Instant::now(),
+                TransformOptions::default(),
+            );
+            let reports: Vec<(String, String)> = result
+                .issues
+                .iter()
+                .map(|issue| {
+                    let at = file.source.split_at(issue.start as usize).1;
+                    let form = issue.args.get("form").map(|form| format!("{form:?}"));
+                    (form.unwrap_or_default(), at.to_string())
+                })
+                .collect();
+            (result.code, reports)
+        };
+
+        let (code, reports) = run("bg: a ? { color: 'black', op: 50 } : x");
+        assert!(
+            code.contains(r#"a ? "bg-black/50" : "bg-(--_sz-bg)""#),
+            "{code}"
+        );
+        assert!(reports.is_empty(), "{reports:?}");
+
+        // One class on every option needs no condition.
+        let (code, reports) = run("bg: a ? 'white' : x");
+        assert!(code.contains(r#"className="bg-(--_sz-bg)""#), "{code}");
+        assert!(reports.is_empty(), "{reports:?}");
+
+        for (value, form, at) in [
+            (
+                "bg: a ? { color: x, op: 50 } : y",
+                "unread-object",
+                "{ color: x",
+            ),
+            (
+                "p: a ? (b ? x : undefined) : y",
+                "unfollowed-option",
+                "undefined)",
+            ),
+            (
+                "bg: a ? (b ? { color: 'black' } : x) : y",
+                "unfollowed-option",
+                "{ color: 'black'",
+            ),
+        ] {
+            let (code, reports) = run(value);
+            assert!(code.contains("(--_sz-"), "{code}");
+            let [(found, place)] = reports.as_slice() else {
+                panic!("one report for {value}: {reports:?}");
+            };
+            assert!(found.contains(form), "{value}: {found}");
+            assert!(place.starts_with(at), "{value}: {place}");
+        }
     }
 
     #[test]
