@@ -4,7 +4,7 @@
 //! `class`/`className` attributes when parser IR proves they belong to the same
 //! JSX opening element.
 
-use string_wizard::{MagicString, UpdateOptions};
+use string_wizard::MagicString;
 
 use super::helper_names::local;
 
@@ -131,14 +131,10 @@ pub fn rewrite_static_sz_attributes_with_options(
         } else {
             format!("szsc={{{{ {body} }}}}")
         };
-        magic.update_with(
+        magic.update(
             szs.attribute_span.start as usize,
             szs.attribute_span.end as usize,
             replacement,
-            UpdateOptions {
-                overwrite: true,
-                ..UpdateOptions::default()
-            },
         );
         rewrote = true;
     }
@@ -162,14 +158,10 @@ pub fn rewrite_static_sz_attributes_with_options(
 fn apply_szv_precompile(magic: &mut MagicString<'_>, ir: &SourceIr) -> bool {
     let mut rewrote = false;
     for replacement in &ir.szv_replacements {
-        magic.update_with(
+        magic.update(
             replacement.span.start as usize,
             replacement.span.end as usize,
             replacement.replacement.clone(),
-            UpdateOptions {
-                overwrite: true,
-                ..UpdateOptions::default()
-            },
         );
         rewrote = true;
     }
@@ -276,14 +268,10 @@ fn apply_szr_import_rewrite(magic: &mut MagicString<'_>, ir: &SourceIr) -> bool 
     let Some(szr_rewrite) = &ir.szr_import_rewrite else {
         return false;
     };
-    magic.update_with(
+    magic.update(
         szr_rewrite.span.start as usize,
         szr_rewrite.span.end as usize,
         szr_rewrite.replacement.clone(),
-        UpdateOptions {
-            overwrite: true,
-            ..UpdateOptions::default()
-        },
     );
     true
 }
@@ -613,14 +601,10 @@ fn rewrite_ternary_sz_attribute(
             } else {
                 format!("className={{{}}}", template_literal())
             };
-        magic.update_with(
+        magic.update(
             only_attribute.attribute_span.start as usize,
             only_attribute.attribute_span.end as usize,
             replacement,
-            UpdateOptions {
-                overwrite: true,
-                ..UpdateOptions::default()
-            },
         );
     }
 }
@@ -659,14 +643,10 @@ fn rewrite_runtime_fallback_sz_attribute(
             only_attribute.attribute_span.end as usize,
         );
     } else {
-        magic.update_with(
+        magic.update(
             only_attribute.attribute_span.start as usize,
             only_attribute.attribute_span.end as usize,
             format!("className={{{}({expression_source})}}", local("_sz")),
-            UpdateOptions {
-                overwrite: true,
-                ..UpdateOptions::default()
-            },
         );
     }
 }
@@ -715,15 +695,7 @@ fn wrap_class_attribute(
 }
 
 fn replace_range(magic: &mut MagicString<'_>, start: usize, end: usize, replacement: String) {
-    magic.update_with(
-        start,
-        end,
-        replacement,
-        UpdateOptions {
-            overwrite: true,
-            ..UpdateOptions::default()
-        },
-    );
+    magic.update(start, end, replacement);
 }
 
 fn apply_dynamic_style_props(
@@ -765,14 +737,10 @@ fn apply_dynamic_style_props(
         let style_attr = &ir.style_attributes[style_index];
         if let Some(expression_span) = style_attr.expression_span {
             let expression = &source[expression_span.start as usize..expression_span.end as usize];
-            magic.update_with(
+            magic.update(
                 style_attr.attribute_span.start as usize,
                 style_attr.attribute_span.end as usize,
                 format!("style={{{{...{expression}, {props}}}}}"),
-                UpdateOptions {
-                    overwrite: true,
-                    ..UpdateOptions::default()
-                },
             );
         } else {
             // A STRING style attribute has no expression to spread — and
@@ -791,14 +759,10 @@ fn apply_dynamic_style_props(
                 } else {
                     format!("{merged}, {props}")
                 };
-                magic.update_with(
+                magic.update(
                     style_attr.attribute_span.start as usize,
                     style_attr.attribute_span.end as usize,
                     format!("style={{{{{combined}}}}}"),
-                    UpdateOptions {
-                        overwrite: true,
-                        ..UpdateOptions::default()
-                    },
                 );
             }
         }
@@ -874,8 +838,8 @@ fn style_string_props(css: &str) -> String {
 /// two edits that overlap.
 ///
 /// Text going in before a span that may be edited attaches to the chunk on
-/// its left, and text after one to the chunk on its right: an overwrite
-/// clears what is attached to the chunk it starts in.
+/// its left, and text after one to the chunk on its right, so neither is
+/// inside the span. An update keeps both.
 fn put_style_into_spread(
     magic: &mut MagicString<'_>,
     source: &str,
@@ -1106,15 +1070,7 @@ fn overwrite_attribute(magic: &mut MagicString<'_>, span: super::TextSpan, class
     } else {
         format!("className=\"{class_name}\"")
     };
-    magic.update_with(
-        span.start as usize,
-        span.end as usize,
-        replacement,
-        UpdateOptions {
-            overwrite: true,
-            ..UpdateOptions::default()
-        },
-    );
+    magic.update(span.start as usize, span.end as usize, replacement);
 }
 
 const fn whitespace_start(source: &str, attr_start: usize) -> usize {

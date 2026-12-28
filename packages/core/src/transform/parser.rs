@@ -1553,7 +1553,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
             });
             return;
         }
-        if !self.szv_gate || SZV_RESERVED_FACTORY_NAMES.contains(&callee.name.as_str()) {
+        if !self.szv_gate {
             return;
         }
         let argument = classify_szv_call_argument(call);
