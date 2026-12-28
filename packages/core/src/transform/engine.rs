@@ -1658,6 +1658,9 @@ mod tests {
         TransformProducer, TransformResult,
     };
 
+    /// Whether the target has a clock: the wasm stub measures zero.
+    const HAS_CLOCK: bool = cfg!(not(target_arch = "wasm32"));
+
     /// Every lane of the rewrite, and the objects it lowers in each: a static
     /// object, one beside a class name (static and dynamic), conditionals with
     /// and without static siblings, arrays, variants, spreads, fused text and
@@ -1756,7 +1759,7 @@ mod tests {
             filename: "src/Branch.tsx".into(),
             source: "const App = (k, value) => <b sz={{ p: 2, ...(k ? value : {}) }} />;".into(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert!(result.code.contains("_sz("), "{}", result.code);
         assert!(lines(&result)
             .iter()
@@ -1770,7 +1773,7 @@ mod tests {
                 filename: "src/Branch.tsx".into(),
                 source: format!("const App = k => <b sz={{[k && {{ {defect} }}]}} />;"),
             };
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
             assert_eq!(lines(&result).len(), 1, "{defect}: {:?}", lines(&result));
             assert_eq!(
                 super::SourceLines::new(&file.source)
@@ -1812,7 +1815,7 @@ mod tests {
                         source: source.clone(),
                     },
                     0,
-                    std::time::Instant::now(),
+                    super::Instant::now(),
                 );
                 let reports = located(&result, &source, message);
                 assert_eq!(reports.len(), 1, "{expression}: {:?}", lines(&result));
@@ -1827,7 +1830,7 @@ mod tests {
                         .into(),
             },
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
         );
         assert_eq!(
             lines(&result)
@@ -1934,7 +1937,7 @@ mod tests {
                     source: source.into(),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
             );
             assert_eq!(result.code, expected, "{source}");
         }
@@ -1987,7 +1990,7 @@ mod tests {
                     source: source.into(),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
             );
             let reports = lines(&result)
                 .iter()
@@ -2020,7 +2023,7 @@ mod tests {
                     source: source.into(),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
             );
             let reports = located(&result, source, r#"unknown-key {"key":"workBreak"}"#);
             if reports.len() == 1 {
@@ -2168,8 +2171,8 @@ mod tests {
         assert_eq!(result.code, file.source);
         assert!(!result.metadata.transformed);
         assert_eq!(result.parser_path, ParserPath::FastRegex);
-        assert!(result.metadata.timings.total_ns > 0);
-        assert!(result.metadata.timings.triage_ns > 0);
+        assert_eq!(result.metadata.timings.total_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.triage_ns > 0, HAS_CLOCK);
         assert_eq!(result.metadata.timings.parse_ns, 0);
         assert_eq!(result.classes, [] as [String; 0]);
         assert_eq!(result.raw_class_names, [] as [String; 0]);
@@ -2273,7 +2276,7 @@ mod tests {
         let result = transform_static_classes_with_options(
             &file,
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
             TransformOptions::default(),
         );
 
@@ -2297,11 +2300,7 @@ mod tests {
             // value nothing lowers is not named, so it stands alone here.
             source: "export const A = () => <><p sz={{ nums: 'reset' }} /><p sz={{ numFigure: 'old', numSpacing: 'tab', numFraction: 'slash' }} /></>;".to_string(),
         };
-        let diagnostics = lines(&transform_static_classes(
-            &file,
-            0,
-            std::time::Instant::now(),
-        ));
+        let diagnostics = lines(&transform_static_classes(&file, 0, super::Instant::now()));
 
         for expected in [
             r#"closed-enum-value {"form":"dead","key":"nums","value":"reset"}"#,
@@ -2323,7 +2322,7 @@ mod tests {
                 filename: "/repo/src/Keys.tsx".to_string(),
                 source: format!("export const A = () => <p sz={{{{ {sz} }}}} />;"),
             };
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
             // A stand-alone key a later group replaces is named, nothing else.
             assert!(
                 lines(&result)
@@ -2365,7 +2364,7 @@ mod tests {
             filename: "/repo/src/Touch.tsx".to_string(),
             source: "export const A = () => <p sz={{ touch: 'pinch-zoom', hover: { touch: 'pan-down' }, data: { x: { touch: 'pan-x' } } }} />;".to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(
             result
@@ -2413,7 +2412,7 @@ mod tests {
             transform_static_classes_with_options(
                 &file,
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
                 TransformOptions::default(),
             )
         };
@@ -2477,7 +2476,7 @@ mod tests {
         let result = transform_static_classes_with_options(
             &file,
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
             TransformOptions::default(),
         );
 
@@ -2506,7 +2505,7 @@ mod tests {
         let result = transform_static_classes_with_options(
             &file,
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
             TransformOptions::default(),
         );
 
@@ -2540,7 +2539,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -2563,7 +2562,7 @@ mod tests {
             source: "export const App = () => <div sz={{ p: { bg: 'red-500' } }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -2578,7 +2577,7 @@ mod tests {
             source: "import { szr, szv } from 'csszyx';\nexport const a = szr(cfg);\nexport const b = szr(cfg.x);\nexport const c = szr(await cfg);\nexport const d = szv(makeConfig());"
                 .to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         let szr_lines: Vec<u32> = located(&result, &file.source, r#"{"site":"szr","#)
@@ -2619,7 +2618,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         // The `szv-factory` shape and the path that disqualified are what the
@@ -2652,7 +2651,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         let found = located(
@@ -2679,7 +2678,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(
@@ -2717,7 +2716,7 @@ mod tests {
                 ]
                 .join("\n"),
             };
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
             let diagnostics = lines(&result).join("\n");
             assert_eq!(
                 diagnostics, expected,
@@ -2742,7 +2741,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(
@@ -2778,7 +2777,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         // Each import is named by its `import` shape, which is what the
@@ -2808,7 +2807,7 @@ mod tests {
             source: "export const A = () => <div sz={{ maskLinear: { form: '20%' } }} />;"
                 .to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert_eq!(
             lines(&result),
             [
@@ -2832,7 +2831,7 @@ mod tests {
                 filename: "/repo/src/App.tsx".to_string(),
                 source: format!("export const A = () => <div sz={{{{ {key}: '{value}' }}}} />;"),
             };
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
             // The legal set and the class still emitted are the registry's
             // to name, from the key and the value.
             assert_eq!(
@@ -2871,7 +2870,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert_eq!(
             lines(&result),
             [
@@ -2912,7 +2911,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert_eq!(
             lines(&result),
             [
@@ -2943,7 +2942,7 @@ mod tests {
             ]
             .join("\n"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert_eq!(
             lines(&result),
             [
@@ -2977,7 +2976,7 @@ mod tests {
             source: "export const A = ({ x }) => <div sz={{ bgPos: x, shadowColor: x, p: x }} />;"
                 .to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert!(
             result.code.contains(
                 "bg-(position:--_sz-bg-pos) shadow-(color:--_sz-shadow-color) p-(--_sz-p)"
@@ -2998,7 +2997,7 @@ mod tests {
                 "export const A = () => <div sz={{ display: 'flex!', position: 'absolute!' }} />;"
                     .to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert!(result.code.contains("flex! absolute!"), "{}", result.code);
         assert!(lines(&result).is_empty(), "{:?}", lines(&result));
     }
@@ -3013,7 +3012,7 @@ mod tests {
             source: "export const A = () => <div sz={{ min: { md: { '--v-y': { p: 2 } } } }} />;"
                 .to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert!(result.code.contains("min-md:--v-y:p-2"), "{}", result.code);
         assert_eq!(lines(&result), [r#"non-variant-object {"key":"--v-y"}"#]);
     }
@@ -3048,7 +3047,7 @@ mod tests {
             source: "export const A = () => <div sz={{ display: 'none', position: 'sticky' }} />;"
                 .to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert!(result.code.contains("hidden sticky"), "{}", result.code);
         assert!(lines(&result).is_empty(), "{:?}", lines(&result));
     }
@@ -3069,7 +3068,7 @@ mod tests {
                 filename: "/repo/src/App.tsx".to_string(),
                 source: source.to_string(),
             };
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
             assert_eq!(
                 lines(&result),
                 [format!(r#"non-variant-object {{"key":"{key}"}}"#)]
@@ -3098,7 +3097,7 @@ mod tests {
                 filename: "/repo/src/App.tsx".to_string(),
                 source: source.to_string(),
             };
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
             assert!(
                 !lines(&result)
                     .iter()
@@ -3123,7 +3122,7 @@ mod tests {
                     source: source.to_string(),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
             );
 
             assert!(
@@ -3160,7 +3159,7 @@ mod tests {
                     source: source.to_string(),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
             );
 
             assert!(
@@ -3180,7 +3179,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3190,12 +3189,12 @@ mod tests {
         assert_eq!(result.metadata.producer, TransformProducer::Rust);
         assert_eq!(result.parser_path, ParserPath::Static);
         assert_eq!(result.classes, ["start-4", "hover:bg-red-500"]);
-        assert!(result.metadata.timings.total_ns > 0);
-        assert!(result.metadata.timings.parse_ns > 0);
-        assert!(result.metadata.timings.scope_ns > 0);
-        assert!(result.metadata.timings.ir_ns > 0);
-        assert!(result.metadata.timings.lower_ns > 0);
-        assert!(result.metadata.timings.rewrite_ns > 0);
+        assert_eq!(result.metadata.timings.total_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.parse_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.scope_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.ir_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.lower_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.rewrite_ns > 0, HAS_CLOCK);
         assert_eq!(result.raw_class_names, [] as [String; 0]);
         assert_eq!(lines(&result), [] as [String; 0]);
         assert_eq!(result.recovery_tokens, []);
@@ -3221,8 +3220,10 @@ mod tests {
         assert_eq!(result.metadata.timings.parse_ns, 0);
         assert_eq!(result.metadata.timings.scope_ns, 0);
         assert_eq!(result.metadata.timings.ir_ns, 0);
-        assert!(result.metadata.timings.lower_ns > 0);
-        assert!(result.metadata.timings.rewrite_ns > 0);
+        assert_eq!(result.metadata.timings.triage_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.total_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.lower_ns > 0, HAS_CLOCK);
+        assert_eq!(result.metadata.timings.rewrite_ns > 0, HAS_CLOCK);
     }
 
     #[test]
@@ -3271,7 +3272,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3289,7 +3290,7 @@ mod tests {
             source: "export const App = () => <div sz={{ p: }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         let diagnostics = lines(&result);
         assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
@@ -3305,7 +3306,7 @@ mod tests {
             source: "export const App = ({ styles }) => <div sz={styles} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3330,7 +3331,7 @@ mod tests {
                     .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3357,7 +3358,7 @@ mod tests {
             source,
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(result.code, file.source);
         assert!(!result.metadata.transformed);
@@ -3383,7 +3384,7 @@ mod tests {
             source,
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(result.metadata.ast_budget_exceeded);
         assert!(result.classes.is_empty(), "partial classes must be dropped");
@@ -3407,7 +3408,7 @@ mod tests {
         };
 
         // Default budget: too big → no classes.
-        let default_result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let default_result = transform_static_classes(&file, 0, super::Instant::now());
         assert!(default_result.metadata.ast_budget_exceeded);
         assert_eq!(default_result.classes, [] as [String; 0]);
 
@@ -3415,7 +3416,7 @@ mod tests {
         let raised = transform_static_classes_with_options(
             &file,
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
             TransformOptions {
                 ast_budget: Some(crate::transform::parser::AST_BUDGET * 20),
                 ..TransformOptions::default()
@@ -3433,7 +3434,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3461,7 +3462,7 @@ mod tests {
             source: "const LAYER = { appChrome: 10 } as const;\nconst X = () => <div sz={{ z: LAYER.appChrome }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3481,7 +3482,7 @@ mod tests {
             source: "const T = { c: { brand: 'blue-500' } } as const;\nconst X = () => <div sz={{ bg: T.c.brand }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(result.classes, vec![String::from("bg-blue-500")]);
     }
@@ -3496,7 +3497,7 @@ mod tests {
             source: "const S = 'abc';\nconst X = () => <div sz={{ z: S.length }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(result.code.contains("style={{\"--_sz-z\": S.length}}"));
         assert!(result.classes.iter().all(|class| class != "z-3"));
@@ -3514,7 +3515,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(
             result.code.contains("\"--_sz---ring\": x"),
@@ -3545,7 +3546,7 @@ mod tests {
             source: "const X = () => <div sz={{ z: LATER.appChrome }} />;\nconst LATER = { appChrome: 10 } as const;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(!result.classes.iter().any(|class| class == "z-10"));
     }
@@ -3559,7 +3560,7 @@ mod tests {
             source: "const LAYER = { appChrome: 10 } as const;\nconst X = ({ k }) => <div sz={{ z: LAYER[k] }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(result.code.contains("style={{\"--_sz-z\": LAYER[k]}}"));
         assert!(!result.classes.iter().any(|class| class == "z-10"));
@@ -3574,7 +3575,7 @@ mod tests {
             source: "const LAYER = { appChrome: 10 } as const;\nconst X = () => <div sz={{ z: LAYER.missing }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(result.code.contains("style={{\"--_sz-z\": LAYER.missing}}"));
         assert!(!result.classes.iter().any(|class| class == "z-10"));
@@ -3587,7 +3588,7 @@ mod tests {
             source: "const X = ({ styles }) => <div sz={styles} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3613,7 +3614,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3639,7 +3640,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3673,7 +3674,7 @@ mod tests {
             source: "const X = () => <div sz={{ p: 4 }} sz={{ p: 2 }} />;\nconst Y = () => <span sz={{ m: 1 }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3697,7 +3698,7 @@ mod tests {
             source: "const X = (r) => <div className=\"card\" {...r} sz={{ p: 4 }} />;\nconst Y = (r) => <b sz={{ m: 1 }} {...r} className={c} />;\nconst Z = (r) => <i {...r} className=\"card\" sz={{ p: 4 }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3723,7 +3724,7 @@ mod tests {
             source: "const X = (r) => <div className={c} {...r} sz={{ p: 4 }} />;\nconst Y = (r) => <b className={c} sz={[{ m: 1 }, r.x]} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -3741,7 +3742,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -3761,7 +3762,7 @@ mod tests {
             source: "const X = (p) => <div class=\"card\" {...p.rest} sz={{ p: 4 }} />;\nconst Y = (r) => <b className={cn(\n  'a',\n  'b'\n)} {...r} sz={{ p: 4 }} />;\nconst Z = (r) => <i className={`x ${y}`} {...(r ?? {})} sz={{ p: 4 }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -3782,7 +3783,7 @@ mod tests {
             source: "const X = ({ r, n, c }) => <div style={{ color: \"red\" }} sz={{ p: n }} {...r} sz={{ m: c }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(result.code.contains("\"--_sz-p\""), "{}", result.code);
         assert!(result.code.contains("\"--_sz-m\""), "{}", result.code);
@@ -3795,7 +3796,7 @@ mod tests {
                 "const X = (r) => <div sz={{ p: 1 }} {...r} sz={{ p: 2 }} {...r} sz={{ p: 3 }} />;"
                     .to_string(),
         };
-        let result = transform_static_classes(&many, 0, std::time::Instant::now());
+        let result = transform_static_classes(&many, 0, super::Instant::now());
         assert_eq!(
             lines(&result),
             [
@@ -3809,7 +3810,7 @@ mod tests {
             source: "const X = ({ r, n, c }) => <div sz={{ p: n }} {...r} sz={{ m: c }} />;"
                 .to_string(),
         };
-        let result = transform_static_classes(&bare, 0, std::time::Instant::now());
+        let result = transform_static_classes(&bare, 0, super::Instant::now());
         assert!(result.code.contains("\"--_sz-p\""), "{}", result.code);
         assert!(result.code.contains("\"--_sz-m\""), "{}", result.code);
         assert_eq!(result.code.matches("style=").count(), 1, "{}", result.code);
@@ -3822,7 +3823,7 @@ mod tests {
             source: "const X = () => <div className={getClass()} sz={{ p: 4 }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -3851,7 +3852,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -3878,7 +3879,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(result.classes, ["bg-[#fff/50]", "w-[10px]"]);
         assert_eq!(
@@ -3915,7 +3916,7 @@ mod tests {
                 "export const A = () => <div sz={{ mask: '[radial]', w: '[radial]', p: 4 }} />;"
                     .to_string(),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         assert_eq!(
             lines(&result),
             [
@@ -3933,7 +3934,7 @@ mod tests {
                     .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         // `gridCols` names two grid lines and lowers; around a whole grid
         // template, the brackets spell the class the line names write.
@@ -3958,7 +3959,7 @@ mod tests {
             source: "export const A = ({ v }) => <Popup szs={{ body: v }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(result.issues.len(), 1);
         assert_eq!(
@@ -3978,7 +3979,7 @@ mod tests {
             source: "export const App = () => <div szRecover=\"csr\">x</div>;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(result.metadata.transformed);
         // React warns on a camelCase attribute it does not know, so the mode
@@ -4009,7 +4010,7 @@ mod tests {
             source: "export const App = ({ mode }) => <div szRecover={mode}>x</div>;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         // Renamed all the same, so React stays quiet; the diagnostic below
         // is what tells the author to fix the value.
@@ -4032,7 +4033,7 @@ mod tests {
             source: "export const App = () => <div szRecover=\"csrr\">x</div>;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(result.recovery_tokens, []);
         assert_eq!(
@@ -4050,7 +4051,7 @@ mod tests {
                     .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -4614,7 +4615,7 @@ mod tests {
                     .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let metadata = &result.metadata;
 
         assert!(metadata.transformed, "fixture must reach the rewrite");
@@ -4651,7 +4652,7 @@ mod tests {
                     .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let metadata = &result.metadata;
 
         assert!(!metadata.transformed, "a rejected file rewrites nothing");
@@ -4748,7 +4749,7 @@ mod tests {
             source: "export const App = () => <div sz={{ p: 4 }} />;\nconst broken = ;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code, file.source,
@@ -4774,7 +4775,7 @@ mod tests {
             source,
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(result.metadata.ast_budget_exceeded);
         assert_eq!(
@@ -4835,7 +4836,7 @@ mod tests {
             source: "export const App = () => <div sz />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(lines(&result), ["unsupported-dynamic-sz {}"]);
         assert_eq!(positions(&result, &file.source), [(1, 31)]);
@@ -4857,7 +4858,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert!(
@@ -4879,7 +4880,7 @@ mod tests {
                         .to_string(),
             },
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
         );
         assert!(lines(&opacity).is_empty(), "{:?}", lines(&opacity));
     }
@@ -4900,7 +4901,7 @@ mod tests {
                 source: "export const App = () => <div sz={{ tablet: { p: 4 } }} />;".to_string(),
             },
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
         );
         assert!(
             !lines(&custom)
@@ -4918,7 +4919,7 @@ mod tests {
                 source: "export const App = () => <div sz={{ bg: { foo: 1 } }} />;".to_string(),
             },
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
         );
         assert_eq!(
             lines(&property),
@@ -4942,7 +4943,7 @@ mod tests {
             source: "export const App = () => <div sz={{ colr: 'red-500' }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(diagnostics, r#"unknown-key {"key":"colr"}"#);
@@ -4962,7 +4963,7 @@ mod tests {
             source: "export const App = () => <div sz={{ borderB: 'none' }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -4992,7 +4993,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -5019,7 +5020,7 @@ mod tests {
             source: "export const App = () => <div sz={{ borderB: 2 }} />;".to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert!(
             lines(&result)
@@ -5050,7 +5051,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             lines(&result),
@@ -5245,7 +5246,7 @@ mod tests {
             .join("\n"),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(diagnostics, r#"unknown-key {"key":"pading"}"#);
@@ -5271,7 +5272,7 @@ mod tests {
             .join("\n"),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(
@@ -5302,7 +5303,7 @@ mod tests {
             .join("\n"),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert!(
@@ -5330,7 +5331,7 @@ mod tests {
             .join("\n"),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(
@@ -5360,7 +5361,7 @@ mod tests {
             .join("\n"),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(
@@ -5381,7 +5382,7 @@ mod tests {
             .join("\n"),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         let diagnostics = lines(&result).join("\n");
 
         assert_eq!(
@@ -5409,7 +5410,7 @@ mod tests {
                 ),
             };
 
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
 
             assert!(
                 result.code.ends_with(
@@ -5445,7 +5446,7 @@ mod tests {
                 source: format!("export const A = ({{ on, gap }}) => <div sz={{{sz}}} />;"),
             };
 
-            let result = transform_static_classes(&file, 0, std::time::Instant::now());
+            let result = transform_static_classes(&file, 0, super::Instant::now());
 
             assert!(
                 result.code.contains(&format!("className={{_sz({sz})}}")),
@@ -5466,7 +5467,7 @@ mod tests {
                 .to_string(),
         };
 
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
 
         assert_eq!(
             result.code,
@@ -5488,12 +5489,7 @@ mod tests {
                 filename: "/repo/src/Sugar.tsx".to_string(),
                 source: format!("export const A = () => <div sz={{{{ {prop} }}}} />;"),
             };
-            lines(&transform_static_classes(
-                &file,
-                0,
-                std::time::Instant::now(),
-            ))
-            .join("\n")
+            lines(&transform_static_classes(&file, 0, super::Instant::now())).join("\n")
         };
 
         for (prop, canonical) in [
@@ -5529,7 +5525,7 @@ mod tests {
             filename: "/repo/src/Layers.jsx".to_string(),
             source: format!("export const A = ({{ c, m }}) => <p sz={{{sz}}} />;"),
         };
-        let result = transform_static_classes(&file, 0, std::time::Instant::now());
+        let result = transform_static_classes(&file, 0, super::Instant::now());
         (result.classes.join(" "), lines(&result))
     }
 
@@ -6467,7 +6463,7 @@ mod tests {
                 source: source.to_string(),
             },
             0,
-            std::time::Instant::now(),
+            super::Instant::now(),
             TransformOptions::default(),
         )
     }
@@ -6638,7 +6634,7 @@ mod tests {
                     source: source.to_string(),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
                 TransformOptions::default(),
             );
             assert!(result.code.contains(expected), "{}", result.code);
@@ -6660,7 +6656,7 @@ mod tests {
                     source: source.into(),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
             );
             let codes: Vec<&str> = result.issues.iter().map(|i| i.code.as_str()).collect();
             assert_eq!(codes, ["runtime-value"], "{source}");
@@ -6678,7 +6674,7 @@ mod tests {
                     source: format!("const A = () => <div sz={{{{ {sz} }}}} />;"),
                 },
                 0,
-                std::time::Instant::now(),
+                super::Instant::now(),
             );
             (result.classes.join(" "), lines(&result))
         };

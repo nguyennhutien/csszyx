@@ -102,7 +102,9 @@ pub use transformer::transform_sz;
 
 use wasm_bindgen::prelude::*;
 
-#[cfg(target_arch = "wasm32")]
+// `target_os = "unknown"` is the build JavaScript loads. The tests also run on
+// `wasm32-wasip1`, where nothing provides `console`.
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = console)]
@@ -124,7 +126,7 @@ extern "C" {
 #[allow(clippy::missing_const_for_fn)] // wasm_bindgen(start) doesn't support const
 #[wasm_bindgen(start)]
 pub fn init() {
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     std::panic::set_hook(Box::new(|info| {
         error(&format!("WASM PANIC: {info}"));
     }));

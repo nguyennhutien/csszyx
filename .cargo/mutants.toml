@@ -63,3 +63,11 @@ exclude_globs = [
     "packages/core/src/transform/generated/**",
     "packages/core/src/native.rs",
 ]
+
+# Three functions whose body is compiled for wasm32 only: the two of the clock
+# stub, and the panic hook the wasm module installs at start. cargo-mutants
+# builds for the host, where the stub does not exist and the hook is empty.
+exclude_re = [
+    "engine\\.rs.*replace Instant::(now|elapsed)",
+    "lib\\.rs.*replace init with",
+]

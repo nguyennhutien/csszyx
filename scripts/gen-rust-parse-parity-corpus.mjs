@@ -21,12 +21,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { storeEngineSpans } from '../packages/compiler/src/engine-spans.js';
+import { decodeEngineSpans, storeEngineSpans } from '../packages/compiler/src/engine-spans.js';
 import { REMOVED_BOOLEAN_SUGAR } from '../packages/compiler/src/transform-core.js';
-import {
-    isRustTransformAvailable,
-    transformRust,
-} from '../packages/compiler/src/transform-rust.js';
+import { engineIdentity, transformBatch } from '../packages/core/native/index.js';
+import { engineDigest } from './engine-digest.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outFile = resolve(here, '../packages/core/tests/fixtures/parse-parity-corpus.json');
@@ -173,23 +171,37 @@ const sources = [
     // factory name refused in two functions, which the engine records once.
     'const A = ({ c }) => <div sz={{ bg: { color: c ? "red-500" : "blue-500" } }} />;',
     'import { szv } from "csszyx"; function f(y) { const s = szv({ base: y }); } function g(y) { const s = szv({ base: y }); }',
+    // A key is a number only when what follows its dot is digits too.
+    "const A = () => <div sz={{ '1.x': 2 }} />;",
+    // The fallback names the kind of expression it could not read, and looks
+    // for a spread under every type assertion around the object.
+    'const A = ({ x }) => <div sz={`p-4 ${x}`} />;',
+    'const A = ({ x }) => <div sz={({ ...x, p: 4 })! as T} />;',
+    'const S = { a: { p: 4 } }; const A = ({ rest }) => <div sz={[S.a, ...rest]} />;',
 ];
 
-if (!isRustTransformAvailable()) {
-    // Recording from a different engine than the one the gate replays would
-    // reintroduce the two-oracle drift this corpus was re-based to remove.
-    console.error('[gen-parse-parity] native engine unavailable — refusing to record.');
+// An engine built from other source than this tree would freeze answers that
+// neither replay gets: refuse a stale addon. A missing one throws on the call.
+const built = engineIdentity()?.digest;
+const current = engineDigest();
+if (built !== current) {
+    console.error(
+        `[gen-parse-parity] the native engine was built from ${built ?? 'an unnamed source'}, this tree is ${current}. ` +
+            'Run `pnpm --filter @csszyx/core native:build`, then this again.',
+    );
     process.exit(1);
 }
 
 const records = sources.map(source => {
-    const result = transformRust(source, { filename: 'file.tsx' });
+    // The binding itself: `transformRust` adds a suggestion to some issues and
+    // takes others out, and both replays read what the engine returns.
+    const [result] = transformBatch([{ filename: 'file.tsx', source }]);
     return {
         source,
         classes: sorted(result.classes),
         rawClassNames: sorted(result.rawClassNames ?? []),
         // Each diagnostic as the wire carries it: code, byte offset, args.
-        issues: storeEngineSpans({ issues: result.issues }).issues ?? [],
+        issues: storeEngineSpans(decodeEngineSpans(source, result.spans)).issues ?? [],
     };
 });
 

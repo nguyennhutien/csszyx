@@ -73,6 +73,24 @@ fn dynamic_selection_splices_a_table_and_the_full_picker() {
     assert!(result.code.contains("\"defaults\":{\"tone\":\"blue\"}"));
 }
 
+/// The table goes in where the factory statement ends. An import that starts
+/// on that byte, and is split because `szr` moves to the core entry, must not
+/// take the table with it.
+#[test]
+fn a_table_stays_when_a_split_import_starts_where_the_factory_ends() {
+    let source = format!(
+        "import {{ szv }} from 'csszyx';\n{}import {{ szr, cn }} from 'csszyx';\nexport const x = (sel) => [szr(cardSz(sel)), cn()];\n",
+        FACTORY.trim_end()
+    );
+    let code = run(&source).code;
+    assert!(code.contains("__szvPick(__szvT_cardSz, sel)"), "{code}");
+    assert!(code.contains("from 'csszyx/core'"), "{code}");
+    assert!(
+        code.contains("const __szvT_cardSz = {\"base\":\"rounded-lg\""),
+        "the picker reads a table the module does not declare:\n{code}"
+    );
+}
+
 #[test]
 fn single_dimension_call_uses_the_narrow_picker() {
     let source = format!(

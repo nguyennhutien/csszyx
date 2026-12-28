@@ -6,6 +6,7 @@ on:
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
+      - ".cargo/config.toml"
       - "packages/core/**"
       - "rust-toolchain.toml"
       - ".rustfmt.toml"
@@ -17,6 +18,7 @@ on:
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
+      - ".cargo/config.toml"
       - "packages/core/**"
       - "rust-toolchain.toml"
       - ".rustfmt.toml"
@@ -56,18 +58,15 @@ jobs:
         uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
         with:
           components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown,wasm32-wasip1
 
+      # Keeps the dependencies' build output in `target/` at the repository
+      # root, the cargo workspace root, for the host and both wasm targets. Only
+      # main writes it: an entry per pull request would evict the other caches.
       - name: Cache cargo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            packages/core/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -103,6 +102,11 @@ jobs:
       # assertions ran zero times here while the job stayed green.
       - name: Run native engine and migrate tests
         run: cargo test --features native-engine,migrate
+
+      # The same tests on wasm32, the other artifact's target: the step above
+      # runs them on the host alone.
+      - name: Run native engine tests on wasm
+        run: node scripts/test-wasm.mjs
 
       # The release build every other job installs, from the action that
       # pins its version and sums: a build from crates.io here could differ,

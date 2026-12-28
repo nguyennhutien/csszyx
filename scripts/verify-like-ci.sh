@@ -261,10 +261,14 @@ if lane rust "Rust gates"; then
         # parser_panic_fuzz). Name filters proved unsafe here — they silently
         # skip gated tests that don't match, and CI stays green.
         cargo test --features native-engine,migrate
+        # The same tests on wasm32. The target is named here and in
+        # rust-check.yml only, so no other CI job downloads it.
+        rustup target add wasm32-wasip1
+        node scripts/test-wasm.mjs
     }
     # In a subshell in both modes: the `cd` stays inside it.
     rust_gates_step() { (rust_gates); }
-    side_step "Rust gates (rustfmt, clippy x4 feature sets, native check, cargo test, parity harnesses)" rust_gates_step
+    side_step "Rust gates (rustfmt, clippy x4 feature sets, native check, cargo test, parity harnesses, tests on wasm)" rust_gates_step
 fi
 
 # The Rust coverage run reads Rust sources and builds into a directory of its

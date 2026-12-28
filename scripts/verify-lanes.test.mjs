@@ -89,6 +89,30 @@ test('a Rust source change runs code, rust, runtime and the Tailwind matrix', ()
     assert.deepEqual(lanes, { code: true, rust: true, runtime: true, szv: false, tw: true });
 });
 
+test('a script inside a package runs code, where its tests run', () => {
+    for (const file of [
+        'packages/core/scripts/test-wasm.mjs',
+        'packages/compiler/tsdown.config.mjs',
+        'packages/ts-plugin/tests/pack.test.mjs',
+    ]) {
+        assert.equal(lanesFor({ files: [file], gates: NO_GATES, config }).code, true, file);
+    }
+});
+
+test('the flags cargo builds the wasm with run code and rust', () => {
+    const lanes = lanesFor({ files: ['.cargo/config.toml'], gates: NO_GATES, config });
+    assert.equal(lanes.code, true);
+    assert.equal(lanes.rust, true);
+    // The file is in no workspace package, so `turbo --affected` would start
+    // the Test job and select no test in it.
+    assert.equal(matching(['.cargo/config.toml'], config.filters.full_surface).length, 1);
+});
+
+test('a push to main starts the Rust job for the same paths as a pull request', () => {
+    const { on } = parse(readFileSync(path.join(ROOT, '.github/workflows/rust-check.yml'), 'utf8'));
+    assert.deepEqual(on.push.paths, on.pull_request.paths);
+});
+
 test('a direct dependency in the lockfile runs the szv and Tailwind steps with code', () => {
     const lanes = lanesFor({
         files: ['pnpm-lock.yaml'],

@@ -64,8 +64,9 @@ shift || true
 # What to do with a survivor, printed where the survivor is reported: this
 # output is the one thing every reader of a missed mutant has in front of
 # them, here and in the CI log. Without it the quickest way back to green is a
-# unit test beside the code, and a Rust unit test pins the native build alone,
-# while a corpus case is replayed by the native build and the wasm build.
+# unit test beside the code, which states the one field its author looked at,
+# while a corpus record holds all of the engine's answer and is replayed
+# through the native build and the wasm file that ships.
 #
 # The migrate module is the exception, because the reason does not reach it: it
 # is compiled into the native build only, and its two corpora hold what the

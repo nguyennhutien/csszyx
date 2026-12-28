@@ -1252,7 +1252,11 @@ export const SIZE_BUDGETS = [
         // carries each key's value, read when a report asks for it, and the
         // dead-class words name it (`writtenValue`).
         // Raised to 33,550 on 2026-12-22, measured 33,253 (33,044 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
-        maxGzipBytes: 33_550,
+        // Raised to 33,600 on 2026-12-28, measured 33,547: no source of the entry
+        // changed. The engine digest it carries and the hashed names of its
+        // chunks compress to a few bytes more or less, 33,537 to 33,552 over
+        // four builds.
+        maxGzipBytes: 33_600,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',

@@ -8,11 +8,6 @@
             "count": 1,
             "verdict": "todo"
         },
-        "packages/core/src/lib.rs replace init with ()": {
-            "count": 1,
-            "verdict": "equivalent",
-            "why": "the whole body is behind cfg(target_arch = \"wasm32\"), so on this target the function already is ()."
-        },
         "packages/core/src/lib.rs replace version -> String with \"xyzzy\".into()": {
             "count": 1,
             "verdict": "todo"
@@ -61,18 +56,6 @@
             "count": 1,
             "verdict": "todo"
         },
-        "packages/core/src/transform/engine.rs delete field total_ns from struct TransformTimings expression in transform_fast_static_ir_with_options": {
-            "count": 1,
-            "verdict": "todo"
-        },
-        "packages/core/src/transform/engine.rs delete field triage_ns from struct TransformTimings expression in transform_fast_static_ir_with_options": {
-            "count": 1,
-            "verdict": "todo"
-        },
-        "packages/core/src/transform/engine.rs replace && with || in is_numeric_key": {
-            "count": 1,
-            "verdict": "todo"
-        },
         "packages/core/src/transform/engine.rs replace > with >= in max_source_nesting_depth": {
             "count": 1,
             "verdict": "equivalent",
@@ -81,16 +64,6 @@
         "packages/core/src/transform/engine.rs replace > with >= in transform_file_with_options": {
             "count": 1,
             "verdict": "todo"
-        },
-        "packages/core/src/transform/engine.rs replace Instant::elapsed -> core::time::Duration with Default::default()": {
-            "count": 1,
-            "verdict": "unmeasured",
-            "why": "the clock stub is behind cfg(target_arch = \"wasm32\") and is not compiled by this sweep."
-        },
-        "packages/core/src/transform/engine.rs replace Instant::now -> Self with Default::default()": {
-            "count": 1,
-            "verdict": "unmeasured",
-            "why": "the clock stub is behind cfg(target_arch = \"wasm32\") and is not compiled by this sweep."
         },
         "packages/core/src/transform/engine.rs replace elapsed_ns -> u64 with 1": {
             "count": 1,
@@ -258,10 +231,6 @@
             "count": 1,
             "verdict": "todo"
         },
-        "packages/core/src/transform/parser.rs delete match arm Expression::ArrayExpression(_) in estree_expression_type_name": {
-            "count": 1,
-            "verdict": "todo"
-        },
         "packages/core/src/transform/parser.rs delete match arm Expression::ArrayExpression(array) in static_object_from_expression": {
             "count": 1,
             "verdict": "todo"
@@ -332,10 +301,6 @@
             "verdict": "todo"
         },
         "packages/core/src/transform/parser.rs delete match arm Expression::TSAsExpression(value) in static_object_candidate_from_expression": {
-            "count": 1,
-            "verdict": "todo"
-        },
-        "packages/core/src/transform/parser.rs delete match arm Expression::TSNonNullExpression(value) in expression_has_top_level_spread": {
             "count": 1,
             "verdict": "todo"
         },
@@ -549,10 +514,6 @@
         },
         "packages/core/src/transform/parser.rs replace || with && in CsszyxIrVisitor<'_, '_, 'p>::record_cross_module_szv_factories": {
             "count": 2,
-            "verdict": "todo"
-        },
-        "packages/core/src/transform/parser.rs replace || with && in CsszyxIrVisitor<'_, '_, 'p>::record_szr_call_proof": {
-            "count": 1,
             "verdict": "todo"
         },
         "packages/core/src/transform/parser.rs replace || with && in candidate_classes_from_object_expression": {
