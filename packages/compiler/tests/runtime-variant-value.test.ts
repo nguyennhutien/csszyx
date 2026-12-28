@@ -4,8 +4,8 @@
  * `sz={{ m: 1, hover: x }}` compiled to `hover-(--_sz-hover)` plus a style
  * variable holding the object: a utility Tailwind has no rule for, and an
  * object in a CSS variable. Nothing reported it, and the hover styles never
- * applied. The same happened to a three-arm chain under `hover`, to the chain
- * one variant deeper (`md: { hover: … }`), and to a namespace import
+ * applied. The same happened to a chain with a runtime option under `hover`, to
+ * the chain one variant deeper (`md: { hover: … }`), and to a namespace import
  * (`hover: S`).
  *
  * The key now goes to the runtime the way an sz array element does
@@ -70,14 +70,14 @@ describe.each(ENGINES)('a runtime value under a variant key (%s)', (_name, engin
                 'fallback-missing-css',
                 `/p/App.tsx:1:${source.indexOf('hover') + 1}`,
                 '`sz` falls back to the runtime: key `hover` holds a value only known at runtime and no sz property claims it, so its classes were never collected.',
-                'help: if the key is a variant, give it a static sz object literal or a two-branch `c ? { … } : { … }`; if it is an sz property, check its spelling; for runtime values use `dynamic()`.',
+                'help: if the key is a variant, give it a static sz object or a ternary of them; if it is an sz property, check its spelling; for runtime values use `dynamic()`.',
             ),
         );
     });
 
-    it('defers a three-arm chain under a variant', () => {
-        const chain = 'c ? { p: 4 } : d ? { m: 2 } : { p: 1 }';
-        const source = `export const A = ({ c, d }) => <div sz={{ m: 1, hover: ${chain} }} />;`;
+    it('defers a chain with a runtime option under a variant', () => {
+        const chain = 'c ? { p: 4 } : d ? x : { p: 1 }';
+        const source = `export const A = ({ c, d, x }) => <div sz={{ m: 1, hover: ${chain} }} />;`;
         const run = compile(engine, source);
 
         expect(run.result.code).toContain(`_szcn("m-1", _szPart({ hover: ${chain} }))`);
@@ -86,8 +86,8 @@ describe.each(ENGINES)('a runtime value under a variant key (%s)', (_name, engin
     });
 
     it('keeps the variant path of a nested key', () => {
-        const chain = 'c ? { pb: 2, p: 4 } : d ? { m: 2, mx: 1 } : { p: 1 }';
-        const source = `export const A = ({ c, d }) => <div sz={{ m: 1,\n  md: { hover: ${chain} } }} />;`;
+        const chain = 'c ? { pb: 2, p: 4 } : d ? x : { p: 1 }';
+        const source = `export const A = ({ c, d, x }) => <div sz={{ m: 1,\n  md: { hover: ${chain} } }} />;`;
         const run = compile(engine, source);
 
         expect(run.result.code).toContain(`_szcn("m-1", _szPart({ md: { hover: ${chain} } }))`);

@@ -314,7 +314,7 @@ fn rewrite_array_sz_attribute(
             ));
         }
         if let Some(ternary) = &part.ternary {
-            arguments.push(conditional_expression_source(source, ternary));
+            arguments.push(conditional_expression_source(source, ternary, "\"\""));
         }
     }
     // `_szcn` = the unmemoized szcn twin: compiled arrays carry per-render
@@ -490,24 +490,7 @@ fn rewrite_ternary_sz_attribute(
     // in every interpolated position — `${undefined}` would render the text
     // "undefined". Only the bare single-ternary value position below uses
     // `undefined` for an empty branch (renders no class attribute).
-    let ternary_source = |ternary: &super::StaticTernaryIr| {
-        if ternary.bool_class_key.is_some() {
-            return conditional_expression_source(source, ternary);
-        }
-        let test = &source[ternary.test_span.start as usize..ternary.test_span.end as usize];
-        // Fold the chain from the tail back, so the emitted nesting matches the
-        // authored one and JavaScript's own short-circuit keeps each arm's test
-        // unevaluated until every test before it has failed.
-        // A JS string that reads back as the classes: one holding `\` or `"`
-        // needs escaping, or `bg-[url(a\b)]` reaches the DOM as a backspace.
-        let quoted = |classes: &[String]| mark_class_literal(js_string_literal(&classes.join(" ")));
-        let mut tail = quoted(&ternary.alternate_classes);
-        for arm in ternary.chain_arms.iter().rev() {
-            let arm_test = &source[arm.test_span.start as usize..arm.test_span.end as usize];
-            tail = format!("{arm_test} ? {} : {tail}", quoted(&arm.classes));
-        }
-        format!("{test} ? {} : {tail}", quoted(&ternary.consequent_classes))
-    };
+    let ternary_source = |ternary| conditional_expression_source(source, ternary, "\"\"");
 
     // Template literal appending one `${…}` segment per conditional after the
     // static/var classes: first quasi is `"statics "` (trailing space) or
@@ -563,41 +546,12 @@ fn rewrite_ternary_sz_attribute(
     } else {
         let replacement =
             if let ([only_ternary], true) = (ternaries.as_slice(), static_classes.is_empty()) {
-                if only_ternary.bool_class_key.is_some() {
-                    // The helper already returns "" for every off value, so the
-                    // value position takes the call unwrapped.
-                    format!(
-                        "className={{{}}}",
-                        conditional_expression_source(source, only_ternary)
-                    )
-                } else {
-                    // Bare value position: an empty branch becomes `undefined` so
-                    // it renders no class attribute.
-                    let branch = |classes: &[String]| {
-                        let joined = classes.join(" ");
-                        if joined.is_empty() {
-                            "undefined".to_string()
-                        } else {
-                            mark_class_literal(js_string_literal(&joined))
-                        }
-                    };
-                    let test = &source[only_ternary.test_span.start as usize
-                        ..only_ternary.test_span.end as usize];
-                    // Fold the chain from the tail back, so the emitted nesting
-                    // matches the authored one and JavaScript's own
-                    // short-circuit keeps each arm's test unevaluated until
-                    // every test before it has failed.
-                    let mut tail = branch(&only_ternary.alternate_classes);
-                    for arm in only_ternary.chain_arms.iter().rev() {
-                        let arm_test =
-                            &source[arm.test_span.start as usize..arm.test_span.end as usize];
-                        tail = format!("{arm_test} ? {} : {tail}", branch(&arm.classes));
-                    }
-                    format!(
-                        "className={{{test} ? {} : {tail}}}",
-                        branch(&only_ternary.consequent_classes)
-                    )
-                }
+                // Bare value position: an empty branch becomes `undefined` so it
+                // renders no class attribute.
+                format!(
+                    "className={{{}}}",
+                    conditional_expression_source(source, only_ternary, "undefined")
+                )
             } else {
                 format!("className={{{}}}", template_literal())
             };
@@ -969,34 +923,49 @@ fn append_object_property(
     magic.append_right(close, format!("{separator}{property}"));
 }
 
-/// Emit one conditional as a JS expression producing its class string.
+/// Emit one conditional as a JS expression producing its class string, with
+/// `empty` for a branch that has no classes.
 ///
 /// A boolean-only key's runtime value goes through `__szBoolClass`, which
 /// returns the bare class for `true`, nothing for `false`/null/undefined/"",
 /// and warns instead of styling the wrong property for anything else. Every
 /// other conditional keeps its `test ? "…" : "…"` form.
-fn conditional_expression_source(source: &str, ternary: &super::StaticTernaryIr) -> String {
-    let expression = &source[ternary.test_span.start as usize..ternary.test_span.end as usize];
-    let consequent = mark_class_literal(js_string_literal(&ternary.consequent_classes.join(" ")));
+fn conditional_expression_source(
+    source: &str,
+    ternary: &super::StaticTernaryIr,
+    empty: &str,
+) -> String {
+    let slice = |span: super::TextSpan| &source[span.start as usize..span.end as usize];
+    // A JS string that reads back as the classes: one holding `\` or `"` needs
+    // escaping, or `bg-[url(a\b)]` reaches the DOM as a backspace.
+    let branch = |classes: &[String]| {
+        if classes.is_empty() {
+            return empty.to_string();
+        }
+        mark_class_literal(js_string_literal(&classes.join(" ")))
+    };
+    let test = slice(ternary.test_span);
+    let consequent = branch(&ternary.consequent_classes);
     // The key names the class for the runtime to look up; it is never marked.
     if let Some(key) = &ternary.bool_class_key {
         return format!(
-            "{}({expression}, {}, {consequent})",
+            "{}({test}, {}, {consequent})",
             local("__szBoolClass"),
             js_string_literal(key)
         );
     }
-    // No chain arms reach here. This builder serves an array ELEMENT, and an
-    // array element holding a chain is refused upstream — the whole element
-    // keeps its runtime part, so a chain never arrives already lowered.
-    debug_assert!(
-        ternary.chain_arms.is_empty(),
-        "an array element chain is refused before it is emitted"
-    );
-    format!(
-        "{expression} ? {consequent} : {}",
-        mark_class_literal(js_string_literal(&ternary.alternate_classes.join(" ")))
-    )
+    // Fold the chain from the tail back, so the emitted nesting matches the
+    // authored one and JavaScript's own short-circuit keeps each arm's test
+    // unevaluated until every test before it has failed.
+    let mut tail = branch(&ternary.alternate_classes);
+    for arm in ternary.chain_arms.iter().rev() {
+        tail = format!(
+            "{} ? {} : {tail}",
+            slice(arm.test_span),
+            branch(&arm.classes)
+        );
+    }
+    format!("{test} ? {consequent} : {tail}")
 }
 
 fn style_prop_source(source: &str, prop: &DynamicCssVarIr) -> String {
@@ -1220,22 +1189,66 @@ mod tests {
         );
     }
 
-    /// A chain inside an ARRAY element is not folded, and must not pretend.
-    ///
-    /// The two-branch form of the same shape folds into the composed call, so
-    /// the asymmetry reads as a bug in the fold rather than a limit of the
-    /// array part. Pinned so the limit is a decision on record: the element
-    /// keeps its runtime part and every class still reaches the safelist.
+    /// A chain inside an ARRAY element folds into the composed call, as the
+    /// two-branch form of the same shape does.
     #[test]
     #[allow(clippy::literal_string_with_formatting_args)]
-    fn a_chain_inside_an_array_element_keeps_the_runtime_part() {
+    fn a_chain_inside_an_array_element_folds_into_the_composed_call() {
         let two = "export const App = ({ a }) => <div sz={[{ m: 4 }, a ? { p: 1 } : { p: 2 }]} />;";
         assert!(rewrite(two)
             .expect("rewritten")
             .contains(r#"a ? "p-1" : "p-2""#));
 
         let chained = "export const App = ({ a, b }) => <div sz={[{ m: 4 }, a ? { p: 1 } : b ? { p: 2 } : { p: 3 }]} />;";
-        assert!(rewrite(chained).expect("rewritten").contains("_szPart("));
+        let rewritten = rewrite(chained).expect("rewritten");
+        assert!(
+            rewritten.contains(r#"_szcn("m-4", a ? "p-1" : b ? "p-2" : "p-3")"#),
+            "{rewritten}"
+        );
+    }
+
+    /// A chain as a property value compiles where two branches do; past the
+    /// bound, or with a branch the build cannot read, it keeps its old lane.
+    #[test]
+    #[allow(clippy::literal_string_with_formatting_args)]
+    fn a_chain_as_a_property_value_folds_whole_or_not_at_all() {
+        let long = (0..10).fold(String::new(), |chain, option| {
+            format!("{chain}a === {option} ? {option} : ")
+        });
+        let past_the_bound = format!("{{ p: {long}10 }}");
+        for (value, expected) in [
+            (
+                "{ position: a ? 'relative' : b ? null : 'static' }",
+                r#"className={a ? "relative" : b ? undefined : "static"}"#,
+            ),
+            (
+                "{ bg: { color: a ? 'black' : b ? 'white' : 'red-500', op: 50 } }",
+                r#"a ? "bg-black/50" : b ? "bg-white/50" : "bg-red-500/50""#,
+            ),
+            ("{ bg: { color: a ? 'black' : 4, op: 50 } }", "_sz("),
+            ("{ p: a ? 1 : b ? 2 : c }", "p-(--_sz-p)"),
+            (
+                "{ p: a ? undefined : c }",
+                r#"a ? undefined : "p-(--_sz-p)""#,
+            ),
+            ("{ position: a ? c : undefined }", "className={undefined}"),
+            (past_the_bound.as_str(), "p-(--_sz-p)"),
+        ] {
+            let source = format!("export const App = ({{ a, b, c }}) => <div sz={{{value}}} />;");
+            let rewritten = rewrite(&source).expect("rewritten");
+            assert!(rewritten.contains(expected), "{rewritten}");
+        }
+    }
+
+    /// Every option of a chain in an object left to the runtime is collected,
+    /// on either side of the `:`.
+    #[test]
+    fn a_chain_in_a_runtime_object_collects_every_option() {
+        let result = super::super::engine::transform_file(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source: "export const App = ({ a, b, c }) => <div sz={c ? { p: a ? (b ? 1 : 2) : b ? 3 : c } : { m: 1 }} />;".to_string(),
+        });
+        assert_eq!(result.classes, ["p-1", "p-2", "p-3", "m-1"]);
     }
 
     /// A boolean-only key keeps its helper call, chain or not.
@@ -1248,21 +1261,21 @@ mod tests {
         assert!(rewritten.contains("__szBoolClass("), "{rewritten}");
     }
 
-    /// A chain inside a conditional SPREAD is not folded, and must not pretend.
-    ///
-    /// The two-branch form of the same shape hoists into both branches, so the
-    /// asymmetry is easy to mistake for a bug in the fold rather than a limit
-    /// of the hoist. Pinned so the limit is a decision on record: the attribute
-    /// keeps its runtime path and every class still reaches the safelist.
+    /// A chain inside a conditional SPREAD hoists the keys beside it into every
+    /// option, as the two-branch form of the same shape does.
     #[test]
     #[allow(clippy::literal_string_with_formatting_args)]
-    fn a_chain_inside_a_conditional_spread_keeps_the_runtime_path() {
+    fn a_chain_inside_a_conditional_spread_hoists_into_every_option() {
         let two =
             "export const App = ({ a }) => <div sz={{ ...(a ? { p: 1 } : { p: 2 }), m: 4 }} />;";
         assert!(rewrite(two).expect("rewritten").contains("p-1 m-4"));
 
         let chained = "export const App = ({ a, b }) => <div sz={{ ...(a ? { p: 1 } : b ? { p: 2 } : { p: 3 }), m: 4 }} />;";
-        assert!(rewrite(chained).expect("rewritten").contains("_sz("));
+        let rewritten = rewrite(chained).expect("rewritten");
+        assert!(
+            rewritten.contains(r#"a ? "p-1 m-4" : b ? "p-2 m-4" : "p-3 m-4""#),
+            "{rewritten}"
+        );
     }
 
     #[test]
@@ -2269,6 +2282,30 @@ mod tests {
             rewritten,
             "const X = ({ active }) => {\n  const ON = { p: 4 } as const;\n  const OFF = { p: 8 } as const;\n  return <div className={active ? \"p-4\" : \"p-8\"} />;\n};"
         );
+    }
+
+    #[test]
+    fn the_last_key_wins_around_a_conditional_spread() {
+        for (sz, expected) in [
+            (
+                "p: 4, ...(a ? { p: 1 } : { m: 2 })",
+                "a ? \"p-1\" : \"p-4 m-2\"",
+            ),
+            (
+                "p: 4, ...(a ? { p: 1 } : b ? { p: 2 } : { m: 3 })",
+                "a ? \"p-1\" : b ? \"p-2\" : \"p-4 m-3\"",
+            ),
+            (
+                "...(a ? { p: 8 } : { m: 2 }), p: 4",
+                "a ? \"p-4\" : \"m-2 p-4\"",
+            ),
+        ] {
+            let source = format!("const App = ({{ a, b }}) => <div sz={{{{ {sz} }}}} />;");
+            assert_eq!(
+                rewrite(&source).expect("rewritten"),
+                format!("const App = ({{ a, b }}) => <div className={{{expected}}} />;"),
+            );
+        }
     }
 
     #[test]

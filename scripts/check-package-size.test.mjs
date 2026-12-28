@@ -22,6 +22,7 @@ import {
     nodeEntryFiles,
     SIZE_BUDGETS,
     viteAppBundle,
+    withFixedHashes,
 } from './check-package-size.mjs';
 import { jsLiteral } from './js-literal.mjs';
 
@@ -1020,6 +1021,48 @@ test('a node-entry wrapper fails when it loads a file the entry does not, or gro
         rmSync(extra, { recursive: true, force: true });
         rmSync(heavy, { recursive: true, force: true });
     }
+});
+
+test('a node entry measures the same whatever engine source it was built against', () => {
+    // A build bakes the digest of the engine source into one chunk, names each
+    // chunk by a hash of its content, and so changes every file importing it.
+    const measure = (digest, hash) => {
+        const root = makeFixture({
+            'engine.mjs':
+                `import { call } from "./transform-rust-${hash}.mjs";\n` +
+                `const lazy = () => import('./transform-rust-${hash}.mjs');\n` +
+                'export { call, lazy };\n',
+            [`transform-rust-${hash}.mjs`]:
+                `const EXPECTED_ENGINE = {\n\tversion: "0.18.0",\n\tdigest: "${digest}"\n};\n` +
+                'export const call = () => EXPECTED_ENGINE;\n',
+        });
+        try {
+            return gzipTotalBytes(nodeEntryFiles(path.join(root, 'engine.mjs')));
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
+    };
+    const sizes = [
+        measure('9e7b242d9a105c63', 'CAm6_8zF'),
+        measure('0000000000000000', 'A0000000'),
+        measure('f3a90c5be1d72846', 'x-Q0Zk7R'),
+    ];
+    assert.equal(new Set(sizes).size, 1, sizes.join(', '));
+});
+
+test('fixing the build hashes changes no other byte of an entry', () => {
+    const source =
+        'export const id = "9e7b242d9a105c63"; export * from "./keyword-families.mjs";\n';
+    assert.equal(withFixedHashes(source), source);
+});
+
+test('each chunk name keeps a stand-in of its own, as long as the hash it had', () => {
+    const source =
+        'import "./engine-spans-pKUoId6e.mjs";\nimport "./transform-core-CICkmp5F.mjs";\n';
+    const fixed = withFixedHashes(source);
+    const [first, second] = [...fixed.matchAll(/-([\w-]{8})\.mjs/g)].map(match => match[1]);
+    assert.equal(fixed.length, source.length);
+    assert.notEqual(first, second);
 });
 
 test('a node-entry budget names exactly one of subpath and bin', () => {

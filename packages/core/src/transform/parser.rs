@@ -68,16 +68,13 @@ pub struct ParsedSourceShell {
 ///
 /// The AST is intentionally not returned. Future walkers should lower parser
 /// nodes into [`SourceIr`] inside this module and keep AST lifetimes private.
+#[cfg(test)]
 pub fn parse_source_shell(file: &TransformFile) -> ParsedSourceShell {
     parse_source_shell_with_budget(file, AST_BUDGET)
 }
 
 /// [`parse_source_shell`] with an explicit AST node budget.
-///
-/// The budget is caller-configurable (`build.astBudgetLimit` reaches here
-/// through the napi options) because engines count AST nodes differently:
-/// a real-world page file can exceed the default under one engine while
-/// staying under it in another, and the only remedy is raising the cap.
+#[cfg(test)]
 pub fn parse_source_shell_with_budget(
     file: &TransformFile,
     ast_budget: usize,
@@ -87,6 +84,7 @@ pub fn parse_source_shell_with_budget(
 
 /// [`parse_source_shell_with_budget`] with the bundler's cross-module szv
 /// registry, decoded to native IR objects.
+#[cfg(test)]
 pub fn parse_source_shell_with_budget_and_statics(
     file: &TransformFile,
     ast_budget: usize,
@@ -115,7 +113,13 @@ pub struct CrossModuleRegistries<'a> {
     pub sz_objects: &'a super::szv_precompile::CrossModuleSzObjects,
 }
 
-/// [`parse_source_shell_with_budget`] with both cross-module registries.
+/// Parse a source module under an AST node budget, with both cross-module
+/// registries.
+///
+/// The budget is caller-configurable (`build.astBudgetLimit` reaches here
+/// through the napi options) because engines count AST nodes differently:
+/// a real-world page file can exceed the default under one engine while
+/// staying under it in another, and the only remedy is raising the cap.
 pub fn parse_source_shell_with_registries(
     file: &TransformFile,
     ast_budget: usize,
@@ -784,13 +788,12 @@ fn safe_style_spread_object(object: &ObjectExpression<'_>) -> Option<SafeStyleSp
     })
 }
 
-/// Scope + program pair threaded through static-lowering recursions so the
+/// The bindings static lowering reads, threaded through its recursions so the
 /// `sz={NAME}` identifier path can resolve declarator initializers without
 /// each helper learning the scope module directly.
 #[derive(Clone, Copy)]
 struct ResolveContext<'p> {
     scope: &'p super::scope::DeclaratorScope<'p>,
-    program: &'p oxc_ast::ast::Program<'p>,
     /// Static sz objects this file imported, by LOCAL binding name.
     imported_sz_objects: &'p [(String, StaticSzObject)],
     /// Namespace imports of registry-backed modules, by LOCAL binding name.
@@ -801,7 +804,6 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
     const fn resolve_context(&self) -> ResolveContext<'p> {
         ResolveContext {
             scope: self.scope,
-            program: self.program,
             imported_sz_objects: self.imported_sz_objects,
             imported_namespaces: self.imported_namespaces,
         }
@@ -2622,38 +2624,55 @@ fn static_ternary_from_conditional(
     conditional: &ConditionalExpression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<(StaticTernaryIr, TextSpan)> {
-    // Follow `a ? X : b ? Y : Z` down its else side. Every arm has to lower for
-    // the fold to happen: a chain is a choice, so a branch left unread would
-    // mean emitting a conditional that can pick a class list the compiler never
-    // saw.
     let mut resolved_objects = Vec::new();
-    let mut arms = Vec::new();
-    let mut alternate = &conditional.alternate;
-    while let Expression::ConditionalExpression(next) = unwrap_expression(alternate) {
-        if arms.len() == MAX_CONDITIONAL_CHAIN_ARMS {
-            return None;
-        }
-        arms.push(super::StaticTernaryArmIr {
-            test_span: text_span(next.test.span()),
-            classes: conditional_branch_classes(&next.consequent, ctx, &mut resolved_objects)?,
-        });
-        alternate = &next.alternate;
-    }
+    let ternary = ternary_from_chain(conditional, &mut |branch| {
+        conditional_branch_classes(branch, ctx, &mut resolved_objects)
+    })?;
     Some((
         StaticTernaryIr {
-            test_span: text_span(conditional.test.span()),
-            consequent_classes: conditional_branch_classes(
-                &conditional.consequent,
-                ctx,
-                &mut resolved_objects,
-            )?,
-            alternate_classes: conditional_branch_classes(alternate, ctx, &mut resolved_objects)?,
-            chain_arms: arms,
-            bool_class_key: None,
             resolved_objects,
+            ..ternary
         },
         text_span(conditional.span),
     ))
+}
+
+/// Build the ternary of `a ? X : b ? Y : Z`, with the classes `branch_classes`
+/// gives each branch, called in source order.
+///
+/// The one walk every reader of a conditional takes, so a chain compiles
+/// wherever two branches do. Every branch has to lower: a chain is a choice, so
+/// a branch left unread would mean emitting a conditional that can pick a class
+/// list the compiler never saw. Past the bound the rest of the chain is handed
+/// over as one branch, which a reader of static values refuses.
+///
+/// Only the else side is followed. In `a ? (b ? X : Y) : Z` the inner test runs
+/// under `a`, which a list of arms cannot say without writing `a` twice.
+fn ternary_from_chain(
+    conditional: &ConditionalExpression<'_>,
+    branch_classes: &mut dyn FnMut(&Expression<'_>) -> Option<Vec<String>>,
+) -> Option<StaticTernaryIr> {
+    let consequent_classes = branch_classes(&conditional.consequent)?;
+    let mut chain_arms = Vec::new();
+    let mut alternate = &conditional.alternate;
+    while let Expression::ConditionalExpression(next) = unwrap_expression(alternate) {
+        if chain_arms.len() == MAX_CONDITIONAL_CHAIN_ARMS {
+            break;
+        }
+        chain_arms.push(super::StaticTernaryArmIr {
+            test_span: text_span(next.test.span()),
+            classes: branch_classes(&next.consequent)?,
+        });
+        alternate = &next.alternate;
+    }
+    Some(StaticTernaryIr {
+        test_span: text_span(conditional.test.span()),
+        consequent_classes,
+        alternate_classes: branch_classes(alternate)?,
+        chain_arms,
+        bool_class_key: None,
+        resolved_objects: Vec::new(),
+    })
 }
 
 /// Lower `cond && { … }` to the ternary it already is.
@@ -3114,21 +3133,17 @@ fn static_array_ternary_from_conditional(
     ctx: ResolveContext<'_>,
 ) -> Option<StaticTernaryIr> {
     let mut resolved_objects = Vec::new();
-    let mut branch_classes = |branch: &Expression<'_>| {
+    let ternary = ternary_from_chain(conditional, &mut |branch| {
         let unwrapped = unwrap_expression(branch);
         if let Expression::StringLiteral(value) = unwrapped {
             return value.value.as_str().map(split_class_tokens);
         }
         let (object, _, _) = static_object_from_expression(unwrapped, ctx)?;
         Some(lower_resolved_object(object, &mut resolved_objects))
-    };
+    })?;
     Some(StaticTernaryIr {
-        test_span: text_span(conditional.test.span()),
-        consequent_classes: branch_classes(&conditional.consequent)?,
-        alternate_classes: branch_classes(&conditional.alternate)?,
-        chain_arms: Vec::new(),
-        bool_class_key: None,
         resolved_objects,
+        ..ternary
     })
 }
 
@@ -3489,7 +3504,6 @@ pub(super) fn exported_static_value<'p>(
     init: &'p Expression<'p>,
     is_const: bool,
     scope: &'p super::scope::DeclaratorScope<'p>,
-    program: &'p Program<'p>,
 ) -> Option<ExportedStaticValue> {
     if let Some(read) = read_szv_factory(init) {
         return read
@@ -3507,7 +3521,6 @@ pub(super) fn exported_static_value<'p>(
     // no value here, and refusing it keeps the importer on its runtime path.
     let ctx = ResolveContext {
         scope,
-        program,
         imported_sz_objects: &[],
         imported_namespaces: &[],
     };
@@ -4136,36 +4149,14 @@ fn candidate_classes_from_object_expression(
                                 nested, ctx, &next_keys,
                             ));
                         }
-                        Expression::ConditionalExpression(conditional) => {
-                            if let Some(consequent) =
-                                static_value_from_expression(&conditional.consequent, ctx)
-                            {
+                        // Each option at its key, an object among them once
+                        // per reading.
+                        Expression::ConditionalExpression(_) => {
+                            for value in member_readings(val, ctx) {
                                 classes.extend(conditional_property_classes(
                                     &key,
                                     text_span(property.span),
-                                    consequent,
-                                    variant_keys,
-                                ));
-                            } else {
-                                classes.extend(candidate_classes_from_expression(
-                                    &conditional.consequent,
-                                    ctx,
-                                    variant_keys,
-                                ));
-                            }
-                            if let Some(alternate) =
-                                static_value_from_expression(&conditional.alternate, ctx)
-                            {
-                                classes.extend(conditional_property_classes(
-                                    &key,
-                                    text_span(property.span),
-                                    alternate,
-                                    variant_keys,
-                                ));
-                            } else {
-                                classes.extend(candidate_classes_from_expression(
-                                    &conditional.alternate,
-                                    ctx,
+                                    value,
                                     variant_keys,
                                 ));
                             }
@@ -4275,13 +4266,13 @@ fn candidate_classes_from_keyed_object(
 
 /// The values the build can read for one member: both branches of a
 /// conditional, every reading of an object, or the one static value. Empty
-/// when only the runtime knows it.
+/// when only the runtime knows it. Uncut: the options of a conditional add up,
+/// and only the members of an object multiply.
 fn member_readings(expression: &Expression<'_>, ctx: ResolveContext<'_>) -> Vec<StaticSzValue> {
     match unwrap_expression(expression) {
         Expression::ConditionalExpression(conditional) => {
             let mut readings = member_readings(&conditional.consequent, ctx);
             readings.extend(member_readings(&conditional.alternate, ctx));
-            readings.truncate(KEYED_OBJECT_READINGS);
             readings
         }
         Expression::ObjectExpression(object) => keyed_object_readings(object, ctx)
@@ -5042,31 +5033,27 @@ fn partial_object_from_object_expression(
                     continue;
                 }
 
-                if let Expression::ConditionalExpression(conditional) = &property.value {
-                    if let Some((conditional_ternary, dynamic_prop)) =
-                        nullable_conditional_class_from_property(
-                            &key,
-                            text_span(property.span),
-                            conditional,
-                            ctx,
-                            variant_prefix,
-                            variant_keys,
-                        )
-                    {
-                        set_partial_ternary(&mut partial, conditional_ternary);
-                        if let Some(dynamic_prop) = dynamic_prop {
-                            partial.dynamic_css_vars.push(dynamic_prop);
-                        }
-                        continue;
-                    }
-                    if let Some(conditional_ternary) = conditional_class_from_property(
+                if let Expression::ConditionalExpression(conditional) =
+                    unwrap_expression(&property.value)
+                {
+                    if let Some(ternary) = conditional_class_from_property(
                         &key,
                         text_span(property.span),
                         conditional,
                         ctx,
                         variant_keys,
                     ) {
-                        set_partial_ternary(&mut partial, conditional_ternary);
+                        set_partial_ternary(&mut partial, ternary);
+                        continue;
+                    }
+                    if let Some((ternary, dynamic_prop)) = guarded_runtime_value_from_property(
+                        &key,
+                        conditional,
+                        variant_prefix,
+                        variant_keys,
+                    ) {
+                        set_partial_ternary(&mut partial, ternary);
+                        partial.dynamic_css_vars.push(dynamic_prop);
                         continue;
                     }
                 }
@@ -5254,7 +5241,9 @@ fn collect_nested_partial_property(
     variant_prefix: Option<&str>,
     variant_keys: &[VariantKey],
 ) -> Option<()> {
-    if let Some(ternary) = color_opacity_ternary_from_object(&key, nested, ctx, variant_keys) {
+    if let Some(ternary) =
+        color_opacity_ternary_from_object(&key, property, nested, ctx, variant_keys)
+    {
         set_partial_ternary(partial, ternary);
         return Some(());
     }
@@ -5299,12 +5288,17 @@ fn set_partial_ternary(partial: &mut PartialSzObject, ternary: StaticTernaryIr) 
     partial.ternaries.push(ternary);
 }
 
+/// Lower `{ …, ...(a ? X : Y), … }` to one class list per branch: the object
+/// JavaScript builds when the spread gives that branch, so the last key wins
+/// on either side of it. A key set to `undefined` or `null` is the exception:
+/// as in every static object, it is left out and clears no earlier key.
 fn conditional_spread_ternary_from_object_expression(
     object: &ObjectExpression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<StaticTernaryIr> {
     let mut conditional = None;
-    let mut other_properties = Vec::new();
+    let mut before = Vec::new();
+    let mut after = Vec::new();
 
     for property in &object.properties {
         match property {
@@ -5320,45 +5314,32 @@ fn conditional_spread_ternary_from_object_expression(
                 conditional = Some(next_conditional);
             }
             ObjectPropertyKind::ObjectProperty(property) => {
-                other_properties.push(static_property_from_object_property(property, ctx)?);
+                let side = if conditional.is_none() {
+                    &mut before
+                } else {
+                    &mut after
+                };
+                merge_static_property(side, static_property_from_object_property(property, ctx)?);
             }
             ObjectPropertyKind::MethodProperty(_) => return None,
         }
     }
 
-    let conditional = conditional?;
     let mut resolved_objects = Vec::new();
-    let consequent = conditional_spread_branch_classes(
-        &conditional.consequent,
-        &other_properties,
-        ctx,
-        &mut resolved_objects,
-    )?;
-    let alternate = conditional_spread_branch_classes(
-        &conditional.alternate,
-        &other_properties,
-        ctx,
-        &mut resolved_objects,
-    )?;
+    let ternary = ternary_from_chain(conditional?, &mut |branch| {
+        let (object, _, _) = static_object_from_expression(branch, ctx)?;
+        let mut properties = before.clone();
+        merge_static_properties(&mut properties, object.properties);
+        merge_static_properties(&mut properties, after.iter().cloned());
+        Some(lower_resolved_object(
+            StaticSzObject { properties },
+            &mut resolved_objects,
+        ))
+    })?;
     Some(StaticTernaryIr {
-        test_span: text_span(conditional.test.span()),
-        consequent_classes: consequent,
-        alternate_classes: alternate,
-        chain_arms: Vec::new(),
-        bool_class_key: None,
         resolved_objects,
+        ..ternary
     })
-}
-
-fn conditional_spread_branch_classes(
-    branch: &Expression<'_>,
-    other_properties: &[StaticSzProperty],
-    ctx: ResolveContext<'_>,
-    objects: &mut Vec<StaticSzObject>,
-) -> Option<Vec<String>> {
-    let (mut object, _, _) = static_object_from_expression(branch, ctx)?;
-    object.properties.extend(other_properties.iter().cloned());
-    Some(lower_resolved_object(object, objects))
 }
 
 fn unwrap_expression<'a>(expression: &'a Expression<'a>) -> &'a Expression<'a> {
@@ -5371,6 +5352,8 @@ fn unwrap_expression<'a>(expression: &'a Expression<'a>) -> &'a Expression<'a> {
     }
 }
 
+/// A conditional value whose every branch the build reads, lowered to a class
+/// per branch. An absent branch (`undefined`, `null`, `false`, `''`) has none.
 fn conditional_class_from_property(
     key: &str,
     key_span: TextSpan,
@@ -5378,142 +5361,100 @@ fn conditional_class_from_property(
     ctx: ResolveContext<'_>,
     variant_keys: &[VariantKey],
 ) -> Option<StaticTernaryIr> {
-    let consequent = static_value_from_expression(&conditional.consequent, ctx)?;
-    let alternate = static_value_from_expression(&conditional.alternate, ctx)?;
-    let resolved_objects = [
-        (&conditional.consequent, &consequent),
-        (&conditional.alternate, &alternate),
-    ]
-    .into_iter()
-    .filter_map(|(branch, value)| conditional_branch_object(key, branch, value, variant_keys))
-    .collect();
+    let mut resolved_objects = Vec::new();
+    let ternary = ternary_from_chain(conditional, &mut |branch| {
+        if is_absent_sz_expression(branch) {
+            return Some(Vec::new());
+        }
+        let value = static_value_from_expression(branch, ctx)?;
+        resolved_objects.push(conditional_branch_object(
+            key,
+            key_span,
+            branch,
+            &value,
+            variant_keys,
+        ));
+        Some(conditional_property_classes(
+            key,
+            key_span,
+            value,
+            variant_keys,
+        ))
+    })?;
     Some(StaticTernaryIr {
-        test_span: text_span(conditional.test.span()),
-        consequent_classes: conditional_property_classes(key, key_span, consequent, variant_keys),
-        alternate_classes: conditional_property_classes(key, key_span, alternate, variant_keys),
-        chain_arms: Vec::new(),
-        bool_class_key: None,
         resolved_objects,
+        ..ternary
     })
 }
 
 /// One branch of a property-level conditional as the object it stands for,
 /// kept for the key and value diagnostics: `touch: m ? 'pan-x' : 'auto'` is
-/// `{ touch: 'pan-x' }` on one side. The branch's own span locates it, so a
-/// finding on one branch is not taken for one on the other.
+/// `{ touch: 'pan-x' }` on one side.
 ///
-/// Only a known key's value is checked. A finding about the key alone — an
-/// unknown key, a property key holding an object — would read the same from
-/// both branches, so two reports would say one thing twice.
+/// Findings are kept one per place, so the place says what a finding is about.
+/// A known key's value sits at its branch: a finding on one branch is not
+/// taken for one on the other. An unknown key, or a property key holding an
+/// object that is no value (`{ color, op }` is one), sits at the key, which
+/// every branch shares: it is named once.
 fn conditional_branch_object(
     key: &str,
+    key_span: TextSpan,
     branch: &Expression<'_>,
     value: &StaticSzValue,
     variant_keys: &[VariantKey],
-) -> Option<StaticSzObject> {
-    let property_object = matches!(value, StaticSzValue::Object(_))
-        && super::generated::tables::property_prefix(key).is_some();
-    if !super::lower::is_known_sz_key(key) || property_object {
-        return None;
-    }
-    Some(wrap_in_variant_keys(
-        variant_keys,
-        StaticSzObject {
-            properties: vec![StaticSzProperty {
-                key: key.to_string(),
-                span: text_span(branch.span()),
-                value: value.clone(),
-            }],
-        },
-    ))
+) -> StaticSzObject {
+    let about_the_value = match value {
+        StaticSzValue::Object(nested) => super::lower::is_value_object(key, nested),
+        _ => super::lower::is_value_sz_key(key),
+    };
+    let span = if about_the_value {
+        text_span(branch.span())
+    } else {
+        key_span
+    };
+    keyed_object(key, span, value.clone(), variant_keys)
 }
 
-fn nullable_conditional_class_from_property(
+/// A conditional the build cannot read whole, with an absent option, such as
+/// `a ? x : undefined` or `a ? x : b ? y : undefined`: the variable's class
+/// goes on every other option, so an absent one sets no property. `None` when
+/// no option is absent.
+///
+/// A key with no css-var form declines: a boolean-only key lowers the whole
+/// conditional as its helper's argument, where `undefined` gives no class; a
+/// key no utility reads a variable for is dropped and reported by the caller;
+/// a variant goes to the runtime with its key.
+fn guarded_runtime_value_from_property(
     key: &str,
-    key_span: TextSpan,
     conditional: &ConditionalExpression<'_>,
-    ctx: ResolveContext<'_>,
     variant_prefix: Option<&str>,
     variant_keys: &[VariantKey],
-) -> Option<(StaticTernaryIr, Option<DynamicCssVarIr>)> {
-    let consequent_absent = is_absent_sz_expression(&conditional.consequent);
-    let alternate_absent = is_absent_sz_expression(&conditional.alternate);
-    if !consequent_absent && !alternate_absent {
+) -> Option<(StaticTernaryIr, DynamicCssVarIr)> {
+    if super::generated::tables::is_boolean_only_dynamic(key)
+        || super::var_hostile::is_var_hostile_dynamic(key)
+        || is_variant_key(key)
+        || ![&conditional.consequent, &conditional.alternate]
+            .into_iter()
+            .any(|side| is_runtime_expression(side) && !is_absent_sz_expression(side))
+    {
         return None;
     }
-    if consequent_absent && alternate_absent {
-        return Some((
-            StaticTernaryIr {
-                test_span: text_span(conditional.test.span()),
-                consequent_classes: Vec::new(),
-                alternate_classes: Vec::new(),
-                chain_arms: Vec::new(),
-                bool_class_key: None,
-                resolved_objects: Vec::new(),
-            },
-            None,
-        ));
-    }
-
-    let present = if consequent_absent {
-        &conditional.alternate
-    } else {
-        &conditional.consequent
-    };
-    let mut resolved_objects = Vec::new();
-    let (present_classes, dynamic_prop) =
-        if let Some(value) = static_value_from_expression(present, ctx) {
-            resolved_objects.extend(conditional_branch_object(
-                key,
-                present,
-                &value,
-                variant_keys,
-            ));
-            (
-                conditional_property_classes(key, key_span, value, variant_keys),
-                None,
-            )
-        } else {
-            if !is_runtime_expression(present) {
-                return None;
-            }
-            // A boolean-only key has no css-var form to guard with a companion
-            // conditional. Decline the whole shape so the caller lowers the
-            // conditional itself as the helper's argument: `undefined` there
-            // resolves to no class, which is what this branch encodes anyway.
-            // A variant has no css-var form either: the whole conditional
-            // goes to the runtime with its key.
-            if super::generated::tables::is_boolean_only_dynamic(key) || is_variant_key(key) {
-                return None;
-            }
-            let mut prop = dynamic_css_var_from_property(
-                key,
-                text_span(conditional.span),
-                variant_prefix,
-                variant_keys,
-            );
-            prop.skip_class = true;
-            (vec![dynamic_css_var_class(&prop)], Some(prop))
-        };
-    Some((
-        StaticTernaryIr {
-            test_span: text_span(conditional.test.span()),
-            consequent_classes: if consequent_absent {
-                Vec::new()
-            } else {
-                present_classes.clone()
-            },
-            alternate_classes: if alternate_absent {
-                Vec::new()
-            } else {
-                present_classes
-            },
-            chain_arms: Vec::new(),
-            bool_class_key: None,
-            resolved_objects,
-        },
-        dynamic_prop,
-    ))
+    let mut prop = dynamic_css_var_from_property(
+        key,
+        text_span(conditional.span),
+        variant_prefix,
+        variant_keys,
+    );
+    prop.skip_class = true;
+    let mut absent = false;
+    let ternary = ternary_from_chain(conditional, &mut |branch| {
+        if is_absent_sz_expression(branch) {
+            absent = true;
+            return Some(Vec::new());
+        }
+        Some(vec![dynamic_css_var_class(&prop)])
+    })?;
+    absent.then_some((ternary, prop))
 }
 
 fn is_absent_sz_expression(expression: &Expression<'_>) -> bool {
@@ -5556,6 +5497,25 @@ fn wrap_in_variant_keys(variant_keys: &[VariantKey], leaf: StaticSzObject) -> St
     current
 }
 
+/// One key and its value, under the variant keys that lead to it.
+fn keyed_object(
+    key: &str,
+    span: TextSpan,
+    value: StaticSzValue,
+    variant_keys: &[VariantKey],
+) -> StaticSzObject {
+    wrap_in_variant_keys(
+        variant_keys,
+        StaticSzObject {
+            properties: vec![StaticSzProperty {
+                key: key.to_string(),
+                span,
+                value,
+            }],
+        },
+    )
+}
+
 /// Lower one branch of a conditional on `key`, placed where `key` is written
 /// (`key_span`), so a merge report reads that place for the branch's classes.
 fn conditional_property_classes(
@@ -5564,35 +5524,28 @@ fn conditional_property_classes(
     value: StaticSzValue,
     variant_keys: &[VariantKey],
 ) -> Vec<String> {
-    let leaf = StaticSzObject {
-        properties: vec![StaticSzProperty {
-            key: key.to_string(),
-            span: key_span,
-            value,
-        }],
-    };
-    lower_static_sz_object(&wrap_in_variant_keys(variant_keys, leaf))
+    lower_static_sz_object(&keyed_object(key, key_span, value, variant_keys))
 }
 
-/// Detects a color-opacity sub-object whose `op` is a ternary, e.g.
+/// Detects a color-opacity sub-object with one ternary member, e.g.
 /// `{ color: 'black', op: cond ? 30 : 100 }` under a color-capable parent key.
-/// Each branch is lowered into a complete color-opacity class (`bg-black/30`,
+/// Each branch is lowered as the whole object it stands for (`bg-black/30`,
 /// `bg-black/100`) — the same output the object-level ternary produces —
 /// instead of the dead `bg:op-30` form a bare sub-property ternary emits.
 fn color_opacity_ternary_from_object(
     parent_key: &str,
+    parent: &ObjectProperty<'_>,
     object: &ObjectExpression<'_>,
     ctx: ResolveContext<'_>,
     variant_keys: &[VariantKey],
 ) -> Option<StaticTernaryIr> {
     super::generated::tables::property_prefix(parent_key)?;
 
-    // Capture `color` and `op`, each as either a static value or a ternary.
-    let mut static_color: Option<String> = None;
-    let mut color_conditional: Option<&ConditionalExpression<'_>> = None;
-    let mut static_op: Option<StaticSzValue> = None;
-    let mut op_conditional: Option<&ConditionalExpression<'_>> = None;
-
+    // Exactly one of `color`/`op` may be the ternary; the other must be
+    // static. Both static is a normal static object, and both dynamic falls
+    // back to the runtime helper — neither belongs here.
+    let mut members = Vec::new();
+    let mut choice: Option<(String, &ConditionalExpression<'_>)> = None;
     for property in &object.properties {
         let ObjectPropertyKind::ObjectProperty(prop) = property else {
             return None;
@@ -5600,128 +5553,65 @@ fn color_opacity_ternary_from_object(
         if prop.key.is_computed() || prop.shorthand {
             return None;
         }
-        match static_property_key(&prop.key)?.as_str() {
-            "color" => {
-                if let Expression::ConditionalExpression(conditional) =
-                    unwrap_expression(&prop.value)
-                {
-                    color_conditional = Some(conditional);
-                } else {
-                    let StaticSzValue::String(value) =
-                        static_value_from_expression(&prop.value, ctx)?
-                    else {
-                        return None;
-                    };
-                    static_color = Some(value);
-                }
+        let key = static_property_key(&prop.key)?;
+        // Any other member means this is not a plain color-opacity object;
+        // leave it to the normal nesting path.
+        if !matches!(key.as_str(), "color" | "op") {
+            return None;
+        }
+        if let Expression::ConditionalExpression(conditional) = unwrap_expression(&prop.value) {
+            if choice.is_some() {
+                return None;
             }
-            "op" => {
-                if let Expression::ConditionalExpression(conditional) =
-                    unwrap_expression(&prop.value)
-                {
-                    op_conditional = Some(conditional);
-                } else {
-                    static_op = Some(static_value_from_expression(&prop.value, ctx)?);
-                }
-            }
-            // Any other member means this is not a plain color-opacity object;
-            // leave it to the normal nesting path.
-            _ => return None,
+            choice = Some((key, conditional));
+        } else {
+            merge_static_property(
+                &mut members,
+                color_opacity_member(key, &prop.value, text_span(prop.span), ctx)?,
+            );
         }
     }
 
-    // Exactly one of `color`/`op` may be the ternary; the other (and any
-    // sibling) must be static. Both static is a normal static object, and both
-    // dynamic falls back to the runtime helper — neither belongs here.
-    match (color_conditional, op_conditional) {
-        (None, Some(conditional)) => {
-            let color = static_color?;
-            let consequent = static_value_from_expression(&conditional.consequent, ctx)?;
-            let alternate = static_value_from_expression(&conditional.alternate, ctx)?;
-            Some(StaticTernaryIr {
-                test_span: text_span(conditional.test.span()),
-                consequent_classes: color_opacity_branch_classes(
-                    parent_key,
-                    &color,
-                    Some(consequent),
-                    variant_keys,
-                ),
-                alternate_classes: color_opacity_branch_classes(
-                    parent_key,
-                    &color,
-                    Some(alternate),
-                    variant_keys,
-                ),
-                chain_arms: Vec::new(),
-                bool_class_key: None,
-                resolved_objects: Vec::new(),
-            })
-        }
-        (Some(conditional), None) => {
-            let StaticSzValue::String(consequent) =
-                static_value_from_expression(&conditional.consequent, ctx)?
-            else {
-                return None;
-            };
-            let StaticSzValue::String(alternate) =
-                static_value_from_expression(&conditional.alternate, ctx)?
-            else {
-                return None;
-            };
-            Some(StaticTernaryIr {
-                test_span: text_span(conditional.test.span()),
-                consequent_classes: color_opacity_branch_classes(
-                    parent_key,
-                    &consequent,
-                    static_op.clone(),
-                    variant_keys,
-                ),
-                alternate_classes: color_opacity_branch_classes(
-                    parent_key,
-                    &alternate,
-                    static_op,
-                    variant_keys,
-                ),
-                chain_arms: Vec::new(),
-                bool_class_key: None,
-                resolved_objects: Vec::new(),
-            })
-        }
-        _ => None,
+    let (key, conditional) = choice?;
+    let on_color = key == "color";
+    if !on_color && members.is_empty() {
+        return None;
     }
+    let mut resolved_objects = Vec::new();
+    let ternary = ternary_from_chain(conditional, &mut |branch| {
+        let mut properties = members.clone();
+        merge_static_property(
+            &mut properties,
+            color_opacity_member(key.clone(), branch, text_span(branch.span()), ctx)?,
+        );
+        // A finding on the color is placed on the whole object, so an object
+        // per color sits at its branch and one color beside an `op` per branch
+        // at the key.
+        let span = text_span(if on_color { branch.span() } else { parent.span });
+        let whole = StaticSzValue::Object(StaticSzObject { properties });
+        Some(lower_resolved_object(
+            keyed_object(parent_key, span, whole, variant_keys),
+            &mut resolved_objects,
+        ))
+    })?;
+    Some(StaticTernaryIr {
+        resolved_objects,
+        ..ternary
+    })
 }
 
-/// Lowers one branch of a color-opacity ternary into its complete class,
-/// e.g. `(bg, black, 30)` -> `bg-black/30`, applying any variant prefix.
-/// `op` is optional so a ternary on `color` alone (`{ color: c ? a : b }`)
-/// lowers to bare `bg-a` / `bg-b`.
-fn color_opacity_branch_classes(
-    parent_key: &str,
-    color: &str,
-    op: Option<StaticSzValue>,
-    variant_keys: &[VariantKey],
-) -> Vec<String> {
-    let mut properties = vec![StaticSzProperty {
-        key: "color".to_string(),
-        span: TextSpan { start: 0, end: 0 },
-        value: StaticSzValue::String(color.to_string()),
-    }];
-    if let Some(op) = op {
-        properties.push(StaticSzProperty {
-            key: "op".to_string(),
-            span: TextSpan { start: 0, end: 0 },
-            value: op,
-        });
+/// A readable `color` or `op` of a color-opacity object; a color is a name.
+fn color_opacity_member(
+    key: String,
+    value: &Expression<'_>,
+    span: TextSpan,
+    ctx: ResolveContext<'_>,
+) -> Option<StaticSzProperty> {
+    let value = static_value_from_expression(value, ctx)?;
+    if key == "color" && !matches!(value, StaticSzValue::String(_)) {
+        return None;
     }
-    let nested = StaticSzObject { properties };
-    let leaf = StaticSzObject {
-        properties: vec![StaticSzProperty {
-            key: parent_key.to_string(),
-            span: TextSpan { start: 0, end: 0 },
-            value: StaticSzValue::Object(nested),
-        }],
-    };
-    lower_static_sz_object(&wrap_in_variant_keys(variant_keys, leaf))
+    Some(StaticSzProperty { key, span, value })
 }
 
 /// Lower a runtime value on a boolean-only key into a conditional bare class,
@@ -9528,6 +9418,7 @@ export const C = ({ styles }) => <div sz={styles} />;
             "bg: { color: c ? 1 : 'red-500' }",
             "bg: { color: c ? 'red-500' : 1 }",
             "bg: { color: c ? 'red-500' : 'blue-500', op: c ? 20 : 40 }",
+            "bg: { op: c ? 20 : 40 }",
         ] {
             let source =
                 format!("const X=({{ c, key, rest, value }}) => <div sz={{{{ {property} }}}} />;");

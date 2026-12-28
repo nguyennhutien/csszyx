@@ -13,7 +13,6 @@ pub(crate) mod css_var_planner;
 #[cfg(feature = "native-engine")]
 pub(crate) mod diagnostics;
 #[cfg(feature = "native-engine")]
-#[allow(dead_code)]
 pub(crate) mod engine;
 pub(crate) mod fast_path;
 pub(crate) mod generated;
@@ -21,8 +20,7 @@ pub(crate) mod generated;
 pub(crate) mod global_var_aliases;
 #[cfg(feature = "native-engine")]
 pub mod global_var_usages;
-// Read by `rewrite`, which builds without the engine too.
-#[allow(dead_code)]
+#[cfg(feature = "native-engine")]
 pub(crate) mod helper_names;
 mod ir;
 #[cfg(any(feature = "native-engine", feature = "migrate"))]
@@ -34,17 +32,14 @@ pub mod merge;
 #[cfg(feature = "native-engine")]
 pub mod module_links;
 #[cfg(feature = "native-engine")]
-#[allow(dead_code)]
 pub(crate) mod parser;
 #[cfg(feature = "native-engine")]
 pub(crate) mod recovery;
 #[cfg(feature = "native-engine")]
 pub mod registry_entries;
 #[cfg(feature = "native-engine")]
-#[allow(dead_code)]
 pub(crate) mod rewrite;
 #[cfg(feature = "native-engine")]
-#[allow(dead_code)]
 pub(crate) mod scope;
 #[cfg(any(feature = "native-engine", feature = "migrate"))]
 pub(crate) mod source_nesting;

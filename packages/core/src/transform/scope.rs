@@ -178,6 +178,7 @@ impl<'a> DeclaratorScope<'a> {
     }
 
     /// Whether the file writes to any binding named `name`, or its import.
+    #[cfg(test)]
     pub fn is_reassigned(&self, name: &str) -> bool {
         self.names
             .get(name)
@@ -192,6 +193,7 @@ impl<'a> DeclaratorScope<'a> {
     /// `if`/`else` branches that have been hoisted to a single arena).
     /// Returning the last entry mirrors the runtime semantics of JS scope
     /// rules in the most common patterns we care about.
+    #[cfg(test)]
     pub fn resolve(&self, name: &str) -> Option<&BindingEntry> {
         self.names
             .get(name)?
@@ -211,6 +213,7 @@ impl<'a> DeclaratorScope<'a> {
     /// is visible at the reference sits in a scope no wider than its own: a
     /// parameter, catch clause or destructured name closer to the read holds
     /// a value the initializer does not describe.
+    #[cfg(test)]
     pub fn resolve_before(&self, name: &str, reference_start: u32) -> Option<&BindingEntry> {
         self.declarator_before(name, reference_start)
             .map(|declarator| &declarator.entry)
@@ -242,6 +245,7 @@ impl<'a> DeclaratorScope<'a> {
     }
 
     /// Total number of recorded declarators.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.names
             .values()
@@ -250,6 +254,7 @@ impl<'a> DeclaratorScope<'a> {
     }
 
     /// Convenience for tests + diagnostics — was anything recorded?
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -270,15 +275,6 @@ impl<'a> DeclaratorScope<'a> {
             .collect();
         all.sort_by_key(|(_, entry)| entry.binding.start);
         all.into_iter()
-    }
-
-    /// The initializer `name` was declared with, whatever its position.
-    pub fn resolve_initializer(&self, name: &str) -> Option<&'a Expression<'a>> {
-        self.names
-            .get(name)?
-            .declarators
-            .last()
-            .map(Declarator::initializer)
     }
 
     /// The initializer of the binding `name` reads at `reference_start`.
@@ -723,17 +719,6 @@ const fn span_contains(span: TextSpan, offset: u32) -> bool {
     span.start <= offset && offset < span.end
 }
 
-/// Compatibility helper: returns the span of an expression as a [`TextSpan`].
-///
-/// Kept private to this module because callers should reach for
-/// [`DeclaratorScope::resolve`] and only inspect the resulting span; raw
-/// expression spans are an implementation detail of how oxc-ast lays out
-/// nodes.
-#[allow(dead_code)]
-fn span_of(expr: &Expression<'_>) -> TextSpan {
-    let span = expr.span();
-    TextSpan::new(span.start, span.end).expect("oxc-parser produced inverted span for expression")
-}
 #[cfg(test)]
 mod tests {
     use oxc_allocator::Allocator;
@@ -1032,18 +1017,13 @@ mod tests {
         let scope = DeclaratorScope::from_program(&parsed.program);
         let reference = offset_of(source, "BASE} />");
 
-        let direct = scope
-            .resolve_initializer("BASE")
-            .expect("direct initializer");
-        assert_eq!(
-            span_text(source, direct.span().start, direct.span().end),
-            "{ p: 4 }"
-        );
-
         let positioned = scope
             .resolve_initializer_before("BASE", reference)
             .expect("positioned initializer");
-        assert_eq!(super::span_of(positioned), super::span_of(direct));
+        assert_eq!(
+            span_text(source, positioned.span().start, positioned.span().end),
+            "{ p: 4 }"
+        );
         assert!(scope
             .resolve_const_initializer_before("BASE", reference)
             .is_some());

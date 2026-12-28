@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -2592,8 +2593,35 @@ function wrapperProblems(budget, target, files) {
     return problems;
 }
 
+/** An engine digest to measure with; any 16 hex digits without a pattern do. */
+const MEASURED_ENGINE_DIGEST = createHash('sha256').update('engine').digest('hex').slice(0, 16);
+
+/** Replace the hashes a build writes into a file with fixed ones of the same
+ * length. The compiler carries a digest of the engine source, and a chunk is
+ * named by a hash of its content, so any engine change rewrites both, and gzip
+ * packs each hash a few bytes differently. Left in, an entry near its ceiling
+ * would pass or fail by chance on a change that adds no code to it.
+ *
+ * Each chunk name gets its own stand-in, because one repeated value would
+ * compress better than what ships. A name with no capital, digit or `_` in its
+ * last eight characters is a word (`keyword-families`), not a hash.
+ *
+ * @param {string} code file content
+ * @returns {string} the content with fixed hashes
+ */
+export function withFixedHashes(code) {
+    return code
+        .replace(/(?<=\bdigest: ")[0-9a-f]{16}(?=")/g, MEASURED_ENGINE_DIGEST)
+        .replace(
+            /(["']\.\/([\w./-]+)-)(?=[\w-]*[A-Z0-9_])[\w-]{8}(\.m?js["'])/g,
+            (_, start, name, end) =>
+                start + createHash('sha256').update(name).digest('base64url').slice(0, 8) + end,
+        );
+}
+
 /** Sum the gzip size of each file, compressed independently at a fixed level
- * so the total is stable across runs and machines.
+ * and with fixed build hashes, so the total is stable across runs, machines
+ * and engine builds.
  *
  * @param {string[]} filePaths absolute file paths
  * @returns {number} total gzip bytes
@@ -2601,7 +2629,7 @@ function wrapperProblems(budget, target, files) {
 export function gzipTotalBytes(filePaths) {
     let total = 0;
     for (const filePath of filePaths) {
-        total += gzipSync(readFileSync(filePath), { level: 9 }).length;
+        total += gzipSync(withFixedHashes(readFileSync(filePath, 'utf8')), { level: 9 }).length;
     }
     return total;
 }
