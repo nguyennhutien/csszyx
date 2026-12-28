@@ -60,16 +60,13 @@ jobs:
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown,wasm32-wasip1
 
+      # Keeps the dependencies' build output in `target/` at the repository
+      # root, the cargo workspace root, for the host and both wasm targets. Only
+      # main writes it: an entry per pull request would evict the other caches.
       - name: Cache cargo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            packages/core/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
         run: cargo fmt --all -- --check
