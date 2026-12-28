@@ -21,7 +21,11 @@
 # instead of skipping in silence.
 #
 # Usage:
-#   bash scripts/codeql-local.sh            # analyse and print findings
+#   bash scripts/codeql-local.sh            # every language, findings printed
+#   bash scripts/codeql-local.sh --js       # JavaScript and TypeScript, JSX included
+#   bash scripts/codeql-local.sh --rust     # the Rust crates
+#   bash scripts/codeql-local.sh --actions  # the GitHub workflows and actions
+#   pnpm codeql:local --rust --actions      # flags add up
 #   CODEQL=/path/to/codeql bash scripts/…   # use a CLI that is not on PATH
 
 set -euo pipefail
@@ -30,8 +34,42 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
 CODEQL="${CODEQL:-codeql}"
-DB_DIR="${CODEQL_DB_DIR:-target/codeql-db}"
-RESULTS="${CODEQL_RESULTS:-target/codeql-results.sarif}"
+# `<name>-db` and `<name>.sarif` for each language that ran.
+OUT_DIR="${CODEQL_OUT_DIR:-target/codeql}"
+# The CLI takes one thread unless told; 0 is one for each processor.
+THREADS="${CODEQL_THREADS:-0}"
+
+# The name of a flag, then what CodeQL calls the language and its query pack.
+language_of() {
+    case "$1" in
+        js) echo "javascript-typescript javascript" ;;
+        rust) echo "rust rust" ;;
+        actions) echo "actions actions" ;;
+    esac
+}
+
+RUN_JS=0
+RUN_RUST=0
+RUN_ACTIONS=0
+for arg in "$@"; do
+    case "$arg" in
+        --js) RUN_JS=1 ;;
+        --rust) RUN_RUST=1 ;;
+        --actions) RUN_ACTIONS=1 ;;
+        # pnpm 11 passes the `--` of `pnpm codeql:local -- --rust` through.
+        --) ;;
+        *)
+            # Not 2: that is what this script says when there is no CLI.
+            echo "[codeql-local] unknown flag: $arg (there are --js, --rust, --actions)" >&2
+            exit 3
+            ;;
+    esac
+done
+NAMES=()
+if [ "$RUN_JS" -eq 1 ]; then NAMES+=(js); fi
+if [ "$RUN_RUST" -eq 1 ]; then NAMES+=(rust); fi
+if [ "$RUN_ACTIONS" -eq 1 ]; then NAMES+=(actions); fi
+if [ "${#NAMES[@]}" -eq 0 ]; then NAMES=(js rust actions); fi
 
 # `version` is asked as well as the name: a mise shim answers to `codeql` in a
 # checkout whose .mise.toml does not name the tool, and then fails to start it.
@@ -58,11 +96,9 @@ did_not_finish() {
     exit 3
 }
 
-echo "[codeql-local] Building the database (a few minutes on a cold tree)..."
-rm -rf "$DB_DIR"
 # The CLI does not create the directory above the database, and a tree that has
 # not built Rust yet has no target/.
-mkdir -p "$(dirname "$DB_DIR")" "$(dirname "$RESULTS")"
+mkdir -p "$OUT_DIR"
 
 # CI analyses a fresh checkout. A tree that has been built also holds dist/,
 # the wasm-pack output and coverage/, and the extractor reads those as source:
@@ -78,31 +114,51 @@ git ls-files -z --cached --others --exclude-standard |
     done |
     tar --null -T - -cf - | tar -xf - -C "$SOURCES"
 
-# `--build-mode=none` is what the JavaScript/TypeScript extractor wants: there
-# is nothing to compile, and pointing it at a build would analyse the emitted
-# bundles rather than the sources they came from.
-"$CODEQL" database create "$DB_DIR" \
-    --language=javascript-typescript \
-    --build-mode=none \
-    --source-root="$SOURCES" \
-    --overwrite || did_not_finish create $?
+# Analyses one language and prints what it found. Returns 1 when it has findings.
+analyse() {
+    local name="$1" language pack
+    read -r language pack <<<"$(language_of "$name")"
+    local db="${OUT_DIR:?}/$name-db" results="$OUT_DIR/$name.sarif"
 
-echo "[codeql-local] Running the security-and-quality suite..."
-"$CODEQL" database analyze "$DB_DIR" \
-    codeql/javascript-queries:codeql-suites/javascript-security-and-quality.qls \
-    --format=sarif-latest \
-    --output="$RESULTS" \
-    --sarif-category=local || did_not_finish analyze $?
+    echo "[codeql-local] $name: building the database..."
+    # `--build-mode=none` reads the sources as they are. Pointing the JavaScript
+    # extractor at a build would analyse the emitted bundles instead.
+    # A run that was stopped leaves a directory `--overwrite` does not take for
+    # a database, so the old one goes first.
+    rm -rf "$db"
+    "$CODEQL" database create "$db" \
+        --language="$language" \
+        --build-mode=none \
+        --threads="$THREADS" \
+        --source-root="$SOURCES" \
+        --overwrite || did_not_finish create $?
 
-node -e '
+    echo "[codeql-local] $name: running the security-and-quality suite..."
+    "$CODEQL" database analyze "$db" \
+        "codeql/$pack-queries:codeql-suites/$pack-security-and-quality.qls" \
+        --threads="$THREADS" \
+        --format=sarif-latest \
+        --output="$results" \
+        --sarif-category="local-$name" || did_not_finish analyze $?
+
+    node -e '
 const { readFileSync } = require("node:fs");
-const sarif = JSON.parse(readFileSync(process.argv[1], "utf8"));
+const [, name, file] = process.argv;
+const sarif = JSON.parse(readFileSync(file, "utf8"));
 const results = sarif.runs.flatMap(run => run.results ?? []);
 for (const result of results) {
     const where = result.locations?.[0]?.physicalLocation;
     console.log(`  ${where?.artifactLocation?.uri ?? "?"}:${where?.region?.startLine ?? "?"}  ${result.ruleId}`);
     console.log(`      ${result.message?.text ?? ""}`);
 }
-console.log(`\n[codeql-local] ${results.length} finding(s). Full SARIF: ${process.argv[1]}`);
+console.log(`\n[codeql-local] ${name}: ${results.length} finding(s). Full SARIF: ${file}`);
 process.exitCode = results.length > 0 ? 1 : 0;
-' "$RESULTS"
+' "$name" "$results"
+}
+
+# One after the other: JavaScript peaks at 5.6 GB of memory and Rust at 4.5 GB.
+STATUS=0
+for name in "${NAMES[@]}"; do
+    analyse "$name" || STATUS=1
+done
+exit "$STATUS"

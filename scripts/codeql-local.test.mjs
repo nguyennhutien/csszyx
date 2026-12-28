@@ -41,10 +41,18 @@ case "$1 $2" in
         for name in package.json node_modules; do
             if [ -e "$root/$name" ]; then echo "$name"; fi
         done > "$3/seen"
+        for arg in "$@"; do
+            case "$arg" in --language=*) echo "\${arg#--language=}" > "$3/language" ;; esac
+        done
         ;;
     "database analyze")
+        echo "$4" > "$3/suite"
+        sarif="$FAKE_SARIF"
+        if [ -n "\${FAKE_FINDING_IN:-}" ] && [ "$(cat "$3/language")" != "$FAKE_FINDING_IN" ]; then
+            sarif='{"runs":[{"results":[]}]}'
+        fi
         for arg in "$@"; do
-            case "$arg" in --output=*) printf '%s' "$FAKE_SARIF" > "\${arg#--output=}" ;; esac
+            case "$arg" in --output=*) printf '%s' "$sarif" > "\${arg#--output=}" ;; esac
         done
         ;;
 esac
@@ -77,21 +85,20 @@ const ONE_FINDING = JSON.stringify({
 let runs = 0;
 
 /**
- * Runs the script with its database and results under a directory that does not exist yet.
+ * Runs the script with its output under a directory that does not exist yet.
  *
  * @param {Record<string, string>} env - Variables set on top of the stand-in CLI's.
- * @returns {{ status: number | null, out: string, results: string, db: string }} Exit status, stdout with stderr after it, the SARIF path and the database path.
+ * @param {string[]} flags - The script's arguments.
+ * @returns {{ status: number | null, out: string, dir: string, analysed: string[] }} Exit status, stdout with stderr after it, the output directory and the languages that have results in it.
  */
-function run(env = {}) {
+function run(env = {}, flags = []) {
     const dir = path.join(SCRATCH, `run-${++runs}`, 'target');
-    const results = path.join(dir, 'results.sarif');
-    const result = spawnSync('bash', [SCRIPT], {
+    const result = spawnSync('bash', [SCRIPT, ...flags], {
         encoding: 'utf8',
         env: {
             ...process.env,
             CODEQL: CLI,
-            CODEQL_DB_DIR: path.join(dir, 'db'),
-            CODEQL_RESULTS: results,
+            CODEQL_OUT_DIR: dir,
             FAKE_SARIF: CLEAN,
             ...env,
         },
@@ -99,8 +106,10 @@ function run(env = {}) {
     return {
         status: result.status,
         out: result.stdout + result.stderr,
-        results,
-        db: path.join(dir, 'db'),
+        dir,
+        analysed: ['js', 'rust', 'actions'].filter(language =>
+            existsSync(path.join(dir, `${language}.sarif`)),
+        ),
     };
 }
 
@@ -117,18 +126,18 @@ test('a command named codeql that cannot run, as a mise shim with no version, co
 });
 
 test('a clean analysis exits 0 in a tree that has no target directory yet', () => {
-    const { status, out, results } = run();
+    const { status, out, analysed } = run();
     assert.equal(status, 0, out);
-    assert.ok(existsSync(results));
-    assert.match(out, /0 finding\(s\)/);
+    assert.deepEqual(analysed, ['js', 'rust', 'actions']);
+    assert.match(out, /js: 0 finding\(s\)/);
 });
 
 test('the CLI is given the files git has, not what a build or an install left in the tree', () => {
     // CI analyses a fresh checkout. A tree that has been built holds dist/, pkg/
     // and coverage/ beside the sources, and the CLI reports on those too.
-    const { status, out, db } = run();
+    const { status, out, dir } = run();
     assert.equal(status, 0, out);
-    assert.equal(readFileSync(path.join(db, 'seen'), 'utf8'), 'package.json\n');
+    assert.equal(readFileSync(path.join(dir, 'js-db/seen'), 'utf8'), 'package.json\n');
 });
 
 test('a finding exits 1 and prints where it is', () => {
@@ -144,3 +153,56 @@ for (const stage of ['create', 'analyze']) {
         assert.match(out, /did not finish/);
     });
 }
+
+for (const [flags, wanted] of [
+    [['--js'], ['js']],
+    [['--rust'], ['rust']],
+    [['--actions'], ['actions']],
+    // pnpm passes the `--` of `pnpm codeql:local -- --rust` through.
+    [
+        ['--', '--actions', '--rust', '--rust'],
+        ['rust', 'actions'],
+    ],
+    [['--'], ['js', 'rust', 'actions']],
+]) {
+    test(`\`${flags.join(' ')}\` analyses ${wanted.join(' and ')}, nothing else`, () => {
+        const { status, out, analysed } = run({}, flags);
+        assert.equal(status, 0, out);
+        assert.deepEqual(analysed, wanted);
+    });
+}
+
+test('each language is asked its own security-and-quality suite', () => {
+    const { status, out, dir } = run();
+    assert.equal(status, 0, out);
+    const read = file => readFileSync(path.join(dir, file), 'utf8').trim();
+    for (const [name, language, pack] of [
+        ['js', 'javascript-typescript', 'javascript'],
+        ['rust', 'rust', 'rust'],
+        ['actions', 'actions', 'actions'],
+    ]) {
+        assert.equal(read(`${name}-db/language`), language);
+        assert.equal(
+            read(`${name}-db/suite`),
+            `codeql/${pack}-queries:codeql-suites/${pack}-security-and-quality.qls`,
+        );
+    }
+});
+
+test('a finding in the first language does not keep the others from running, and still exits 1', () => {
+    const { status, out, analysed } = run({
+        FAKE_SARIF: ONE_FINDING,
+        FAKE_FINDING_IN: 'javascript-typescript',
+    });
+    assert.equal(status, 1, out);
+    assert.deepEqual(analysed, ['js', 'rust', 'actions']);
+    assert.match(out, /js: 1 finding\(s\)/);
+    assert.match(out, /actions: 0 finding\(s\)/);
+});
+
+test('an unknown flag names the ones there are and does not exit the 2 of a missing CLI', () => {
+    const { status, out, analysed } = run({}, ['--rsut']);
+    assert.equal(status, 3, out);
+    assert.match(out, /--rsut.*--js.*--rust.*--actions/s);
+    assert.deepEqual(analysed, []);
+});

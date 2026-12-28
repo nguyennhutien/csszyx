@@ -32,9 +32,13 @@
 // green mirror is read as "verified", and the mutation job once failed a pull
 // request that had been reported verified from here.
 //
+// CodeQL has a database per language, so its step takes the languages the
+// change has files of: `--codeql` prints them.
+//
 // Usage: node scripts/verify-lanes.mjs           # LANE_<NAME>=0|1 lines for `eval`
 //        node scripts/verify-lanes.mjs --all     # every lane on
 //        node scripts/verify-lanes.mjs --not-run # the CI jobs with no step here, one line
+//        node scripts/verify-lanes.mjs --codeql  # `js`, `rust`, `actions`: the ones to analyse, one line
 
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -227,6 +231,33 @@ export function notRunLine(change) {
     ].join('; ');
 }
 
+/** The files each CodeQL language reads, under the name of its flag in codeql-local.sh. */
+const CODEQL_READS = Object.freeze({
+    js: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,html,vue}'],
+    rust: ['**/*.rs', '**/Cargo.{toml,lock}'],
+    actions: ['.github/workflows/*.{yml,yaml}', '**/action.{yml,yaml}'],
+});
+
+/** The scan's own script and the pin of its CLI: a change there asks every language. */
+const CODEQL_SELF = ['scripts/codeql-local.sh', '.mise.toml'];
+
+/** Every CodeQL language, in the order they run. */
+export const CODEQL_LANGUAGES = Object.freeze(Object.keys(CODEQL_READS));
+
+/**
+ * The CodeQL languages a change has files of. CI analyses every language on
+ * every pull request, so one left out here is still read there.
+ *
+ * @param {readonly string[] | null} files - Changed paths, or `null` when the change is not known.
+ * @returns {readonly string[]} The languages; every one when there is no change to judge by.
+ */
+export function codeqlLanguages(files) {
+    if (!files || files.length === 0 || matching(files, CODEQL_SELF).length > 0) {
+        return CODEQL_LANGUAGES;
+    }
+    return CODEQL_LANGUAGES.filter(name => matching(files, CODEQL_READS[name]).length > 0);
+}
+
 /**
  * Run one of CI's content gates against a base and read its answer.
  *
@@ -365,6 +396,11 @@ function currentNotRunLine(all) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     if (process.argv.includes('--not-run')) {
         console.log(currentNotRunLine(process.argv.includes('--all')));
+        process.exit(0);
+    }
+    if (process.argv.includes('--codeql')) {
+        const files = process.argv.includes('--all') ? null : currentChange()?.files;
+        console.log(codeqlLanguages(files ?? null).join(' '));
         process.exit(0);
     }
     const { lanes, reason } = process.argv.includes('--all')
