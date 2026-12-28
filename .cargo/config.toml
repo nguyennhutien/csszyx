@@ -3,3 +3,8 @@
 # targets are left to their defaults.
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "target-feature=+simd128"]
+
+# The target the engine's tests run on (packages/core/scripts/test-wasm.mjs):
+# the same instructions as the shipped artifact.
+[target.wasm32-wasip1]
+rustflags = ["-C", "target-feature=+simd128"]
