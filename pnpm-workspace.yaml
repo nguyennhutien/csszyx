@@ -51,7 +51,16 @@ overrides:
   "brace-expansion@>=4.0.0 <6.0.0": "^5.0.12"
   "compression@^1": "^1.8.2"
   "cross-spawn@>=7.0.0 <7.1.2": "^7.1.2"
+  # The parser family under svgo and renderkid, a major past what they ask for:
+  # the fixes exist only in css-what 8.1 and domutils 4.1, and css-select 7 is
+  # the first that asks for either. These are ES modules, which svgo and
+  # renderkid (via html-webpack-plugin) load with `require`; every Node this
+  # repository supports allows that. Dev only. Drop each entry once svgo and
+  # renderkid ask for the fixed majors themselves.
+  "css-select@<7.0.0": "^7.0.0"
+  "css-what@<8.1.0": "^8.1.0"
   "devalue@^5": "^5.9.3"
+  "domutils@<4.1.0": "^4.1.0"
   "esbuild@>=0.17.0 <0.28.1": "^0.28.1"
   "fast-uri@>=3.0.0 <3.1.9": "^3.1.9"
   "form-data@>=4.0.0 <4.0.6": "^4.0.6"
@@ -69,15 +78,18 @@ overrides:
   "markdown-it@>=14.0.0 <14.3.3": "^14.3.3"
   "minimatch@>=10.0.0 <11.0.8": "^11.0.8"
   "nanoid@<3.3.17": "^3.3.17"
-  "hono@^4": "^4.13.11"
+  "hono@^4": "^4.13.26"
   "http-cache-semantics@^4": "^4.3.0"
   "ip-address@^10": "^10.7.4"
+  # A major past what html-loader and babel-plugin-jsx-dom-expressions ask for
+  # (^7, playgrounds only): 7.x has no fixed release.
+  "parse5@>=7.0.0 <8.1.1": "^8.1.1"
   "postcss@>=8.0.0 <8.5.23": "^8.5.23"
-  # One entry per major: the advisory's fix reached the 6.x line too (6.1.5),
+  # One entry per major: the advisory's fix reached the 6.x line too (6.1.6),
   # so postcss-nested 6 (via expressive-code, docs only) keeps the ^6 it asks
   # for instead of being moved a major ahead.
-  "postcss-selector-parser@>=6.0.0 <6.1.5": "^6.1.5"
-  "postcss-selector-parser@>=7.0.0 <7.1.6": "^7.1.6"
+  "postcss-selector-parser@>=6.0.0 <6.1.6": "^6.1.6"
+  "postcss-selector-parser@>=7.0.0 <7.1.8": "^7.1.8"
   "qs@>=6.0.0 <6.16.1": "^6.16.1"
   "semver@<5.7.3": "^5.7.3"
   "semver@>=6.0.0 <6.3.2": "^6.3.2"
