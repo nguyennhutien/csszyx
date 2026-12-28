@@ -87,9 +87,9 @@ describe.each(ENGINES)('resolved branch diagnostics (%s)', (_name, transform) =>
             filename: '/p/Spread.tsx',
         });
         expect(result.code).toBe(
-            'const F=k=><b className={k ? "p-2 work-break-all" : "work-break-all"}/>;',
+            'const F=k=><b className={k ? "work-break-all p-2" : "work-break-all"}/>;',
         );
-        expect([...(result.classes ?? [])]).toEqual(['p-2', 'work-break-all']);
+        expect([...(result.classes ?? [])]).toEqual(['work-break-all', 'p-2']);
     });
     it('does not warn on clean conditional objects', () => {
         const result = transform('const F=k=><b sz={{m:4, ...(k ? {p:2} : {})}}/>;', {

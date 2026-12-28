@@ -143,7 +143,7 @@ export const SZ_FALLBACK_MATRIX: Readonly<Record<SzFallbackKind, SzFallbackTempl
     variant: {
         reason: 'key `{detail}` holds a value only known at runtime and no sz property claims it, so its classes were never collected',
         suggestion:
-            'if the key is a variant, give it a static sz object literal or a two-branch `c ? { … } : { … }`; if it is an sz property, check its spelling; for runtime values use `dynamic()`.',
+            'if the key is a variant, give it a static sz object or a ternary of them; if it is an sz property, check its spelling; for runtime values use `dynamic()`.',
     },
 };
 

@@ -65,6 +65,7 @@ Three ways to write it, all fully build-time:
 ```tsx
 // 1. Two or three options — a ternary between literals
 <div sz={{ p: 4, textAlign: centered ? 'center' : 'left' }} />
+<div sz={{ position: floating ? 'fixed' : pinned ? 'sticky' : 'static' }} />
 
 // 2. A real set of options — name them with szv, read through one szr wrapper
 const alignSz = szv({ variants: { align: {
@@ -545,9 +546,9 @@ The `css` key accepts all `CSS.Properties` keys plus CSS custom properties (`--*
 
 ## Conditional Values
 
-Pass a ternary expression as any property value. When **both branches are static
-literals** (string, number, boolean), the compiler compiles each branch at build
-time and emits a conditional class expression — no CSS variables, no inline styles:
+Pass a ternary expression as any property value. When **every branch is a static
+value** (a string, number or boolean, or a local constant that holds one), the compiler
+compiles each branch at build time and emits a conditional class expression — no CSS variables, no inline styles:
 
 ```tsx
 <div
@@ -561,6 +562,17 @@ time and emits a conditional class expression — no CSS variables, no inline st
 // className={`bg-blue-500 text-red-600 ${shrunk ? 'scale-75' : 'scale-100'}` …}
 // (each ternary prop compiled independently, static props merged into a single string)
 ```
+
+A chain picks one of three or more values, and each condition runs only when the
+ones before it were false:
+
+```tsx
+<div sz={{ position: floating ? "fixed" : pinned ? "sticky" : "static" }} />
+// → className={floating ? "fixed" : pinned ? "sticky" : "static"}
+```
+
+Up to nine conditions compile, each further ternary written after the `:`. For more values than that, or a ternary between `?` and `:`, name the
+values with [`szv()`](/docs/szv/).
 
 :::note[When does the CSS variable fallback apply?]
 Only when at least one branch is a **runtime expression** (variable, function call, etc.).

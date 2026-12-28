@@ -168,7 +168,7 @@
                     "site": "sz-variant-key",
                     "keyPath": "hover"
                 },
-                "text": "[csszyx] fallback-missing-css: src/freeze.tsx:1:46\n  `sz` falls back to the runtime: key `hover` holds a value only known at runtime and no sz property claims it, so its classes were never collected.\n  help: if the key is a variant, give it a static sz object literal or a two-branch `c ? { … } : { … }`; if it is an sz property, check its spelling; for runtime values use `dynamic()`.\n  docs: https://csszyx.com/e/fallback-missing-css"
+                "text": "[csszyx] fallback-missing-css: src/freeze.tsx:1:46\n  `sz` falls back to the runtime: key `hover` holds a value only known at runtime and no sz property claims it, so its classes were never collected.\n  help: if the key is a variant, give it a static sz object or a ternary of them; if it is an sz property, check its spelling; for runtime values use `dynamic()`.\n  docs: https://csszyx.com/e/fallback-missing-css"
             }
         ]
     },
@@ -245,7 +245,7 @@
                 "args": {
                     "key": "alignContent"
                 },
-                "text": "[csszyx] runtime-value: src/freeze.tsx:1:40\n  `alignContent` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.\n  help: name the values with `szv()`, or use `dynamic()` for open-ended data.\n  note: no class or variable is emitted for `alignContent`.\n  docs: https://csszyx.com/e/runtime-value"
+                "text": "[csszyx] runtime-value: src/freeze.tsx:1:40\n  `alignContent` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.\n  help: write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.\n  note: no class or variable is emitted for `alignContent`.\n  docs: https://csszyx.com/e/runtime-value"
             }
         ]
     },

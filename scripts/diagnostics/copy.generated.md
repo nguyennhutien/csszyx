@@ -238,7 +238,7 @@ summary: A runtime value on a key with no CSS-variable utility.
 
 text: `{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.
 
-help: name the values with `szv()`, or use `dynamic()` for open-ended data.
+help: write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.
 
 note: no class or variable is emitted for `{key}`.
 

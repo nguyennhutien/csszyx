@@ -5838,15 +5838,56 @@ mod tests {
                 "{moved} in {joined}"
             );
         }
-        // A finding about the key alone would read the same from both branches.
+    }
+
+    #[test]
+    fn a_finding_about_the_key_of_a_conditional_is_reported_once() {
+        for (sz, expected) in [
+            (
+                "{ bgg: m ? 'red' : 'blue' }",
+                r#"unknown-key {"key":"bgg"}"#,
+            ),
+            (
+                "{ bgg: m ? 'red' : n ? 'blue' : 'white' }",
+                r#"unknown-key {"key":"bgg"}"#,
+            ),
+            (
+                "{ expanded: m ? 'x' : n ? 'y' : 'z' }",
+                r#"unknown-key {"key":"expanded"}"#,
+            ),
+            (
+                "{ p: m ? { m: 1 } : n ? { m: 2 } : { m: 3 } }",
+                r#"property-object {"key":"p","nestedKeys":["m"]}"#,
+            ),
+        ] {
+            let (_, diagnostics) = layers_run(sz);
+            assert_eq!(diagnostics, [expected], "{sz}");
+        }
+        // A project variant is no unknown key, and what it holds is checked.
+        let (_, diagnostics) = layers_run("{ tablet: m ? { p: 1 } : n ? { bgg: 'red' } : {} }");
+        assert_eq!(diagnostics, [r#"unknown-key {"key":"bgg"}"#]);
+    }
+
+    #[test]
+    fn a_colour_object_with_a_conditional_member_is_checked_per_branch() {
+        for sz in [
+            "{ bg: { color: 'black', op: m ? 0.5 : n ? 150 : 100 } }",
+            "{ hover: { bg: { color: 'black', op: m ? 0.5 : n ? 150 : 100 } } }",
+            "[{ m: 1 }, { bg: { color: 'black', op: m ? 0.5 : n ? 150 : 100 } }]",
+        ] {
+            let (_, diagnostics) = layers_run(sz);
+            assert_eq!(diagnostics.len(), 2, "{sz}: {diagnostics:?}");
+            assert!(
+                diagnostics
+                    .iter()
+                    .all(|line| line.starts_with("opacity-value ")),
+                "{sz}: {diagnostics:?}"
+            );
+        }
+        // The member beside the conditional reaches every branch and is named once.
         let (_, diagnostics) =
-            layers_run("{ bgg: m ? 'red' : 'blue', p: m ? { x: 1 } : { y: 2 } }");
-        assert!(
-            diagnostics
-                .iter()
-                .all(|line| !line.contains(r#""bgg""#) && !line.contains(r#""key":"p""#)),
-            "{diagnostics:?}"
-        );
+            layers_run("{ bg: { color: m ? 'black' : n ? 'white' : 'red-500', op: 150 } }");
+        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
     }
 
     #[test]

@@ -75,7 +75,7 @@ describe('renderSzDiagnosticParts', () => {
             renderSzDiagnosticParts({ code: 'runtime-value', args: { key: 'gridArea' } }, computed),
         ).toEqual({
             text: '`gridArea` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.',
-            help: 'name the values with `szv()`, or use `dynamic()` for open-ended data.',
+            help: 'write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.',
             note: 'no class or variable is emitted for `gridArea`.',
             docs: 'https://csszyx.com/e/runtime-value',
         });

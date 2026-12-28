@@ -451,7 +451,7 @@ fn is_scalar_sz_key(key: &str, value_is_true: bool) -> bool {
 
 /// Whether a key is known whatever its value holds; see [`is_scalar_sz_key`].
 #[cfg(any(feature = "native-engine", test))]
-fn is_value_sz_key(key: &str) -> bool {
+pub(crate) fn is_value_sz_key(key: &str) -> bool {
     property_prefix(key).is_some()
         || boolean_class(key).is_some()
         // Flag-only utilities (truncate, blur, grayscale, invert, sepia,

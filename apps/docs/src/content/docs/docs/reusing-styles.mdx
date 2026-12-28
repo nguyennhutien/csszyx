@@ -129,7 +129,7 @@ More than two options chain the same way, and compile the same way:
 ```
 
 The emitted expression keeps the nesting you wrote, so `isWarning` is only
-evaluated when `isDanger` is falsy. Up to eight tests compile; past that the
+evaluated when `isDanger` is falsy. Up to nine tests compile. Past that the
 attribute keeps its runtime path, and a set that long is what
 [`szv()`](/docs/szv) is for.
 
@@ -220,6 +220,7 @@ no `[object Object]`:
 | `const x = { ... } as const` | Build time ✅ |
 | `const x = { ...other, key: val }` | Build time ✅ (recursive) |
 | `sz={{ ...(cond ? a : b), key: val }}` | Build time ✅ (conditional spread hoist) |
+| `sz={{ position: a ? 'fixed' : b ? 'sticky' : 'static' }}` | Build time ✅ (every branch, chains too) |
 | `const x = cond ? a : b` | Build time ✅ (both branches, wherever it is written) |
 | `const x = cond && a` | Build time ✅ (the else arm is the empty style) |
 | `import { x } from './styles'` | Build time ✅ (see [Across files](#across-files)) |
