@@ -68,16 +68,13 @@ pub struct ParsedSourceShell {
 ///
 /// The AST is intentionally not returned. Future walkers should lower parser
 /// nodes into [`SourceIr`] inside this module and keep AST lifetimes private.
+#[cfg(test)]
 pub fn parse_source_shell(file: &TransformFile) -> ParsedSourceShell {
     parse_source_shell_with_budget(file, AST_BUDGET)
 }
 
 /// [`parse_source_shell`] with an explicit AST node budget.
-///
-/// The budget is caller-configurable (`build.astBudgetLimit` reaches here
-/// through the napi options) because engines count AST nodes differently:
-/// a real-world page file can exceed the default under one engine while
-/// staying under it in another, and the only remedy is raising the cap.
+#[cfg(test)]
 pub fn parse_source_shell_with_budget(
     file: &TransformFile,
     ast_budget: usize,
@@ -87,6 +84,7 @@ pub fn parse_source_shell_with_budget(
 
 /// [`parse_source_shell_with_budget`] with the bundler's cross-module szv
 /// registry, decoded to native IR objects.
+#[cfg(test)]
 pub fn parse_source_shell_with_budget_and_statics(
     file: &TransformFile,
     ast_budget: usize,
@@ -115,7 +113,13 @@ pub struct CrossModuleRegistries<'a> {
     pub sz_objects: &'a super::szv_precompile::CrossModuleSzObjects,
 }
 
-/// [`parse_source_shell_with_budget`] with both cross-module registries.
+/// Parse a source module under an AST node budget, with both cross-module
+/// registries.
+///
+/// The budget is caller-configurable (`build.astBudgetLimit` reaches here
+/// through the napi options) because engines count AST nodes differently:
+/// a real-world page file can exceed the default under one engine while
+/// staying under it in another, and the only remedy is raising the cap.
 pub fn parse_source_shell_with_registries(
     file: &TransformFile,
     ast_budget: usize,
@@ -784,13 +788,12 @@ fn safe_style_spread_object(object: &ObjectExpression<'_>) -> Option<SafeStyleSp
     })
 }
 
-/// Scope + program pair threaded through static-lowering recursions so the
+/// The bindings static lowering reads, threaded through its recursions so the
 /// `sz={NAME}` identifier path can resolve declarator initializers without
 /// each helper learning the scope module directly.
 #[derive(Clone, Copy)]
 struct ResolveContext<'p> {
     scope: &'p super::scope::DeclaratorScope<'p>,
-    program: &'p oxc_ast::ast::Program<'p>,
     /// Static sz objects this file imported, by LOCAL binding name.
     imported_sz_objects: &'p [(String, StaticSzObject)],
     /// Namespace imports of registry-backed modules, by LOCAL binding name.
@@ -801,7 +804,6 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
     const fn resolve_context(&self) -> ResolveContext<'p> {
         ResolveContext {
             scope: self.scope,
-            program: self.program,
             imported_sz_objects: self.imported_sz_objects,
             imported_namespaces: self.imported_namespaces,
         }
@@ -3502,7 +3504,6 @@ pub(super) fn exported_static_value<'p>(
     init: &'p Expression<'p>,
     is_const: bool,
     scope: &'p super::scope::DeclaratorScope<'p>,
-    program: &'p Program<'p>,
 ) -> Option<ExportedStaticValue> {
     if let Some(read) = read_szv_factory(init) {
         return read
@@ -3520,7 +3521,6 @@ pub(super) fn exported_static_value<'p>(
     // no value here, and refusing it keeps the importer on its runtime path.
     let ctx = ResolveContext {
         scope,
-        program,
         imported_sz_objects: &[],
         imported_namespaces: &[],
     };

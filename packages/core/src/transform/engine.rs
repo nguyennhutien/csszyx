@@ -47,11 +47,13 @@ impl Instant {
 use super::source_nesting::nesting_past_limit;
 
 /// Transform one file through fast-path triage and parser-backed static rewrite.
+#[cfg(test)]
 pub(super) fn transform_file(file: &TransformFile) -> TransformResult {
     transform_file_with_options(file, TransformOptions::default())
 }
 
 /// Transform one file through fast-path triage and parser-backed static rewrite.
+#[cfg(test)]
 pub(super) fn transform_file_with_options(
     file: &TransformFile,
     mut options: TransformOptions,
@@ -89,7 +91,7 @@ impl BatchMergeTable {
     }
 }
 
-/// [`transform_file_with_options`] with the batch's table already read; the
+/// Transform one file, with the batch's table already read; the
 /// options' own table JSON is not read.
 pub(super) fn transform_file_with_table(
     file: &TransformFile,
@@ -142,7 +144,7 @@ pub(super) fn transform_file_with_table(
     result
 }
 
-/// [`transform_file_with_options`] once the per-file scopes are open.
+/// [`transform_file_with_table`] once the per-file scopes are open.
 fn transform_file_in_scopes(file: &TransformFile, options: TransformOptions) -> TransformResult {
     let total_start = Instant::now();
     let triage_start = Instant::now();
@@ -241,6 +243,7 @@ fn transform_fast_static_ir_with_options(
 
 /// Parse and lower a file into the native transform result shape without
 /// mutating source code.
+#[cfg(test)]
 fn transform_static_classes(
     file: &TransformFile,
     triage_ns: u64,

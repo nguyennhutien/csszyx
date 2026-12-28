@@ -60,7 +60,7 @@ pub fn registry_entries<'p>(program: &'p Program<'p>) -> Vec<RegistryEntry> {
     let scope = DeclaratorScope::from_program(program);
     let module_scope = module_scope_initializers(program);
     let read = |name: &str, (init, is_const): ScopedInitializer<'p>| {
-        let value = exported_static_value(init?, is_const, &scope, program)?;
+        let value = exported_static_value(init?, is_const, &scope)?;
         Some(entry(name, value))
     };
     let mut entries = Vec::new();
