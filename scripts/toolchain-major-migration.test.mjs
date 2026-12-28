@@ -195,14 +195,14 @@ test('CodeQL is one version in .mise.toml and the Security workflow', () => {
         'the init step must take the bundle CODEQL_VERSION names through `tools`',
     );
 
-    // init, autobuild and analyze are one release of the action.
+    // init and analyze are one release of the action.
     const actionPins = [...security.matchAll(/github\/codeql-action\/\w+@([0-9a-f]{40})/g)].map(
         use => use[1],
     );
     assert.equal(
         actionPins.length,
-        3,
-        'security.yml is read as using codeql-action in three steps (init, autobuild, analyze); a step added or removed changes this number',
+        2,
+        'security.yml is read as using codeql-action in two steps (init, analyze); a step added or removed changes this number',
     );
     assert.equal(
         new Set(actionPins).size,

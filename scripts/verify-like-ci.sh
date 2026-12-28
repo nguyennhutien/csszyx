@@ -15,7 +15,7 @@
 #   bash scripts/verify-like-ci.sh          # full mirror (~3-5 min)
 #   bash scripts/verify-like-ci.sh --no-e2e # skip the slowest step
 #   bash scripts/verify-like-ci.sh --all    # every lane, whatever changed, and CodeQL
-#   bash scripts/verify-like-ci.sh --codeql # add the CodeQL step to this run
+#   bash scripts/verify-like-ci.sh --codeql # add the CodeQL step, for the languages the change has files of
 #   bash scripts/verify-like-ci.sh --capacity  # say which way this machine runs, run nothing
 #
 # The steps run one after the other. On a Linux machine with at least 12
@@ -43,6 +43,7 @@ SKIP_E2E=0
 CAPACITY_ONLY=0
 WITH_CODEQL=0
 CODEQL_RAN=0
+CODEQL_LANGUAGES=""
 LANES_FLAG=""
 for arg in "$@"; do
     case "$arg" in
@@ -478,19 +479,29 @@ fi
 
 # The one reporting service whose findings no lint rule stands in for, and the
 # only one that can be run here rather than waited for. It runs when asked for,
-# with `--codeql` or `--all`: 140 s of a 320 s run on a 16-core Linux x64 host
-# (2026-12-22), against 4 alerts in the repository's last five months, so a run
-# that did not ask does not pay for it. Three outcomes when it is asked for,
-# kept apart on purpose: findings fail the run, a missing CLI does not — it
-# would stop every machine that has not spent the gigabyte — and the closing
-# line below tells the truth about which of those happened. A run that passed
-# without looking must not read the same as a run that passed.
+# with `--codeql`, for the languages the change has files of, or `--all`, for
+# every one: 60 s for JavaScript, 117 s for Rust and 6 s for Actions on six
+# CPUs of a Linux x64 host (2026-12-29), against 4 alerts in the repository's
+# last five months, so a run that did not ask does not pay for it. Three
+# outcomes when it is asked for, kept apart on purpose: findings fail the run,
+# a missing CLI does not — it would stop every machine that has not spent the
+# gigabyte — and the closing line below tells the truth about which of those
+# happened. A run that passed without looking must not read the same as a run
+# that passed.
 join_side
 
 if [ "$WITH_CODEQL" -eq 1 ]; then
     step "CodeQL (the queries GitHub runs, run here instead of after)"
+    # shellcheck disable=SC2086 # LANES_FLAG is empty or one word
+    CODEQL_LANGUAGES="$(node scripts/verify-lanes.mjs --codeql $LANES_FLAG)"
+fi
+if [ "$WITH_CODEQL" -eq 1 ] && [ -z "$CODEQL_LANGUAGES" ]; then
+    echo "[verify-like-ci] The change has no file CodeQL reads."
+elif [ "$WITH_CODEQL" -eq 1 ]; then
+    CODEQL_FLAGS=()
+    for language in $CODEQL_LANGUAGES; do CODEQL_FLAGS+=("--$language"); done
     set +e
-    bash scripts/codeql-local.sh
+    bash scripts/codeql-local.sh "${CODEQL_FLAGS[@]}"
     CODEQL_STATUS=$?
     set -e
     case "$CODEQL_STATUS" in
@@ -517,10 +528,12 @@ if [ "$SKIP_E2E" -eq 1 ] && [ "${LANE_RUNTIME:-1}" = 1 ]; then
 fi
 
 if [ "$CODEQL_RAN" -eq 1 ]; then
-    CLOSING="[verify-like-ci] All steps green, CodeQL included."
+    CLOSING="[verify-like-ci] All steps green, CodeQL included ($CODEQL_LANGUAGES)."
 elif [ "$WITH_CODEQL" -eq 0 ]; then
     NOT_RUN="CodeQL (not asked for): \`pnpm verify:ci -- --codeql\`; $NOT_RUN"
     CLOSING="[verify-like-ci] All steps green. CodeQL was not asked for and did not run."
+elif [ -z "$CODEQL_LANGUAGES" ]; then
+    CLOSING="[verify-like-ci] All steps green. CodeQL had nothing to read in this change and did not run."
 else
     NOT_RUN="CodeQL: \`pnpm codeql:local\`; $NOT_RUN"
     CLOSING="$(

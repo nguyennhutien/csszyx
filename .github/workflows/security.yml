@@ -2,9 +2,10 @@
 #
 # Three layers, zero cost for public repos:
 #
-# 1. CodeQL: semantic static analysis for JS/TS. Catches command injection,
-#    path traversal, XSS, prototype pollution, regex injection, and other
-#    data-flow vulnerabilities that pattern-match linters miss.
+# 1. CodeQL: semantic static analysis, one job per language. JavaScript and
+#    TypeScript: command injection, path traversal, XSS, prototype pollution,
+#    regex injection. Rust: the engine's data flow. Actions: these workflow
+#    files, for untrusted input in a script and permissions wider than needed.
 #
 # 2. npm audit: checks JS dependency tree for known CVEs.
 #
@@ -19,9 +20,6 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - ".github/workflows/release.yml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/rust-check.yml"
       - ".agent/**"
       - "docs/**"
       - "**/*.md"
@@ -40,9 +38,15 @@ permissions:
 
 jobs:
   codeql:
-    name: CodeQL
+    name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    strategy:
+      # A finding in one language says nothing about the others.
+      fail-fast: false
+      matrix:
+        # The same three `pnpm codeql:local` runs; a test keeps them in step.
+        language: [javascript-typescript, rust, actions]
     permissions:
       contents: read
       security-events: write
@@ -68,19 +72,18 @@ jobs:
           # The runner's tool cache is used when it holds this version; the
           # bundle is downloaded (559 MB) when it does not.
           tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v${{ env.CODEQL_VERSION }}/codeql-bundle-linux64.tar.zst
-          languages: javascript-typescript
+          languages: ${{ matrix.language }}
+          # Every one is read from its sources; there is nothing to build.
+          build-mode: none
           # Default query suite covers security + quality. For security-only
           # (fewer findings, higher signal), use:
           #   queries: security-extended
           queries: security-and-quality
 
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-
       - name: Run CodeQL analysis
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          category: "/language:javascript-typescript"
+          category: "/language:${{ matrix.language }}"
 
   npm-audit:
     name: npm audit

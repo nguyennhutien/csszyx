@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 import {
+    CODEQL_LANGUAGES,
+    codeqlLanguages,
     LANES,
     lanesFor,
     MIRRORED,
@@ -248,4 +250,50 @@ test('every local command named is a script the repository has', () => {
                 run,
             );
     }
+});
+
+test('CodeQL reads the languages the change has files of, and no other', () => {
+    for (const [files, wanted] of [
+        [['packages/core/src/lib.rs'], ['rust']],
+        [['packages/core/Cargo.toml'], ['rust']],
+        [['packages/cli/src/index.ts', 'apps/docs/src/Demo.tsx'], ['js']],
+        [['eslint.config.js', '.github/scripts/detect-pkg-code-changes.mjs'], ['js']],
+        [['.github/workflows/ci.yml'], ['actions']],
+        [['.github/actions/setup-wasm/action.yml'], ['actions']],
+        [
+            ['.github/workflows/ci.yml', 'fuzz/a.rs', 'a.mts'],
+            ['js', 'rust', 'actions'],
+        ],
+        [['README.md', 'pnpm-lock.yaml', '.github/dependabot.yml'], []],
+        // What the scan itself is made of asks every language.
+        [['scripts/codeql-local.sh'], ['js', 'rust', 'actions']],
+        [['.mise.toml'], ['js', 'rust', 'actions']],
+    ]) {
+        assert.deepEqual(codeqlLanguages(files), wanted, files.join(' '));
+    }
+});
+
+test('CodeQL reads every language when the change is not known or there is none', () => {
+    assert.deepEqual(codeqlLanguages(null), CODEQL_LANGUAGES);
+    assert.deepEqual(codeqlLanguages([]), CODEQL_LANGUAGES);
+});
+
+test('the Security workflow, the local script and the mirror have the same CodeQL languages', () => {
+    const security = parse(readFileSync(path.join(WORKFLOWS, 'security.yml'), 'utf8'));
+    const script = readFileSync(path.join(ROOT, 'scripts/codeql-local.sh'), 'utf8');
+    const local = [...script.matchAll(/^\s+(\w+)\) echo "([\w-]+) (\w+)" ;;$/gm)];
+    assert.deepEqual(
+        local.map(([, name]) => name),
+        CODEQL_LANGUAGES,
+    );
+    assert.deepEqual(
+        security.jobs.codeql.strategy.matrix.language,
+        local.map(([, , language]) => language),
+    );
+});
+
+test('a push to main that changes a workflow starts the Security workflow, which reads it', () => {
+    const { push } = parse(readFileSync(path.join(WORKFLOWS, 'security.yml'), 'utf8')).on;
+    const workflows = readdirSync(WORKFLOWS).map(file => `.github/workflows/${file}`);
+    assert.deepEqual(matching(workflows, push['paths-ignore']), []);
 });
