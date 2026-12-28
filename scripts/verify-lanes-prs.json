@@ -17,6 +17,10 @@
         "runtime": false,
         "szv": false,
         "tw": false
+      },
+      "since": {
+        "why": "the script tests run the shell of the Security Status job, so a change to security.yml alone runs them since 2026-12-28",
+        "ci": { "code": true }
       }
     },
     {

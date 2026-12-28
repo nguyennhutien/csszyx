@@ -219,7 +219,9 @@ jobs:
   # Aggregator, the one check the ruleset on `main` requires. A ruleset matches
   # a check by job name, and none of the jobs above is named after the
   # workflow, so requiring "Security" waits for a check that never reports.
-  # `skipped` passes: `dependency review` skips outside pull requests.
+  # `skipped` passes: `dependency review` skips outside pull requests. Any other
+  # result is refused, known or not: a job that never got a runner is
+  # `abandoned`, and ran no step.
   security-status:
     name: Security Status
     needs: [codeql, npm-audit, dependency-review, cargo-audit, gitleaks, semgrep]
@@ -232,7 +234,10 @@ jobs:
           RESULTS: ${{ toJson(needs) }}
         run: |
           echo "$RESULTS" | jq '.'
-          if echo "$RESULTS" | jq -e '.[] | select(.result == "failure" or .result == "cancelled")' > /dev/null; then
-            echo "::error::At least one security job failed or was cancelled"
-            exit 1
+          if echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' > /dev/null; then
+            echo "All security jobs passed or were skipped."
+            exit 0
           fi
+          refused=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key) (\(.value.result))"] | join(", ")')
+          echo "::error::Security jobs that did not pass: ${refused:-no job results}"
+          exit 1

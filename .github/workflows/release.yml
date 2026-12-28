@@ -194,10 +194,13 @@ jobs:
     #   - an operator manually dispatches the workflow (tag/release already
     #     exist via manual `gh` calls, package.json versions on main are
     #     correct, just need to run pnpm publish).
+    # In each case only when every native binary was built and loaded: a job
+    # that never got a runner is `abandoned`, neither failed nor cancelled.
     if: |
-      needs.release-please.outputs.releases_created == 'true' ||
+      needs.build-native-artifacts.result == 'success' &&
+      (needs.release-please.outputs.releases_created == 'true' ||
       (needs.release-please.outputs.recovered != '' && needs.release-please.outputs.recovered != '0') ||
-      github.event_name == 'workflow_dispatch'
+      github.event_name == 'workflow_dispatch')
     # `npm-publish` requires a maintainer review before the job runs. Even if a
     # malicious workflow change reaches main, the publish step pauses until
     # @nguyennhutien approves via the GitHub Actions deployment-review prompt.

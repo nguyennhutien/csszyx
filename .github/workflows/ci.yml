@@ -997,16 +997,19 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Verify upstream jobs
+        env:
+          RESULTS: ${{ toJson(needs) }}
         run: |
-          results='${{ toJson(needs) }}'
           echo "Upstream job results:"
-          echo "$results" | jq '.'
+          echo "$RESULTS" | jq '.'
 
-          # `skipped` is treated as success here — it means a job's path
-          # filter or `release_please` flag legitimately excluded this PR.
-          # `failure` and `cancelled` always fail the aggregator.
-          if echo "$results" | jq -e '.[] | select(.result == "failure" or .result == "cancelled")' > /dev/null; then
-            echo "::error::At least one upstream job failed or was cancelled"
-            exit 1
+          # `skipped` passes: a job's path filter or the `release_please` flag
+          # left it out of this PR. Any other result is refused, known or not:
+          # a job that never got a runner is `abandoned`, and ran no step.
+          if echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' > /dev/null; then
+            echo "All upstream jobs passed or were appropriately skipped — CI green."
+            exit 0
           fi
-          echo "All upstream jobs passed or were appropriately skipped — CI green."
+          refused=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key) (\(.value.result))"] | join(", ")')
+          echo "::error::Upstream jobs that did not pass: ${refused:-no job results}"
+          exit 1

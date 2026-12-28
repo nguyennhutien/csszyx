@@ -122,11 +122,18 @@ test('a direct dependency in the lockfile runs the szv and Tailwind steps with c
     assert.deepEqual(lanes, { code: true, rust: false, runtime: false, szv: true, tw: true });
 });
 
-test('szv and tw sit inside code: a workflow that sets only them runs neither', () => {
+test('a workflow whose conditions the script tests run starts code, where they run', () => {
+    for (const name of ['ci', 'security', 'detect-changes', 'rust-check', 'release']) {
+        const file = `.github/workflows/${name}.yml`;
+        assert.equal(lanesFor({ files: [file], gates: NO_GATES, config }).code, true, file);
+    }
+});
+
+test('szv and tw sit inside code: a file that sets only them runs neither', () => {
     const lanes = lanesFor({
         files: ['.github/workflows/detect-changes.yml'],
         gates: NO_GATES,
-        config,
+        config: { ...config, filters: { ...config.filters, code_ts: [], code_rust: [] } },
     });
     assert.equal(lanes.code, false);
     assert.equal(lanes.szv, false);
