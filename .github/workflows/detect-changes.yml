@@ -89,6 +89,9 @@ jobs:
         id: head-ref
         env:
           HEAD_REF: ${{ github.head_ref }}
+          # Anyone can name a branch, a fork included, so the name counts only
+          # on a pull request the release workflow opened.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           # On a pull_request, head_ref is the source branch. On the push that
           # merges the release PR there is no head_ref, so also match the
           # release-please commit subject — a pure version/CHANGELOG bump with
@@ -97,8 +100,8 @@ jobs:
           # cross-process lock stress test that flakes under release-time load.
           HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          case "$HEAD_REF" in
-            release-please--branches--main*)
+          case "$PR_AUTHOR:$HEAD_REF" in
+            "github-actions[bot]:release-please--branches--main"*)
               echo "is_release_please=true" >> "$GITHUB_OUTPUT"
               ;;
             *)
@@ -192,6 +195,14 @@ jobs:
               # the test that checks the step builds every package a budget
               # reads, so a change to ci.yml alone runs them.
               - '.github/workflows/ci.yml'
+              # The same for security.yml: the script tests run the shell of its
+              # Security Status job and compare the versions it pins.
+              - '.github/workflows/security.yml'
+              # The same for the workflows that hold which jobs a release pull
+              # request skips, and what may start a publish.
+              - '.github/workflows/detect-changes.yml'
+              - '.github/workflows/rust-check.yml'
+              - '.github/workflows/release.yml'
               # The composite actions, `setup-wasm` above all: every build job
               # installs the Rust and wasm toolchain through it. The same
               # holds: left out, a change to one skips every job that uses it.
