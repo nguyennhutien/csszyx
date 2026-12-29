@@ -364,6 +364,85 @@ describe.each(ENGINES)('a chain as the value of a property (%s)', (_name, engine
         expect(run.warnings).toHaveLength(1);
     });
 
+    // The runtime writes `p-7` when the value gives 7, so its CSS has to exist.
+    it.each([
+        ['c && 7', ['p-7']],
+        ['x ?? 7', ['p-7']],
+        ['x || 7', ['p-7']],
+        ['c ? b && 7 : x || 8', ['p-7', 'p-8']],
+        // The left side of `&&` is a test: when it is what comes back, it is
+        // falsy and names no class.
+        ['3 && 7', ['p-7']],
+    ])('collects the literals of `p: %s` left to the runtime', (value, classes) => {
+        const run = compile(engine, `[{ m: 1 }, { p: ${value}, gap: x }]`);
+
+        expect(run.result.code).toContain('_szPart(');
+        expect([...(run.result.classes ?? [])]).toEqual(['m-1', ...classes]);
+    });
+
+    // Each is left to the runtime, which writes the class of any side.
+    it.each([
+        ['(a && { p: 1 }) || { p: 2 }', ['p-1', 'p-2']],
+        ['(a ? { p: 1 } : null) ?? { p: 2 }', ['p-1', 'p-2']],
+        ['((a && { p: 1 }) || (b ? { p: 2 } : { p: 3 }))', ['p-1', 'p-2', 'p-3']],
+        ['[{ m: 1 }, [a ? { p: 1 } : { p: 2 }]]', ['m-1', 'p-1', 'p-2']],
+        [
+            'c ? [a ? { p: 1 } : { p: 2 }, (b && { m: 3 }) || { m: 4 }, a && { gap: 1 }] : x',
+            ['p-1', 'p-2', 'm-3', 'm-4', 'gap-1'],
+        ],
+        ['c ? [M.one, ONE, a && M.two] : x', ['p-7', 'p-8', 'p-9']],
+    ])('collects every style of `sz={%s}`', (value, classes) => {
+        const source = `const M = { one: { p: 7 }, two: { p: 9 } }, ONE = { p: 8 };\nexport const A = ({ a, b, c, x }) => <div sz={${value}} />;`;
+        const run = captureWarnings(engine as never, source, '/p/App.tsx');
+
+        expect([...new Set(run.result.classes ?? [])]).toEqual([...new Set(classes)]);
+    });
+
+    // Each constant names the one above twice, so a walk that follows a name
+    // every time it is met does twice the work per line. A test cannot stop a
+    // walk that is still running, so the chain is short enough to end: 2^22
+    // visits take seconds, and one visit per line takes about a millisecond.
+    it.each([
+        ['an array', (name: string) => `[${name}, ${name}]`],
+        ['a ternary', (name: string) => `a ? ${name} : ${name}`],
+        ['`||`', (name: string) => `(a && ${name}) || ${name}`],
+    ])(
+        'follows a constant once, however often %s names it',
+        (_shape, twice) => {
+            const lines = ['const v0 = { p: 1 };'];
+            for (let i = 1; i <= 22; i++) {
+                const value = twice(`v${i - 1}`);
+                lines.push(`const v${i} = ${value};`);
+            }
+            const source = `${lines.join('\n')}\nexport const A = ({ a, x }) => <div sz={a ? { hover: a ? v22 : x, ...v22 } : x} />;`;
+            const start = performance.now();
+            const run = captureWarnings(engine as never, source, '/p/App.tsx');
+
+            expect(performance.now() - start).toBeLessThan(500);
+            expect([...new Set(run.result.classes ?? [])]).toContain('p-1');
+        },
+        60_000,
+    );
+
+    it('compiles a style behind `&&` as the last option of a chain', () => {
+        const run = compile(engine, 'a ? { p: 1 } : b && { p: 2 }');
+
+        expect(run.result.code).toContain('className={a ? "p-1" : b ? "p-2" : undefined}');
+        expect(run.warnings).toEqual([]);
+    });
+
+    it('collects a style on each side of `||` left to the runtime', () => {
+        const run = compile(engine, '[{ m: 1 }, (c && { p: 2 }) || { p: 4, gap: x }]');
+
+        expect([...(run.result.classes ?? [])]).toEqual(['m-1', 'p-2', 'p-4']);
+    });
+
+    it('collects an object behind `&&` left to the runtime whole', () => {
+        const run = compile(engine, "[{ m: 1 }, { bg: c && { color: 'black', op: 50 }, gap: x }]");
+
+        expect([...(run.result.classes ?? [])]).toEqual(['m-1', 'bg-black/50']);
+    });
+
     it('collects an object option left to the runtime at its key', () => {
         const run = compile(
             engine,

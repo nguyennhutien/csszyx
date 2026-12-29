@@ -1999,23 +1999,24 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
 const MAX_CATALOG_DEPTH: usize = 16;
 
 /// Cap on alternate-branch objects one szv call may add to the catalog, so a
-/// pathological conditional pile-up cannot balloon the safelist walk.
-/// (Matches the JavaScript walkers it replaced.)
-const MAX_CATALOG_BRANCH_EXTRAS: usize = 32;
+/// generated conditional pile-up cannot balloon the safelist walk. A config
+/// past it loses classes with no report, so it stands far above what a design
+/// system writes: an alternate counts once per key it is nested under.
+const MAX_CATALOG_BRANCH_EXTRAS: usize = 1024;
+
+/// Cap on the states of one object read beside its first, and on the states of
+/// `base` a variant is merged under. Each costs a copy of the object.
+const MAX_CATALOG_STATES: usize = 32;
+
+/// Merges of a variant under a state of `base` one szv call shares among its
+/// variants. Each gets at least the first two states, with every conditional
+/// spread and with none, so the work is linear in the variants.
+const MAX_CATALOG_MERGES: usize = 4096;
 
 /// Mutable extras budget threaded through one szv call's lenient walk.
 struct CatalogExtrasBudget {
     /// Remaining alternate-branch objects this call may still emit.
     extras: usize,
-    /// Remaining alternate branches this call may still EXPLORE. Charged when
-    /// a conditional's alternate is recursed into, not when its result is
-    /// emitted: a const referenced from both branches (`c ? x : x`) doubles
-    /// the walk per level without consuming depth or emitting anything, so an
-    /// output-only budget let an n-level chain run 2^n recursive calls (a
-    /// measured exponential hang) while every list stayed within bounds.
-    /// Exhausted explores degrade to consequent-only — the same
-    /// under-safelist-beyond-the-budget contract `extras` already documents.
-    explores: usize,
     /// Candidate memo per resolved const INITIALIZER, keyed by its span start
     /// (identity of the node — resolution is position-sensitive, so a bare
     /// name is not a sound key under shadowing). Every exponential shape is
@@ -2067,7 +2068,6 @@ fn collect_szv_catalog_classes(
 
     let mut budget = CatalogExtrasBudget {
         extras: MAX_CATALOG_BRANCH_EXTRAS,
-        explores: MAX_CATALOG_BRANCH_EXTRAS,
         object_memo: std::collections::HashMap::new(),
         value_memo: std::collections::HashMap::new(),
     };
@@ -2087,6 +2087,7 @@ fn collect_szv_catalog_classes(
         classes.extend(lower_static_sz_object(extra));
     }
 
+    let mut variant_objects = Vec::new();
     if let Some(variants) = read_config_sub_object_node(config, "variants", ctx) {
         for dimension in &variants.properties {
             let ObjectPropertyKind::ObjectProperty(dimension) = dimension else {
@@ -2106,18 +2107,29 @@ fn collect_szv_catalog_classes(
                 if variant.key.is_computed() {
                     continue;
                 }
-                for candidate in
-                    lenient_catalog_object_candidates(&variant.value, ctx, 0, &mut budget)
-                {
-                    // The RAW leaf, not the base-merged copy: merging would
-                    // re-report every base key once per variant value.
-                    catalog_objects.push(candidate.clone());
-                    let mut merged = base.clone();
-                    merge_static_properties(&mut merged.properties, candidate.properties);
-                    classes.extend(lower_static_sz_object(&merged));
-                }
+                variant_objects.extend(lenient_catalog_object_candidates(
+                    &variant.value,
+                    ctx,
+                    0,
+                    &mut budget,
+                ));
             }
         }
+    }
+    // Under each state of the base: two keys can write one class together.
+    let states = MAX_CATALOG_MERGES
+        .checked_div(variant_objects.len())
+        .unwrap_or_default()
+        .clamp(2, MAX_CATALOG_STATES);
+    for candidate in variant_objects {
+        for base in base_candidates.iter().take(states) {
+            let mut merged = base.clone();
+            merge_static_properties(&mut merged.properties, candidate.properties.clone());
+            classes.extend(lower_static_sz_object(&merged));
+        }
+        // The RAW leaf, not the base-merged copy: merging would re-report every
+        // base key once per variant value.
+        catalog_objects.push(candidate);
     }
 
     // Dedupe (first-seen order): `base` is emitted alone then merged with each
@@ -2183,6 +2195,9 @@ fn lenient_catalog_objects<'a>(
     budget: &mut CatalogExtrasBudget,
 ) -> Vec<StaticSzObject> {
     let mut primary = StaticSzObject::empty();
+    // `primary` holds every conditional spread. Beside it, once there is one:
+    // the object with none of them, then the object with each one alone.
+    let mut states: Vec<StaticSzObject> = Vec::new();
     let mut extras: Vec<StaticSzObject> = Vec::new();
     for property in &object.properties {
         match property {
@@ -2193,6 +2208,20 @@ fn lenient_catalog_objects<'a>(
                 let Some(first) = candidates.next() else {
                     continue;
                 };
+                if can_spread_nothing(&spread.argument, ctx) {
+                    if states.is_empty() {
+                        states.push(primary.clone());
+                    }
+                    if states.len() <= MAX_CATALOG_STATES {
+                        let mut alone = states[0].clone();
+                        merge_static_properties(&mut alone.properties, first.properties.clone());
+                        states.push(alone);
+                    }
+                } else {
+                    for state in &mut states {
+                        merge_static_properties(&mut state.properties, first.properties.clone());
+                    }
+                }
                 merge_static_properties(&mut primary.properties, first.properties);
                 for extra in candidates {
                     push_catalog_extra(&mut extras, extra, budget);
@@ -2213,14 +2242,15 @@ fn lenient_catalog_objects<'a>(
                 let first = values.remove(0);
                 let rest = values;
                 let span = text_span(prop.span);
-                merge_static_property(
-                    &mut primary.properties,
-                    StaticSzProperty {
-                        key: key.clone(),
-                        span,
-                        value: first,
-                    },
-                );
+                let property = StaticSzProperty {
+                    key: key.clone(),
+                    span,
+                    value: first,
+                };
+                for state in &mut states {
+                    merge_static_property(&mut state.properties, property.clone());
+                }
+                merge_static_property(&mut primary.properties, property);
                 for value in rest {
                     push_catalog_extra(
                         &mut extras,
@@ -2237,14 +2267,45 @@ fn lenient_catalog_objects<'a>(
             }
         }
     }
+    let mut states = states.into_iter();
+    let unspread = states.next();
+    // A state is kept for a class `primary` does not write.
+    if unspread.is_some() {
+        let written: std::collections::HashSet<String> =
+            lower_static_sz_object(&primary).into_iter().collect();
+        for state in states {
+            if lower_static_sz_object(&state)
+                .iter()
+                .any(|class| !written.contains(class))
+            {
+                push_catalog_extra(&mut extras, state, budget);
+            }
+        }
+    }
     let mut result = vec![primary];
+    // Not charged: one per object.
+    result.extend(unspread);
     result.extend(extras);
     result
 }
 
+/// Whether a spread is a choice with a side that is no object the build reads,
+/// or an empty one, so it can leave the object around it as it was.
+fn can_spread_nothing<'a>(argument: &'a Expression<'a>, ctx: ResolveContext<'a>) -> bool {
+    let sets_keys = |side| {
+        resolve_catalog_object_expression(side, ctx)
+            .is_some_and(|object| !object.properties.is_empty())
+    };
+    !sets_keys(argument)
+        && !matches!(
+            value_sides(unwrap_expression(argument)),
+            Some((first, Some(second))) if sets_keys(first) && sets_keys(second)
+        )
+}
+
 /// Classify one leaf value into catalog candidates. Empty result = skip the
-/// key. Finite conditionals contribute BOTH branches (the runtime resolves one
-/// of them, so both classes must exist); `null`/`undefined` mean "key unset";
+/// key. A choice contributes each side of [`value_sides`] (the runtime resolves
+/// one of them, so every class must exist); `null`/`undefined` mean "key unset";
 /// const identifiers resolve through their initializer (const-only);
 /// everything else — calls, members, templates — is skipped.
 fn lenient_catalog_values<'a>(
@@ -2256,7 +2317,16 @@ fn lenient_catalog_values<'a>(
     if depth > MAX_CATALOG_DEPTH {
         return Vec::new();
     }
-    match unwrap_expression(expression) {
+    let expression = unwrap_expression(expression);
+    if let Some((first, second)) = value_sides(expression) {
+        let mut values = lenient_catalog_values(first, ctx, depth, budget);
+        if let Some(second) = second {
+            values.extend(lenient_catalog_values(second, ctx, depth, budget));
+        }
+        truncate_catalog_candidates(&mut values, budget);
+        return values;
+    }
+    match expression {
         Expression::StringLiteral(value) => value
             .value
             .as_str()
@@ -2275,23 +2345,9 @@ fn lenient_catalog_values<'a>(
             .collect(),
         Expression::ObjectExpression(object) => lenient_catalog_objects(object, ctx, depth, budget)
             .into_iter()
+            .filter(|object| !object.properties.is_empty())
             .map(StaticSzValue::Object)
             .collect(),
-        Expression::ConditionalExpression(conditional) => {
-            let mut values = lenient_catalog_values(&conditional.consequent, ctx, depth, budget);
-            // Same paid-exploration guard as the object-candidate lane.
-            if budget.explores > 0 {
-                budget.explores -= 1;
-                values.extend(lenient_catalog_values(
-                    &conditional.alternate,
-                    ctx,
-                    depth,
-                    budget,
-                ));
-            }
-            truncate_catalog_candidates(&mut values, budget);
-            values
-        }
         Expression::Identifier(identifier) => {
             if identifier.name == "undefined" {
                 return Vec::new();
@@ -2315,8 +2371,8 @@ fn lenient_catalog_values<'a>(
 }
 
 /// Resolve a node position that must yield OBJECT candidates (a variant value,
-/// a spread argument): object literals, const-bound identifiers, and finite
-/// conditionals between such objects.
+/// a spread argument): object literals, const-bound identifiers, and choices
+/// between such objects.
 fn lenient_catalog_object_candidates<'a>(
     expression: &'a Expression<'a>,
     ctx: ResolveContext<'a>,
@@ -2326,28 +2382,21 @@ fn lenient_catalog_object_candidates<'a>(
     if depth > MAX_CATALOG_DEPTH {
         return Vec::new();
     }
-    match unwrap_expression(expression) {
-        Expression::ObjectExpression(object) => lenient_catalog_objects(object, ctx, depth, budget),
-        Expression::ConditionalExpression(conditional) => {
-            let mut candidates =
-                lenient_catalog_object_candidates(&conditional.consequent, ctx, depth, budget);
-            // The alternate is a paid exploration (see `explores`); once the
-            // allowance is spent every further conditional degrades to its
-            // consequent, which keeps the recursion tree linear in the source.
-            if budget.explores > 0 {
-                budget.explores -= 1;
-                candidates.extend(lenient_catalog_object_candidates(
-                    &conditional.alternate,
-                    ctx,
-                    depth,
-                    budget,
-                ));
-            }
-            // Only the first candidate plus `budget.extras` alternates can
-            // ever be consumed downstream — cap the concat to that bound.
-            truncate_catalog_candidates(&mut candidates, budget);
-            candidates
+    let expression = unwrap_expression(expression);
+    if let Some((first, second)) = value_sides(expression) {
+        let mut candidates = lenient_catalog_object_candidates(first, ctx, depth, budget);
+        if let Some(second) = second {
+            candidates.extend(lenient_catalog_object_candidates(
+                second, ctx, depth, budget,
+            ));
         }
+        // Only the first candidate plus `budget.extras` alternates can
+        // ever be consumed downstream — cap the concat to that bound.
+        truncate_catalog_candidates(&mut candidates, budget);
+        return candidates;
+    }
+    match expression {
+        Expression::ObjectExpression(object) => lenient_catalog_objects(object, ctx, depth, budget),
         Expression::Identifier(identifier) => {
             let Some(init) = ctx
                 .scope
@@ -2383,7 +2432,7 @@ fn push_catalog_extra(
     extra: StaticSzObject,
     budget: &mut CatalogExtrasBudget,
 ) {
-    if budget.extras == 0 {
+    if budget.extras == 0 || extra.properties.is_empty() {
         return;
     }
     budget.extras -= 1;
@@ -2592,6 +2641,29 @@ impl<'a> Choice<'a> {
             }),
             _ => None,
         }
+    }
+}
+
+/// The sides a conditional or a logical expression can give as its value, in
+/// source order: both of `c ? X : Y`, `X || Y` and `X ?? Y`, and only the right
+/// of `c && X`, whose left is a test that is falsy when it comes back. `None`
+/// for any other expression, wrappers included.
+///
+/// What every collector of literals reads, so none skips a spelling of the
+/// choice another one takes.
+#[inline(never)]
+fn value_sides<'a>(
+    expression: &'a Expression<'a>,
+) -> Option<(&'a Expression<'a>, Option<&'a Expression<'a>>)> {
+    match expression {
+        Expression::ConditionalExpression(conditional) => {
+            Some((&conditional.consequent, Some(&conditional.alternate)))
+        }
+        Expression::LogicalExpression(logical) if logical.operator.is_and() => {
+            Some((&logical.right, None))
+        }
+        Expression::LogicalExpression(logical) => Some((&logical.left, Some(&logical.right))),
+        _ => None,
     }
 }
 
@@ -2920,9 +2992,10 @@ fn push_array_element_parts(
             && partial.dropped_dynamic_keys.is_empty()
             && partial.ternaries.len() == 1
         {
-            // A dropped key is written by the runtime, so its element goes there
-            // whole, and no report of an array part would name the drop. Array parts keep the single-ternary contract of StaticArrayPartIr;
-            // multi-ternary parts stay on their existing runtime lane.
+            // Array parts keep the single-ternary contract of StaticArrayPartIr;
+            // multi-ternary parts stay on their existing runtime lane. So does
+            // an element with a dropped key: the runtime writes it, and no
+            // report of an array part would name the drop.
             parts.push(StaticArrayPartIr {
                 classes: lower_static_sz_object(&partial.object),
                 ternary: Some(partial.ternaries.remove(0)),
@@ -2952,9 +3025,8 @@ fn push_array_element_parts(
 ///
 /// `c ? { hover: x } : { p: 2 }` goes to the runtime whole. Its static branch
 /// is collected best-effort; the classes of `hover` are not, as for a lone
-/// `{ hover: x }`. Walks the branches of a conditional and the operands a
-/// logical expression can yield — both for `||` and `??`, only the right for
-/// `&&`, whose left is the condition — through parentheses and type wrappers.
+/// `{ hover: x }`. Walks the sides of [`value_sides`] through parentheses and
+/// type wrappers.
 /// An object holding nothing deferred, or one the partial reader refuses (a
 /// spread), adds nothing.
 fn collect_branch_deferred_variant_keys(
@@ -2962,23 +3034,16 @@ fn collect_branch_deferred_variant_keys(
     ctx: ResolveContext<'_>,
     out: &mut Vec<DeferredVariantKeyIr>,
 ) {
-    match unwrap_expression(expression) {
-        Expression::ConditionalExpression(conditional) => {
-            collect_branch_deferred_variant_keys(&conditional.consequent, ctx, out);
-            collect_branch_deferred_variant_keys(&conditional.alternate, ctx, out);
+    let expression = unwrap_expression(expression);
+    if let Some((first, second)) = value_sides(expression) {
+        collect_branch_deferred_variant_keys(first, ctx, out);
+        if let Some(second) = second {
+            collect_branch_deferred_variant_keys(second, ctx, out);
         }
-        Expression::LogicalExpression(logical) => {
-            if !logical.operator.is_and() {
-                collect_branch_deferred_variant_keys(&logical.left, ctx, out);
-            }
-            collect_branch_deferred_variant_keys(&logical.right, ctx, out);
+    } else if let Expression::ObjectExpression(object) = expression {
+        if let Some(partial) = partial_object_from_object_expression(object, ctx, None, &[]) {
+            out.extend(deferred_variant_key_irs(&partial.deferred_variants));
         }
-        Expression::ObjectExpression(object) => {
-            if let Some(partial) = partial_object_from_object_expression(object, ctx, None, &[]) {
-                out.extend(deferred_variant_key_irs(&partial.deferred_variants));
-            }
-        }
-        _ => {}
     }
 }
 
@@ -3057,7 +3122,7 @@ fn dynamic_array_part(
         // Same safety vocabulary as the szr proof: a provably string-or-falsy
         // element never needs the object lowering at runtime.
         dynamic_provable: is_provably_non_object_argument(expression),
-        candidates: candidate_classes_from_expression(expression, ctx, &[]),
+        candidates: candidate_classes_from_expression(expression, ctx, &[], &mut Vec::new()),
         dynamic_object_literal: matches!(unwrapped, Expression::ObjectExpression(_)),
         group_conflicts: Vec::new(),
         resolved_objects: Vec::new(),
@@ -3885,50 +3950,14 @@ fn candidate_classes_from_jsx_expression(
     // inside it would remove runtime classes before outer variants are added.
     // One O(1) scope swap covers the entire recursive walk, not each node.
     let _unmerged = super::merge::MergeTableScope::enter(None);
-    match expression {
-        JSXExpression::ObjectExpression(object) => {
-            candidate_classes_from_object_expression(object, ctx, &[])
-        }
-        JSXExpression::ArrayExpression(array) => {
-            candidate_classes_from_array_expression(array, ctx, &[])
-        }
-        JSXExpression::TSAsExpression(value) => {
-            candidate_classes_from_expression(&value.expression, ctx, &[])
-        }
-        JSXExpression::TSSatisfiesExpression(value) => {
-            candidate_classes_from_expression(&value.expression, ctx, &[])
-        }
-        JSXExpression::TSNonNullExpression(value) => {
-            candidate_classes_from_expression(&value.expression, ctx, &[])
-        }
-        JSXExpression::ParenthesizedExpression(parenthesized) => {
-            candidate_classes_from_expression(&parenthesized.expression, ctx, &[])
-        }
-        JSXExpression::Identifier(identifier) => ctx
-            .scope
-            .resolve_initializer_before(&identifier.name, identifier.span.start)
-            .map_or_else(Vec::new, |initializer| {
-                candidate_classes_from_expression(initializer, ctx, &[])
-            }),
-        JSXExpression::ConditionalExpression(conditional) => {
-            let mut classes = candidate_classes_from_expression(&conditional.consequent, ctx, &[]);
-            classes.extend(candidate_classes_from_expression(
-                &conditional.alternate,
-                ctx,
-                &[],
-            ));
-            classes
-        }
-        JSXExpression::LogicalExpression(logical) => {
-            candidate_classes_from_expression(&logical.right, ctx, &[])
-        }
-        _ => Vec::new(),
-    }
+    expression.as_expression().map_or_else(Vec::new, |value| {
+        candidate_classes_from_expression(value, ctx, &[], &mut Vec::new())
+    })
 }
 
 /// The classes a lone-surrogate fallback still renders from strings: the
-/// string the value is, or one an array element, a conditional branch or the
-/// right of a logical operator is, same-file bindings followed. Objects are
+/// string the value is, or one an array element or a side of [`value_sides`]
+/// is, same-file bindings followed. Objects are
 /// [`candidate_classes_from_jsx_expression`]'s to collect.
 fn readable_string_classes(expression: &Expression<'_>, ctx: ResolveContext<'_>) -> Vec<String> {
     let mut classes = Vec::new();
@@ -3943,7 +3972,15 @@ fn collect_readable_string_classes(
     followed: &mut Vec<u32>,
     classes: &mut Vec<String>,
 ) {
-    match expression.get_inner_expression() {
+    let expression = expression.get_inner_expression();
+    if let Some((first, second)) = value_sides(expression) {
+        collect_readable_string_classes(first, ctx, followed, classes);
+        if let Some(second) = second {
+            collect_readable_string_classes(second, ctx, followed, classes);
+        }
+        return;
+    }
+    match expression {
         Expression::StringLiteral(literal) => classes.extend(readable_class_tokens(literal.value)),
         Expression::ArrayExpression(array) => {
             for element in array
@@ -3953,13 +3990,6 @@ fn collect_readable_string_classes(
             {
                 collect_readable_string_classes(element, ctx, followed, classes);
             }
-        }
-        Expression::ConditionalExpression(conditional) => {
-            collect_readable_string_classes(&conditional.consequent, ctx, followed, classes);
-            collect_readable_string_classes(&conditional.alternate, ctx, followed, classes);
-        }
-        Expression::LogicalExpression(logical) => {
-            collect_readable_string_classes(&logical.right, ctx, followed, classes);
         }
         Expression::Identifier(identifier) => {
             if let Some(initializer) = ctx
@@ -4010,36 +4040,54 @@ fn readable_class_tokens(value: oxc_str::JSStr<'_>) -> Vec<String> {
 /// in, so an object reached through a conditional or a spread is lowered as
 /// `hover:mt-1` from the start, as a static one is, and the merge groups the
 /// lowering records name the classes the file emits.
+///
+/// `followed` holds the initializers already read under these variant keys: a
+/// name read again adds no class, and following it each time doubles the walk
+/// per level of `const b = [a, a]`. A nested variant starts a list of its own,
+/// since the same name gives other classes there.
 fn candidate_classes_from_expression(
     expression: &Expression<'_>,
     ctx: ResolveContext<'_>,
     variant_keys: &[VariantKey],
+    followed: &mut Vec<u32>,
 ) -> Vec<String> {
-    let under =
-        |inner: &Expression<'_>| candidate_classes_from_expression(inner, ctx, variant_keys);
-    match expression {
+    let mut under = |inner: &Expression<'_>| {
+        candidate_classes_from_expression(inner, ctx, variant_keys, followed)
+    };
+    let expression = unwrap_expression(expression);
+    if let Some((first, second)) = value_sides(expression) {
+        let mut classes = under(first);
+        classes.extend(second.into_iter().flat_map(under));
+        return classes;
+    }
+    let named = match expression {
         Expression::ArrayExpression(array) => {
-            candidate_classes_from_array_expression(array, ctx, variant_keys)
+            return array
+                .elements
+                .iter()
+                .filter_map(|element| element.as_expression())
+                .flat_map(under)
+                .collect();
         }
         Expression::ObjectExpression(object) => {
-            candidate_classes_from_object_expression(object, ctx, variant_keys)
+            return candidate_classes_from_object_expression(object, ctx, variant_keys, followed);
         }
-        Expression::Identifier(identifier) => ctx
-            .scope
-            .resolve_initializer_before(&identifier.name, identifier.span.start)
-            .map_or_else(Vec::new, under),
-        Expression::ConditionalExpression(conditional) => {
-            let mut classes = under(&conditional.consequent);
-            classes.extend(under(&conditional.alternate));
-            classes
-        }
-        Expression::LogicalExpression(logical) => under(&logical.right),
-        Expression::ParenthesizedExpression(value) => under(&value.expression),
-        Expression::TSAsExpression(value) => under(&value.expression),
-        Expression::TSSatisfiesExpression(value) => under(&value.expression),
-        Expression::TSNonNullExpression(value) => under(&value.expression),
-        _ => Vec::new(),
-    }
+        Expression::Identifier(identifier) => match object_named_by(identifier, ctx) {
+            Some(NamedObject::Local(initializer)) => {
+                let at = initializer.span().start;
+                if followed.contains(&at) {
+                    return Vec::new();
+                }
+                followed.push(at);
+                return candidate_classes_from_expression(initializer, ctx, variant_keys, followed);
+            }
+            Some(NamedObject::Imported(object)) => Some(object),
+            None => None,
+        },
+        Expression::StaticMemberExpression(member) => static_object_from_member(member, ctx),
+        _ => None,
+    };
+    named.map_or_else(Vec::new, |object| lower_under(variant_keys, object))
 }
 
 #[allow(clippy::too_many_lines)]
@@ -4047,6 +4095,7 @@ fn candidate_classes_from_object_expression(
     object: &ObjectExpression<'_>,
     ctx: ResolveContext<'_>,
     variant_keys: &[VariantKey],
+    followed: &mut Vec<u32>,
 ) -> Vec<String> {
     // Lowered under its variant keys rather than prefixed afterwards: the merge
     // table inside the lowering reads the names the file emits (`hover:pb-2`),
@@ -4054,7 +4103,7 @@ fn candidate_classes_from_object_expression(
     // fact merged on `pb-2`, so the safelist lost `hover:pb-2` while the
     // runtime, which keeps every class, still emitted it.
     if let Some(static_object) = static_object_from_object_expression(object, ctx) {
-        return lower_static_sz_object(&wrap_in_variant_keys(variant_keys, static_object));
+        return lower_under(variant_keys, static_object);
     }
 
     let mut classes = Vec::new();
@@ -4063,6 +4112,7 @@ fn candidate_classes_from_object_expression(
             ObjectPropertyKind::ObjectProperty(property) => {
                 if let Some(key) = static_property_key(&property.key) {
                     let val = unwrap_expression(&property.value);
+                    let bare = super::generated::tables::is_boolean_only_dynamic(&key);
                     match val {
                         // A known variant, or a key no table claims: the
                         // project's own (`tablet`, `desktop-sm`), which the
@@ -4081,20 +4131,11 @@ fn candidate_classes_from_object_expression(
                                 span: text_span(property.span),
                             });
                             classes.extend(candidate_classes_from_object_expression(
-                                nested, ctx, &next_keys,
+                                nested,
+                                ctx,
+                                &next_keys,
+                                &mut Vec::new(),
                             ));
-                        }
-                        // Each option at its key, an object among them once
-                        // per reading.
-                        Expression::ConditionalExpression(_) => {
-                            for value in member_readings(val, ctx) {
-                                classes.extend(conditional_property_classes(
-                                    &key,
-                                    text_span(property.span),
-                                    value,
-                                    variant_keys,
-                                ));
-                            }
                         }
                         // Nested object under a PROPERTY key (`bg: { … }`) that
                         // is not fully static: lowered whole at the parent
@@ -4112,21 +4153,14 @@ fn candidate_classes_from_object_expression(
                                 variant_keys,
                             ));
                         }
+                        // Each option at its key, an object among them once
+                        // per reading.
                         _ => {
-                            if let Some(static_property) =
-                                static_property_from_object_property(property, ctx)
-                            {
-                                let single_object = StaticSzObject {
-                                    properties: vec![static_property],
-                                };
-                                classes.extend(lower_static_sz_object(&wrap_in_variant_keys(
-                                    variant_keys,
-                                    single_object,
-                                )));
-                            } else {
-                                classes.extend(candidate_classes_from_expression(
-                                    val,
-                                    ctx,
+                            for value in member_readings(val, ctx, bare) {
+                                classes.extend(conditional_property_classes(
+                                    &key,
+                                    text_span(property.span),
+                                    value,
                                     variant_keys,
                                 ));
                             }
@@ -4139,15 +4173,13 @@ fn candidate_classes_from_object_expression(
             ObjectPropertyKind::SpreadProperty(spread) => {
                 if let Some(static_obj) = static_object_from_spread_argument(&spread.argument, ctx)
                 {
-                    classes.extend(lower_static_sz_object(&wrap_in_variant_keys(
-                        variant_keys,
-                        static_obj,
-                    )));
+                    classes.extend(lower_under(variant_keys, static_obj));
                 } else {
                     classes.extend(candidate_classes_from_expression(
                         &spread.argument,
                         ctx,
                         variant_keys,
+                        followed,
                     ));
                 }
             }
@@ -4199,22 +4231,36 @@ fn candidate_classes_from_keyed_object(
     classes
 }
 
-/// The values the build can read for one member: both branches of a
-/// conditional, every reading of an object, or the one static value. Empty
-/// when only the runtime knows it. Uncut: the options of a conditional add up,
-/// and only the members of an object multiply.
-fn member_readings(expression: &Expression<'_>, ctx: ResolveContext<'_>) -> Vec<StaticSzValue> {
-    match unwrap_expression(expression) {
-        Expression::ConditionalExpression(conditional) => {
-            let mut readings = member_readings(&conditional.consequent, ctx);
-            readings.extend(member_readings(&conditional.alternate, ctx));
-            readings
-        }
+/// The values the build can read for one member: those of each side of
+/// [`value_sides`], every reading of an object, or the one static value. Empty
+/// when only the runtime knows it, or `true` on a key whose class is `bare`:
+/// the runtime writes that class when the value is `true`. Uncut: the options
+/// of a conditional add up, and only the members of an object multiply.
+fn member_readings(
+    expression: &Expression<'_>,
+    ctx: ResolveContext<'_>,
+    bare: bool,
+) -> Vec<StaticSzValue> {
+    let expression = unwrap_expression(expression);
+    if let Some((first, second)) = value_sides(expression) {
+        let mut readings = member_readings(first, ctx, bare);
+        readings.extend(
+            second
+                .into_iter()
+                .flat_map(|side| member_readings(side, ctx, bare)),
+        );
+        return readings;
+    }
+    match expression {
         Expression::ObjectExpression(object) => keyed_object_readings(object, ctx)
             .into_iter()
             .map(StaticSzValue::Object)
             .collect(),
         _ => static_value_from_expression(expression, ctx)
+            .or_else(|| {
+                (bare && !is_absent_sz_expression(expression))
+                    .then_some(StaticSzValue::Boolean(true))
+            })
             .into_iter()
             .collect(),
     }
@@ -4241,7 +4287,7 @@ fn keyed_object_readings(
             ObjectPropertyKind::ObjectProperty(prop) => {
                 let key = static_property_key(&prop.key);
                 let values = match key {
-                    Some(_) => member_readings(&prop.value, ctx),
+                    Some(_) => member_readings(&prop.value, ctx, false),
                     None => Vec::new(),
                 };
                 if values.is_empty() {
@@ -4252,7 +4298,7 @@ fn keyed_object_readings(
             // A method names no class.
             ObjectPropertyKind::MethodProperty(_) => continue,
             ObjectPropertyKind::SpreadProperty(spread) => {
-                (None, member_readings(&spread.argument, ctx))
+                (None, member_readings(&spread.argument, ctx, false))
             }
         };
         if values.is_empty() {
@@ -4296,63 +4342,6 @@ fn set_member(reading: &mut StaticSzObject, key: &str, value: &StaticSzValue) {
         span: TextSpan { start: 0, end: 0 },
         value: value.clone(),
     });
-}
-
-fn candidate_classes_from_array_expression(
-    array: &ArrayExpression<'_>,
-    ctx: ResolveContext<'_>,
-    variant_keys: &[VariantKey],
-) -> Vec<String> {
-    let mut classes = Vec::new();
-    for element in &array.elements {
-        let object = match element {
-            ArrayExpressionElement::ObjectExpression(object) => {
-                static_object_from_object_expression(object, ctx)
-            }
-            ArrayExpressionElement::Identifier(identifier) => {
-                static_object_from_identifier(identifier, ctx).map(|(object, _, _)| object)
-            }
-            ArrayExpressionElement::StaticMemberExpression(member) => {
-                static_object_from_member(member, ctx)
-            }
-            ArrayExpressionElement::LogicalExpression(logical) if logical.operator.is_and() => {
-                static_object_candidate_from_expression(&logical.right, ctx)
-            }
-            _ => None,
-        };
-        if let Some(object) = object {
-            classes.extend(lower_static_sz_object(&wrap_in_variant_keys(
-                variant_keys,
-                object,
-            )));
-        }
-    }
-    classes
-}
-
-fn static_object_candidate_from_expression(
-    expression: &Expression<'_>,
-    ctx: ResolveContext<'_>,
-) -> Option<StaticSzObject> {
-    match expression {
-        Expression::ObjectExpression(object) => static_object_from_object_expression(object, ctx),
-        Expression::Identifier(identifier) => {
-            static_object_from_identifier(identifier, ctx).map(|(object, _, _)| object)
-        }
-        Expression::ParenthesizedExpression(value) => {
-            static_object_candidate_from_expression(&value.expression, ctx)
-        }
-        Expression::TSAsExpression(value) => {
-            static_object_candidate_from_expression(&value.expression, ctx)
-        }
-        Expression::TSSatisfiesExpression(value) => {
-            static_object_candidate_from_expression(&value.expression, ctx)
-        }
-        Expression::TSNonNullExpression(value) => {
-            static_object_candidate_from_expression(&value.expression, ctx)
-        }
-        _ => None,
-    }
 }
 
 /// The registry name a default import resolves against.
@@ -5544,6 +5533,12 @@ fn wrap_in_variant_keys(variant_keys: &[VariantKey], leaf: StaticSzObject) -> St
         };
     }
     current
+}
+
+/// The classes of an object under the variant keys that lead to it.
+#[inline(never)]
+fn lower_under(variant_keys: &[VariantKey], object: StaticSzObject) -> Vec<String> {
+    lower_static_sz_object(&wrap_in_variant_keys(variant_keys, object))
 }
 
 /// One key and its value, under the variant keys that lead to it.
@@ -7782,7 +7777,7 @@ export const C = ({ styles }) => <div sz={styles} />;
             let _ = write!(source, "const x{i} = c ? x{} : x{};", i - 1, i - 1);
         }
         // Spread doubling and sibling-key doubling take the identifier-memo
-        // path with no conditional at all — explores alone cannot gate them.
+        // path with no conditional at all.
         source.push_str("const y0 = { p: 4 };");
         for i in 1..=40 {
             let _ = write!(source, "const y{i} = {{ ...y{}, ...y{} }};", i - 1, i - 1);
@@ -7849,14 +7844,35 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert!(parsed.diagnostics.is_empty());
         assert_eq!(lowered.classes, [] as [String; 0]);
 
+        let mut spread = "{ p: 4 }".to_string();
+        for _ in 0..=(MAX_CATALOG_DEPTH + 1) {
+            spread = format!("{{ ...{spread} }}");
+        }
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/spread-cap.tsx".to_string(),
+            source: format!(
+                "import {{ szv }} from '@csszyx/runtime'; const styles = szv({{ base: {spread} }});"
+            ),
+        });
+        let lowered = lower_source_ir_classes(&parsed.ir);
+
+        assert_eq!(lowered.classes, [] as [String; 0]);
+
         let mut extras = Vec::new();
         let mut exhausted = super::CatalogExtrasBudget {
             extras: 0,
-            explores: 0,
             object_memo: std::collections::HashMap::new(),
             value_memo: std::collections::HashMap::new(),
         };
         super::push_catalog_extra(&mut extras, super::StaticSzObject::empty(), &mut exhausted);
+        let unread = super::StaticSzObject {
+            properties: vec![super::StaticSzProperty {
+                key: "p".to_string(),
+                span: super::TextSpan { start: 0, end: 0 },
+                value: super::StaticSzValue::Number(4.0),
+            }],
+        };
+        super::push_catalog_extra(&mut extras, unread, &mut exhausted);
         assert_eq!(extras, []);
     }
 
@@ -7868,11 +7884,11 @@ export const C = ({ styles }) => <div sz={styles} />;
     }
 
     #[test]
-    fn szv_catalog_keeps_only_the_consequent_of_a_spread_once_explores_run_out() {
+    fn szv_catalog_keeps_only_the_consequent_of_a_spread_past_the_extras_cap() {
         use std::fmt::Write as _;
 
-        // The value conditionals spend the shared explore budget first; the
-        // object conditional after them degrades to its consequent.
+        // The value conditionals spend the shared allowance first; the object
+        // conditional after them degrades to its consequent.
         let mut source = String::from(
             "import { szv } from '@csszyx/runtime'; declare const c: boolean; const styles = szv({ base: {",
         );
@@ -7889,6 +7905,88 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         assert!(lowered.classes.contains(&"m-1".to_string()));
         assert!(!lowered.classes.contains(&"m-2".to_string()));
+    }
+
+    #[test]
+    fn szv_catalog_keeps_the_object_a_conditional_spread_may_leave_as_it_was() {
+        let classes = |spread: &str| {
+            let parsed = parse_source_shell(&TransformFile {
+                filename: "/repo/src/App.tsx".to_string(),
+                source: format!(
+                    "import {{ szv }} from '@csszyx/runtime'; const s = szv({{ base: {{ p: 4, ...{spread} }} }});"
+                ),
+            });
+            lower_source_ir_classes(&parsed.ir).classes
+        };
+
+        assert_eq!(classes("(on && { p: 2 })"), ["p-2", "p-4"]);
+        assert_eq!(classes("(on && { m: 2 })"), ["p-4", "m-2"]);
+        assert_eq!(classes("{ p: 2 }"), ["p-2"]);
+        assert_eq!(
+            classes("(on && { p: 2 }), ...(off && { p: 3 })"),
+            ["p-3", "p-4", "p-2"]
+        );
+        assert_eq!(
+            classes("(on && { m: 2 }), ...(off && { gap: 3 })"),
+            ["p-4", "m-2", "gap-3"]
+        );
+    }
+
+    #[test]
+    fn szv_catalog_merges_every_variant_under_a_base_with_many_states() {
+        use std::fmt::Write as _;
+
+        let mut source = String::from(
+            "import { szv } from '@csszyx/runtime'; const s = szv({ base: { text: 'sm', ...(on && { leading: 1 }),",
+        );
+        for i in 0..40 {
+            let _ = write!(source, "'--v{i}': on ? 1 : 2,");
+        }
+        source.push_str("}, variants: { s: {");
+        for i in 0..200 {
+            let _ = write!(source, "a{i}: {{ leading: {i} }},");
+        }
+        source.push_str("} } });");
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source,
+        });
+        let lowered = lower_source_ir_classes(&parsed.ir);
+
+        // 200 x 32 merges pass the cap; a late variant still joins the base.
+        for class in ["text-sm/0", "text-sm/199"] {
+            assert!(lowered.classes.contains(&class.to_string()), "{class}");
+        }
+    }
+
+    #[test]
+    fn szv_catalog_charges_nothing_for_a_choice_with_one_reading() {
+        use std::fmt::Write as _;
+
+        let mut source = String::from(
+            "import { szv } from '@csszyx/runtime'; declare const c: boolean; const styles = szv({ base: {",
+        );
+        for i in 0..=MAX_CATALOG_BRANCH_EXTRAS {
+            let _ = write!(
+                source,
+                "'--a{i}': c ? 1 : size, '--b{i}': c && 1, ...(c ? {{ '--c{i}': 1 }} : style), ...(c && {{ '--d{i}': 1 }}),"
+            );
+        }
+        source.push_str("p: c ? 1 : 2, ...(c ? { m: 1 } : { m: 2 }) } });");
+
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/one-reading.tsx".to_string(),
+            source,
+        });
+        let lowered = lower_source_ir_classes(&parsed.ir);
+
+        for class in ["p-1", "p-2", "m-1", "m-2"] {
+            assert!(lowered.classes.contains(&class.to_string()), "{class}");
+        }
+        assert_eq!(
+            lowered.classes.len(),
+            (MAX_CATALOG_BRANCH_EXTRAS + 1) * 4 + 4
+        );
     }
 
     #[test]
@@ -8271,6 +8369,18 @@ export const C = ({ styles }) => <div sz={styles} />;
             .array_parts
             .iter()
             .any(|part| part.dynamic_span.is_some() && !part.candidates.is_empty()));
+    }
+
+    #[test]
+    fn candidates_read_both_sides_of_a_logical_value() {
+        let parsed = parse_source_shell(&TransformFile {
+            filename: "/repo/src/App.tsx".to_string(),
+            source: "const App = ({ a, x }) => <div sz={[{ m: 1 }, { p: a ? x || 7 : a && 8, gap: x }]} />;"
+                .to_string(),
+        });
+        let part = &parsed.ir.sz_attributes[0].array_parts[1];
+
+        assert_eq!(part.candidates, ["p-7", "p-8"]);
     }
 
     #[test]

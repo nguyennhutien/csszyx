@@ -140,6 +140,20 @@ describe.each(ENGINES)('an option beside a runtime value (%s)', (_name, engine) 
         },
     );
 
+    // The runtime writes the bare class when the value is `true`.
+    it.each([
+        ['truncate: a', ['m-1', 'truncate']],
+        ['hover: { shadow: a }', ['hover:shadow', 'm-1']],
+        ['truncate: a && b', ['m-1', 'truncate']],
+        ["shadow: a ? 'md' : b", ['m-1', 'shadow', 'shadow-md']],
+        ["shadow: a ? 'md' : undefined", ['m-1', 'shadow-md']],
+        ["shadow: a && 'md'", ['m-1', 'shadow-md']],
+    ])('collects the class of `%s` in an element left to the runtime', (member, classes) => {
+        const run = compile(`[{ m: 1 }, { textAlign: x, ${member} }]`);
+
+        expect([...(run.result.classes ?? [])].sort()).toEqual(classes);
+    });
+
     it('checks the values of an object option', () => {
         const run = compile("{ bg: a ? { color: 'black', op: 150 } : x }");
 

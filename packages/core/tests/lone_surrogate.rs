@@ -231,6 +231,7 @@ fn the_readable_classes_beside_a_lone_surrogate_are_collected() {
         r#"<div sz={"p-1 a\uD800 m-1\uD800 b-1"} />"#,
         r#"<div sz={c ? "p-2" : "a\uD800"} />"#,
         r#"<div sz={[c && "p-3", "\uD800a m-3", s, s, x]} />"#,
+        r#"<div sz={(c && "p-6") || "a\uD800"} />"#,
         "</>;",
     ));
 
@@ -238,7 +239,7 @@ fn the_readable_classes_beside_a_lone_surrogate_are_collected() {
     classes.sort();
     assert_eq!(
         classes,
-        ["b-1", "m-2", "m-3", "p-1", "p-2", "p-3", "p-4", "p-5"]
+        ["b-1", "m-2", "m-3", "p-1", "p-2", "p-3", "p-4", "p-5", "p-6"]
     );
     assert!(!invents_text(&result), "{:?}", result.classes);
 }
@@ -406,6 +407,16 @@ fn run_with_statics(source: &str) -> TransformResult {
     transform_batch_with_options(std::slice::from_ref(&file), options)
         .expect("transform_batch_with_options failed")
         .remove(0)
+}
+
+#[test]
+fn an_imported_object_left_to_the_runtime_is_collected() {
+    let result = run_with_statics(concat!(
+        "import { base } from './styles';\n",
+        "export const A = ({ c, x }) => <div sz={c ? base : x} />;",
+    ));
+
+    assert_eq!(result.classes, ["p-4"]);
 }
 
 #[cfg(feature = "migrate")]
