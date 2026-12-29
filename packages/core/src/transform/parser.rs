@@ -2073,7 +2073,7 @@ fn collect_szv_catalog_classes(
     };
     let base_candidates = read_config_sub_object_node(config, "base", ctx).map_or_else(
         || vec![StaticSzObject::empty()],
-        |node| lenient_catalog_objects(node, ctx, &mut Vec::new(), 0, &mut budget),
+        |node| lenient_catalog_objects(node, ctx, 0, &mut budget),
     );
     let base = base_candidates
         .first()
@@ -2095,8 +2095,7 @@ fn collect_szv_catalog_classes(
             if dimension.key.is_computed() {
                 continue;
             }
-            let Some(dimension_value) =
-                resolve_catalog_object_expression(&dimension.value, ctx, &mut Vec::new())
+            let Some(dimension_value) = resolve_catalog_object_expression(&dimension.value, ctx)
             else {
                 continue;
             };
@@ -2107,13 +2106,9 @@ fn collect_szv_catalog_classes(
                 if variant.key.is_computed() {
                     continue;
                 }
-                for candidate in lenient_catalog_object_candidates(
-                    &variant.value,
-                    ctx,
-                    &mut Vec::new(),
-                    0,
-                    &mut budget,
-                ) {
+                for candidate in
+                    lenient_catalog_object_candidates(&variant.value, ctx, 0, &mut budget)
+                {
                     // The RAW leaf, not the base-merged copy: merging would
                     // re-report every base key once per variant value.
                     catalog_objects.push(candidate.clone());
@@ -2151,7 +2146,7 @@ fn read_config_sub_object_node<'a>(
         if prop.key.is_computed() || static_property_key(&prop.key).as_deref() != Some(key) {
             continue;
         }
-        return resolve_catalog_object_expression(&prop.value, ctx, &mut Vec::new());
+        return resolve_catalog_object_expression(&prop.value, ctx);
     }
     None
 }
@@ -2161,21 +2156,14 @@ fn read_config_sub_object_node<'a>(
 fn resolve_catalog_object_expression<'a>(
     expression: &'a Expression<'a>,
     ctx: ResolveContext<'a>,
-    seen: &mut Vec<String>,
 ) -> Option<&'a ObjectExpression<'a>> {
     match unwrap_expression(expression) {
         Expression::ObjectExpression(object) => Some(object),
         Expression::Identifier(identifier) => {
-            if seen.iter().any(|name| name == identifier.name.as_str()) {
-                return None;
-            }
             let init = ctx
                 .scope
                 .resolve_const_initializer_before(&identifier.name, identifier.span.start)?;
-            seen.push(identifier.name.to_string());
-            let resolved = resolve_catalog_object_expression(init, ctx, seen);
-            seen.pop();
-            resolved
+            resolve_catalog_object_expression(init, ctx)
         }
         _ => None,
     }
@@ -2191,7 +2179,6 @@ fn resolve_catalog_object_expression<'a>(
 fn lenient_catalog_objects<'a>(
     object: &'a ObjectExpression<'a>,
     ctx: ResolveContext<'a>,
-    seen: &mut Vec<String>,
     depth: usize,
     budget: &mut CatalogExtrasBudget,
 ) -> Vec<StaticSzObject> {
@@ -2200,14 +2187,9 @@ fn lenient_catalog_objects<'a>(
     for property in &object.properties {
         match property {
             ObjectPropertyKind::SpreadProperty(spread) => {
-                let mut candidates = lenient_catalog_object_candidates(
-                    &spread.argument,
-                    ctx,
-                    seen,
-                    depth + 1,
-                    budget,
-                )
-                .into_iter();
+                let mut candidates =
+                    lenient_catalog_object_candidates(&spread.argument, ctx, depth + 1, budget)
+                        .into_iter();
                 let Some(first) = candidates.next() else {
                     continue;
                 };
@@ -2224,7 +2206,7 @@ fn lenient_catalog_objects<'a>(
                 let Some(key) = static_property_key(&prop.key) else {
                     continue;
                 };
-                let mut values = lenient_catalog_values(&prop.value, ctx, seen, depth + 1, budget);
+                let mut values = lenient_catalog_values(&prop.value, ctx, depth + 1, budget);
                 if values.is_empty() {
                     continue;
                 }
@@ -2263,12 +2245,11 @@ fn lenient_catalog_objects<'a>(
 /// Classify one leaf value into catalog candidates. Empty result = skip the
 /// key. Finite conditionals contribute BOTH branches (the runtime resolves one
 /// of them, so both classes must exist); `null`/`undefined` mean "key unset";
-/// const identifiers resolve through their initializer (const-only, cycle
-/// guarded); everything else — calls, members, templates — is skipped.
+/// const identifiers resolve through their initializer (const-only);
+/// everything else — calls, members, templates — is skipped.
 fn lenient_catalog_values<'a>(
     expression: &'a Expression<'a>,
     ctx: ResolveContext<'a>,
-    seen: &mut Vec<String>,
     depth: usize,
     budget: &mut CatalogExtrasBudget,
 ) -> Vec<StaticSzValue> {
@@ -2292,22 +2273,18 @@ fn lenient_catalog_values<'a>(
         Expression::UnaryExpression(value) => static_value_from_unary_expression(value)
             .into_iter()
             .collect(),
-        Expression::ObjectExpression(object) => {
-            lenient_catalog_objects(object, ctx, seen, depth, budget)
-                .into_iter()
-                .map(StaticSzValue::Object)
-                .collect()
-        }
+        Expression::ObjectExpression(object) => lenient_catalog_objects(object, ctx, depth, budget)
+            .into_iter()
+            .map(StaticSzValue::Object)
+            .collect(),
         Expression::ConditionalExpression(conditional) => {
-            let mut values =
-                lenient_catalog_values(&conditional.consequent, ctx, seen, depth, budget);
+            let mut values = lenient_catalog_values(&conditional.consequent, ctx, depth, budget);
             // Same paid-exploration guard as the object-candidate lane.
             if budget.explores > 0 {
                 budget.explores -= 1;
                 values.extend(lenient_catalog_values(
                     &conditional.alternate,
                     ctx,
-                    seen,
                     depth,
                     budget,
                 ));
@@ -2316,9 +2293,7 @@ fn lenient_catalog_values<'a>(
             values
         }
         Expression::Identifier(identifier) => {
-            if identifier.name == "undefined"
-                || seen.iter().any(|name| name == identifier.name.as_str())
-            {
+            if identifier.name == "undefined" {
                 return Vec::new();
             }
             let Some(init) = ctx
@@ -2331,9 +2306,7 @@ fn lenient_catalog_values<'a>(
             if let Some(cached) = budget.value_memo.get(&memo_key) {
                 return cached.clone();
             }
-            seen.push(identifier.name.to_string());
-            let values = lenient_catalog_values(init, ctx, seen, depth, budget);
-            seen.pop();
+            let values = lenient_catalog_values(init, ctx, depth, budget);
             budget.value_memo.insert(memo_key, values.clone());
             values
         }
@@ -2347,7 +2320,6 @@ fn lenient_catalog_values<'a>(
 fn lenient_catalog_object_candidates<'a>(
     expression: &'a Expression<'a>,
     ctx: ResolveContext<'a>,
-    seen: &mut Vec<String>,
     depth: usize,
     budget: &mut CatalogExtrasBudget,
 ) -> Vec<StaticSzObject> {
@@ -2355,17 +2327,10 @@ fn lenient_catalog_object_candidates<'a>(
         return Vec::new();
     }
     match unwrap_expression(expression) {
-        Expression::ObjectExpression(object) => {
-            lenient_catalog_objects(object, ctx, seen, depth, budget)
-        }
+        Expression::ObjectExpression(object) => lenient_catalog_objects(object, ctx, depth, budget),
         Expression::ConditionalExpression(conditional) => {
-            let mut candidates = lenient_catalog_object_candidates(
-                &conditional.consequent,
-                ctx,
-                seen,
-                depth,
-                budget,
-            );
+            let mut candidates =
+                lenient_catalog_object_candidates(&conditional.consequent, ctx, depth, budget);
             // The alternate is a paid exploration (see `explores`); once the
             // allowance is spent every further conditional degrades to its
             // consequent, which keeps the recursion tree linear in the source.
@@ -2374,7 +2339,6 @@ fn lenient_catalog_object_candidates<'a>(
                 candidates.extend(lenient_catalog_object_candidates(
                     &conditional.alternate,
                     ctx,
-                    seen,
                     depth,
                     budget,
                 ));
@@ -2385,9 +2349,6 @@ fn lenient_catalog_object_candidates<'a>(
             candidates
         }
         Expression::Identifier(identifier) => {
-            if seen.iter().any(|name| name == identifier.name.as_str()) {
-                return Vec::new();
-            }
             let Some(init) = ctx
                 .scope
                 .resolve_const_initializer_before(&identifier.name, identifier.span.start)
@@ -2398,9 +2359,7 @@ fn lenient_catalog_object_candidates<'a>(
             if let Some(cached) = budget.object_memo.get(&memo_key) {
                 return cached.clone();
             }
-            seen.push(identifier.name.to_string());
-            let candidates = lenient_catalog_object_candidates(init, ctx, seen, depth, budget);
-            seen.pop();
+            let candidates = lenient_catalog_object_candidates(init, ctx, depth, budget);
             budget.object_memo.insert(memo_key, candidates.clone());
             candidates
         }
@@ -5490,7 +5449,7 @@ fn takes_variable_per_option(key: &str, conditional: &ConditionalExpression<'_>)
 /// absent option or an object.
 ///
 /// Cost: linear in the size of `branch`; each option is read once, and a name
-/// is followed at most 32 steps.
+/// is followed through the declarators above it.
 fn collect_unset_options(
     key: &str,
     branch: &Expression<'_>,

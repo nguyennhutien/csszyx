@@ -81,6 +81,24 @@ describe.each(ENGINES)('an option beside a runtime value (%s)', (_name, engine) 
         expect(run.result.code).toContain('className="bg-(--_sz-bg)"');
     });
 
+    // The value has none yet where it reads itself. The walk through names
+    // used to go round for ever on the first and overflow the stack on the
+    // others.
+    it.each([
+        ['const D = D;', '{ bg: D }'],
+        ['const D = { p: D };', 'D'],
+        ['const M = { d: M.d };', '{ bg: a ? M.d : y }'],
+        ['const M = { d: M.e, e: M.d };', '{ bg: a ? M.d : y }'],
+        ['const D = a ? D : x;', '[{ p: 1 }, D]'],
+        ['const D = `${D}`;', '{ bg: D }'],
+    ])('leaves a constant that reads itself to the runtime: %s', (declared, expression) => {
+        const source = `export const A = ({ a, x, y }) => { ${declared} return <div sz={${expression}} />; };`;
+
+        expect(captureWarnings(engine as never, source, '/p/App.tsx').result.code).toContain(
+            declared,
+        );
+    });
+
     it.each([
         ['beside a runtime value', '{ bg: a ? { color: x, op: 50 } : y }', ['{ color: x']],
         ['beside a literal', "{ bg: a ? 'white' : { color: x, op: 50 } }", ['{ color: x']],
