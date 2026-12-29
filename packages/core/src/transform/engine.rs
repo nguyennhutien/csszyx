@@ -706,7 +706,9 @@ fn var_hostile_diagnostics(ir: &super::SourceIr) -> Diagnostics {
                 DroppedKeyReason::NoVarForm => issue::runtime_value_no_utility(key),
                 DroppedKeyReason::UnreadObject => issue::runtime_value_unread_object(key),
                 DroppedKeyReason::UnfollowedOption => issue::runtime_value_unfollowed_option(key),
-                DroppedKeyReason::RemovedKey | DroppedKeyReason::RemovedSugar => continue,
+                DroppedKeyReason::RemovedKey
+                | DroppedKeyReason::RemovedSugar
+                | DroppedKeyReason::OwnClass => continue,
             };
             out.push_issue(report, dropped.span.start);
         }

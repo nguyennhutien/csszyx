@@ -2044,8 +2044,8 @@ export const DIAGNOSTICS = [
         position: 'none',
         args: { key: STRING, valueType: STRING },
         text: 'The runtime value of `{key}` has type `{valueType}`, which cannot be resolved to CSS, so the property is omitted.',
-        help: 'pass a number, a token or a CSS length; for a responsive object, use `dynamic()`.',
-        sources: ['packages/compiler/src/spacing-var.ts'],
+        help: 'pass a token or a CSS value that `{key}` takes; for an object, use `dynamic()`.',
+        sources: ['packages/compiler/src/runtime-report.ts'],
     },
     {
         id: 'dev-warnings-partial',

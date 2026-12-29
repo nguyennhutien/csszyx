@@ -498,7 +498,7 @@ pub struct RuntimeFallbackDiagnosticIr {
 ///
 /// The first three end the same way — no class, no variable — but they are not
 /// the same message: one says the key is gone, another that the key is fine and
-/// only this value shape cannot be expressed. The last two are about one option
+/// only this value shape cannot be expressed. The others are about one option
 /// of a ternary, and the span is that option's.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DroppedKeyReason {
@@ -518,6 +518,10 @@ pub enum DroppedKeyReason {
     /// The key keeps its CSS variable, and one option of a ternary the build
     /// does not follow sets none: it is absent, or an object.
     UnfollowedOption,
+    /// Nothing is lost and nothing is reported: the option is an object with a
+    /// class of its own on a key whose variable reports no object, so the
+    /// variable gets `undefined` in its place.
+    OwnClass,
 }
 
 /// Dynamic property dropped before CSS-variable lowering, with no static value

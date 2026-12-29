@@ -1,4 +1,5 @@
 import { bracketVar } from './bracket-var.js';
+import { warnUnresolvable } from './runtime-report.js';
 
 /**
  * Canonical implementation of __szColorVar.
@@ -8,7 +9,9 @@ import { bracketVar } from './bracket-var.js';
  * The runtime/lite inlines this implementation at build time (zero runtime dep).
  *
  * Resolution rules (Tailwind v4 conventions):
- *   - undefined/null/empty/non-string → undefined ("no colour", omit the CSS var)
+ *   - A falsy value → undefined ("no colour", omit the CSS var)
+ *   - Any other non-string (`{ color, op }`, a number) → undefined, reported:
+ *     one CSS variable holds one colour
  *   - Raw CSS values (#hex, rgb, hsl, oklch) → pass through unchanged
  *   - CSS custom properties (--*) → wrapped in var()
  *   - Tailwind color names (blue-500, etc.) → var(--color-<name>)
@@ -28,13 +31,12 @@ export function __szColorVar(v: string | null | undefined, key = 'color'): strin
     // omit the CSS variable — matching dynamic() and object-spread/React
     // conventions — instead of crashing on `.startsWith` of a non-string.
     if (typeof v !== 'string' || v === '') {
+        if (v) warnUnresolvable(key, v);
         return undefined;
     }
     const bracketed = bracketVar(v, key);
     if (bracketed !== null) return bracketed;
-    if (v.startsWith('#') || v.startsWith('rgb') || v.startsWith('hsl') || v.startsWith('oklch')) {
-        return v;
-    }
+    if (/^(?:#|rgb|hsl|oklch)/.test(v)) return v;
     if (v.startsWith('--')) {
         return `var(${v})`;
     }

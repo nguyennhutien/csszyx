@@ -5346,7 +5346,8 @@ struct SharedVariable<'a> {
     class: String,
     /// Whether an option does without that class.
     options_differ: bool,
-    /// Options that set nothing while the class stays, for the engine to report.
+    /// Options that give the variable no value: those whose class stays, for
+    /// the engine to report, and those with a class of their own.
     unset: &'a mut Vec<DroppedSzKeyIr>,
 }
 
@@ -5374,6 +5375,16 @@ fn conditional_class_from_property(
                 return Some(vec![variable.class.clone()]);
             }
             variable.options_differ = true;
+            // A colour takes an object, `{ color, op }`, and so do keys written
+            // with no helper. The other helpers report the object they get.
+            if let Some(branch) = branch.filter(|_| {
+                matches!(
+                    dynamic_css_var_category(key),
+                    DynamicCssVarCategory::Color | DynamicCssVarCategory::Passthrough
+                )
+            }) {
+                drop_option(key, branch, DroppedKeyReason::OwnClass, variable.unset);
+            }
         }
         if absent {
             return Some(Vec::new());
@@ -5473,6 +5484,17 @@ fn collect_unset_options(
     } else {
         return;
     };
+    drop_option(key, option, reason, dropped);
+}
+
+/// Record one option of a ternary that gives the css variable no value.
+#[inline(never)]
+fn drop_option(
+    key: &str,
+    option: &Expression<'_>,
+    reason: DroppedKeyReason,
+    dropped: &mut Vec<DroppedSzKeyIr>,
+) {
     dropped.push(DroppedSzKeyIr {
         key: key.to_string(),
         span: text_span(option.span()),

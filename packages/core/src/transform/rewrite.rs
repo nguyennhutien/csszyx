@@ -674,7 +674,7 @@ fn apply_dynamic_style_props(
 
     let props = dynamic_props
         .iter()
-        .map(|prop| style_prop_source(source, prop))
+        .map(|prop| style_prop_source(source, ir, prop))
         .collect::<Vec<_>>()
         .join(", ");
 
@@ -968,17 +968,33 @@ fn conditional_expression_source(
     format!("{test} ? {consequent} : {tail}")
 }
 
-fn style_prop_source(source: &str, prop: &DynamicCssVarIr) -> String {
+fn style_prop_source(source: &str, ir: &SourceIr, prop: &DynamicCssVarIr) -> String {
     format!(
         "{}: {}",
         js_string_literal(&prop.var_name),
-        dynamic_style_value_source(source, prop)
+        dynamic_style_value_source(source, ir, prop)
     )
 }
 
-fn dynamic_style_value_source(source: &str, prop: &DynamicCssVarIr) -> String {
-    let expression =
-        &source[prop.expression_span.start as usize..prop.expression_span.end as usize];
+fn dynamic_style_value_source(source: &str, ir: &SourceIr, prop: &DynamicCssVarIr) -> String {
+    let mut expression = String::new();
+    let mut from = prop.expression_span.start;
+    for option in ir
+        .sz_attributes
+        .iter()
+        .flat_map(|attribute| &attribute.dropped_dynamic_keys)
+        .filter(|dropped| {
+            prop.skip_class
+                && dropped.reason == super::DroppedKeyReason::OwnClass
+                && dropped.span.start >= prop.expression_span.start
+                && dropped.span.end <= prop.expression_span.end
+        })
+    {
+        expression.push_str(&source[from as usize..option.span.start as usize]);
+        expression.push_str("undefined");
+        from = option.span.end;
+    }
+    expression.push_str(&source[from as usize..prop.expression_span.end as usize]);
     match prop.category {
         DynamicCssVarCategory::Spacing => {
             format!(
@@ -1013,7 +1029,7 @@ fn dynamic_style_value_source(source: &str, prop: &DynamicCssVarIr) -> String {
                 js_string_literal(&prop.key)
             )
         }
-        DynamicCssVarCategory::Passthrough => expression.to_string(),
+        DynamicCssVarCategory::Passthrough => expression,
     }
 }
 

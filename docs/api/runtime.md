@@ -106,7 +106,10 @@ Maps Tailwind color names to CSS custom properties, passes through raw CSS value
 **Signature:**
 
 ```ts
-function __szColorVar(v: string): string;
+function __szColorVar(
+  v: string | null | undefined,
+  key?: string,
+): string | undefined;
 ```
 
 **Example:**

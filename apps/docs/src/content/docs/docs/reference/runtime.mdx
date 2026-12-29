@@ -482,7 +482,7 @@ but available for manual use in advanced scenarios.
 ```ts
 import { __szColorVar } from 'csszyx/lite';
 
-function __szColorVar(value: string, key?: string): string | undefined
+function __szColorVar(value: string | null | undefined, key?: string): string | undefined
 ```
 
 | Input | Output |
@@ -493,6 +493,8 @@ function __szColorVar(value: string, key?: string): string | undefined
 | `'white'` | `var(--color-white)` |
 | `'[#abc]'` | `'#abc'` (the value inside one pair of brackets, as `bg: '[#abc]'` writes `bg-[#abc]`) |
 | `'[[#abc]]'`, `'[]'` | `undefined`, reported as `bracketed-value`, in production too as its code, key and value |
+| `undefined`, `null`, `false`, `0`, `''` | `undefined` |
+| `{ color: 'black', op: 50 }`, any other value that is no string | `undefined`, reported as `dynamic-unresolvable`, in production too |
 
 `key` is the sz key the value is for; the compiler passes it, and it only names
 the key in a report. It defaults to `'color'`.

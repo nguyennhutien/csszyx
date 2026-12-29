@@ -4,8 +4,9 @@
  * class that reads it, so choosing the option unset the property: `bg` lost
  * its background and `p` became 0, with no report.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { __szColorVar } from '../src/color-var.js';
 import { captureWarnings, ENGINES } from './engine-parity-harness.js';
 
 const sourceOf = (expression: string) =>
@@ -66,6 +67,78 @@ describe.each(ENGINES)('an option beside a runtime value (%s)', (_name, engine) 
         expect(run.warnings).toEqual([]);
         expect(run.result.code).toContain('a ? "bg-black/50" : "bg-(--_sz-bg)"');
     });
+
+    // The object has its class, so handing it to the helper as well would
+    // report a style that is on the page as lost.
+    it.each([
+        ['first', `{ bg: a ? ${BLACK} : x }`, 'a ? undefined : x'],
+        ['last', `{ bg: a ? x : (${BLACK}) }`, 'a ? x : undefined'],
+        ['behind `&&`', `{ bg: a ? x : b && ${BLACK} }`, 'a ? x : b && undefined'],
+        [
+            'twice in a chain',
+            `{ bg: a ? ${BLACK} : b ? x : c ? ${BLACK} : y }`,
+            'a ? undefined : b ? x : c ? undefined : y',
+        ],
+    ])('keeps an object option out of the variable: %s', (_shape, expression, value) => {
+        const { code } = compile(expression).result;
+        expect(code).toContain(`__szColorVar(${value}, "bg")`);
+
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            const read = new Function('a', 'b', 'c', 'x', 'y', `return ${value}`);
+            for (const [a, b, c] of [
+                [true, true, true],
+                [false, true, true],
+                [false, false, true],
+                [false, false, false],
+            ]) {
+                __szColorVar(read(a, b, c, 'red-500', 'white'), 'bg');
+            }
+            expect(warn).not.toHaveBeenCalled();
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    // These helpers report an object, and its class has no rule here.
+    it.each(['p', 'w', 'opacity'])('hands the object to the helper on `%s`', key => {
+        const { code } = compile(`{ ${key}: a ? ${BLACK} : x }`).result;
+
+        expect(code).toContain(`Var(a ? ${BLACK} : x, "${key}")`);
+    });
+
+    it('keeps an object option out of a variable written with no helper', () => {
+        const { code, classes } = compile(`{ borderTColor: a ? ${BLACK} : x }`).result;
+
+        expect(classes).toContain('border-t-black/50');
+        expect(code).toContain('a ? undefined : x');
+        expect(code).not.toContain('color:');
+    });
+
+    it('keeps an object option out of a variable set on the parent', () => {
+        const option = `<i sz={{ bg: a ? ${BLACK} : x }} />`;
+        const { code } = engine(`export const A = ({ a, x }) => <p>${option}${option}</p>;`, {
+            filename: '/p/App.tsx',
+            mangleVars: true,
+        } as never);
+
+        expect(code).toMatch(/<p style=\{\{"--\w+": __szColorVar\(a \? undefined : x, "bg"\)\}\}>/);
+    });
+
+    it.each([
+        ['`&&`', 'a && 4', ['m-1', 'p-4']],
+        ['a ternary', 'a ? 4 : 2', ['m-1', 'p-4', 'p-2']],
+    ])(
+        'leaves an array element to the runtime when a key beside %s has no class',
+        (_shape, value, classes) => {
+            const element = `{ textAlign: x, p: ${value} }`;
+            const run = compile(`[{ m: 1 }, ${element}]`);
+
+            expect(run.result.code).toContain(`_szPart(${element})`);
+            expect([...(run.result.classes ?? [])]).toEqual(classes);
+            expect((run.result.issues ?? []).map(issue => issue?.code)).toEqual(['fallback-nudge']);
+        },
+    );
 
     it('checks the values of an object option', () => {
         const run = compile("{ bg: a ? { color: 'black', op: 150 } : x }");

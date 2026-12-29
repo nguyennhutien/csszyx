@@ -1066,7 +1066,7 @@ summary: A runtime value of a type no CSS value can be resolved from.
 
 text: The runtime value of `{key}` has type `{valueType}`, which cannot be resolved to CSS, so the property is omitted.
 
-help: pass a number, a token or a CSS length; for a responsive object, use `dynamic()`.
+help: pass a token or a CSS value that `{key}` takes; for an object, use `dynamic()`.
 
 ## dev-warnings-partial
 
