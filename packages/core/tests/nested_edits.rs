@@ -61,6 +61,7 @@ fn refused(source: &str, result: &TransformResult) -> Vec<(String, usize, usize)
 }
 
 const NESTED: &str = r#"{"form":"nested"}"#;
+const NO_VALUE: &str = r#"{"form":"no-value"}"#;
 
 #[test]
 fn an_element_inside_an_sz_value_is_reported_and_left_as_written() {
@@ -170,6 +171,15 @@ fn an_edit_inside_a_factory_call_argument_is_kept() {
     }
 }
 
+/// An element that is the whole value, with no braces, is not copied anywhere.
+#[test]
+fn an_element_as_the_whole_sz_value_compiles() {
+    let source = component("<b sz=<i sz={{ p: 1 }} /> />");
+    let result = run_file(&source, false);
+    assert_eq!(element(&result), "<b sz=<i className=\"p-1\" /> />");
+    assert_eq!(refused(&source, &result), [(NO_VALUE.to_string(), 4, 6)]);
+}
+
 /// The input the fuzzer found, kept as a unit of its seed corpus.
 #[test]
 fn the_fuzz_input_is_reported_at_the_inner_element() {
@@ -180,9 +190,9 @@ fn the_fuzz_input_is_reported_at_the_inner_element() {
 
 /// Every replaced range against every kind of edit, alone and two deep. The
 /// output has to parse, because an overlap the buffer accepts writes broken
-/// code without a word.
+/// code without a word, and an attribute left as written has to be reported.
 #[test]
-fn no_pair_of_nested_edits_panics_or_breaks_the_code() {
+fn no_pair_of_nested_edits_panics_breaks_the_code_or_stays_silent() {
     let ranges = [
         "<b sz={{ color: @ }} />",
         "<b sz={{ p: 4, m: @ }} />",
@@ -238,6 +248,26 @@ fn no_pair_of_nested_edits_panics_or_breaks_the_code() {
                     .unwrap_or_else(|_| panic!("panicked on {jsx}"))
             };
             let result = run(&source);
+            let left = [" sz=", " szs=", " szRecover="]
+                .iter()
+                .map(|name| result.code.matches(name).count())
+                .sum::<usize>();
+            let reported = result
+                .issues
+                .iter()
+                .filter(|issue| {
+                    matches!(
+                        issue.code,
+                        DiagnosticCode::UnsupportedDynamicSz | DiagnosticCode::SzsSlotMap
+                    )
+                })
+                .count();
+            assert!(
+                left <= reported,
+                "{jsx}\n{}\n{:?}",
+                result.code,
+                result.issues
+            );
             let again = run(&result.code);
             assert!(
                 !again
