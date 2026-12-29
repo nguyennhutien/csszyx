@@ -1003,7 +1003,7 @@ export const DIAGNOSTICS = [
     },
     {
         id: 'unsupported-dynamic-sz',
-        summary: 'An sz attribute whose value the engine cannot read.',
+        summary: 'An attribute csszyx leaves as written for its value or its place.',
         surfaces: { engine: {} },
         position: 'site',
         forms: ['no-value', 'nested'],
@@ -1014,9 +1014,9 @@ export const DIAGNOSTICS = [
         },
         help: {
             'no-value': 'give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.',
-            nested: 'name the element first, such as `const icon = <b sz={{ p: 4 }} />`, and use `icon` in the value.',
+            nested: 'declare the element outside the value, such as `const icon = <b sz={{ p: 4 }} />`, and use `icon` there; if it reads a callback parameter, make it a component.',
         },
-        note: 'the attribute is left as written; the rest of the file is still transformed.',
+        note: 'it stays as written and adds no class; the rest of the file still compiles.',
         sources: [ENGINE],
     },
     {
