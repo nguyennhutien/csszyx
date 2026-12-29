@@ -12,6 +12,7 @@
  */
 
 import { BRACKETED_VALUE, szReport } from './report.js';
+import { firstMet } from './runtime-report.js';
 
 /**
  * One pair around a value the static lowering writes as `key-[…]`: not a
@@ -27,9 +28,6 @@ const ONE_VALUE = /^\[(?!--|\d+\/\d+\]|[a-z][a-z-]*:)([^[\]]+)\]$/;
  * development bundle (`pnpm check:package-size`, 2026-12-05).
  */
 const TYPE_HINT = /^[a-z][a-z-]*:/;
-
-/** Values already named, so a render loop names each once. */
-const named = new Set<string>();
 
 /**
  * Read a runtime string in brackets.
@@ -55,7 +53,7 @@ export function bracketVar(v: string, key: string): string | undefined | null {
  * (and without a hint; a `!` lead moves to the end), or `escape` for a shape
  * with no one pair around it. Production prints the code, the key and the
  * value: the build never sees a runtime value, so this line is all that names
- * the missing style (ADR 0011), as `dynamic-unresolvable` in `spacing-var.ts`.
+ * the missing style (ADR 0011), as `dynamic-unresolvable` in `runtime-report.ts`.
  * The form and what to write stay out of it, since working them out ships
  * +100 gzip bytes more per helper (`pnpm check:package-size`, 2026-12-06).
  *
@@ -63,13 +61,13 @@ export function bracketVar(v: string, key: string): string | undefined | null {
  * @param key - The sz key it arrived on.
  */
 function nameDropped(v: string, key: string): void {
-    if (named.has(`${key}:${v}`)) return;
-    named.add(`${key}:${v}`);
+    const args = { key, value: v };
+    if (!firstMet(args)) return;
     if (process.env.NODE_ENV !== 'production') {
         reportDropped(v, key);
     } else {
         console.warn(
-            `[csszyx] bracketed-value: ${JSON.stringify({ key, value: v })} https://csszyx.com/e/bracketed-value`,
+            `[csszyx] bracketed-value: ${JSON.stringify(args)} https://csszyx.com/e/bracketed-value`,
         );
     }
 }

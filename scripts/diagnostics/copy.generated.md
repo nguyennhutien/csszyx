@@ -234,13 +234,21 @@ help: `{owner}` takes `{ {allowed} }`.
 
 ## runtime-value
 
-summary: A runtime value on a key with no CSS-variable utility.
+summary: A runtime value the key, or the CSS variable written for it, cannot carry.
 
-text: `{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.
+text (no-utility): `{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.
 
-help: write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.
+text (unread-object): This option of `{key}` applies no style: the build cannot read every member of the object, and a CSS variable cannot hold an object.
 
-note: no class or variable is emitted for `{key}`.
+text (unfollowed-option): This option of `{key}` leaves its CSS variable unset, and the class that reads the variable stays on the element.
+
+help (no-utility): write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.
+
+help (unread-object): write each member as a literal or a local constant, or use `dynamic()` for open-ended data.
+
+help (unfollowed-option): write one flat ternary, with the next condition after each `:`, as in `!a ? 4 : b ? 2 : undefined`; literal values compile to static classes, up to nine conditions.
+
+note (no-utility): the build emits no class or variable for `{key}`.
 
 ## unresolvable-spread
 
@@ -1058,7 +1066,7 @@ summary: A runtime value of a type no CSS value can be resolved from.
 
 text: The runtime value of `{key}` has type `{valueType}`, which cannot be resolved to CSS, so the property is omitted.
 
-help: pass a number, a token or a CSS length; for a responsive object, use `dynamic()`.
+help: pass a token or a CSS value that `{key}` takes; for an object, use `dynamic()`.
 
 ## dev-warnings-partial
 

@@ -689,7 +689,8 @@ fn is_numeric_key(key: &str) -> bool {
         && frac.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Report every property whose runtime value had no Tailwind var form.
+/// Report every property whose runtime value had no Tailwind var form, and
+/// every option that sets nothing on a key that has one.
 ///
 /// Kept apart from the unknown/removed pass because the advice is different:
 /// the key is right, the value shape is not, and the way out is to name the
@@ -700,10 +701,16 @@ fn var_hostile_diagnostics(ir: &super::SourceIr) -> Diagnostics {
     let mut out = Diagnostics::default();
     for attribute in &ir.sz_attributes {
         for dropped in &attribute.dropped_dynamic_keys {
-            if dropped.reason != DroppedKeyReason::NoVarForm {
-                continue;
-            }
-            out.push_issue(issue::runtime_value(&dropped.key), dropped.span.start);
+            let key = &dropped.key;
+            let report = match dropped.reason {
+                DroppedKeyReason::NoVarForm => issue::runtime_value_no_utility(key),
+                DroppedKeyReason::UnreadObject => issue::runtime_value_unread_object(key),
+                DroppedKeyReason::UnfollowedOption => issue::runtime_value_unfollowed_option(key),
+                DroppedKeyReason::RemovedKey
+                | DroppedKeyReason::RemovedSugar
+                | DroppedKeyReason::OwnClass => continue,
+            };
+            out.push_issue(report, dropped.span.start);
         }
     }
     out
@@ -720,7 +727,7 @@ fn var_hostile_diagnostics(ir: &super::SourceIr) -> Diagnostics {
 /// already kept — and measured 8% of the per-file transform on conditional-heavy
 /// sources. What the merge really did was drop a repeat: a property written
 /// beside a spread is resolved into every branch it reaches, so it arrives once
-/// per branch. `retain_first_occurrence` drops that repeat from the findings
+/// per branch. `retain_first` drops that repeat from the findings
 /// instead, where an offset already names the source occurrence.
 fn resolved_branch_object_groups(ir: &super::SourceIr) -> Vec<Vec<&super::StaticSzObject>> {
     ir.sz_attributes
@@ -741,19 +748,28 @@ fn resolved_branch_object_groups(ir: &super::SourceIr) -> Vec<Vec<&super::Static
         .collect()
 }
 
+/// The findings reported so far: the family, the place, and the key with its
+/// value.
+type Occurrences = std::collections::HashSet<(u8, u32, String)>;
+
 /// Drop findings an attribute's branches have already reported.
 ///
 /// Two properties on one line stay two findings, while one property reached
-/// through two branches is one. The family tag keeps the families independent —
-/// a property can be both an unknown key and a dead enum value, and each is
-/// reported on its own terms.
-fn retain_first_occurrence<T>(
+/// through two branches is one. The key and the value count beside the place:
+/// the options of a choice stand at one place, and so does every key of an
+/// imported object. The family tag keeps the families independent — a property
+/// can be both an unknown key and a dead enum value, and each is reported on
+/// its own terms.
+fn retain_first<T>(
     findings: &mut Vec<T>,
     family: u8,
-    seen: &mut std::collections::HashSet<(u8, u32)>,
-    offset: impl Fn(&T) -> u32,
+    seen: &mut Occurrences,
+    name: impl Fn(&T) -> (u32, String),
 ) {
-    findings.retain(|finding| seen.insert((family, offset(finding))));
+    findings.retain(|finding| {
+        let (place, name) = name(finding);
+        seen.insert((family, place, name))
+    });
 }
 
 /// A spacing value Tailwind's scale has no step for.
@@ -854,6 +870,82 @@ struct KeyValueFindings {
 }
 
 impl KeyValueFindings {
+    /// Drop what `seen` holds, family by family, and remember the rest.
+    fn drop_reported(&mut self, seen: &mut Occurrences) {
+        retain_first(&mut self.unknown, 0, seen, |(key, .., at)| {
+            (*at, key.clone())
+        });
+        retain_first(&mut self.dead_steps, 1, seen, |(key, value, at)| {
+            (*at, format!("{key}{value}"))
+        });
+        retain_first(&mut self.removed_sugar, 3, seen, |(key, value, .., at)| {
+            (*at, [key.as_str(), value].concat())
+        });
+        retain_first(
+            &mut self.border_side_styles,
+            4,
+            seen,
+            |(key, value, .., at)| (*at, [key.as_str(), value].concat()),
+        );
+        retain_first(&mut self.property_objects, 5, seen, |(key, .., at)| {
+            (*at, key.clone())
+        });
+        retain_first(&mut self.unknown_variants, 6, seen, |(key, .., at)| {
+            (*at, key.clone())
+        });
+        retain_first(&mut self.dead_enums, 7, seen, |(key, value, .., at)| {
+            (*at, [key.as_str(), value].concat())
+        });
+        retain_first(&mut self.mask_members, 8, seen, |(key, value, .., at)| {
+            (*at, [key.as_str(), value].concat())
+        });
+        retain_first(&mut self.moved_values, 9, seen, |(key, value, .., at)| {
+            (*at, [key.as_str(), value].concat())
+        });
+        retain_first(
+            &mut self.globals_before_groups,
+            10,
+            seen,
+            |(key, value, _, group, at)| (*at, [key.as_str(), value, group].concat()),
+        );
+        retain_first(
+            &mut self.slash_opacities,
+            11,
+            seen,
+            |(key, _, value, .., at)| (*at, [key.as_str(), value].concat()),
+        );
+        retain_first(&mut self.mask_layers, 12, seen, |(key, value, .., at)| {
+            (*at, [key.as_str(), value].concat())
+        });
+        retain_first(
+            &mut self.color_slash_opacities,
+            13,
+            seen,
+            |(key, _, value, .., at)| (*at, [key.as_str(), value].concat()),
+        );
+        retain_first(
+            &mut self.invalid_opacities,
+            14,
+            seen,
+            |(key, value, .., at)| (*at, [key.as_str(), value].concat()),
+        );
+        retain_first(&mut self.bracketed_values, 15, seen, |found| {
+            (found.at, [found.key.as_str(), &found.value].concat())
+        });
+        retain_first(&mut self.underscore_values, 16, seen, |found| {
+            (found.at, [found.key.as_str(), &found.value].concat())
+        });
+        retain_first(
+            &mut self.spacing_fractions,
+            17,
+            seen,
+            |(key, value, .., at)| (*at, [key.as_str(), value].concat()),
+        );
+        retain_first(&mut self.has_arguments, 18, seen, |found| {
+            (found.at, found.argument.clone())
+        });
+    }
+
     /// Empty every family before a group refills them.
     fn clear(&mut self) {
         self.unknown.clear();
@@ -1033,39 +1125,19 @@ fn swap_bracketed(object: &super::StaticSzObject, swaps: &[BracketSwap]) -> supe
 /// family by family, so a group of several objects reads the same as the single
 /// merged object this used to build.
 ///
-/// `repeat_free` says whether the group can hold the same source occurrence
-/// twice, which only the resolved objects can: a property written beside a
-/// spread is resolved into every branch it reaches, so it arrives once per
-/// branch.
-fn push_group_key_value_diagnostics<'a>(
+/// `seen` drops a source occurrence met before. A property written beside a
+/// spread is resolved into every branch it reaches, and a catalog object is
+/// read once more as it was before a conditional spread, so each arrives once
+/// per object.
+fn push_group_key_value_diagnostics(
     out: &mut Diagnostics,
-    objects: impl Iterator<Item = &'a super::StaticSzObject>,
+    objects: &[&super::StaticSzObject],
     dropped_dynamic_keys: &[super::DroppedSzKeyIr],
-    repeat_free: bool,
+    seen: &mut Occurrences,
     found: &mut KeyValueFindings,
 ) {
-    found.collect_viewed(&objects.collect::<Vec<_>>());
-    if !repeat_free {
-        let seen = &mut std::collections::HashSet::new();
-        retain_first_occurrence(&mut found.unknown, 0, seen, |(_, at)| *at);
-        retain_first_occurrence(&mut found.dead_steps, 1, seen, |(_, _, at)| *at);
-        retain_first_occurrence(&mut found.removed_sugar, 3, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.border_side_styles, 4, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.property_objects, 5, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.unknown_variants, 6, seen, |(_, at)| *at);
-        retain_first_occurrence(&mut found.dead_enums, 7, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.mask_members, 8, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.moved_values, 9, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.globals_before_groups, 10, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.slash_opacities, 11, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.mask_layers, 12, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.color_slash_opacities, 13, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.invalid_opacities, 14, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.bracketed_values, 15, seen, |found| found.at);
-        retain_first_occurrence(&mut found.underscore_values, 16, seen, |found| found.at);
-        retain_first_occurrence(&mut found.spacing_fractions, 17, seen, |(.., at)| *at);
-        retain_first_occurrence(&mut found.has_arguments, 18, seen, |found| found.at);
-    }
+    found.collect_viewed(objects);
+    found.drop_reported(seen);
     // Only the removed-key drops belong in this pass. A key dropped for having
     // no var form is still a supported key, and reporting it as unknown would
     // send the author looking for a typo.
@@ -1222,6 +1294,9 @@ fn unknown_property_diagnostics(ir: &super::SourceIr) -> Diagnostics {
     // sz props first, then the catalog objects (szv leaves + static szr
     // arguments) through the SAME unknown/numeric emission — a typo inside a
     // catalog must be as findable by `csszyx check` as one on an element.
+    // A property can be in several of these objects (a constant two elements
+    // read, a catalog object and its states), so they share what is reported.
+    let mut reported = std::collections::HashSet::new();
     let attribute_objects = ir
         .sz_attributes
         .iter()
@@ -1234,9 +1309,9 @@ fn unknown_property_diagnostics(ir: &super::SourceIr) -> Diagnostics {
     for (object, dropped_dynamic_keys) in attribute_objects.chain(catalog_objects) {
         push_group_key_value_diagnostics(
             &mut out,
-            std::iter::once(object),
+            &[object],
             dropped_dynamic_keys,
-            true,
+            &mut reported,
             &mut found,
         );
     }
@@ -1247,7 +1322,13 @@ fn unknown_property_diagnostics(ir: &super::SourceIr) -> Diagnostics {
         if group.is_empty() {
             continue;
         }
-        push_group_key_value_diagnostics(&mut out, group.into_iter(), &[], false, &mut found);
+        push_group_key_value_diagnostics(
+            &mut out,
+            &group,
+            &[],
+            &mut std::collections::HashSet::new(),
+            &mut found,
+        );
     }
     out.extend(dynamic_group_conflict_diagnostics(ir));
     out.extend(class_name_precedence_advisories(ir));
@@ -2494,8 +2575,162 @@ mod tests {
         };
         // A supported key with one unsupported value shape must not read as a
         // typo, or the author goes looking for a misspelling that is not there.
-        assert_eq!(diagnostic, r#"runtime-value {"key":"textAlign"}"#);
+        assert_eq!(
+            diagnostic,
+            r#"runtime-value {"form":"no-utility","key":"textAlign"}"#
+        );
         assert_eq!(*line, 1, "{diagnostic}");
+    }
+
+    /// The options of one conditional share a css variable; an object writes
+    /// its own class, and an option that sets nothing is reported at its place.
+    #[test]
+    fn each_option_beside_a_runtime_value_writes_its_own_class() {
+        let run = |value: &str| {
+            let file = TransformFile {
+                filename: "/repo/src/Options.tsx".to_string(),
+                source: format!("const NONE = undefined; const App = ({{ a, b, x, y }}) => <div sz={{{{ {value} }}}} />;"),
+            };
+            let result = transform_static_classes_with_options(
+                &file,
+                0,
+                super::Instant::now(),
+                TransformOptions::default(),
+            );
+            let reports: Vec<(String, String)> = result
+                .issues
+                .iter()
+                .map(|issue| {
+                    let at = file.source.split_at(issue.start as usize).1;
+                    let form = issue.args.get("form").map(|form| format!("{form:?}"));
+                    (form.unwrap_or_default(), at.to_string())
+                })
+                .collect();
+            (result.code, reports)
+        };
+
+        let (code, reports) = run("bg: a ? { color: 'black', op: 50 } : x");
+        assert!(
+            code.contains(r#"a ? "bg-black/50" : "bg-(--_sz-bg)""#),
+            "{code}"
+        );
+        assert!(reports.is_empty(), "{reports:?}");
+
+        // One class on every option needs no condition.
+        let (code, reports) = run("bg: a ? 'white' : x");
+        assert!(code.contains(r#"className="bg-(--_sz-bg)""#), "{code}");
+        assert!(reports.is_empty(), "{reports:?}");
+
+        // `a && x` is `a ? x : undefined`; a key that takes a word only gets
+        // its class too, and a key that takes a boolean keeps its helper.
+        for (value, class) in [
+            ("p: a && x", r#"{a ? "p-(--_sz-p)" : undefined}"#),
+            ("p: a && 4", r#"{a ? "p-4" : undefined}"#),
+            ("p: a ? NONE : x", r#"{a ? undefined : "p-(--_sz-p)"}"#),
+            (
+                "p: a ? 4 : b && 2",
+                r#"{a ? "p-4" : b ? "p-2" : undefined}"#,
+            ),
+            (
+                "textAlign: a && 'center'",
+                r#"{a ? "text-center" : undefined}"#,
+            ),
+            ("truncate: a && x", "__szBoolClass(a && x"),
+            // The left of `||` is a value, so the class stays.
+            ("p: a || x", r#"className="p-(--_sz-p)""#),
+        ] {
+            let (code, reports) = run(value);
+            assert!(code.contains(class), "{code}");
+            assert!(reports.is_empty(), "{reports:?}");
+        }
+
+        // `flex: true` is removed sugar, wherever the `true` stands.
+        for value in ["flex: a && true", "flex: a ? true : x"] {
+            let (code, reports) = run(value);
+            assert!(!code.contains("flex"), "{code}");
+            assert_eq!(reports.len(), 1, "{value}: {reports:?}");
+        }
+
+        for (value, form, at) in [
+            (
+                "bg: a ? { color: x, op: 50 } : y",
+                "unread-object",
+                "{ color: x",
+            ),
+            (
+                "p: a ? (b ? x : undefined) : y",
+                "unfollowed-option",
+                "undefined)",
+            ),
+            ("p: a ? b && x : y", "unfollowed-option", "b && x"),
+            (
+                "bg: a ? b && { color: 'black' } : x",
+                "unfollowed-option",
+                "{ color: 'black'",
+            ),
+            (
+                "bg: a ? (b ? { color: 'black' } : x) : y",
+                "unfollowed-option",
+                "{ color: 'black'",
+            ),
+        ] {
+            let (code, reports) = run(value);
+            assert!(code.contains("(--_sz-"), "{code}");
+            let [(found, place)] = reports.as_slice() else {
+                panic!("one report for {value}: {reports:?}");
+            };
+            assert!(found.contains(form), "{value}: {found}");
+            assert!(place.starts_with(at), "{value}: {place}");
+        }
+    }
+
+    /// An object with a class of its own leaves `undefined` in the variable of
+    /// its key, and only there: the other key has its own such object, and an
+    /// object the build cannot read stays for the helper to report.
+    #[test]
+    fn a_variable_skips_only_the_objects_its_own_key_wrote_a_class_for() {
+        let file = TransformFile {
+            filename: "/repo/src/Options.tsx".to_string(),
+            source: "const App = ({ a, b, x, y, z }) => <div sz={{ bg: a ? { color: 'black', op: 50 } : b ? { color: z, op: 5 } : x, fill: a ? { color: 'white', op: 20 } : y }} />;".to_string(),
+        };
+        let code = transform_static_classes_with_options(
+            &file,
+            0,
+            super::Instant::now(),
+            TransformOptions::default(),
+        )
+        .code;
+
+        for helper in [
+            r#"(a ? undefined : b ? { color: z, op: 5 } : x, "bg")"#,
+            r#"(a ? undefined : y, "fill")"#,
+        ] {
+            assert!(code.contains(helper), "{code}");
+        }
+    }
+
+    /// The runtime writes these classes for an array element left to it.
+    #[test]
+    fn an_array_element_left_to_the_runtime_collects_what_it_can_write() {
+        for (element, classes) in [
+            // The left of `&&` is falsy when it is the value.
+            ("p: 8 && 4, gap: x", vec!["m-1", "p-4"]),
+            ("truncate: x, gap: x", vec!["m-1", "truncate"]),
+            ("truncate: undefined, gap: x", vec!["m-1"]),
+        ] {
+            let result = transform_static_classes_with_options(
+                &TransformFile {
+                    filename: "/repo/src/Element.tsx".to_string(),
+                    source: format!(
+                        "const App = ({{ x }}) => <div sz={{[{{ m: 1 }}, {{ {element} }}]}} />;"
+                    ),
+                },
+                0,
+                super::Instant::now(),
+                TransformOptions::default(),
+            );
+            assert_eq!(result.classes, classes, "{element}");
+        }
     }
 
     #[test]

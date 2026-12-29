@@ -78,7 +78,7 @@ describe('__szSpacingVar', () => {
                 runtimeMessage(
                     'dynamic-unresolvable',
                     'The runtime value of `spacingvartestkey` has type `object`, which cannot be resolved to CSS, so the property is omitted.',
-                    'help: pass a number, a token or a CSS length; for a responsive object, use `dynamic()`.',
+                    'help: pass a token or a CSS value that `spacingvartestkey` takes; for an object, use `dynamic()`.',
                 ),
             ],
         ]);

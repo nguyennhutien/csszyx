@@ -17,7 +17,7 @@
 import { bracketVar } from './bracket-var.js';
 import { NUMERIC_STRING } from './numeric-string.js';
 import { own } from './own.js';
-import { DYNAMIC_UNRESOLVABLE, szReport } from './report.js';
+import { warnUnresolvable } from './runtime-report.js';
 
 /** Sizing keys whose `screen` token means the viewport WIDTH. */
 const VIEWPORT_WIDTH_KEYS = new Set([
@@ -49,32 +49,6 @@ const NAMED_SIZE_TOKENS: Record<string, string> = {
     auto: 'auto',
     px: '1px',
 };
-
-/** Values already warned about, so a render loop logs each shape only once. */
-const warnedShapes = new Set<string>();
-
-/**
- * Warn (once per key/shape pair) that a dynamic value could not be resolved
- * into CSS. Kept in prod: the style silently dropping IS the failure mode
- * this helper exists to prevent, so it must stay visible.
- * @param key - The sz key the value arrived on.
- * @param value - The unresolvable value.
- */
-function warnUnresolvable(key: string, value: unknown): void {
-    const shape = `${key}:${typeof value}`;
-    if (warnedShapes.has(shape)) {
-        return;
-    }
-    warnedShapes.add(shape);
-    const args = { key, valueType: typeof value };
-    if (process.env.NODE_ENV !== 'production') {
-        szReport({ diagnostic: DYNAMIC_UNRESOLVABLE, args });
-    } else {
-        console.warn(
-            `[csszyx] dynamic-unresolvable: ${JSON.stringify(args)} https://csszyx.com/e/dynamic-unresolvable`,
-        );
-    }
-}
 
 /**
  * Resolve a dynamic value on a SPACING-category key into its CSS variable

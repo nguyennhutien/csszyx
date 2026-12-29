@@ -667,13 +667,33 @@ export const DIAGNOSTICS = [
     },
     {
         id: 'runtime-value',
-        summary: 'A runtime value on a key with no CSS-variable utility.',
+        summary: 'A runtime value the key, or the CSS variable written for it, cannot carry.',
         surfaces: { engine: {} },
         position: 'site',
-        args: { key: STRING },
-        text: '`{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.',
-        help: 'write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.',
-        note: 'no class or variable is emitted for `{key}`.',
+        forms: ['no-utility', 'unread-object', 'unfollowed-option'],
+        args: {
+            form: formArg(['no-utility', 'unread-object', 'unfollowed-option']),
+            key: STRING,
+        },
+        text: {
+            'no-utility':
+                '`{key}` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.',
+            'unread-object':
+                'This option of `{key}` applies no style: the build cannot read every member of the object, and a CSS variable cannot hold an object.',
+            'unfollowed-option':
+                'This option of `{key}` leaves its CSS variable unset, and the class that reads the variable stays on the element.',
+        },
+        help: {
+            'no-utility':
+                'write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.',
+            'unread-object':
+                'write each member as a literal or a local constant, or use `dynamic()` for open-ended data.',
+            'unfollowed-option':
+                'write one flat ternary, with the next condition after each `:`, as in `!a ? 4 : b ? 2 : undefined`; literal values compile to static classes, up to nine conditions.',
+        },
+        note: {
+            'no-utility': 'the build emits no class or variable for `{key}`.',
+        },
         sources: [ENGINE],
     },
     {
@@ -2024,8 +2044,8 @@ export const DIAGNOSTICS = [
         position: 'none',
         args: { key: STRING, valueType: STRING },
         text: 'The runtime value of `{key}` has type `{valueType}`, which cannot be resolved to CSS, so the property is omitted.',
-        help: 'pass a number, a token or a CSS length; for a responsive object, use `dynamic()`.',
-        sources: ['packages/compiler/src/spacing-var.ts'],
+        help: 'pass a token or a CSS value that `{key}` takes; for an object, use `dynamic()`.',
+        sources: ['packages/compiler/src/runtime-report.ts'],
     },
     {
         id: 'dev-warnings-partial',

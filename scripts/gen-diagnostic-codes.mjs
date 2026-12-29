@@ -713,8 +713,7 @@ function rustConstructors(entry) {
     return (entry.forms ?? [undefined])
         .map(form => {
             const name = snakeName(form === undefined ? entry.id : `${entry.id}-${form}`);
-            const head =
-                form === undefined ? 'Args::default()' : `Args::default().text("form", "${form}")`;
+            const head = form === undefined ? 'Args::default()' : `Args::of_form("${form}")`;
             const label = form === undefined ? '' : ` (\`${form}\`)`;
             return `/// \`${entry.id}\`${label}: ${entry.summary}
 #[must_use]

@@ -235,6 +235,13 @@ impl Args {
     // One out-of-line helper per arg shape, so a constructor inlines to a few
     // calls instead of a copy of the push for every arg it names.
 
+    /// The args of one form of a diagnostic, which every reader finds first.
+    #[must_use]
+    #[inline(never)]
+    pub fn of_form(form: &str) -> Self {
+        Self::default().text("form", form)
+    }
+
     /// Append a text value.
     #[must_use]
     #[inline(never)]

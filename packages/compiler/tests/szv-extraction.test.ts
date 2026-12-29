@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { transformWasm } from '../src/engine.js';
 
-import { ENGINES } from './engine-parity-harness.js';
+import { captureWarnings, ENGINES } from './engine-parity-harness.js';
 
 // szv catalog extraction runs through both engine artifacts (`ENGINES`: wasm,
 // plus native when the binding loads). These lock the build-time safelist
@@ -45,6 +45,181 @@ describe('szv extraction — base, variants and const-bound configs', () => {
                 "const b = szv({ base: { rounded: 'md' }, variants: { tone: { ok: { bg: 'success' }, warn: { bg: 'warning' } } } });",
             ),
         ).toEqual(['bg-success', 'bg-warning', 'rounded-md']);
+    });
+
+    // The factory writes the class of whichever side comes back.
+    it.each([
+        ['base: { p: on && 4 }', ['p-4']],
+        ["base: { bg: on || 'white' }", ['bg-white']],
+        ["base: { bg: on ? 'black' : on ?? 'white' }", ['bg-black', 'bg-white']],
+        ['variants: { s: { a: on && { gap: 3 } } }', ['gap-3']],
+        ['variants: { s: { a: (on && { gap: 3 }) || { gap: 4 } } }', ['gap-3', 'gap-4']],
+    ])('extracts each value a logical expression can give: %s', (config, classes) => {
+        expect(extract(`export const make = on => szv({ ${config} });`)).toEqual(classes);
+    });
+
+    // The choice can spread nothing, and then the earlier value is the one the
+    // factory writes. Between two objects one of them always applies.
+    it.each([
+        ['on && { p: 2 }', ['p-2', 'p-4']],
+        ['on || { p: 2 }', ['p-2', 'p-4']],
+        ['on ?? { p: 2 }', ['p-2', 'p-4']],
+        ['on ? { p: 2 } : undefined', ['p-2', 'p-4']],
+        ['on ? { p: 2 } : {}', ['p-2', 'p-4']],
+        ['on ? { p: 2 } : { m: 1 }', ['m-1', 'p-2']],
+        ['EXTRA', ['p-2', 'p-4']],
+        ['on && { p: 2 }), ...(off && { p: 3 }', ['p-2', 'p-3', 'p-4']],
+        ['on ? { p: 2 } : undefined), ...(off && { p: 3 }', ['p-2', 'p-3', 'p-4']],
+        ['on ? { p: 2 } : { p: 3 }', ['p-2', 'p-3']],
+        ['{ p: 2 }', ['p-2']],
+        ['SURE', ['p-2']],
+    ])('keeps the value before a spread that may set nothing: ...(%s)', (spread, classes) => {
+        const object = `{ p: 4, ...(${spread}) }`;
+        const factory = (config: string) =>
+            extract(
+                `const SURE = { p: 2 };\nexport const make = on => { const EXTRA = on && { p: 2 }; return szv({ ${config} }); };`,
+            );
+
+        expect(factory(`base: ${object}`)).toEqual(classes);
+        expect(factory(`variants: { s: { a: ${object} } }`)).toEqual(classes);
+        expect(factory(`base: { hover: ${object} }`)).toEqual(classes.map(name => `hover:${name}`));
+    });
+
+    it.each([
+        [
+            'a class two keys write together',
+            "base: { text: 'sm', ...(on ? { leading: 6 } : undefined) }",
+            'text-sm/6',
+        ],
+        [
+            'the earlier class two keys write together',
+            "base: { text: 'sm', leading: 6, ...(on && { leading: 4 }) }",
+            'text-sm/6',
+        ],
+        [
+            'a base spread joined with a variant',
+            "base: { ...(on ? { text: 'sm' } : undefined) }, variants: { s: { a: { leading: 6 } } }",
+            'text-sm/6',
+        ],
+        [
+            'a class a conditional spread before it would join',
+            "base: { ...(on && { leading: 6 }), text: 'sm' }",
+            'text-sm',
+        ],
+        [
+            'a class of one conditional spread that another would join',
+            "base: { ...(on ? { text: 'sm' } : undefined), ...(off && { leading: 6 }) }",
+            'text-sm',
+        ],
+        [
+            'a variant class joined with one of two base spreads',
+            "base: { text: 'base', ...(on ? { text: 'sm' } : undefined), ...(off && { text: 'xs' }) }, variants: { s: { a: { leading: 6 } } }",
+            'text-sm/6',
+        ],
+        [
+            'a variant class joined with the other side of a base choice',
+            "base: { text: on ? 'sm' : 'lg' }, variants: { s: { a: { leading: 6 } } }",
+            'text-lg/6',
+        ],
+        [
+            'a variant class the base spread would join',
+            "base: { ...(on && { leading: 6 }) }, variants: { s: { a: { text: 'sm' } } }",
+            'text-sm',
+        ],
+    ])('collects %s across a conditional spread', (_shape, config, name) => {
+        expect(extract(`export const make = on => szv({ ${config} });`)).toContain(name);
+    });
+
+    it('collects every one of many nested conditional spreads', () => {
+        const rows = Array.from(
+            { length: 60 },
+            (_, i) => `a${i}: { hover: { ...(on ? { p: ${i} } : undefined) } }`,
+        );
+        const classes = extract(
+            `export const make = on => szv({ variants: { s: { ${rows.join(', ')} } } });`,
+        );
+
+        expect(classes).toHaveLength(60);
+    });
+
+    it('collects a choice after many conditional spreads under nested variants', () => {
+        const tones = Array.from(
+            { length: 40 },
+            (_, i) =>
+                `t${i}: { dark: { hover: { bg: 'red-700', ...(on ? { bg: 'red-800' } : undefined), ...(off && { bg: 'red-900' }) } } }`,
+        );
+        const classes = extract(
+            `export const make = (on, off) => szv({ variants: { tone: { ${tones.join(', ')} }, size: { sm: { p: on ? 1 : 2 } } } });`,
+        );
+
+        expect(classes).toEqual([
+            'dark:hover:bg-red-700',
+            'dark:hover:bg-red-800',
+            'dark:hover:bg-red-900',
+            'p-1',
+            'p-2',
+        ]);
+    });
+
+    it('collects both options of a hundred choices', () => {
+        const members = Array.from({ length: 100 }, (_, i) => `'--v${i}': on ? 1 : 2`);
+
+        expect(
+            extract(`export const make = on => szv({ base: { ${members.join(', ')} } });`),
+        ).toHaveLength(200);
+    });
+
+    it('collects through a chain of constants that spread the one before', () => {
+        const lines = ['const v0 = { p: 1 };'];
+        for (let i = 1; i <= 8; i++) {
+            lines.push(`const v${i} = { ...(on ? v${i - 1} : undefined) };`);
+        }
+
+        expect(extract(`${lines.join('\n')}\nexport const m = szv({ base: v8 });`)).toEqual([
+            'p-1',
+        ]);
+    });
+
+    it.each([
+        ['a base', "base: { m: 1, ...(on ? { bogusKey: 'x' } : undefined) }", ['unknown-key']],
+        [
+            'a variant',
+            "variants: { s: { a: { bogusKey: 'x', bg: { color: 'red-500', op: 150 }, p: 4, ...(on && { p: 2 }) } } }",
+            ['unknown-key', 'opacity-value'],
+        ],
+        [
+            'a choice',
+            'variants: { s: { a: { p: on ? 4.3 : 5.7 } } }',
+            ['off-scale-value', 'off-scale-value'],
+        ],
+    ])('reports each value of %s once beside a conditional spread', (_place, config, codes) => {
+        const issues = ENGINES.map(([, engine]) =>
+            (
+                captureWarnings(
+                    engine as never,
+                    `import { szv } from 'csszyx';\nexport const make = on => szv({ ${config} });`,
+                    '/p/App.tsx',
+                ).result.issues ?? []
+            ).map(issue => issue?.code),
+        );
+
+        expect(issues).toEqual(ENGINES.map(() => codes));
+    });
+
+    // A side only the runtime knows gives no class, so it uses up none of the
+    // allowance that bounds the walk over ternaries.
+    it.each([
+        ['a value', (i: number) => `'--v${i}': on || ${i}`],
+        ['a style', (i: number) => `...(on || { '--v${i}': 1 })`],
+        ['a value on the left', (i: number) => `'--v${i}': on ? ${i} : size`],
+        ['a style on the left', (i: number) => `...(on ? { '--v${i}': 1 } : style)`],
+    ])('extracts a ternary after many runtime values beside %s', (_shape, member) => {
+        const members = Array.from({ length: 60 }, (_, i) => member(i)).join(', ');
+        const classes = extract(
+            `export const make = (on, size, style) => szv({ base: { ${members} }, variants: { s: { a: { bg: on ? 'black' : 'white' } } } });`,
+        );
+
+        expect(classes).toEqual(expect.arrayContaining(['bg-black', 'bg-white']));
     });
 
     it('extracts variants-only configs', () => {

@@ -1257,7 +1257,10 @@ export const SIZE_BUDGETS = [
         // changed. The engine digest it carries and the hashed names of its
         // chunks compress to a few bytes more or less, 33,537 to 33,552 over
         // four builds.
-        maxGzipBytes: 33_600,
+        // Raised to 33,800 on 2026-12-29, measured 33,730 (33,540 on `main`):
+        // `runtime-value` gained the words of two forms, for an option of a
+        // ternary that leaves the CSS variable of its key unset.
+        maxGzipBytes: 33_800,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1294,7 +1297,9 @@ export const SIZE_BUDGETS = [
         // carries each key's value, read when a report asks for it, and the
         // dead-class words name it (`writtenValue`).
         // Raised to 34,200 on 2026-12-22, measured 33,924 (33,658 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`, and `keyWords`, which splits a key into those words, is exported here for the MCP server.
-        maxGzipBytes: 34_200,
+        // Raised to 34,450 on 2026-12-29, measured 34,364 (34,174 on `main`):
+        // the two new forms of `runtime-value` (see `./engine`).
+        maxGzipBytes: 34_450,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1323,7 +1328,9 @@ export const SIZE_BUDGETS = [
         // dead-class words name it (`writtenValue`).
         // Raised to 35,600 on 2026-12-22, measured 35,328 (35,122 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
         // Raised to 35,650 the same day, measured 35,617: the `unknown-key` help leaves its docs search out for a key with no ASCII word, so the clause is a computed value.
-        maxGzipBytes: 35_650,
+        // Raised to 35,900 on 2026-12-29, measured 35,812 (35,622 on `main`):
+        // the two new forms of `runtime-value` (see `./engine`).
+        maxGzipBytes: 35_900,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     {
@@ -1643,7 +1650,9 @@ export const SIZE_BUDGETS = [
         // inside instead of being replaced whole. One recursion argument and
         // the names of the parametric variants; three spellings were
         // measured and this is the smallest.
-        maxGzipBytes: 67_300,
+        // Raised to 67,400 on 2026-12-29, measured 67,318 (67,128 on `main`):
+        // the two new forms of `runtime-value` (see `./engine`).
+        maxGzipBytes: 67_400,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1667,7 +1676,9 @@ export const SIZE_BUDGETS = [
         // carries each key's value, read when a report asks for it, and the
         // dead-class words name it (`writtenValue`).
         // Raised to 30,800 on 2026-12-22, measured 30,501 (30,293 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
-        maxGzipBytes: 30_800,
+        // Raised to 31,050 on 2026-12-29, measured 30,989 (30,799 on `main`):
+        // the two new forms of `runtime-value` (see `./engine`).
+        maxGzipBytes: 31_050,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',

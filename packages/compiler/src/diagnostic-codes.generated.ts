@@ -62,7 +62,7 @@ export interface SzDiagnosticArgs {
     'has-nested-state': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly argument: string; readonly state: string };
     'non-variant-object': { readonly key: string };
     'unknown-field': { readonly owner: string; readonly member: string; readonly allowed: readonly string[] };
-    'runtime-value': { readonly key: string };
+    'runtime-value': { readonly form: 'no-utility' | 'unread-object' | 'unfollowed-option'; readonly key: string };
     'unresolvable-spread': Readonly<Record<string, never>>;
     'style-override': Readonly<Record<string, never>>;
     'szs-slot-map': { readonly form: 'host-element' | 'unreadable-slot' };

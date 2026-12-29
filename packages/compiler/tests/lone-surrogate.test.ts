@@ -161,12 +161,22 @@ describe.each(ENGINES)('a lone surrogate in an sz attribute (%s)', (_name, engin
                 '<div sz={"p-1 a\\uD800 m-1"} />',
                 '<div sz={c ? "p-2" : "a\\uD800"} />',
                 '<div sz={[c && "p-3", "a\\uD800 m-3"]} />',
+                '<div sz={(c && "p-6") || "a\\uD800"} />',
                 '</>;',
             ].join('\n'),
         );
 
-        expect(out.issues).toEqual([SZ_LONE, SZ_LONE, SZ_LONE, SZ_LONE]);
-        expect([...out.classes].sort()).toEqual(['m-1', 'm-2', 'm-3', 'p-1', 'p-2', 'p-3', 'p-4']);
+        expect(out.issues).toEqual([SZ_LONE, SZ_LONE, SZ_LONE, SZ_LONE, SZ_LONE]);
+        expect([...out.classes].sort()).toEqual([
+            'm-1',
+            'm-2',
+            'm-3',
+            'p-1',
+            'p-2',
+            'p-3',
+            'p-4',
+            'p-6',
+        ]);
     });
 
     it('keeps the call nudge for a call no static reader reads', () => {

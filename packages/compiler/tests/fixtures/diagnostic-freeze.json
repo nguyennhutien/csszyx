@@ -243,9 +243,42 @@
                 "line": 1,
                 "column": 40,
                 "args": {
+                    "form": "no-utility",
                     "key": "alignContent"
                 },
-                "text": "[csszyx] runtime-value: src/freeze.tsx:1:40\n  `alignContent` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.\n  help: write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.\n  note: no class or variable is emitted for `alignContent`.\n  docs: https://csszyx.com/e/runtime-value"
+                "text": "[csszyx] runtime-value: src/freeze.tsx:1:40\n  `alignContent` cannot take a runtime value: Tailwind has no utility for this key that reads a CSS variable.\n  help: write one ternary of literals or local constants, or use `szv()`, or `dynamic()` for open-ended data.\n  note: the build emits no class or variable for `alignContent`.\n  docs: https://csszyx.com/e/runtime-value"
+            }
+        ]
+    },
+    {
+        "code": "runtime-value",
+        "variant": "unread-object",
+        "issues": [
+            {
+                "code": "runtime-value",
+                "line": 1,
+                "column": 54,
+                "args": {
+                    "form": "unread-object",
+                    "key": "bg"
+                },
+                "text": "[csszyx] runtime-value: src/freeze.tsx:1:54\n  This option of `bg` applies no style: the build cannot read every member of the object, and a CSS variable cannot hold an object.\n  help: write each member as a literal or a local constant, or use `dynamic()` for open-ended data.\n  docs: https://csszyx.com/e/runtime-value"
+            }
+        ]
+    },
+    {
+        "code": "runtime-value",
+        "variant": "unfollowed-option",
+        "issues": [
+            {
+                "code": "runtime-value",
+                "line": 1,
+                "column": 65,
+                "args": {
+                    "form": "unfollowed-option",
+                    "key": "p"
+                },
+                "text": "[csszyx] runtime-value: src/freeze.tsx:1:65\n  This option of `p` leaves its CSS variable unset, and the class that reads the variable stays on the element.\n  help: write one flat ternary, with the next condition after each `:`, as in `!a ? 4 : b ? 2 : undefined`; literal values compile to static classes, up to nine conditions.\n  docs: https://csszyx.com/e/runtime-value"
             }
         ]
     },

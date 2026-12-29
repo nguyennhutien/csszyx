@@ -734,3 +734,56 @@ describe('a registry key that is not an ordinary property name', () => {
         },
     );
 });
+
+// Every key of an imported object is reported at the place that names it, so
+// a place alone does not say which key a report is about.
+describe.each(ENGINES)('reports on an imported object (%s)', (_name, engine) => {
+    it.each(['szr(T)', 'szr({ hover: T })', '<i sz={a ? T : { p: 1 }} />'])(
+        'names each unknown key of `%s`',
+        expression => {
+            const { issues } = engine(
+                `import { szr } from 'csszyx';\nimport { T } from './t';\nexport const A = ({ a }) => ${expression};`,
+                {
+                    filename: '/p/App.tsx',
+                    crossModuleSzObjects: { './t': { T: { bogusOne: 'x', bogusTwo: 'y' } } },
+                },
+            );
+
+            expect((issues ?? []).map(issue => issue?.code)).toEqual([
+                'unknown-key',
+                'unknown-key',
+            ]);
+        },
+    );
+
+    it('names one key with two values as two reports', () => {
+        const { issues } = engine(
+            "import { szr } from 'csszyx';\nimport { T } from './t';\nexport const a = szr(T);",
+            {
+                filename: '/p/App.tsx',
+                crossModuleSzObjects: { './t': { T: { hover: { p: 4.3 }, focus: { p: 5.7 } } } },
+            },
+        );
+
+        expect((issues ?? []).map(issue => issue?.code)).toEqual([
+            'off-scale-value',
+            'off-scale-value',
+        ]);
+    });
+
+    it('names each group a stand-alone key is written before', () => {
+        const T = {
+            hover: { touch: 'pan-x', touchPanX: true },
+            focus: { touch: 'pan-x', touchPanY: true },
+        };
+        const { issues } = engine(
+            "import { T } from './t';\nexport const A = () => <i sz={T} />;",
+            { filename: '/p/App.tsx', crossModuleSzObjects: { './t': { T } } },
+        );
+
+        expect((issues ?? []).map(issue => issue?.code)).toEqual([
+            'global-before-group',
+            'global-before-group',
+        ]);
+    });
+});

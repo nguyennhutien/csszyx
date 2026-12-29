@@ -213,6 +213,12 @@ impl<'a> DeclaratorScope<'a> {
     /// is visible at the reference sits in a scope no wider than its own: a
     /// parameter, catch clause or destructured name closer to the read holds
     /// a value the initializer does not describe.
+    ///
+    /// Nor is a binding read inside its own declarator. It has no value there
+    /// yet, except in a function that runs later, which is left to the runtime
+    /// too. So a read always follows the whole declarator it resolves to, and
+    /// every walk that goes from a name to its initializer ends: each step
+    /// lands earlier in the file than the one before.
     #[cfg(test)]
     pub fn resolve_before(&self, name: &str, reference_start: u32) -> Option<&BindingEntry> {
         self.declarator_before(name, reference_start)
@@ -226,7 +232,7 @@ impl<'a> DeclaratorScope<'a> {
             .declarators
             .iter()
             .filter(|declarator| {
-                declarator.entry.binding.start <= reference_start
+                declarator.entry.binding.end <= reference_start
                     && span_contains(declarator.entry.scope, reference_start)
             })
             .max_by_key(|declarator| {
@@ -317,7 +323,10 @@ impl<'a> DeclaratorScope<'a> {
         &self,
         member: &'a StaticMemberExpression<'a>,
     ) -> Option<&'a Expression<'a>> {
-        self.selected_property(member, MEMBER_READ_DEPTH)
+        match self.selected_member_before(member) {
+            SelectedMember::Value(value) => Some(value),
+            SelectedMember::Function | SelectedMember::Unknown => None,
+        }
     }
 
     /// What a named-property read finds in a same-file object literal; see
@@ -326,26 +335,7 @@ impl<'a> DeclaratorScope<'a> {
         &self,
         member: &'a StaticMemberExpression<'a>,
     ) -> SelectedMember<'a> {
-        self.selected_member(member, MEMBER_READ_DEPTH)
-    }
-
-    fn selected_property(
-        &self,
-        member: &'a StaticMemberExpression<'a>,
-        depth: u8,
-    ) -> Option<&'a Expression<'a>> {
-        match self.selected_member(member, depth) {
-            SelectedMember::Value(value) => Some(value),
-            SelectedMember::Function | SelectedMember::Unknown => None,
-        }
-    }
-
-    fn selected_member(
-        &self,
-        member: &'a StaticMemberExpression<'a>,
-        depth: u8,
-    ) -> SelectedMember<'a> {
-        let Some(object) = self.object_literal(&member.object, depth) else {
+        let Some(object) = self.object_literal(&member.object) else {
             return SelectedMember::Unknown;
         };
         for property in object.properties.iter().rev() {
@@ -379,23 +369,22 @@ impl<'a> DeclaratorScope<'a> {
         SelectedMember::Unknown
     }
 
+    /// Whether an expression is a same-file object literal, written there or
+    /// read through bindings and named-property reads.
+    pub fn is_object_literal_before(&self, expression: &'a Expression<'a>) -> bool {
+        self.object_literal(expression).is_some()
+    }
+
     /// The object literal an expression is, through wrappers, same-file
-    /// bindings and named-property reads. `depth` bounds a binding that
-    /// reads itself.
-    fn object_literal(
-        &self,
-        expression: &'a Expression<'a>,
-        depth: u8,
-    ) -> Option<&'a ObjectExpression<'a>> {
-        let depth = depth.checked_sub(1)?;
+    /// bindings and named-property reads.
+    fn object_literal(&self, expression: &'a Expression<'a>) -> Option<&'a ObjectExpression<'a>> {
         match expression.get_inner_expression() {
             Expression::ObjectExpression(object) => Some(object),
             Expression::Identifier(identifier) => self.object_literal(
                 self.resolve_initializer_before(&identifier.name, identifier.span.start)?,
-                depth,
             ),
             Expression::StaticMemberExpression(member) => {
-                self.object_literal(self.selected_property(member, depth)?, depth)
+                self.object_literal(self.selected_property_before(member)?)
             }
             _ => None,
         }
@@ -410,10 +399,6 @@ impl<'a> Declarator<'a> {
         unsafe { &*self.initializer }
     }
 }
-
-/// How many bindings and property reads one member read follows before it
-/// gives up, which ends a map that reads itself.
-const MEMBER_READ_DEPTH: u8 = 32;
 
 /// What a named-property read finds in a same-file object literal.
 #[derive(Debug, Clone, Copy)]
@@ -1038,6 +1023,25 @@ mod tests {
             scope.entries().map(|(name, _)| name).collect::<Vec<_>>(),
             ["BASE", "mutable", "App"]
         );
+    }
+
+    #[test]
+    fn a_binding_is_not_read_inside_its_own_initializer() {
+        // What ends every walk through names: each step lands before the one
+        // it came from. An outer binding of the name is not read either.
+        for source in [
+            "const D = D /*read*/;",
+            "const D = { a: D /*read*/ };",
+            "const D = 4;\n{ const D = D /*read*/; }",
+        ] {
+            let (scope, source) = build_scope(source);
+            assert!(
+                scope
+                    .resolve_initializer_before("D", offset_of(&source, "D /*read*/"))
+                    .is_none(),
+                "{source}"
+            );
+        }
     }
 
     #[test]

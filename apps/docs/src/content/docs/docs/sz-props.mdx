@@ -591,6 +591,46 @@ is not treated as absent—it remains a valid value.
 // absent:  no flex utility and no --_sz-flex value
 ```
 
+Write the empty side out. `&&` belongs around a whole object:
+
+```tsx
+<div sz={{ p: count > 0 ? 4 : undefined }} />
+<div sz={open && { p: 4 }} />
+```
+
+Avoid `&&` inside the value of a key. TypeScript refuses `p: open && 4` when
+`open` is a boolean, and `p: count && 4` is not supported where `count` can be
+`0`: the build compiles it as `p: count ? 4 : undefined` and sets nothing for a
+count of zero. Where zero should set `0`, write `p: count > 0 ? 4 : 0`.
+
+csszyx supports only pure conditions: the same props and state give the same
+answer, as React asks of all render code. The compiled code reads the condition
+once for the class and once for the variable.
+
+An object that csszyx leaves to the runtime is plain JavaScript, where
+`count && 4` is `0` for a count of zero: the element gets the class for `0`,
+which the build does not collect.
+
+An object option made of literals keeps its own class beside the variable:
+
+```tsx
+<div sz={{ bg: dimmed ? { color: "black", op: 50 } : tone }} />
+// className={dimmed ? "bg-black/50" : "bg-(--_sz-bg)"}
+```
+
+With a runtime member (`{ color: tone, op: 50 }`) the object has no class to
+compile to, and the build reports it as `runtime-value`. It also reports a
+nested condition that can leave the variable unset.
+
+For more than one condition, write one flat ternary of literals, with the next
+condition after each `:`. It is the smallest and fastest form: static classes,
+with no helper and no `style`.
+
+```tsx
+<div sz={{ p: !a ? 4 : b ? 2 : undefined }} />
+// className={!a ? "p-4" : b ? "p-2" : undefined}
+```
+
 Keys whose value is a **boolean** are the exception — `border` and every side,
 `ring`, `outline`, `shadow`, `truncate`. They toggle a bare class rather than
 carrying a value, so a runtime value on them compiles to a conditional class
