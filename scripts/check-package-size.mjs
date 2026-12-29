@@ -1260,7 +1260,9 @@ export const SIZE_BUDGETS = [
         // Raised to 33,800 on 2026-12-29, measured 33,730 (33,540 on `main`):
         // `runtime-value` gained the words of two forms, for an option of a
         // ternary that leaves the CSS variable of its key unset.
-        maxGzipBytes: 33_800,
+        // Raised to 33,850 on 2026-12-29, measured 33,805: `unsupported-dynamic-sz`
+        // gained the words of a form, for an element inside an `sz` value.
+        maxGzipBytes: 33_850,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1678,7 +1680,9 @@ export const SIZE_BUDGETS = [
         // Raised to 30,800 on 2026-12-22, measured 30,501 (30,293 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
         // Raised to 31,050 on 2026-12-29, measured 30,989 (30,799 on `main`):
         // the two new forms of `runtime-value` (see `./engine`).
-        maxGzipBytes: 31_050,
+        // Raised to 31,100 on 2026-12-29, measured 31,064: `unsupported-dynamic-sz`
+        // gained the words of a form, for an element inside an `sz` value.
+        maxGzipBytes: 31_100,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',

@@ -78,7 +78,7 @@ export interface SzDiagnosticArgs {
     'merge-classifier-unavailable': { readonly form: 'unreadable' | 'format-mismatch'; readonly error?: string; readonly tableFormat?: number };
     'parse-error': { readonly form: 'syntax' | 'summary' | 'panicked' | 'expression' | 'prescan'; readonly message?: string; readonly errorCount?: number };
     'nesting-depth': { readonly depth: number };
-    'unsupported-dynamic-sz': Readonly<Record<string, never>>;
+    'unsupported-dynamic-sz': { readonly form: 'no-value' | 'nested' };
     'ast-budget': { readonly form: 'transform' | 'prescan' };
     'mangle-vars-hoist-skipped': { readonly name: string; readonly usageCount: number; readonly reason: 'no-lca' | 'non-host-ancestor' | 'max-depth'; readonly maxDepth?: number };
     'bracketed-value': { readonly form: 'unwrap' | 'escape' | 'type-hint'; readonly key: string; readonly value: string; readonly inner: string };

@@ -517,9 +517,15 @@ fn merge_variable_maps(
 }
 
 fn unsupported_sz_diagnostics(ir: &super::SourceIr) -> Diagnostics {
-    ir.unsupported_sz_attribute_spans
+    ir.unsupported_sz_attributes
         .iter()
-        .map(|span| (issue::unsupported_dynamic_sz(), span.start))
+        .map(|&(start, reason)| {
+            let issue = match reason {
+                super::UnsupportedSzIr::NoValue => issue::unsupported_dynamic_sz_no_value(),
+                super::UnsupportedSzIr::Nested => issue::unsupported_dynamic_sz_nested(),
+            };
+            (issue, start)
+        })
         .collect()
 }
 
@@ -5076,7 +5082,10 @@ mod tests {
 
         let result = transform_static_classes(&file, 0, super::Instant::now());
 
-        assert_eq!(lines(&result), ["unsupported-dynamic-sz {}"]);
+        assert_eq!(
+            lines(&result),
+            [r#"unsupported-dynamic-sz {"form":"no-value"}"#]
+        );
         assert_eq!(positions(&result, &file.source), [(1, 31)]);
     }
 

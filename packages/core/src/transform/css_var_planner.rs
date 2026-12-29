@@ -674,7 +674,7 @@ mod tests {
                 ]),
                 sz_attribute(vec![dynamic_prop("p", "--_sz-p")]),
             ],
-            unsupported_sz_attribute_spans: Vec::new(),
+            unsupported_sz_attributes: Vec::new(),
             class_attributes: Vec::new(),
             extracted_classes: Vec::new(),
             site_fallbacks: Vec::new(),

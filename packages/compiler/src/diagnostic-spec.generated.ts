@@ -1184,9 +1184,27 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             "engine": {}
         },
         "position": "site",
-        "args": {},
-        "text": "This `sz` attribute has no value, or a JSX element as its value.",
-        "help": "give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.",
+        "forms": [
+            "no-value",
+            "nested"
+        ],
+        "args": {
+            "form": {
+                "type": [
+                    "enum",
+                    "no-value",
+                    "nested"
+                ]
+            }
+        },
+        "text": {
+            "no-value": "This `sz` attribute has no value, or a JSX element as its value.",
+            "nested": "This attribute is inside the `sz` value of another element."
+        },
+        "help": {
+            "no-value": "give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.",
+            "nested": "name the element first, such as `const icon = <b sz={{ p: 4 }} />`, and use `icon` in the value."
+        },
         "note": "the attribute is left as written; the rest of the file is still transformed."
     },
     {

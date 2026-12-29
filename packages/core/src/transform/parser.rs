@@ -158,6 +158,7 @@ pub fn parse_source_shell_with_registries(
             scope: &scope,
             program: &parsed.program,
             element_stack: Vec::new(),
+            inside_sz_value: false,
             szr_import: None,
             szr_call_args: Vec::new(),
             pending_szr_fallbacks: Vec::new(),
@@ -278,6 +279,9 @@ struct CsszyxIrVisitor<'source, 'ir, 'p> {
     program: &'p oxc_ast::ast::Program<'p>,
     /// JSX element/fragment index stack for parent-tree lowering.
     element_stack: Vec<usize>,
+    /// Whether the walk is inside an `sz={…}` value, whose text the rewrite
+    /// copies into the code it generates.
+    inside_sz_value: bool,
     /// Qualifying szr import clause: source-literal span (quotes included),
     /// specifier value, whole-statement span, and the OTHER named specifiers'
     /// spans (non-empty means the clause splits).
@@ -493,13 +497,19 @@ impl<'a> Visit<'a> for CsszyxIrVisitor<'_, '_, 'a> {
             last_attribute_end = Some(attr.span.end);
             if let Some(name) = jsx_attribute_name(&attr.name) {
                 match name {
+                    // An edit in here would land in text already copied away.
+                    "sz" | "szs" | "szRecover" if self.inside_sz_value => {
+                        self.ir
+                            .unsupported_sz_attributes
+                            .push((attr.span.start, super::UnsupportedSzIr::Nested));
+                    }
                     "sz" => {
                         if let Some(index) = self.collect_sz_attribute(attr) {
                             sides.last_mut().expect("a side is open").sz.push(index);
                         } else {
                             self.ir
-                                .unsupported_sz_attribute_spans
-                                .push(text_span(attr.span));
+                                .unsupported_sz_attributes
+                                .push((attr.span.start, super::UnsupportedSzIr::NoValue));
                         }
                     }
                     "class" | "className" => {
@@ -557,6 +567,14 @@ impl<'a> Visit<'a> for CsszyxIrVisitor<'_, '_, 'a> {
         });
 
         walk::walk_jsx_opening_element(self, element);
+    }
+
+    fn visit_jsx_attribute(&mut self, attr: &JSXAttribute<'a>) {
+        let outer = self.inside_sz_value;
+        self.inside_sz_value |= jsx_attribute_name(&attr.name) == Some("sz")
+            && matches!(attr.value, Some(JSXAttributeValue::ExpressionContainer(_)));
+        walk::walk_jsx_attribute(self, attr);
+        self.inside_sz_value = outer;
     }
 
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
@@ -1665,11 +1683,16 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
         )
     }
 
-    /// Whether a span sits inside an `sz` attribute the rewrite replaces.
+    /// Whether a span sits inside an `sz` attribute the rewrite replaces, or
+    /// one it folded into the first `sz` of the element.
     fn span_inside_sz_attribute(&self, span: super::TextSpan) -> bool {
-        self.ir.sz_attributes.iter().any(|attribute| {
-            span.start >= attribute.attribute_span.start && span.end <= attribute.attribute_span.end
-        })
+        self.ir
+            .sz_attributes
+            .iter()
+            .flat_map(|attribute| {
+                std::iter::once(&attribute.attribute_span).chain(&attribute.folded_attribute_spans)
+            })
+            .any(|replaced| span.start >= replaced.start && span.end <= replaced.end)
     }
 
     /// Decide the szv precompile after the whole file was walked, writing the
@@ -1732,32 +1755,28 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                 .iter()
                 .filter_map(|site| site.argument.as_ref().map(|argument| (*site, argument)))
             {
-                let replacement = match argument {
-                    SzvCallArg::None => static_szv_pick_literal(&candidate.table, None),
-                    SzvCallArg::Static(selection) => {
-                        static_szv_pick_literal(&candidate.table, Some(selection))
-                    }
+                replaced.push(site.span);
+                let selection = match argument {
+                    SzvCallArg::None => None,
+                    SzvCallArg::Static(selection) => Some(selection),
                     SzvCallArg::Dynamic { span, single } => {
-                        let (text, used_single) = dynamic_szv_replacement(
-                            self.source,
+                        let used_single = splice_dynamic_szv_call(
+                            &mut self.ir.szv_replacements,
+                            site.span,
                             &table_ident,
                             &candidate.table,
                             *span,
                             single.as_ref(),
                         );
-                        if used_single {
-                            needs_single_pick = true;
-                        } else {
-                            needs_full_pick = true;
-                        }
-                        text
+                        needs_single_pick |= used_single;
+                        needs_full_pick |= !used_single;
+                        continue;
                     }
                 };
                 self.ir.szv_replacements.push(super::SzvReplacementIr {
                     span: site.span,
-                    replacement,
+                    replacement: static_szv_pick_literal(&candidate.table, selection),
                 });
-                replaced.push(site.span);
             }
             if needs_full_pick || needs_single_pick {
                 self.ir
@@ -3346,35 +3365,44 @@ fn static_szv_pick_literal(
     ))
 }
 
-/// Build the replacement text for one DYNAMIC factory call, preferring the
-/// single-dimension picker whenever it reproduces the full one. Returns the
-/// text and whether the single-dimension helper was the one emitted.
-fn dynamic_szv_replacement(
-    source: &str,
+/// Turn one DYNAMIC factory call into a picker call, preferring the
+/// single-dimension picker whenever it reproduces the full one. Returns
+/// whether it did.
+///
+/// Only the text on either side of the argument is replaced: an element or
+/// another factory call inside the argument carries an edit of its own.
+fn splice_dynamic_szv_call(
+    replacements: &mut Vec<super::SzvReplacementIr>,
+    call: super::TextSpan,
     table_ident: &str,
     table: &super::szv_precompile::SzvTable,
-    span: super::TextSpan,
+    selection: super::TextSpan,
     single: Option<&SzvSingleDimension>,
-) -> (String, bool) {
-    if let Some(it) = single.filter(|it| single_dimension_pick_applies(table, &it.dimension)) {
-        let value = &source[it.value_span.start as usize..it.value_span.end as usize];
-        let dimension = super::szv_precompile::json_string_literal(&it.dimension);
-        return (
-            format!(
-                "{}({table_ident}, {dimension}, {value})",
-                super::helper_names::local("__szvPick1")
-            ),
-            true,
-        );
-    }
-    let text = &source[span.start as usize..span.end as usize];
-    (
-        format!(
-            "{}({table_ident}, {text})",
-            super::helper_names::local("__szvPick")
+) -> bool {
+    let single = single.filter(|it| single_dimension_pick_applies(table, &it.dimension));
+    let (picker, argument, dimension) =
+        single.map_or(("__szvPick", selection, String::new()), |it| {
+            let name = super::szv_precompile::json_string_literal(&it.dimension);
+            ("__szvPick1", it.value_span, format!("{name}, "))
+        });
+    replacements.push(super::SzvReplacementIr {
+        span: super::TextSpan {
+            start: call.start,
+            end: argument.start,
+        },
+        replacement: format!(
+            "{}({table_ident}, {dimension}",
+            super::helper_names::local(picker)
         ),
-        false,
-    )
+    });
+    replacements.push(super::SzvReplacementIr {
+        span: super::TextSpan {
+            start: argument.end,
+            end: call.end,
+        },
+        replacement: ")".to_string(),
+    });
+    single.is_some()
 }
 
 /// Whether the single-dimension picker reproduces the full picker for one
@@ -9620,7 +9648,7 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
-        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
+        assert_eq!(parsed.ir.unsupported_sz_attributes, []);
     }
 
     #[test]
@@ -9633,7 +9661,7 @@ export const C = ({ styles }) => <div sz={styles} />;
 
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
-        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
+        assert_eq!(parsed.ir.unsupported_sz_attributes, []);
     }
 
     #[test]
@@ -9700,7 +9728,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let value_text =
             &source[attribute.value_span.start as usize..attribute.value_span.end as usize];
         assert_eq!(value_text, "active ? styles : { p: 8 }");
-        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
+        assert_eq!(parsed.ir.unsupported_sz_attributes, []);
     }
 
     #[test]
@@ -9715,7 +9743,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert!(parsed.diagnostics.is_empty());
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
-        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
+        assert_eq!(parsed.ir.unsupported_sz_attributes, []);
     }
 
     #[test]
@@ -9763,7 +9791,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         assert_eq!(parsed.ir.sz_attributes.len(), 1);
         assert!(parsed.ir.sz_attributes[0].runtime_fallback);
         assert_eq!(parsed.ir.sz_attributes[0].value_span.len(), 6);
-        assert_eq!(parsed.ir.unsupported_sz_attribute_spans, []);
+        assert_eq!(parsed.ir.unsupported_sz_attributes, []);
     }
 
     #[test]
