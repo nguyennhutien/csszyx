@@ -278,7 +278,7 @@
                     "form": "unfollowed-option",
                     "key": "p"
                 },
-                "text": "[csszyx] runtime-value: src/freeze.tsx:1:65\n  This option of `p` leaves its CSS variable unset, and the class that reads the variable stays on the element.\n  help: write `a ? (b ? x : undefined) : y` as `!a ? y : b ? x : undefined`: the build picks a class per option along the `:` side, up to nine conditions.\n  docs: https://csszyx.com/e/runtime-value"
+                "text": "[csszyx] runtime-value: src/freeze.tsx:1:65\n  This option of `p` leaves its CSS variable unset, and the class that reads the variable stays on the element.\n  help: write one flat ternary, with the next condition after each `:`, as in `!a ? 4 : b ? 2 : undefined`; literal values compile to static classes, up to nine conditions.\n  docs: https://csszyx.com/e/runtime-value"
             }
         ]
     },

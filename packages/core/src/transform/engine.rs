@@ -2515,7 +2515,7 @@ mod tests {
         let run = |value: &str| {
             let file = TransformFile {
                 filename: "/repo/src/Options.tsx".to_string(),
-                source: format!("const App = ({{ a, b, x, y }}) => <div sz={{{{ {value} }}}} />;"),
+                source: format!("const NONE = undefined; const App = ({{ a, b, x, y }}) => <div sz={{{{ {value} }}}} />;"),
             };
             let result = transform_static_classes_with_options(
                 &file,
@@ -2547,6 +2547,27 @@ mod tests {
         assert!(code.contains(r#"className="bg-(--_sz-bg)""#), "{code}");
         assert!(reports.is_empty(), "{reports:?}");
 
+        // `a && x` is `a ? x : undefined`; a key that takes a word only gets
+        // its class too, and a key that takes a boolean keeps its helper.
+        for (value, class) in [
+            ("p: a && x", r#"{a ? "p-(--_sz-p)" : undefined}"#),
+            ("p: a && 4", r#"{a ? "p-4" : undefined}"#),
+            ("p: a ? NONE : x", r#"{a ? undefined : "p-(--_sz-p)"}"#),
+            (
+                "p: a ? 4 : b && 2",
+                r#"{a ? "p-4" : b ? "p-2" : undefined}"#,
+            ),
+            (
+                "textAlign: a && 'center'",
+                r#"{a ? "text-center" : undefined}"#,
+            ),
+            ("truncate: a && x", "__szBoolClass(a && x"),
+        ] {
+            let (code, reports) = run(value);
+            assert!(code.contains(class), "{code}");
+            assert!(reports.is_empty(), "{reports:?}");
+        }
+
         for (value, form, at) in [
             (
                 "bg: a ? { color: x, op: 50 } : y",
@@ -2557,6 +2578,12 @@ mod tests {
                 "p: a ? (b ? x : undefined) : y",
                 "unfollowed-option",
                 "undefined)",
+            ),
+            ("p: a ? b && x : y", "unfollowed-option", "b && x"),
+            (
+                "bg: a ? b && { color: 'black' } : x",
+                "unfollowed-option",
+                "{ color: 'black'",
             ),
             (
                 "bg: a ? (b ? { color: 'black' } : x) : y",

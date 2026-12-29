@@ -154,6 +154,56 @@ describe.each(ENGINES)('an option beside a runtime value (%s)', (_name, engine) 
         expect(run.result.code).toContain('className="bg-(--_sz-bg)"');
     });
 
+    it.each([
+        ['a runtime value', '{ p: a && x }', 'a ? "p-(--_sz-p)" : undefined', ['p-(--_sz-p)']],
+        ['a literal', '{ p: a && 4 }', 'a ? "p-4" : undefined', ['p-4']],
+        ['an object', `{ bg: a && ${BLACK} }`, 'a ? "bg-black/50" : undefined', ['bg-black/50']],
+        [
+            'the last option of a chain',
+            '{ p: a ? 1 : b && x }',
+            'a ? "p-(--_sz-p)" : b ? "p-(--_sz-p)" : undefined',
+            ['p-(--_sz-p)'],
+        ],
+        [
+            'a value under a variant',
+            '{ hover: { bg: a && x } }',
+            'a ? "hover:bg-(--_sz-hover-bg)" : undefined',
+            ['hover:bg-(--_sz-hover-bg)'],
+        ],
+        ['two tests', '{ p: a && b && x }', 'a && b ? "p-(--_sz-p)" : undefined', ['p-(--_sz-p)']],
+    ])('writes no class when `&&` gives nothing: %s', (_shape, expression, emitted, classes) => {
+        const run = compile(expression);
+
+        expect(run.warnings).toEqual([]);
+        expect(run.result.code).toContain(emitted);
+        expect([...(run.result.classes ?? [])]).toEqual(classes);
+    });
+
+    // Only `&&` leaves nothing behind: the left of `||` and `??` is a value.
+    it.each(['a || x', 'a ?? x'])('keeps the variable alone for `%s`', value => {
+        const run = compile(`{ p: ${value} }`);
+
+        expect(run.warnings).toEqual([]);
+        expect(run.result.code).toContain('className="p-(--_sz-p)"');
+    });
+
+    it('drops an opacity picked with `&&` to the runtime, colour and all', () => {
+        expect(compile("{ bg: { color: 'black', op: a ? 5 : b && 10 } }").result.code).toContain(
+            "_sz({ bg: { color: 'black', op: a ? 5 : b && 10 } })",
+        );
+    });
+
+    it('reads a constant that holds nothing', () => {
+        const run = captureWarnings(
+            engine as never,
+            `const NONE = undefined;\nconst OFF = NONE;\n${sourceOf('{ p: a ? OFF : x }')}`,
+            '/p/App.tsx',
+        );
+
+        expect(run.warnings).toEqual([]);
+        expect(run.result.code).toContain('a ? undefined : "p-(--_sz-p)"');
+    });
+
     // The value has none yet where it reads itself. The walk through names
     // used to go round for ever on the first and overflow the stack on the
     // others.
@@ -219,6 +269,7 @@ describe.each(ENGINES)('an option beside a runtime value (%s)', (_name, engine) 
 
     it.each([
         ['nothing', '{ p: a ? (b ? x : undefined) : y }', 'undefined'],
+        ['nothing, where `&&` is an option', '{ p: a ? b && x : y }', 'b && x'],
         ['nothing, in a later option', '{ p: a ? x : b ? (c ? null : y) : 4 }', 'null'],
         ['an object', `{ bg: a ? (b ? ${BLACK} : x) : y }`, BLACK],
         [
@@ -232,10 +283,17 @@ describe.each(ENGINES)('an option beside a runtime value (%s)', (_name, engine) 
         expect((run.result.issues ?? []).map(issue => [issue?.code, issue?.column])).toEqual([
             ['runtime-value', sourceOf(expression).indexOf(at) + 1],
         ]);
-        expect(run.warnings[0]).toContain('!a ? y : b ? x : undefined');
+        expect(run.warnings[0]).toContain('!a ? 4 : b ? 2 : undefined');
     });
 
     it('compiles the form that report gives', () => {
+        const run = compile('{ p: !a ? 4 : b ? 2 : undefined }');
+
+        expect(run.result.code).toContain('<div className={!a ? "p-4" : b ? "p-2" : undefined} />');
+        expect(run.warnings).toEqual([]);
+    });
+
+    it('compiles that form with runtime values', () => {
         const run = compile('{ p: !a ? y : b ? x : undefined }');
 
         expect(run.warnings).toEqual([]);

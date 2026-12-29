@@ -9,7 +9,7 @@ use oxc_ast::{
         Expression, IdentifierReference, ImportDeclaration, ImportDeclarationSpecifier,
         JSXAttribute, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXElement,
         JSXElementName, JSXExpression, JSXFragment, JSXMemberExpression, JSXMemberExpressionObject,
-        JSXOpeningElement, JSXSpreadAttribute, LogicalExpression, ObjectExpression, ObjectProperty,
+        JSXOpeningElement, JSXSpreadAttribute, ObjectExpression, ObjectProperty,
         ObjectPropertyKind, Program, PropertyKey, Statement, StringLiteral, TSTypeQuery,
         TSTypeQueryExprName, TemplateLiteral, UnaryOperator, VariableDeclaration,
     },
@@ -2494,55 +2494,35 @@ fn static_ternary_from_jsx_expression(
     expression: &JSXExpression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<(StaticTernaryIr, TextSpan)> {
-    match expression {
-        JSXExpression::ConditionalExpression(conditional) => {
-            static_ternary_from_conditional(conditional, ctx)
-        }
-        JSXExpression::LogicalExpression(logical) => static_ternary_from_logical(logical, ctx),
-        JSXExpression::Identifier(identifier) => {
-            let initializer = ctx
-                .scope
-                .resolve_initializer_before(&identifier.name, identifier.span.start)?;
-            let (ternary, _) = static_ternary_from_expression(initializer, ctx)?;
-            Some((ternary, text_span(identifier.span)))
-        }
-        JSXExpression::ParenthesizedExpression(value) => {
-            static_ternary_from_expression(&value.expression, ctx)
-        }
-        JSXExpression::TSAsExpression(value) => {
-            static_ternary_from_expression(&value.expression, ctx)
-        }
-        JSXExpression::TSSatisfiesExpression(value) => {
-            static_ternary_from_expression(&value.expression, ctx)
-        }
-        JSXExpression::TSNonNullExpression(value) => {
-            static_ternary_from_expression(&value.expression, ctx)
-        }
-        _ => None,
+    let expression = expression.as_expression()?;
+    if let Expression::Identifier(identifier) = expression {
+        let initializer = ctx
+            .scope
+            .resolve_initializer_before(&identifier.name, identifier.span.start)?;
+        let (ternary, _) = static_ternary_from_expression(initializer, ctx)?;
+        return Some((ternary, text_span(identifier.span)));
     }
+    static_ternary_from_expression(expression, ctx)
 }
 
+/// Lower a choice between styles, `cond ? { … } : { … }` or `cond && { … }`,
+/// through wrappers, with its span. The side `&&` does not have is the empty
+/// style. `||` is no choice here: its left operand is what survives a TRUTHY
+/// test, and that value can be a style object, so folding `base || { p: 4 }`
+/// would silently drop `base`.
 fn static_ternary_from_expression(
     expression: &Expression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<(StaticTernaryIr, TextSpan)> {
-    match expression {
-        Expression::ConditionalExpression(conditional) => {
-            static_ternary_from_conditional(conditional, ctx)
-        }
-        Expression::LogicalExpression(logical) => static_ternary_from_logical(logical, ctx),
-        Expression::ParenthesizedExpression(value) => {
-            static_ternary_from_expression(&value.expression, ctx)
-        }
-        Expression::TSAsExpression(value) => static_ternary_from_expression(&value.expression, ctx),
-        Expression::TSSatisfiesExpression(value) => {
-            static_ternary_from_expression(&value.expression, ctx)
-        }
-        Expression::TSNonNullExpression(value) => {
-            static_ternary_from_expression(&value.expression, ctx)
-        }
-        _ => None,
-    }
+    let expression = unwrap_expression(expression);
+    let choice = Choice::of_value(expression)?;
+    let ternary = ternary_from_chain(&choice, &mut |branch, objects| {
+        branch.map_or_else(
+            || Some(Vec::new()),
+            |branch| conditional_branch_classes(branch, ctx, objects),
+        )
+    })?;
+    Some((ternary, text_span(expression.span())))
 }
 
 /// Lower one branch of a conditional sz value to the classes it contributes.
@@ -2579,20 +2559,47 @@ fn conditional_branch_classes(
 /// the runtime path it had before, which is correct, just not folded.
 const MAX_CONDITIONAL_CHAIN_ARMS: usize = 8;
 
-fn static_ternary_from_conditional(
-    conditional: &ConditionalExpression<'_>,
-    ctx: ResolveContext<'_>,
-) -> Option<(StaticTernaryIr, TextSpan)> {
-    let ternary = ternary_from_chain(conditional, &mut |branch, objects| {
-        conditional_branch_classes(branch, ctx, objects)
-    })?;
-    Some((ternary, text_span(conditional.span)))
+/// A value picked by a test: `a ? X : Y`, or `a && X`, which has no else side.
+struct Choice<'a> {
+    test: &'a Expression<'a>,
+    then: &'a Expression<'a>,
+    otherwise: Option<&'a Expression<'a>>,
+}
+
+impl<'a> Choice<'a> {
+    const fn of_conditional(conditional: &'a ConditionalExpression<'a>) -> Self {
+        Self {
+            test: &conditional.test,
+            then: &conditional.consequent,
+            otherwise: Some(&conditional.alternate),
+        }
+    }
+
+    /// The choice one property value is, through wrappers.
+    ///
+    /// `a && X` gives `a` itself when `a` is falsy, which every key reads as
+    /// no value, `0` included: `p: count && 4` sets no padding for a count of
+    /// zero, as `sz={count && { p: 4 }}` sets no style.
+    fn of_value(value: &'a Expression<'a>) -> Option<Self> {
+        match unwrap_expression(value) {
+            Expression::ConditionalExpression(conditional) => {
+                Some(Self::of_conditional(conditional))
+            }
+            Expression::LogicalExpression(logical) if logical.operator.is_and() => Some(Self {
+                test: &logical.left,
+                then: &logical.right,
+                otherwise: None,
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// The classes one branch of a conditional gives, recording the object it
-/// stands for; `None` for a branch the reader does not take.
+/// stands for; `None` for a branch the reader does not take. The branch is
+/// `None` for the side `a && X` does not have.
 type BranchClasses<'a> =
-    dyn FnMut(&Expression<'_>, &mut Vec<StaticSzObject>) -> Option<Vec<String>> + 'a;
+    dyn FnMut(Option<&Expression<'_>>, &mut Vec<StaticSzObject>) -> Option<Vec<String>> + 'a;
 
 /// Build the ternary of `a ? X : b ? Y : Z`, with the classes `branch_classes`
 /// gives each branch, called in source order.
@@ -2606,63 +2613,31 @@ type BranchClasses<'a> =
 /// Only the else side is followed. In `a ? (b ? X : Y) : Z` the inner test runs
 /// under `a`, which a list of arms cannot say without writing `a` twice.
 fn ternary_from_chain(
-    conditional: &ConditionalExpression<'_>,
+    choice: &Choice<'_>,
     branch_classes: &mut BranchClasses<'_>,
 ) -> Option<StaticTernaryIr> {
     let mut resolved_objects = Vec::new();
-    let consequent_classes = branch_classes(&conditional.consequent, &mut resolved_objects)?;
+    let consequent_classes = branch_classes(Some(choice.then), &mut resolved_objects)?;
     let mut chain_arms = Vec::new();
-    let mut alternate = &conditional.alternate;
-    while let Expression::ConditionalExpression(next) = unwrap_expression(alternate) {
+    let mut alternate = choice.otherwise;
+    while let Some(next) = alternate.and_then(Choice::of_value) {
         if chain_arms.len() == MAX_CONDITIONAL_CHAIN_ARMS {
             break;
         }
         chain_arms.push(super::StaticTernaryArmIr {
             test_span: text_span(next.test.span()),
-            classes: branch_classes(&next.consequent, &mut resolved_objects)?,
+            classes: branch_classes(Some(next.then), &mut resolved_objects)?,
         });
-        alternate = &next.alternate;
+        alternate = next.otherwise;
     }
     Some(StaticTernaryIr {
-        test_span: text_span(conditional.test.span()),
+        test_span: text_span(choice.test.span()),
         consequent_classes,
         alternate_classes: branch_classes(alternate, &mut resolved_objects)?,
         chain_arms,
         bool_class_key: None,
         resolved_objects,
     })
-}
-
-/// Lower `cond && { … }` to the ternary it already is.
-///
-/// `&&` yields its RIGHT operand when the test passes and its LEFT operand
-/// otherwise — and a left operand that reached the else arm is falsy by
-/// definition, so that arm is the empty style. `||` is refused for the mirror
-/// reason: its left operand is what survives a TRUTHY test, and that value can
-/// be a style object, so folding `base || { p: 4 }` would silently drop `base`.
-fn static_ternary_from_logical(
-    logical: &LogicalExpression<'_>,
-    ctx: ResolveContext<'_>,
-) -> Option<(StaticTernaryIr, TextSpan)> {
-    if !logical.operator.is_and() {
-        return None;
-    }
-    let mut resolved_objects = Vec::new();
-    Some((
-        StaticTernaryIr {
-            test_span: text_span(logical.left.span()),
-            consequent_classes: conditional_branch_classes(
-                &logical.right,
-                ctx,
-                &mut resolved_objects,
-            )?,
-            alternate_classes: Vec::new(),
-            chain_arms: Vec::new(),
-            bool_class_key: None,
-            resolved_objects,
-        },
-        text_span(logical.span),
-    ))
 }
 
 /// Deep-merge the static objects of several `sz` attributes — the all-static
@@ -2941,8 +2916,12 @@ fn push_array_element_parts(
             });
             return;
         }
-        if partial.dynamic_css_vars.is_empty() && partial.ternaries.len() == 1 {
-            // Array parts keep the single-ternary contract of StaticArrayPartIr;
+        if partial.dynamic_css_vars.is_empty()
+            && partial.dropped_dynamic_keys.is_empty()
+            && partial.ternaries.len() == 1
+        {
+            // A dropped key is written by the runtime, so its element goes there
+            // whole, and no report of an array part would name the drop. Array parts keep the single-ternary contract of StaticArrayPartIr;
             // multi-ternary parts stay on their existing runtime lane.
             parts.push(StaticArrayPartIr {
                 classes: lower_static_sz_object(&partial.object),
@@ -3090,14 +3069,17 @@ fn static_array_ternary_from_conditional(
     conditional: &ConditionalExpression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<StaticTernaryIr> {
-    ternary_from_chain(conditional, &mut |branch, objects| {
-        let unwrapped = unwrap_expression(branch);
-        if let Expression::StringLiteral(value) = unwrapped {
-            return value.value.as_str().map(split_class_tokens);
-        }
-        let (object, _, _) = static_object_from_expression(unwrapped, ctx)?;
-        Some(lower_resolved_object(object, objects))
-    })
+    ternary_from_chain(
+        &Choice::of_conditional(conditional),
+        &mut |branch, objects| {
+            let unwrapped = unwrap_expression(branch?);
+            if let Expression::StringLiteral(value) = unwrapped {
+                return value.value.as_str().map(split_class_tokens);
+            }
+            let (object, _, _) = static_object_from_expression(unwrapped, ctx)?;
+            Some(lower_resolved_object(object, objects))
+        },
+    )
 }
 
 /// Split a raw class string into its non-empty tokens.
@@ -4928,10 +4910,9 @@ fn drops_removed_sugar(key: &str, value: &Expression<'_>) -> bool {
 fn has_true_branch(value: &Expression<'_>) -> bool {
     match unwrap_expression(value) {
         Expression::BooleanLiteral(literal) => literal.value,
-        Expression::ConditionalExpression(conditional) => {
-            has_true_branch(&conditional.consequent) || has_true_branch(&conditional.alternate)
-        }
-        _ => false,
+        value => Choice::of_value(value).is_some_and(|choice| {
+            has_true_branch(choice.then) || choice.otherwise.is_some_and(has_true_branch)
+        }),
     }
 }
 
@@ -4986,14 +4967,12 @@ fn partial_object_from_object_expression(
                     continue;
                 }
 
-                if let Expression::ConditionalExpression(conditional) =
-                    unwrap_expression(&property.value)
-                {
+                if let Some(choice) = Choice::of_value(&property.value) {
                     if push_conditional_value(
                         &mut partial,
                         &key,
-                        text_span(property.span),
-                        conditional,
+                        property,
+                        &choice,
                         ctx,
                         variant_prefix,
                         variant_keys,
@@ -5062,24 +5041,25 @@ fn partial_object_from_object_expression(
 fn push_conditional_value(
     partial: &mut PartialSzObject,
     key: &str,
-    key_span: TextSpan,
-    conditional: &ConditionalExpression<'_>,
+    property: &ObjectProperty<'_>,
+    choice: &Choice<'_>,
     ctx: ResolveContext<'_>,
     variant_prefix: Option<&str>,
     variant_keys: &[VariantKey],
 ) -> bool {
+    let key_span = text_span(property.span);
     if let Some(ternary) =
-        conditional_class_from_property(key, key_span, conditional, ctx, variant_keys, None)
+        conditional_class_from_property(key, key_span, choice, ctx, variant_keys, None)
     {
         set_partial_ternary(partial, ternary);
         return true;
     }
-    if !takes_variable_per_option(key, conditional) {
+    if !takes_variable_per_option(key, choice) {
         return false;
     }
     let mut prop = dynamic_css_var_from_property(
         key,
-        text_span(conditional.span),
+        text_span(unwrap_expression(&property.value).span()),
         variant_prefix,
         variant_keys,
     );
@@ -5091,7 +5071,7 @@ fn push_conditional_value(
     let ternary = conditional_class_from_property(
         key,
         key_span,
-        conditional,
+        choice,
         ctx,
         variant_keys,
         Some(&mut variable),
@@ -5318,8 +5298,9 @@ fn conditional_spread_ternary_from_object_expression(
         }
     }
 
-    ternary_from_chain(conditional?, &mut |branch, objects| {
-        let (object, _, _) = static_object_from_expression(branch, ctx)?;
+    let choice = Choice::of_conditional(conditional?);
+    ternary_from_chain(&choice, &mut |branch, objects| {
+        let (object, _, _) = static_object_from_expression(branch?, ctx)?;
         let mut properties = before.clone();
         merge_static_properties(&mut properties, object.properties);
         merge_static_properties(&mut properties, after.iter().cloned());
@@ -5361,16 +5342,17 @@ struct SharedVariable<'a> {
 fn conditional_class_from_property(
     key: &str,
     key_span: TextSpan,
-    conditional: &ConditionalExpression<'_>,
+    choice: &Choice<'_>,
     ctx: ResolveContext<'_>,
     variant_keys: &[VariantKey],
     mut variable: Option<&mut SharedVariable<'_>>,
 ) -> Option<StaticTernaryIr> {
-    ternary_from_chain(conditional, &mut |branch, objects| {
-        let absent = is_absent_sz_expression(branch);
-        let value = static_value_from_expression(branch, ctx);
+    ternary_from_chain(choice, &mut |branch, objects| {
+        let branch = branch.filter(|branch| !is_absent_option(branch, ctx));
+        let value = branch.and_then(|branch| static_value_from_expression(branch, ctx));
         if let Some(variable) = &mut variable {
-            if !absent && !matches!(value, Some(StaticSzValue::Object(_))) {
+            let is_object = matches!(value, Some(StaticSzValue::Object(_)));
+            if let Some(branch) = branch.filter(|_| !is_object) {
                 collect_unset_options(key, branch, ctx, variable.unset);
                 return Some(vec![variable.class.clone()]);
             }
@@ -5386,9 +5368,9 @@ fn conditional_class_from_property(
                 drop_option(key, branch, DroppedKeyReason::OwnClass, variable.unset);
             }
         }
-        if absent {
+        let Some(branch) = branch else {
             return Some(Vec::new());
-        }
+        };
         let value = value?;
         objects.push(conditional_branch_object(
             key,
@@ -5442,7 +5424,7 @@ fn conditional_branch_object(
 /// key no utility reads a variable for is dropped and reported by the caller;
 /// a variant goes to the runtime with its key. Nor does a conditional whose
 /// present options are all an array or a function: neither is an sz value.
-fn takes_variable_per_option(key: &str, conditional: &ConditionalExpression<'_>) -> bool {
+fn takes_variable_per_option(key: &str, choice: &Choice<'_>) -> bool {
     let holds_value = |side: &Expression<'_>| {
         let side = unwrap_expression(side);
         matches!(side, Expression::ObjectExpression(_))
@@ -5451,7 +5433,7 @@ fn takes_variable_per_option(key: &str, conditional: &ConditionalExpression<'_>)
     !super::generated::tables::is_boolean_only_dynamic(key)
         && !super::var_hostile::is_var_hostile_dynamic(key)
         && !is_variant_key(key)
-        && (holds_value(&conditional.consequent) || holds_value(&conditional.alternate))
+        && (holds_value(choice.then) || choice.otherwise.is_some_and(holds_value))
 }
 
 /// Record every option under `branch` that leaves the css variable unset while
@@ -5468,12 +5450,21 @@ fn collect_unset_options(
     dropped: &mut Vec<DroppedSzKeyIr>,
 ) {
     let option = unwrap_expression(branch);
-    if let Expression::ConditionalExpression(conditional) = option {
-        collect_unset_options(key, &conditional.consequent, ctx, dropped);
-        collect_unset_options(key, &conditional.alternate, ctx, dropped);
-        return;
+    let choice = Choice::of_value(option);
+    if let Some(choice) = &choice {
+        let reported = dropped.len();
+        collect_unset_options(key, choice.then, ctx, dropped);
+        if let Some(otherwise) = choice.otherwise {
+            collect_unset_options(key, otherwise, ctx, dropped);
+            return;
+        }
+        // `b && { … }`: one report, at the object.
+        if dropped.len() > reported {
+            return;
+        }
     }
-    let reason = if is_absent_sz_expression(option)
+    let reason = if choice.is_some()
+        || is_absent_option(option, ctx)
         || matches!(
             static_value_from_expression(option, ctx),
             Some(StaticSzValue::Object(_))
@@ -5502,6 +5493,17 @@ fn drop_option(
         literals: Vec::new(),
         opaque: false,
     });
+}
+
+/// Whether an option sets nothing, written there or read through same-file
+/// names (`const NONE = undefined`).
+fn is_absent_option(option: &Expression<'_>, ctx: ResolveContext<'_>) -> bool {
+    is_absent_sz_expression(option)
+        || matches!(unwrap_expression(option), Expression::Identifier(name)
+            if ctx
+                .scope
+                .resolve_initializer_before(&name.name, name.span.start)
+                .is_some_and(|value| is_absent_option(value, ctx)))
 }
 
 fn is_absent_sz_expression(expression: &Expression<'_>) -> bool {
@@ -5624,22 +5626,26 @@ fn color_opacity_ternary_from_object(
     if !on_color && members.is_empty() {
         return None;
     }
-    ternary_from_chain(conditional, &mut |branch, objects| {
-        let mut properties = members.clone();
-        merge_static_property(
-            &mut properties,
-            color_opacity_member(key.clone(), branch, text_span(branch.span()), ctx)?,
-        );
-        // A finding on the color is placed on the whole object, so an object
-        // per color sits at its branch and one color beside an `op` per branch
-        // at the key.
-        let span = text_span(if on_color { branch.span() } else { parent.span });
-        let whole = StaticSzValue::Object(StaticSzObject { properties });
-        Some(lower_resolved_object(
-            keyed_object(parent_key, span, whole, variant_keys),
-            objects,
-        ))
-    })
+    ternary_from_chain(
+        &Choice::of_conditional(conditional),
+        &mut |branch, objects| {
+            let branch = branch?;
+            let mut properties = members.clone();
+            merge_static_property(
+                &mut properties,
+                color_opacity_member(key.clone(), branch, text_span(branch.span()), ctx)?,
+            );
+            // A finding on the color is placed on the whole object, so an object
+            // per color sits at its branch and one color beside an `op` per branch
+            // at the key.
+            let span = text_span(if on_color { branch.span() } else { parent.span });
+            let whole = StaticSzValue::Object(StaticSzObject { properties });
+            Some(lower_resolved_object(
+                keyed_object(parent_key, span, whole, variant_keys),
+                objects,
+            ))
+        },
+    )
 }
 
 /// A readable `color` or `op` of a color-opacity object; a color is a name.
