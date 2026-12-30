@@ -230,7 +230,7 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 
 ## Critical Rules — Common Mistakes
 
-```tsx
+```text
 // ❌ CSS property names as keys — use sz keys
 { padding: 4 }               // Wrong → { p: 4 }
 { backgroundColor: 'blue-500' }  // Wrong → { bg: 'blue-500' }
@@ -255,18 +255,26 @@ sz={{ '@container': true, '@md': { display: 'flex' } }}
 // ❌ Tailwind class strings as values
 { p: 'p-4' }                 // Wrong → { p: 4 }
 { bg: 'bg-blue-500' }        // Wrong → { bg: 'blue-500' }
+```
 
+```tsx
 // ❌ A szv factory in sz — same look, 16 KB gzipped more JavaScript
 <button sz={buttonSz({ size })} />               // ❌ Wrong → className={buttonCls({ size })}
 <button sz={[buttonSz({ size }), className]} />  // ❌ Wrong → className={szcn(buttonCls({ size }), className)}
-// ✅ Call the factory in ONE wrapper that returns a class string
-const buttonCls = (selection?: Parameters<typeof buttonSz>[0]) => szr(buttonSz(selection));
+```
 
+```tsx
+// ✅ Call the factory in ONE wrapper that returns a class string
+const buttonCls = (selection?: Parameters<typeof buttonSz>[0]) =>
+  szr(buttonSz(selection));
+```
+
+```tsx
 // ❌ Mixing className= and sz= on the same element
 <div className="p-4" sz={{ m: 2 }} />  // Wrong — use sz only
 
 // ✅ Correct
-{ p: 4, bg: 'blue-500', display: 'flex', flexDir: 'col', w: '333px', mt: 4, text: 'lg' }
+<div sz={{ p: 4, bg: 'blue-500', display: 'flex', flexDir: 'col', w: '333px', mt: 4, text: 'lg' }} />
 ```
 
 Known CSS-name aliases and removed migration keys are rejected rather than
@@ -412,7 +420,7 @@ sz={{ scale: shrunk ? 75 : 100 }}            // inline prop ternary — both lit
 - When runtime `sz` values emit inline CSS variables beside one direct object-literal JSX spread, or one conditional whose branches are object literals, the compiler injects the variables into every spread branch's `style` so both authored and generated values survive. Keep unresolved or multiple spreads' style explicit; csszyx warns when it cannot prove a single-evaluation merge is safe
 - A JSX spread is a wall for `className` + `sz`: each side merges on its own and becomes one `className` where its `sz` stood — `className="card" {...rest} sz={{ p: 4 }}` → `className="card" {...rest} className="p-4"`, so in React/Preact/Solid/Qwik `card` never applies and the build warns (`spread-split-class`); Vue JSX merges every `class`, so all apply. A spread that is an object literal, `cond && { … }` or `cond ? { … } : { … }` (a branch may be `null`/`undefined`/`false`) with no `className`/`class`/`sz`/`...other`/`[key]` key carries no class and is no wall: `className="card" {...(open && { onClick })} sz={{ p: 4 }}` → `className="card p-4" {...(open && { onClick })}`. To keep both, write one `sz` array after the spread in winning order — `sz={['card', rest.className, { p: 4 }]}` (Solid: `rest.class`). Svelte: the two `class` attributes stop the build (`attribute_duplicate`), and the adapter lowers only a fully static `sz` (literal objects, or arrays of them), so `rest.class` cannot go in it; write `{...rest} class="card {rest.class ?? ''}" sz={{ p: 4 }}`
 - `sz={{ ...(cond ? a : b), static: val }}` — conditional spread hoist: compiler resolves both branches at build time
-- Imported variables / function call results fall back to `_sz()` runtime — a build-time compiler warning explains the fallback reason and suggests `szv()` or `dynamic()`. An expression rooted in an IMPORT collects no classes at all, so that warning is kept in production builds and survives `quiet: 'nudges'`; every other unresolved shape — including a forwarded `sz` prop, whose classes the caller contributes — stays dev-only advice
+- Imported variables / function call results fall back to `_sz()` runtime — a build-time compiler warning explains the fallback reason and suggests `szv()` or `dynamic()`. An expression rooted in an IMPORT collects no classes at all, so production builds print that warning too, and it survives `quiet: 'nudges'`. Every other unresolved shape stays dev-only advice, though an object the build cannot read (`sz={theme.card}`) also gets no CSS. A component never receives `sz`: the call site compiles it to `className`, so read and forward `className`, never `sz={sz}`
 
 Full guide: `/docs/reusing-styles`
 
@@ -762,13 +770,18 @@ function Box({ sz, ...rest }) {
 
 ## Build-time vs runtime (when does sz become CSS)
 
-csszyx has two worlds; pick by "is the value set finite and known at build time?".
+Pick by what the build can read:
 
 - **Static (build-time, default):** literals + `szv` variants. The compiler lowers
   sz → Tailwind classes and safelists them; Tailwind generates CSS at build. Zero
   runtime, SSR-safe.
-- **Runtime (`dynamic()`):** unbounded values (CMS color, user `#hex`). CSS is
-  generated + injected in the browser via insertRule. Escape hatch only.
+- **One changing value (prop, state, API, user `#hex`):** `sz={{ p: x }}` → a built
+  class that reads a CSS variable, value set in `style`. NOT `dynamic()`. Keep it in a
+  plain `sz` object: inside an `sz` ARRAY (`sz={[a, { w: x }]}`) its class gets no CSS.
+  Keyword keys (`textAlign`, `display`, …) take a ternary of literals or `szv` instead.
+- **Runtime (`dynamic()`):** a WHOLE style object the source does not hold (API, CMS):
+  `className={dynamic(purifySz(data))}`. It generates + injects CSS in the browser via
+  insertRule. Escape hatch only. The same object in `sz={data}` gets classes, no CSS.
 
 Engine (BUILD-TIME parse of JSX source only): ONE engine, two artifacts —
 `rust` (native addon, default) and `wasm` (the same engine compiled to
@@ -796,9 +809,9 @@ Helper build-time/runtime:
   from the static source (a literal or a szv config).
 - `dynamic()` → ESCAPE HATCH, not a default. The only helper that generates CSS at
   RUNTIME (injects rules), and the only one that is NOT mangled + has a security
-  surface. Use ONLY when style values come from runtime data unknown at build
-  (JSON/API/user config: `sz={{ w: serverValue }}`), or the rare case build-time
-  helpers can't express it. A literal or a finite set of choices is ALWAYS
+  surface. Use ONLY for a whole style object from runtime data (JSON/API/user config),
+  or the rare case build-time helpers can't express it. One server value is
+  `sz={{ w: serverValue }}`, no `dynamic()`. A literal or a finite set of choices is ALWAYS
   build-time (`sz`/`szv`) — do not reach for `dynamic()` there.
 
 Safelist requires a statically analyzable position (a literal sz, or a szv config

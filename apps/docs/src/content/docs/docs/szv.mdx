@@ -160,8 +160,11 @@ Use an `sz` array when the same element also has styles you write as an object. 
 goes first, and the array reads the table too:
 
 ```tsx
-<button sz={[buttonCls({ size: 'sm' }), { mt: 2, w: width }, className]} />
+<button sz={[buttonCls({ size: 'sm' }), { mt: 2, w: 'full' }, className]} />
 ```
+
+Keep the values of that object in the source. A runtime value there (`w: width`) goes to
+the browser with the whole object, and its class has no CSS.
 
 This array bundles the object lowering. An `sz` array accepts strings and objects, and the
 build cannot see which one a function call or a prop gives. `szcn` takes strings only, so it

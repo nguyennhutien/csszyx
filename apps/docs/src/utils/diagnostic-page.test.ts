@@ -124,6 +124,13 @@ describe('the /e/<code> pages', () => {
         expect(renderUnknownCodePage()).not.toContain('id="search"');
     });
 
+    it('link an id about how `sz` is written to its row of the guide', () => {
+        expect(renderDiagnosticPage(generated('runtime-value'))).toContain(
+            '<a href="/docs/build-time-vs-runtime/#write-keyword-key"><code>keyword-key</code></a>',
+        );
+        expect(renderDiagnosticPage(generated('ast-budget'))).not.toContain('/docs/build-time-vs-runtime/');
+    });
+
     it('exist for every live id and every removed id the URL grammar fits', () => {
         const generated = DIAGNOSTIC_DATA;
         const pages = new Map(diagnosticPages(generated));
