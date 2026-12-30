@@ -8551,7 +8551,7 @@ mod tests {
                 dropped_dynamic_keys: Vec::new(),
                 folded_attribute_spans: Vec::new(),
             }],
-            unsupported_sz_attribute_spans: Vec::new(),
+            unsupported_sz_attributes: Vec::new(),
             class_attributes: vec![ClassAttributeIr {
                 attribute_span: TextSpan::new(28, 46).expect("valid span"),
                 value_span: TextSpan::new(39, 44).expect("valid span"),

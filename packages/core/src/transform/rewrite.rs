@@ -690,11 +690,19 @@ fn apply_dynamic_style_props(
     if let Some(style_index) = element.style_attribute_index {
         let style_attr = &ir.style_attributes[style_index];
         if let Some(expression_span) = style_attr.expression_span {
-            let expression = &source[expression_span.start as usize..expression_span.end as usize];
-            magic.update(
+            // The expression stays editable, as in `wrap_class_attribute`: an
+            // element or a `szr(…)` call inside it carries an edit of its own.
+            replace_range(
+                magic,
                 style_attr.attribute_span.start as usize,
+                expression_span.start as usize,
+                "style={{...".to_string(),
+            );
+            replace_range(
+                magic,
+                expression_span.end as usize,
                 style_attr.attribute_span.end as usize,
-                format!("style={{{{...{expression}, {props}}}}}"),
+                format!(", {props}}}}}"),
             );
         } else {
             // A STRING style attribute has no expression to spread — and

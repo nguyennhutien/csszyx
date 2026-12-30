@@ -85,8 +85,25 @@
                 "code": "unsupported-dynamic-sz",
                 "line": 1,
                 "column": 29,
-                "args": {},
-                "text": "[csszyx] unsupported-dynamic-sz: src/freeze.tsx:1:29\n  This `sz` attribute has no value, or a JSX element as its value.\n  help: give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.\n  note: the attribute is left as written; the rest of the file is still transformed.\n  docs: https://csszyx.com/e/unsupported-dynamic-sz"
+                "args": {
+                    "form": "no-value"
+                },
+                "text": "[csszyx] unsupported-dynamic-sz: src/freeze.tsx:1:29\n  This `sz` attribute has no value, or a JSX element as its value.\n  help: give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.\n  note: it stays as written and adds no class; the rest of the file still compiles.\n  docs: https://csszyx.com/e/unsupported-dynamic-sz"
+            }
+        ]
+    },
+    {
+        "code": "unsupported-dynamic-sz",
+        "variant": "nested",
+        "issues": [
+            {
+                "code": "unsupported-dynamic-sz",
+                "line": 1,
+                "column": 52,
+                "args": {
+                    "form": "nested"
+                },
+                "text": "[csszyx] unsupported-dynamic-sz: src/freeze.tsx:1:52\n  This attribute is inside the `sz` value of another element.\n  help: declare the element outside the value, such as `const icon = <b sz={{ p: 4 }} />`, and use `icon` there; if it reads a callback parameter, make it a component.\n  note: it stays as written and adds no class; the rest of the file still compiles.\n  docs: https://csszyx.com/e/unsupported-dynamic-sz"
             }
         ]
     },

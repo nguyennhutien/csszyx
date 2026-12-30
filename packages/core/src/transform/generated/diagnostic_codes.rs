@@ -71,7 +71,7 @@ pub enum DiagnosticCode {
     ParseError,
     /// A file nested deeper than the parser guard allows.
     NestingDepth,
-    /// An sz attribute whose value the engine cannot read.
+    /// An attribute csszyx leaves as written for its value or its place.
     UnsupportedDynamicSz,
     /// A file over the AST budget, left unchanged.
     AstBudget,
@@ -1093,11 +1093,24 @@ pub mod issue {
         )
     }
 
-    /// `unsupported-dynamic-sz`: An sz attribute whose value the engine cannot read.
+    /// `unsupported-dynamic-sz` (`no-value`): An attribute csszyx leaves as written for its value or its place.
     #[must_use]
     #[inline]
-    pub fn unsupported_dynamic_sz() -> (DiagnosticCode, Args) {
-        (DiagnosticCode::UnsupportedDynamicSz, Args::default())
+    pub fn unsupported_dynamic_sz_no_value() -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::UnsupportedDynamicSz,
+            Args::of_form("no-value"),
+        )
+    }
+
+    /// `unsupported-dynamic-sz` (`nested`): An attribute csszyx leaves as written for its value or its place.
+    #[must_use]
+    #[inline]
+    pub fn unsupported_dynamic_sz_nested() -> (DiagnosticCode, Args) {
+        (
+            DiagnosticCode::UnsupportedDynamicSz,
+            Args::of_form("nested"),
+        )
     }
 
     /// `ast-budget` (`transform`): A file over the AST budget, left unchanged.
@@ -1912,12 +1925,18 @@ mod tests {
         let (code, args) = issue::nesting_depth(7);
         assert_eq!(code, DiagnosticCode::NestingDepth);
         assert_eq!(args.to_json(), r#"{"depth":7}"#);
-        let (code, args) = issue::unsupported_dynamic_sz();
+        let (code, args) = issue::unsupported_dynamic_sz_no_value();
         assert_eq!(code, DiagnosticCode::UnsupportedDynamicSz);
-        assert_eq!(args.to_json(), "{}");
-        let (code, args) = issue::unsupported_dynamic_sz();
+        assert_eq!(args.to_json(), r#"{"form":"no-value"}"#);
+        let (code, args) = issue::unsupported_dynamic_sz_no_value();
         assert_eq!(code, DiagnosticCode::UnsupportedDynamicSz);
-        assert_eq!(args.to_json(), "{}");
+        assert_eq!(args.to_json(), r#"{"form":"no-value"}"#);
+        let (code, args) = issue::unsupported_dynamic_sz_nested();
+        assert_eq!(code, DiagnosticCode::UnsupportedDynamicSz);
+        assert_eq!(args.to_json(), r#"{"form":"nested"}"#);
+        let (code, args) = issue::unsupported_dynamic_sz_nested();
+        assert_eq!(code, DiagnosticCode::UnsupportedDynamicSz);
+        assert_eq!(args.to_json(), r#"{"form":"nested"}"#);
         let (code, args) = issue::ast_budget_transform();
         assert_eq!(code, DiagnosticCode::AstBudget);
         assert_eq!(args.to_json(), r#"{"form":"transform"}"#);

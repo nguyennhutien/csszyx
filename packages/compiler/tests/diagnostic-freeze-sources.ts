@@ -78,6 +78,11 @@ export const FREEZE_SOURCES: ReadonlyArray<FreezeSource> = [
         source: `${PARSED}const broken = ;`,
     },
     shared('unsupported-dynamic-sz', 'unsupported'),
+    {
+        code: 'unsupported-dynamic-sz',
+        variant: 'nested',
+        source: 'export const A = ({ f }) => <div sz={{ color: f(<b sz={{ p: 4 }} />) }} />;',
+    },
     shared('szs-slot-map', 'host-element'),
     {
         code: 'szs-slot-map',

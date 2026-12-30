@@ -1,0 +1,20 @@
+export const A = ({ c }) => (
+    <div
+        sz={{
+            borderColor: { color:c  ? 'ed-700' : 'charccoal', op: 18 },
+            group: { hover: { lbg: c ? 'red-500:' : 'blue-500' } },
+      
+            borderColor: { coborderColor: { color:c  ? 'ed-700' : 'charccoal', op: 18 },
+            group: { hover: {} },
+     or:c  ? -'ed700' : 'charcoal', op: 18(
+    <div
+        sz={{
+  r: { color:c  ? 'ed-71 ': 'oal', op: 18 },
+   bg  ,
+    }}
+  l />
+) },
+            group: { hover: { lbg: c ? 'red-500' : 'blue-500' } },
+    }}
+  l />
+);

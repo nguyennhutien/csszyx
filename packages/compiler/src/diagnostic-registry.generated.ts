@@ -430,10 +430,16 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
     {
         "id": "unsupported-dynamic-sz",
         "position": "site",
-        "args": "",
-        "text": "This `sz` attribute has no value, or a JSX element as its value.",
-        "help": "give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.",
-        "note": "the attribute is left as written; the rest of the file is still transformed."
+        "args": "form",
+        "text": {
+            "no-value": "This `sz` attribute has no value, or a JSX element as its value.",
+            "nested": "This attribute is inside the `sz` value of another element."
+        },
+        "help": {
+            "no-value": "give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.",
+            "nested": "declare the element outside the value, such as `const icon = <b sz={{ p: 4 }} />`, and use `icon` there; if it reads a callback parameter, make it a component."
+        },
+        "note": "it stays as written and adds no class; the rest of the file still compiles."
     },
     {
         "id": "ast-budget",

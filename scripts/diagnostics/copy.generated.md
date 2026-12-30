@@ -454,13 +454,17 @@ note: the file is left unchanged and contributes no classes.
 
 ## unsupported-dynamic-sz
 
-summary: An sz attribute whose value the engine cannot read.
+summary: An attribute csszyx leaves as written for its value or its place.
 
-text: This `sz` attribute has no value, or a JSX element as its value.
+text (no-value): This `sz` attribute has no value, or a JSX element as its value.
 
-help: give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.
+text (nested): This attribute is inside the `sz` value of another element.
 
-note: the attribute is left as written; the rest of the file is still transformed.
+help (no-value): give `sz` a value in braces, such as `sz={{ p: 4 }}`, or remove it.
+
+help (nested): declare the element outside the value, such as `const icon = <b sz={{ p: 4 }} />`, and use `icon` there; if it reads a callback parameter, make it a component.
+
+note: it stays as written and adds no class; the rest of the file still compiles.
 
 ## ast-budget
 

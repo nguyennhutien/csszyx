@@ -74,7 +74,7 @@ pub use ir::{
     StaticArrayPartIr, StaticSzObject, StaticSzProperty, StaticSzValue, StaticTernaryArmIr,
     StaticTernaryIr, StyleAttributeIr, SzAttributeIr, SzFallbackSiteIr, SzrImportRewriteIr,
     SzsAttributeIr, SzsDiagnosticIr, SzsSlotEntryIr, SzvReplacementIr, SzvTableInsertionIr,
-    TextSpan, UnsupportedRecoveryIr,
+    TextSpan, UnsupportedRecoveryIr, UnsupportedSzIr,
 };
 
 /// Error returned when the Rust transform engine cannot run in this build.

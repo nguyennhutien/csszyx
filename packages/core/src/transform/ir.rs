@@ -45,8 +45,8 @@ pub struct SourceIr {
     pub source_span: TextSpan,
     /// JSX `sz` attributes found in source order.
     pub sz_attributes: Vec<SzAttributeIr>,
-    /// JSX `sz` attribute spans that could not be lowered statically.
-    pub unsupported_sz_attribute_spans: Vec<TextSpan>,
+    /// Attributes left as written with a report: where each starts, and why.
+    pub unsupported_sz_attributes: Vec<(u32, UnsupportedSzIr)>,
     /// Class/className attributes found in source order.
     pub class_attributes: Vec<ClassAttributeIr>,
     /// Classes extracted from static `dynamic({...})` calls.
@@ -188,7 +188,7 @@ impl SourceIr {
                 end: source_len,
             },
             sz_attributes: Vec::new(),
-            unsupported_sz_attribute_spans: Vec::new(),
+            unsupported_sz_attributes: Vec::new(),
             class_attributes: Vec::new(),
             extracted_classes: Vec::new(),
             site_fallbacks: Vec::new(),
@@ -215,7 +215,7 @@ impl SourceIr {
     /// Returns true when the parser found no csszyx-relevant JSX attributes.
     pub const fn is_noop(&self) -> bool {
         self.sz_attributes.is_empty()
-            && self.unsupported_sz_attribute_spans.is_empty()
+            && self.unsupported_sz_attributes.is_empty()
             && self.class_attributes.is_empty()
             && self.recovery_attributes.is_empty()
             && self.unsupported_recovery_attributes.is_empty()
@@ -385,13 +385,13 @@ pub enum SafeStyleSpreadValueIr {
     Expression(TextSpan),
 }
 
-/// One szv precompile splice: a factory call span and its replacement text
-/// (a JSON string literal for a static pick, or a `__szvPick(...)` call).
+/// One szv precompile splice: a whole factory call and the string literal of
+/// its static pick, or the text on one side of a dynamic call's argument.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SzvReplacementIr {
-    /// Span of the `F(selection?)` call being replaced.
+    /// Span being replaced.
     pub span: TextSpan,
-    /// Replacement expression text.
+    /// Replacement text.
     pub replacement: String,
 }
 
@@ -819,6 +819,15 @@ pub enum DynamicCssVarCategory {
     Passthrough,
 }
 
+/// Why an attribute csszyx compiles was left as written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnsupportedSzIr {
+    /// An `sz` with no value, or a JSX element as its value.
+    NoValue,
+    /// An `sz`, `szs` or `szRecover` of an element inside an `sz` value.
+    Nested,
+}
+
 /// Why a `szRecover` attribute emitted no recovery token.
 ///
 /// The two cases carry different advice — one says the value shape is wrong,
@@ -1021,7 +1030,7 @@ mod tests {
                 dropped_dynamic_keys: Vec::new(),
                 folded_attribute_spans: Vec::new(),
             }],
-            unsupported_sz_attribute_spans: Vec::new(),
+            unsupported_sz_attributes: Vec::new(),
             class_attributes: vec![ClassAttributeIr {
                 attribute_span: TextSpan::new(54, 72).expect("valid span"),
                 value_span: TextSpan::new(65, 70).expect("valid span"),
@@ -1074,5 +1083,14 @@ mod tests {
             .collect();
 
         assert_eq!(keys, ["p", "hover", "p"]);
+    }
+
+    #[test]
+    fn an_attribute_left_as_written_is_not_a_noop() {
+        let mut ir = SourceIr::empty("/repo/src/App.tsx".to_string(), 0);
+        ir.unsupported_sz_attributes
+            .push((0, crate::transform::UnsupportedSzIr::Nested));
+
+        assert!(!ir.is_noop());
     }
 }
