@@ -286,6 +286,7 @@ side becomes one class name where its `sz` stood. In React, Preact, Solid and Qw
 the last one replaces the others:
 
 ```tsx
+// ❌ `spread-split-class`
 export const Card = (rest) => <div className="card pb-2" {...rest} sz={{ p: 4 }} />;
 // 0.18 → <div className="card pb-2" {...rest} className="p-4" />   React renders class="p-4"
 ```
@@ -319,7 +320,7 @@ or `sz`:
 should win:
 
 ```tsx
-// before
+// ❌ before
 <div className="card" {...rest} sz={{ p: 4 }} />
 // after
 <div {...rest} sz={["card", rest.className, { p: 4 }]} />
@@ -1393,6 +1394,7 @@ runtime `className`) and `duplicate-sz` (two `sz` attributes merged in order).
 Both are `info` now:
 
 ```tsx
+// `class-precedence`
 export const Card = (props) => <div className={props.className} sz={{ p: 4 }} />;
 ```
 
@@ -1592,6 +1594,7 @@ variant key now goes to the runtime part of the class list, where `x` is
 styled:
 
 ```tsx
+// ❌ `fallback-missing-css`
 <div sz={{ m: 1, hover: x }} />
 // 0.18 → className={_szcn("m-1", _szPart({ hover: x }))}
 ```
@@ -1681,9 +1684,9 @@ reaches a shadow held in a variable only if its value reads
 
 ```tsx
 // before
-<div sz={{ bg: "#f00/50" }} />
-<div sz={{ bg: { color: "red-500/50", op: 20 } }} />
-<div sz={{ shadow: "sm/50" }} />
+<div sz={{ bg: "#f00/50" }} /> // ❌
+<div sz={{ bg: { color: "red-500/50", op: 20 } }} /> // ❌
+<div sz={{ shadow: "sm/50" }} /> // ❌
 // after
 <div sz={{ bg: { color: "#f00", op: 50 } }} />
 <div sz={{ bg: { color: "red-500", op: 20 } }} />

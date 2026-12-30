@@ -45,15 +45,15 @@ The compiler reads the object where it is **declared**, so that is the value it
 compiles. Change the object afterwards and the class no longer describes it:
 
 ```tsx
-// ❌ reassigned — csszyx stops resolving it and reports the fallback
 let card = { p: 6 };
 card = { p: 10 };
+// ❌ reassigned — csszyx stops resolving it and reports the fallback
 <div sz={card} />        // compiles to _sz(card) at runtime
 
+const box = { p: 6 };
+box.p = 10;
 // ❌ mutated — the compiler cannot see this, and compiles p-6
-const card = { p: 6 };
-card.p = 10;
-<div sz={card} />        // renders p-6, not p-10
+<div sz={box} />         // renders p-6, not p-10
 ```
 
 A reassignment is caught and falls back to the runtime, which is safe but costs
@@ -124,6 +124,10 @@ Both branches are compiled to static strings — no runtime object merging.
 More than two options chain the same way, and compile the same way:
 
 ```tsx
+const danger  = { bg: 'red-100', color: 'red-700' } as const;
+const warning = { bg: 'amber-100', color: 'amber-700' } as const;
+const normal  = { bg: 'gray-100' } as const;
+
 <div sz={isDanger ? danger : isWarning ? warning : normal} />
 // → className={isDanger ? "…" : isWarning ? "…" : "…"}
 ```
@@ -173,6 +177,7 @@ export function Card({ elevated }: { elevated?: boolean }) {
 <TabItem label="Shared label style">
 ```tsx
 const label = { text: 'sm', weight: 'medium', color: 'gray-600' } as const;
+const item = { p: 3, rounded: 'md', bg: 'white' } as const;
 
 function SpaceXDemo() {
     return (

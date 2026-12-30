@@ -382,7 +382,7 @@ note (szv): none of its variant classes were collected, so they produce no CSS u
 
 ## fallback-nudge
 
-summary: A runtime fallback whose classes were still collected.
+summary: A value the build leaves to the runtime, which turns it into classes.
 
 text (sz): `sz` falls back to the runtime: {fallbackReason}.
 
@@ -390,11 +390,11 @@ text (sz-array-element): This `sz` array element is an object literal with a run
 
 help (sz): {fallbackSuggestion}
 
-help (sz-array-element): use finite literal ternary branches where you can, or move the runtime values to `dynamic()`.
+help (sz-array-element): write the runtime value in a plain `sz` object, such as `sz={{ w: x }}`, where a CSS variable holds it; for a fixed set of values, use a ternary of literals.
 
-note (sz): the runtime still turns the value into classes.
+note (sz): the runtime turns the value into classes; one has CSS only when the build reads it in another `sz`, `szs` or `szv`.
 
-note (sz-array-element): its classes are still collected, best-effort.
+note (sz-array-element): the class of the runtime value has CSS only when the build reads it in another `sz`, `szs` or `szv`.
 
 ## merge-classifier-unavailable
 

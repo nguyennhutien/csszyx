@@ -10,7 +10,7 @@
  * shows what to avoid says so with `❌` on its line, or on a comment line right
  * above it, which is also how a reader tells.
  */
-import { globSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import ts from 'typescript';
@@ -18,31 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SZV_EXAMPLE } from '../../mcp-server/src/szv-form.js';
 import { ENGINES } from './engine-parity-harness.js';
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-
-/** Pages people and assistants copy `szv` code from. */
-const PAGES = globSync(
-    [
-        'apps/docs/src/content/docs/**/*.mdx',
-        'docs/api/*.md',
-        'docs/specs/*.md',
-        'docs/specs/snippets/*.md',
-        'packages/*/README.md',
-        'README.md',
-    ],
-    { cwd: REPO_ROOT },
-)
-    .map(file => file.replaceAll(path.sep, '/'))
-    .sort();
-
-/** One fenced code block, parsed. */
-interface Block {
-    /** `<page>:<line>` of the block's first code line. */
-    at: string;
-    lines: string[];
-    tree: ts.SourceFile;
-}
+import { type Block, blocksOf, DOC_PAGES, REPO_ROOT, walk } from './helpers/docs-blocks.js';
 
 /** A `const <name> = szv(…)` and the block that shows it. */
 interface Factory {
@@ -55,42 +31,6 @@ interface Factory {
 interface PageNames {
     factories: ReadonlySet<string>;
     wrappers: ReadonlySet<string>;
-}
-
-/**
- * The script blocks of a page. A block is parsed for reading only, so the
- * sibling JSX elements examples like to show side by side are no obstacle.
- *
- * @param page - The page's name, for the place of a finding.
- * @param text - Its text.
- * @returns Its blocks, in page order.
- */
-function blocksOf(page: string, text: string): Block[] {
-    return [...text.matchAll(/^```(?:tsx|jsx|ts|js)\b[^\n]*\n([\s\S]*?)^```/gm)].map(match => {
-        const line = text.slice(0, match.index).split('\n').length + 1;
-        return {
-            at: `${page}:${line}`,
-            lines: match[1].split('\n'),
-            tree: ts.createSourceFile(
-                'block.tsx',
-                match[1],
-                ts.ScriptTarget.Latest,
-                true,
-                ts.ScriptKind.TSX,
-            ),
-        };
-    });
-}
-
-/**
- * Visit a node and everything under it.
- *
- * @param node - Where to start.
- * @param visit - Called once per node.
- */
-function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
-    visit(node);
-    ts.forEachChild(node, child => walk(child, visit));
 }
 
 /**
@@ -388,7 +328,7 @@ function typeErrors(modules: Record<string, string>): string[] {
         });
 }
 
-const ALL_BLOCKS = PAGES.map(
+const ALL_BLOCKS = DOC_PAGES.map(
     page => [page, blocksOf(page, readFileSync(path.join(REPO_ROOT, page), 'utf8'))] as const,
 );
 /** Pages that call a factory, one they only import included. */

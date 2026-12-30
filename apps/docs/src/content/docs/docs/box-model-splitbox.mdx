@@ -570,6 +570,7 @@ splitBoxSz({ m: 4, px: 2 });
 
 ```tsx
 const { outer, inner } = splitBoxSz(look);
+// `fallback-nudge`: the browser lowers both halves
 <div sz={outer}><div sz={inner}>{children}</div></div>
 ```
 

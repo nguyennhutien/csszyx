@@ -66,8 +66,8 @@ jobs:
         run: node --test .github/scripts/detect-lock-code-changes.test.mjs
       # Here rather than in the Test job, which a page missing from the filter
       # does not start.
-      - name: Check the pages with szv examples start the Test job
-        run: node --test scripts/szv-doc-pages.test.mjs
+      - name: Check the pages with examples start the Test job
+        run: node --test scripts/docs-example-pages.test.mjs
       # Invoked through `node`, not the matching pnpm script: this job is
       # deliberately install-free (see the header above), so pnpm is not on
       # PATH here. The duplication with package.json is the price of that.

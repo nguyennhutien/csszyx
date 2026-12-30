@@ -160,23 +160,15 @@ jobs:
               # (scripts/gen-key-tests.mjs → sz-key-cases.json); a snippet edit
               # can make the committed fixture stale, so it must run the suite.
               - 'docs/specs/snippets/**'
-              # The pages that print or call a `szv` factory: szv-docs-examples.test.ts
-              # compiles their code. scripts/szv-doc-pages.test.mjs fails when
-              # one is missing here.
-              - 'apps/docs/src/content/docs/docs/box-model-splitbox.mdx'
-              - 'apps/docs/src/content/docs/docs/compound-components.mdx'
-              - 'apps/docs/src/content/docs/docs/reference/runtime.mdx'
-              - 'apps/docs/src/content/docs/docs/reference/warnings.mdx'
-              - 'apps/docs/src/content/docs/docs/reusing-styles.mdx'
-              - 'apps/docs/src/content/docs/docs/sz-props.mdx'
-              - 'apps/docs/src/content/docs/docs/szv.mdx'
-              - 'apps/docs/src/content/docs/docs/typescript-plugin.mdx'
-              - 'apps/docs/src/content/docs/docs/upgrade-0-18.mdx'
-              - 'docs/api/runtime.md'
-              - 'docs/specs/llms-template.md'
-              - 'packages/csszyx/README.md'
-              - 'packages/runtime/README.md'
-              - 'packages/ts-plugin/README.md'
+              # The pages people copy code from: szv-docs-examples.test.ts and
+              # sz-docs-examples.test.ts compile their examples, and most pages
+              # have one. scripts/docs-example-pages.test.mjs holds these globs
+              # to the ones those tests read.
+              - 'apps/docs/src/content/docs/**/*.mdx'
+              - 'docs/api/*.md'
+              - 'docs/specs/*.md'
+              - 'packages/*/README.md'
+              - 'README.md'
               # The pinned class corpora feed three gates that only run in the
               # test job — corpus:check, check:emitted-classes and
               # check:classify-coverage. A refresh that touches nothing else

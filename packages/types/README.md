@@ -166,13 +166,15 @@ const manifest: RecoveryManifest = {
     },
 };
 
-// Component with sz prop
+// Component with sz prop. The build compiles `sz` at the call site, so the
+// component reads `className`.
 interface ButtonProps extends ComponentPropsWithSz {
     onClick: () => void;
+    className?: string;
 }
 
-const Button: React.FC<ButtonProps> = ({ sz, szRecover, onClick }) => {
-    return <button sz={sz} szRecover={szRecover} onClick={onClick} />;
+const Button: React.FC<ButtonProps> = ({ className, onClick }) => {
+    return <button className={className} onClick={onClick} />;
 };
 ```
 

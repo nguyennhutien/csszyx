@@ -257,10 +257,8 @@ To deliberately use a brand-new Tailwind utility csszyx has no key for yet, opt 
 `@ts-expect-error` — a conscious decision; the runtime still emits the class:
 
 ```tsx
-{
-  /* @ts-expect-error - forward-compat utility not yet in csszyx */
-}
-<div sz={{ someNewUtility: "x" }} />;
+{/* @ts-expect-error - unknown-key: a utility csszyx has no key for yet */}
+<div sz={{ someNewUtility: "x" }} />
 ```
 
 Arbitrary variants are allowed by pattern (`@container`, `min-[320px]`, `[&>span]`).
@@ -298,14 +296,10 @@ type CardProps = { title: string } & Pick<
   "sz" | "className"
 >;
 
-function Card({ title, sz, className }: CardProps) {
-  // The transform rewrites `sz` → `className` before Card runs, so pick `className`
-  // too and forward it onto the host element.
-  return (
-    <div sz={sz} className={className}>
-      {title}
-    </div>
-  );
+function Card({ title, className }: CardProps) {
+  // The transform rewrites `sz` → `className` at the call site, so Card never
+  // receives `sz`. Pick `className` too and put it on the host element.
+  return <div className={className}>{title}</div>;
 }
 ```
 
@@ -330,7 +324,7 @@ type BoxProps<E extends ElementType> = { as?: E; sz?: SzInput };
 
 :::
 
-## Typing a component that forwards `sz`
+## Typing a component that takes `sz`
 
 csszyx exposes the `sz` value type from two places, for two different jobs:
 
@@ -339,38 +333,28 @@ csszyx exposes the `sz` value type from two places, for two different jobs:
 - **`SzInput`** (`@csszyx/runtime`) is what the runtime helpers (`szr`, `szcn`, …)
   accept — a wider union that also allows top-level `null` / `false` / `undefined`.
 
-For a **wrapper component** that takes `sz` and forwards it onto a host element,
-type the prop with the augmentation's type so it lines up with the element it
-lands on:
+A **wrapper component** declares `sz` for its callers and reads `className`. The
+build compiles `sz` at the call site, so the component receives the classes as a
+string:
 
 ```tsx
 import type { SzPropValue } from "@csszyx/types";
 
-function Box({
-  sz,
-  ...rest
-}: { sz?: SzPropValue } & JSX.IntrinsicElements["div"]) {
-  return <div sz={sz} {...rest} />;
+type BoxProps = { sz?: SzPropValue; active?: boolean; className?: string };
+
+function Box({ active, className }: BoxProps) {
+  // The later layer wins, so the caller's classes replace these.
+  return <div sz={[{ p: 4 }, active && { ring: 2 }, className]} />;
 }
+
+<Box sz={{ p: 8 }} />; // → <Box className="p-8" />
 ```
 
-Type the prop as `SzPropValue` and it forwards both ways: onto the host element
-(same type) **and** into the runtime helpers, which accept it directly:
-
-```tsx
-import type { SzPropValue } from "@csszyx/types";
-import { szr } from "@csszyx/runtime";
-
-function Box({ sz, active }: { sz?: SzPropValue; active?: boolean }) {
-  // `sz` flows into szr() without a cast, and onto <div> below.
-  return <div sz={sz} className={szr(active && "ring-2")} />;
-}
-```
-
-`SzPropValue` is assignable into the helpers' `SzInput`, so you no longer need a
-cast or `@ts-expect-error` when a wrapper both forwards `sz` and calls `szr` /
-`splitBoxSz`. Prefer `SzPropValue` at the JSX boundary; reach for `SzInput` only
-when a value genuinely originates from the runtime side.
+Do not read `sz` in the component: it is `undefined` there, and the element loses the
+caller's style. For the inner parts of a component, use
+[`szs`](/docs/compound-components/#the-szs-prop--style-internal-parts-in-one-prop).
+`SzPropValue` is assignable to `SzInput`, so a style object held at run time goes into
+`szr` or `splitBoxSz` without a cast.
 
 :::caution[Import the JSX augmentation exactly once]
 `@csszyx/types/jsx` uses `declare module 'react'` to add `sz`. Import it from a
@@ -840,15 +824,17 @@ in `csszyx.config`),
 so the report means the import did not qualify — or that the setting was
 turned off.
 
-Every other unresolved shape stays advisory and dev-only, including a
-forwarded prop:
+Every other unresolved shape stays advisory and dev-only, but its classes have no CSS
+unless another `sz` holds them. An object a component gets in a prop is one:
 
 ```tsx
-// Advisory: `sz` belongs to the CALLER, whose literal is collected where it
-// is written. Forwarding it this way is the supported wrapper pattern.
-function Box({ sz }: { sz?: SzPropValue }) {
-    return <div sz={sz} />;
-}
+// ❌ the call site compiles `sz` to `className`, so `sz` is undefined here
+const Lost = ({ sz }) => <div sz={sz} />;
+// ❌ `<Box boxSz={{ m: 4 }} />` compiles nothing, so `m-4` has no CSS
+const Box = ({ boxSz }) => <div sz={boxSz} />;
+
+// ✅ read the classes the call site compiled
+const Card = ({ className }) => <div className={className} />;
 ```
 :::
 
@@ -939,9 +925,11 @@ spread is a wall. The class names and `sz` on one side of it merge as usual, and
 each side becomes one class name where its `sz` stood:
 
 ```tsx
+// `spread-split-class` names both
 <div className="card" {...rest} sz={{ p: 4 }} />
 // → className="card" {...rest} className="p-4"   (React renders class="p-4")
 
+// `spread-split-class`
 <div className="card" sz={{ p: 4 }} {...rest} sz={{ m: 2 }} />
 // → className="card p-4" {...rest} className="m-2"
 ```
@@ -981,7 +969,7 @@ element**: a `className` carrying `p-8` beside `sz={{ p: 4 }}` leaves `p-4`,
 and the `p-8` is removed rather than losing in the cascade.
 
 ```tsx
-// className is dynamic → _szMerge(className, sz) at runtime
+// className is dynamic → _szMerge(className, sz) at runtime (`class-precedence`)
 <div sz={{ p: 4 }} className={baseClass} />
 ```
 
@@ -1024,7 +1012,8 @@ out differently written two ways:
 
 ```tsx
 <div className="pb-2 p-8" sz={{ m: 4 }} />   // → "pb-2 p-8 m-4"
-<div className={"pb-2 p-8"} sz={{ m: 4 }} /> // → "p-8 m-4" at runtime
+// `class-precedence`: this one merges at runtime
+<div className={"pb-2 p-8"} sz={{ m: 4 }} /> // → "p-8 m-4"
 ```
 
 Write a refinement last and in `sz` and both forms agree.
@@ -1048,6 +1037,7 @@ An element with more than one `sz` — a merge conflict, a codemod, a copy-paste
 is read as one array in source order:
 
 ```tsx
+// `duplicate-sz`
 <div sz={{ p: 4, bg: "blue-500" }} sz={{ p: 2 }} />
 // same as
 <div sz={[{ p: 4, bg: "blue-500" }, { p: 2 }]} />

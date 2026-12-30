@@ -153,8 +153,9 @@ Without it: \`Property 'sz' does not exist on type 'DetailedHTMLProps<...>'\`.
   \`compileSources: ['packages/name']\`. In a monorepo, scope Tailwind to the
   generated safelist file.
 - **\`dynamic()\` vs build-time**: \`dynamic()\` is an escape hatch (runtime CSS
-  injection, not mangled) — use ONLY for values unknown at build (JSON/API/user
-  config). Literals and finite variant sets are build-time: \`sz\` / \`szv\`. To
+  injection, not mangled) — use ONLY for a whole style object unknown at build
+  (JSON/API/user config). One changing value is \`sz={{ p: x }}\`: a built class that
+  reads a CSS variable. Literals and finite variant sets are build-time: \`sz\` / \`szv\`. To
   resolve \`szv\` output to a className by hand, use \`szr\` (build-time-safe,
   mangle-aware), not \`dynamic()\`.
 `;

@@ -1,0 +1,35 @@
+---
+/**
+ * One table of "Which spelling for which value", each row with its own address.
+ * The build's output stays in the snippet: with it, the table is wider than the
+ * page and hides the last column.
+ */
+import { SPELLING_GUIDE } from '../data/spelling-rows';
+import { escapeHtml, withCode } from '../utils/diagnostic-html';
+import { spellingAnchor } from '../utils/spelling-table';
+
+interface Props {
+    /** The table that says what to write, or the one of what gets no CSS. */
+    table: 'write' | 'avoid';
+}
+
+const { columns, rows } = SPELLING_GUIDE[Astro.props.table];
+const output = columns.indexOf('The build writes');
+const shown = columns.filter((_, index) => index !== output);
+---
+
+<table>
+    <thead><tr>{shown.map(column => <th>{column}</th>)}</tr></thead>
+    <tbody>
+        {
+            rows.map(({ id, cells }) => (
+                <tr id={spellingAnchor(id)}>
+                    <td><a href={`#${spellingAnchor(id)}`}><code>{id}</code></a></td>
+                    {cells
+                        .filter((_, index) => index + 1 !== output)
+                        .map(cell => <td set:html={withCode(escapeHtml(cell))} />)}
+                </tr>
+            ))
+        }
+    </tbody>
+</table>

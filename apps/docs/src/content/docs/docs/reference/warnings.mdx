@@ -194,22 +194,23 @@ both engine artifacts emit identical wording.
 
 | Kind | Triggered by | Classes still collected? | Fires in production? |
 | --- | --- | --- | --- |
-| `call` | `sz={makeSz()}` | Yes — `dynamic()` and friends compile correctly | No (nudge) |
-| `identifier` | `sz={styles}` where `styles` is not a readable const | Yes, when a caller supplies it | No (nudge) |
+| `call` | `sz={makeSz()}` | Only what an `szv` config holds | No (nudge) |
+| `identifier` | `sz={styles}` where `styles` is not a readable const | **No** | No (nudge) |
 | `import` | `sz={imported}` from another module | **No** | **Yes** |
 | `lone-surrogate` | `sz={{ content: "'\uD800'" }}` — a string the value needs holds an unpaired UTF-16 surrogate, here or in a same-file `const` it names | **No** | **Yes** |
-| `member` | `sz={theme.card}` | Yes, when a caller supplies it | No (nudge) |
+| `member` | `sz={theme.card}` | **No** | No (nudge) |
 | `szv-factory` | `sz={myVariants({ … })}` where the compiler saw `myVariants = szv(…)` and refused its config | Yes — the runtime szv path renders | No (nudge) |
-| `other` | anything else — a template literal, a conditional | Yes | No (nudge) |
+| `other` | anything else, such as a template literal | **No** | No (nudge) |
 | `variant` | `sz={{ m: 1, hover: x }}` — one variant key whose value only the runtime knows, in an object or an sz array element; a key no table names (`tablet: x` for a project breakpoint) counts as a variant | **No** | **Yes** |
 
-<Aside type="note" title="Why forwarding a prop is only a nudge">
-`({ sz }) => <div sz={sz} />` is the documented wrapper pattern — the literal
-lives at the *call site*, where it is collected normally. Making that a
-production error would fire on working code, so `identifier` and `member` stay
-advisory. An **import** is different: the compiler went looking for a
-module-level value and could not read it, so nothing collected those classes
-anywhere.
+<Aside type="note" title="An object from another place has no CSS here">
+`identifier` and `member` are advisory because the build cannot tell where the object
+comes from, and another `sz` may hold the same classes. The build collects none from
+this place. A component never receives `sz`: the call site compiles it to `className`,
+so forward `className`, or read [`szsc`](/docs/compound-components/#the-szs-prop--style-internal-parts-in-one-prop)
+for the inner parts.
+[Which spelling for which value](/docs/build-time-vs-runtime/#which-spelling-for-which-value)
+has one row per case.
 </Aside>
 
 **Exact wording** — `{detail}` is the callee name, identifier name, or node
@@ -287,7 +288,7 @@ barrel is followed and does not report. The other cause is
 | Message | Class | Fix |
 | --- | --- | --- |
 | ``[csszyx] unresolvable-spread: This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.`` — help: ``use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.`` | missing output | Use the array form. |
-| ``[csszyx] fallback-nudge: This `sz` array element is an object literal with a runtime value, so the whole element is resolved at runtime.`` — help: ``use finite literal ternary branches where you can, or move the runtime values to `dynamic()`.`` — note: `its classes are still collected, best-effort.` | nudge | Optional. Prefer literal ternary branches. |
+| ``[csszyx] fallback-nudge: This `sz` array element is an object literal with a runtime value, so the whole element is resolved at runtime.`` — help: ``write the runtime value in a plain `sz` object, such as `sz={{ w: x }}`, where a CSS variable holds it; for a fixed set of values, use a ternary of literals.`` — note: ``the class of the runtime value has CSS only when the build reads it in another `sz`, `szs` or `szv`.`` | nudge | Write one plain object: `sz={{ ...card, w: x }}` in place of `sz={[card, { w: x }]}`. |
 | ``[csszyx] style-override: This element spreads props that may carry `style`, and the `style` that `sz` writes can replace it.`` — help: ``move the spread `style` to an explicit `style` prop, so csszyx merges both values.`` | nudge | Pass `style` explicitly so both values merge. |
 | ``[csszyx] sz-recover: `szRecover` takes only a string literal.`` — help: ``write `szRecover="csr"` or `szRecover="dev-only"`.`` — note: ``no `data-sz-recovery-token` is written for this element.`` | nudge | Use a literal. |
 | ``[csszyx] sz-recover: `szRecover` has an unknown mode `"{mode}"`.`` — help: ``use `"csr"` or `"dev-only"`.`` — note: ``no `data-sz-recovery-token` is written for this element.`` | nudge | Use `"csr"` or `"dev-only"`. |
@@ -306,8 +307,8 @@ every mode except `quiet: true`.
 
 ### Fallbacks a production build does not list
 
-A fallback at an `sz` prop is advisory: the runtime path works and the classes
-are still collected, so a production build does not print it. Only the kinds
+A fallback at an `sz` prop is advisory: the runtime writes the classes, and another
+`sz`, `szs` or `szv` may give them CSS, so a production build does not print it. Only the kinds
 that mean **absent output** print in every mode: `szr`, `szs`, spreads, budget
 bails, and a key or value that emits a dead class.
 
@@ -505,7 +506,7 @@ with the class it emitted and the legal set:
 <div sz={{ display: 'flex' }} />   // ✅ flex
 <div sz={{ display: 'none' }} />   // ✅ hidden
 <div sz={{ display: 'flex!' }} />  // ✅ flex! — the important modifier is a class suffix
-<div sz={{ display: 'bogus' }} />  // ⚠️ bogus, warned with the legal set
+<div sz={{ display: 'bogus' }} />  // ⚠️ closed-enum-value: bogus, with the legal set
 ```
 
 The class is still emitted, on purpose. The diagnostic comes from a static
@@ -533,7 +534,7 @@ the place the spread gave it:
 
 ```tsx
 const base = { contain: 'strict', containPaint: true };
-<div sz={{ ...base, contain: 'none' }} />   // ⚠️ contain-paint: { contain: 'none', containPaint: true }
+<div sz={{ ...base, contain: 'none' }} />   // ⚠️ global-before-group: { contain: 'none', containPaint: true }
 <div sz={[base, { contain: 'none' }]} />    // ✅ contain-none: the later layer wins
 ```
 
@@ -543,7 +544,7 @@ Tailwind's stylesheet puts the stand-alone class last whatever the object
 says. The build names it; write the two sides as layers instead:
 
 ```tsx
-<div sz={{ touch: 'none', touchPanX: pan ? 'x' : undefined }} />    // ⚠️ named at build
+<div sz={{ touch: 'none', touchPanX: pan ? 'x' : undefined }} />    // ⚠️ runtime-family-conflict
 <div sz={[{ touch: 'none' }, pan && { touchPanX: 'x' }]} />          // ✅ later wins
 ```
 
@@ -615,6 +616,7 @@ safelist that Tailwind generated no rule for.
 ##### What you get now
 
 ```tsx
+// ❌ `runtime-value`
 <div sz={{ p: 4, textAlign }} />
 // → <div className="p-4" />
 ```
@@ -2026,8 +2028,8 @@ class whose variant the project's Tailwind does not serve, `inert-keyword`, a
 served class whose CSS-wide keyword no property takes, and
 `prefix-disagreement`.
 `fallback-missing-css` is listed too: its classes were never collected, so
-they have no CSS. The fallback that still collected its classes
-(`fallback-nudge`) and the `mangleVars` hoist note
+they have no CSS. The advisory fallback, whose classes another `sz` may collect
+(`fallback-nudge`), and the `mangleVars` hoist note
 (`mangle-vars-hoist-skipped`) are not `check` findings, so they never appear
 here.
 

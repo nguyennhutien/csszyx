@@ -11,8 +11,10 @@
  */
 
 import generated from '../data/diagnostics.json';
+import { SPELLING_ROWS } from '../data/spelling-rows';
 import { escapeHtml, withCode } from './diagnostic-html';
 import { type MessageData, messageParts } from './diagnostic-message';
+import { spellingAnchor } from './spelling-table';
 
 export { escapeHtml } from './diagnostic-html';
 
@@ -132,6 +134,8 @@ export const DIAGNOSTIC_DATA = generated as unknown as DiagnosticData;
 
 /** Where every page links for the longer explanations. */
 const WARNINGS_PAGE = '/docs/reference/warnings/';
+/** The page that says which `sz` spelling fits which value. */
+const SPELLING_PAGE = '/docs/build-time-vs-runtime/';
 /** The index of every code. */
 const CODES_PAGE = '/docs/reference/codes/';
 
@@ -311,6 +315,11 @@ export function renderDiagnosticPage(entry: DiagnosticEntry, options: PageOption
             .map(sentence => `<li>${withCode(escapeHtml(sentence))}</li>`)
             .join('')}</ul>`,
     ];
+    const row = SPELLING_ROWS[entry.id];
+    if (row !== undefined) {
+        const target = link(`${SPELLING_PAGE}#${spellingAnchor(row)}`, `<code>${row}</code>`);
+        parts.push(`<p>Which spelling to write: the ${target} row of the guide.</p>`);
+    }
     parts.push(DOCS_SEARCH);
     const formerly = removed.filter(old => old.replacedBy === entry.id);
     if (formerly.length > 0) {
