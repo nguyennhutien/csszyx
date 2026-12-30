@@ -203,7 +203,7 @@ interface SzIssue {
 
 /**
  * The engine diagnostics of one file that `check` lists. It leaves two to the
- * build log: a fallback whose classes were still collected, which is advice
+ * build log: a fallback whose classes another `sz` may collect, which is advice
  * about one sz prop, and every syntax error after a file's first, since a file
  * that does not parse is one finding however many errors it holds. A fallback
  * whose classes were never collected (`fallback-missing-css`) is listed: those

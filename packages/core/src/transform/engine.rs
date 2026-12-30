@@ -1659,8 +1659,8 @@ fn deferred_array_object_diagnostics(ir: &super::SourceIr) -> Diagnostics {
         .filter(|part| part.dynamic_object_literal)
         .filter_map(|part| {
             let span = part.dynamic_span?;
-            // Its classes are still collected, so this is the advisory side
-            // of a fallback.
+            // Its literal classes are collected; the class of the runtime value
+            // is not, and may come from another `sz`.
             Some((
                 issue::fallback_nudge("sz-array-element", None, None, None),
                 span.start,

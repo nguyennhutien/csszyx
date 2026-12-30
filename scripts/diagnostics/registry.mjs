@@ -895,9 +895,10 @@ export const DIAGNOSTICS = [
     },
     {
         id: 'fallback-nudge',
-        summary: 'A runtime fallback whose classes were still collected.',
+        summary: 'A value the build leaves to the runtime, which turns it into classes.',
         surfaces: { engine: {} },
-        // The classes were collected, so nothing is missing from the CSS.
+        // Advisory: another `sz`, `szs` or `szv` may give the classes their CSS,
+        // and the build cannot tell from here.
         defaults: { recommended: 'info', atomic: 'warn' },
         position: 'site',
         args: {
@@ -915,11 +916,12 @@ export const DIAGNOSTICS = [
         help: {
             sz: '{fallbackSuggestion}',
             'sz-array-element':
-                'use finite literal ternary branches where you can, or move the runtime values to `dynamic()`.',
+                'write the runtime value in a plain `sz` object, such as `sz={{ w: x }}`, where a CSS variable holds it; for a fixed set of values, use a ternary of literals.',
         },
         note: {
-            sz: 'the runtime still turns the value into classes.',
-            'sz-array-element': 'its classes are still collected, best-effort.',
+            sz: 'the runtime turns the value into classes; one has CSS only when the build reads it in another `sz`, `szs` or `szv`.',
+            'sz-array-element':
+                'the class of the runtime value has CSS only when the build reads it in another `sz`, `szs` or `szv`.',
         },
         sources: [ENGINE],
     },

@@ -63,7 +63,7 @@ pub enum DiagnosticCode {
     RuntimeFamilyConflict,
     /// A runtime fallback whose classes were never collected.
     FallbackMissingCss,
-    /// A runtime fallback whose classes were still collected.
+    /// A value the build leaves to the runtime, which turns it into classes.
     FallbackNudge,
     /// A merge table this engine cannot read, so nothing merged.
     MergeClassifierUnavailable,
@@ -947,7 +947,7 @@ pub mod issue {
         )
     }
 
-    /// `fallback-nudge`: A runtime fallback whose classes were still collected.
+    /// `fallback-nudge`: A value the build leaves to the runtime, which turns it into classes.
     #[must_use]
     #[inline]
     pub fn fallback_nudge(

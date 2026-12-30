@@ -1303,7 +1303,9 @@ export const SIZE_BUDGETS = [
         // the two new forms of `runtime-value` (see `./engine`).
         // Raised to 34,500 on 2026-12-30, measured 34,474: the words of
         // `unsupported-dynamic-sz` (see `./engine`).
-        maxGzipBytes: 34_500,
+        // Raised to 34,550 the same day, measured 34,519: the words of
+        // `fallback-nudge`, which say when a class has CSS.
+        maxGzipBytes: 34_550,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1336,7 +1338,9 @@ export const SIZE_BUDGETS = [
         // the two new forms of `runtime-value` (see `./engine`).
         // Raised to 35,950 on 2026-12-30, measured 35,922: the words of
         // `unsupported-dynamic-sz` (see `./engine`).
-        maxGzipBytes: 35_950,
+        // Raised to 36,000 the same day, measured 35,967: the words of
+        // `fallback-nudge`, which say when a class has CSS.
+        maxGzipBytes: 36_000,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     {
@@ -1660,7 +1664,9 @@ export const SIZE_BUDGETS = [
         // the two new forms of `runtime-value` (see `./engine`).
         // Raised to 67,450 on 2026-12-30, measured 67,428: the words of
         // `unsupported-dynamic-sz` (see `./engine`).
-        maxGzipBytes: 67_450,
+        // Raised to 67,500 the same day, measured 67,473: the words of
+        // `fallback-nudge`, which say when a class has CSS.
+        maxGzipBytes: 67_500,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1747,7 +1753,8 @@ export const SIZE_BUDGETS = [
         // Raised to 17,950 on 2026-12-26, measured 17,807: the instructions, both prompts and the preview state one `szv` form, with a whole example.
         // Raised to 18,350 the same day, measured 18,348: the preview names each cause of the lowering, a `szr` left on the full entry included, and the example has its prop types.
         // Raised to 18,450 on 2026-12-27, measured 18,437: the preview says where a factory or a wrapper called in `sz` goes, and names a config that does not compile.
-        maxGzipBytes: 18_450,
+        // Raised to 18,500 on 2026-12-30, measured 18,477: the instructions say which spelling one changing value takes.
+        maxGzipBytes: 18_500,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

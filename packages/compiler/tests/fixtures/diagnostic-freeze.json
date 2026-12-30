@@ -221,7 +221,7 @@
                     "detail": "s",
                     "path": ""
                 },
-                "text": "[csszyx] fallback-nudge: src/freeze.tsx:1:38\n  `sz` falls back to the runtime: identifier `s` could not be resolved to a static value.\n  help: make it a module-level or function-body `const` with a literal object value; for variant-based styling use `szv()`, for runtime values `dynamic()`.\n  note: the runtime still turns the value into classes.\n  docs: https://csszyx.com/e/fallback-nudge"
+                "text": "[csszyx] fallback-nudge: src/freeze.tsx:1:38\n  `sz` falls back to the runtime: identifier `s` could not be resolved to a static value.\n  help: make it a module-level or function-body `const` with a literal object value; for variant-based styling use `szv()`, for runtime values `dynamic()`.\n  note: the runtime turns the value into classes; one has CSS only when the build reads it in another `sz`, `szs` or `szv`.\n  docs: https://csszyx.com/e/fallback-nudge"
             }
         ]
     },
@@ -815,7 +815,7 @@
                 "args": {
                     "site": "sz-array-element"
                 },
-                "text": "[csszyx] fallback-nudge: src/freeze.tsx:1:41\n  This `sz` array element is an object literal with a runtime value, so the whole element is resolved at runtime.\n  help: use finite literal ternary branches where you can, or move the runtime values to `dynamic()`.\n  note: its classes are still collected, best-effort.\n  docs: https://csszyx.com/e/fallback-nudge"
+                "text": "[csszyx] fallback-nudge: src/freeze.tsx:1:41\n  This `sz` array element is an object literal with a runtime value, so the whole element is resolved at runtime.\n  help: write the runtime value in a plain `sz` object, such as `sz={{ w: x }}`, where a CSS variable holds it; for a fixed set of values, use a ternary of literals.\n  note: the class of the runtime value has CSS only when the build reads it in another `sz`, `szs` or `szv`.\n  docs: https://csszyx.com/e/fallback-nudge"
             }
         ]
     },
