@@ -525,8 +525,14 @@ A row table built at runtime as `Record<string, SzProps>` still compiles.
 A breakpoint declared in your CSS (`--breakpoint-tablet`) is an sz key only
 once its types are generated: set
 [`build.scanCss`](/docs/reference/config/#theme-auto-scan-scancss) and add
-`.csszyx/theme.d.ts` to `include` in `tsconfig.json`. Without it, `tablet:` in
-a row reads `NotAnSzKey<"tablet">`.
+`.csszyx/theme.d.ts` to `include` in `tsconfig.json`, after your own files.
+Without it, `tablet:` in a row reads `NotAnSzKey<"tablet">`. Build once before
+you run `tsc`: the build writes the file.
+
+If the error stays, look for a breakpoint declared by hand in
+`declare module '@csszyx/compiler'`. Delete it when your CSS declares the
+breakpoint, or move it to `declare module 'csszyx'`, the module the generated
+file adds to.
 
 **Tooling.** `tsc --noEmit`. Neither `csszyx check` nor `csszyx migrate` changes
 types.
@@ -1013,8 +1019,9 @@ const csszyx = require("@csszyx/unplugin/jest").createTransformer();
 ```
 
 A PostCSS config that names `@csszyx/unplugin/postcss` still gets the plugin
-function. The compiler entries that `@csszyx/runtime` loads keep their
-CommonJS build, so a Jest suite that renders your components needs no change.
+function. The compiler entries that `@csszyx/runtime` and `@csszyx/dynamic`
+load keep their CommonJS build, so a Jest suite that renders your components
+needs no change.
 
 **You are affected** when a TypeScript file compiled as CommonJS — a `.cts`
 file, or a `.ts` file in a package without `"type": "module"` — imports either

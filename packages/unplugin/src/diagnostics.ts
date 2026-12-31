@@ -2,7 +2,9 @@
  * `@csszyx/unplugin/diagnostics` — the diagnostic policy and the config file
  * it is read from, for every consumer outside the bundler plugins: `csszyx
  * check` and `csszyx next prebuild`/`watch` — with the dead-class report and
- * the dedupe and cap the Next commands print it through.
+ * the dedupe and cap the Next commands print it through, and the reader that
+ * tells code from comments and strings, which `csszyx init` edits a
+ * `tsconfig.json` with.
  *
  * @module
  */
@@ -66,6 +68,7 @@ export {
     isDiagnosticPolicyWatchFile,
 } from './diagnostic-policy-inputs.js';
 export { inertKeywordOf, inertUnderEveryRoot } from './inert-keyword.js';
+export { maskJsComments, startsInCode } from './js-lexer.js';
 export { keptSessionMessage } from './kept-session-message.js';
 export { loadCurrentDiagnosticPolicy } from './sync-lane-policy.js';
 export {

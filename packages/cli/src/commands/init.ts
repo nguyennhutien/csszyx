@@ -8,6 +8,8 @@ import {
     csszyxConfigFileNameFor,
     findCsszyxConfigFile,
     isLegacyInitTemplate,
+    maskJsComments,
+    startsInCode,
 } from '@csszyx/unplugin/diagnostics';
 import { execa } from 'execa';
 import fs from 'fs-extra';
@@ -898,15 +900,36 @@ async function setupTsconfig(cwd: string): Promise<void> {
         return;
     }
 
-    const includeMatch = /"include"\s*:\s*\[/.exec(content);
-    if (includeMatch?.index !== undefined) {
-        const insertPos = includeMatch.index + includeMatch[0].length;
-        content =
-            content.slice(0, insertPos) +
-            '\n    "./.csszyx/theme.d.ts",\n    "./.csszyx",' +
-            content.slice(insertPos);
-        await fs.writeFile(tsconfigPath, content);
-    }
+    const edited = appendToInclude(content, ['./.csszyx/theme.d.ts', './.csszyx']);
+    if (edited !== null) await fs.writeFile(tsconfigPath, edited);
+}
+
+/**
+ * Add paths to the end of a tsconfig's `include` array, its comments and
+ * layout kept.
+ *
+ * The end, because TypeScript merges augmentations in the order it reads
+ * files: when the app declares a key of its own on `@csszyx/compiler`, the
+ * breakpoints the generated file adds to `csszyx` are lost if that file is
+ * read first.
+ *
+ * @param content - The tsconfig's text.
+ * @param entries - The paths to add.
+ * @returns The edited text, or null when there is no `include` array to edit.
+ */
+function appendToInclude(content: string, entries: readonly string[]): string | null {
+    const include = /"include"\s*:\s*\[/.exec(content);
+    if (include === null) return null;
+    const open = include.index + include[0].length;
+    // A glob may hold a bracket (`src/[id]`), and so may a comment.
+    const brackets = [...content.matchAll(/\]/g)].map(({ index }) => index);
+    const close = startsInCode(content, brackets).find(index => index >= open);
+    if (close === undefined) return null;
+    const written = maskJsComments(content).slice(open, close).trimEnd();
+    const at = open + written.length;
+    const comma = written === '' || written.endsWith(',') ? '' : ',';
+    const added = entries.map(entry => `\n    ${JSON.stringify(entry)}`).join(',');
+    return content.slice(0, at) + comma + added + content.slice(at);
 }
 
 /**

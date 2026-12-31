@@ -817,8 +817,8 @@ missing output is acceptable.
 #### Theme Auto-Scan (`scanCss`)
 
 When set, the plugin parses `@theme` blocks in your CSS entry point and generates
-`.csszyx/theme.d.ts` — a declaration file that augments the `CustomTheme` interface
-in `@csszyx/compiler`. This surfaces every custom design token Tailwind serves on
+`.csszyx/theme.d.ts` — a declaration file that adds to the `CustomTheme` interface of
+`csszyx`. This surfaces every custom design token Tailwind serves on
 an `sz` key (colors, spacing, fonts, animations, easings, container sizes and the
 rest) in `sz` prop IntelliSense without any manual type declarations.
 
@@ -854,6 +854,12 @@ After the first build, `.csszyx/theme.d.ts` is generated. Add it to your
 ```json
 { "include": ["src", ".csszyx/theme.d.ts"] }
 ```
+
+List it after your own files. If one of them declares a key by hand, name the
+same module the generated file does, `declare module 'csszyx'`: with
+`declare module '@csszyx/compiler'`, and the generated file read first,
+TypeScript drops the generated breakpoints. A breakpoint your CSS declares needs
+no declaration of its own.
 
 Result: `{ bg: 'brand-500' }` and `{ maxW: '--spacing-prose' }` get full
 autocomplete and type-checking.
