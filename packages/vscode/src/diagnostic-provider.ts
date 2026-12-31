@@ -158,6 +158,25 @@ export function keyIssue(key: string, value?: unknown): KeyIssue {
 }
 
 /**
+ * What the build reports for one key of an `sz` object.
+ *
+ * @param key - The key.
+ * @param value - Its parsed value.
+ * @returns The code and args, or `undefined` when the build accepts the key.
+ */
+function buildIssue(key: string, value: unknown): KeyIssue | undefined {
+    if (isValidKey(key) && removedSugarIssue(key, value) === undefined) return undefined;
+    const issue = keyIssue(key, value);
+    // A key no table names is a variant when it holds an object, such as
+    // `tablet` or `1440`, breakpoints of the project's theme. One a letter
+    // from a known key is no typo to name here: `hocus` is a variant projects
+    // define.
+    const isVariant = value !== null && typeof value === 'object';
+    const nameless = issue.code === 'unknown-key' || issue.code === 'numeric-key';
+    return nameless && isVariant ? undefined : issue;
+}
+
+/**
  * A key's message as the editor shows it: the sentence, then the `help:` and
  * `note:` lines a terminal prints under it.
  *
@@ -185,7 +204,7 @@ export function keyIssueMessage(issue: KeyIssue): { message: string; docs: strin
  * @param expressionSource Original sz expression source.
  * @param startOffset Expression start offset.
  * @param key The sz key.
- * @param value The key's parsed value.
+ * @param issue What the build reports for it.
  * @returns Diagnostic or null when the key location cannot be found.
  */
 function createKeyDiagnostic(
@@ -193,7 +212,7 @@ function createKeyDiagnostic(
     expressionSource: string,
     startOffset: number,
     key: string,
-    value: unknown,
+    issue: KeyIssue,
 ): vscode.Diagnostic | null {
     // eslint-disable-next-line security/detect-non-literal-regexp -- the key is escaped
     const keyPattern = new RegExp(String.raw`\b${escapeRegex(key)}\s*:`);
@@ -206,7 +225,6 @@ function createKeyDiagnostic(
         document.positionAt(absOffset),
         document.positionAt(absOffset + key.length),
     );
-    const issue = keyIssue(key, value);
     const { message, docs } = keyIssueMessage(issue);
     const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Warning);
     diagnostic.source = DIAGNOSTIC_SOURCE;
@@ -238,15 +256,14 @@ export function validateDocument(
         if (!obj) continue;
 
         for (const [key, value] of Object.entries(obj)) {
-            if (isValidKey(key) && removedSugarIssue(key, value) === undefined) {
-                continue;
-            }
+            const issue = buildIssue(key, value);
+            if (issue === undefined) continue;
             const diagnostic = createKeyDiagnostic(
                 document,
                 text.slice(startOffset, startOffset + objText.length),
                 startOffset,
                 key,
-                value,
+                issue,
             );
             if (diagnostic) {
                 diagnostics.push(diagnostic);

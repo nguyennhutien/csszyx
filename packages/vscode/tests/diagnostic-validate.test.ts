@@ -136,6 +136,36 @@ describe('validateDocument — unknown keys', () => {
         );
     });
 
+    // A variant name is open-ended: a breakpoint of the project's `@theme` is in
+    // no table, and the build writes `tablet:p-4` for it without a report.
+    it.each([
+        ['tablet: { p: 4 }', []],
+        ['tabletLarge: { p: 4 }, tablet: { m: 2 }', []],
+        ['1440: { p: 4 }', []],
+        ['1440: 4', ['numeric-key']],
+        ['tablet: 4', ['unknown-key']],
+        ["tablet: 'p-4'", ['unknown-key']],
+        ['paddingTop: { hover: 4 }', ['canonical-key']],
+        ['maskVia: { p: 4 }', ['removed-key']],
+    ])('reads an object under a key no table names as the build does: %s', (sz, codes) => {
+        const source = `const A = () => <div sz={{ ${sz} }} />;`;
+        expect(diagnosticsFor(source).map(diag => diag.code?.value)).toEqual(codes);
+        const built = transformSource(source, { filename: '/p/src/A.jsx' });
+        const keyCodes = ['unknown-key', 'canonical-key', 'removed-key', 'numeric-key'];
+        expect(
+            built.issues.map(issue => issue.code).filter(code => keyCodes.includes(code)),
+        ).toEqual(codes);
+    });
+
+    it('takes the names projects give a breakpoint or a variant for no typo', () => {
+        const names =
+            'xs,2xs,3xl,4k,tablet,desktop,laptop,phone,mobile,wide,ultrawide,small,medium,large,xlarge,short,tall,hd,narrow,compact,mid,pro,hocus,fine,lap';
+        for (const name of names.split(',')) {
+            const source = `const A = () => <div sz={{ '${name}': { p: 4 } }} />;`;
+            expect(diagnosticsFor(source), name).toEqual([]);
+        }
+    });
+
     it('accepts every parametric variant, which took a nested key not a value', () => {
         // `group`, `peer`, `data`, `aria`, `has`, `not` and `supports` live in
         // SPECIAL_VARIANTS rather than KNOWN_VARIANTS because the compiler
