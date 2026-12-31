@@ -973,32 +973,18 @@ fn disambiguate(
         return None;
     }
     let (_, rule) = class_rules::select(class_rules::rules_for(prefix), &shape)?;
-    let parsed = ParsedClass::new(
+    let mut parsed = ParsedClass::new(
         &class_rules::prop_name(rule, prefix),
         class_rules::emit(rule, prefix, &shape, negative, judge)?,
     );
-    if names_untyped_variable_of_another_type(prefix, &shape, &parsed.prop) {
-        return None;
+    // One key writes two properties: `break-words` sets `overflow-wrap` and the
+    // other values `word-break`, and `mask` is an image or a position. Naming
+    // the key as the property keeps two of them in `className`, where both
+    // apply.
+    if matches!(prefix, "break" | "mask") && parsed.prop == prefix {
+        parsed.css_property = Some(prefix.to_string());
     }
     (lowers_as_reference(&parsed) && lowers_without_spaces(&parsed)).then_some(parsed)
-}
-
-/// Whether the class names a custom property with no type (`(--v)`,
-/// `(--v,1px)`, `[var(--v)]`) on its key's own prefix, for a key whose
-/// lowering writes the variable with a type.
-///
-/// Tailwind gives an untyped variable to the prefix's default utility:
-/// `border-s-(--v)` is the inline-start border COLOUR. A key with a type hint
-/// is one that sets something else on that prefix (`borderS` is the width,
-/// lowered to `border-s-(length:--v)`), so the reading would change what the
-/// element sets; the class stays in `className` unless a rule read it onto the
-/// default's own key first. A class on another prefix (`bg-size-(--v)`) is
-/// already typed by its prefix.
-fn names_untyped_variable_of_another_type(prefix: &str, shape: &Shape<'_>, prop: &str) -> bool {
-    use crate::transform::generated::tables::{css_var_type_hint, property_prefix};
-    let untyped = shape.paren.is_some_and(|inner| inner.starts_with("--"))
-        || shape.bracket.is_some_and(|inner| inner.starts_with("var("));
-    untyped && css_var_type_hint(prop).is_some() && property_prefix(prop) == Some(prefix)
 }
 
 /// Whether a value with a space in it — an arbitrary value's underscores,
@@ -1113,7 +1099,7 @@ mod tests {
             ("bg-brand/50", "bg", "brand"),
             ("bg-red-500/50", "bg", "red-500"),
             ("border-red-500/50", "borderColor", "red-500"),
-            ("border-t-red-500/50", "borderT", "red-500"),
+            ("border-t-red-500/50", "borderTColor", "red-500"),
         ] {
             let parsed = parse_class(class).unwrap_or_else(|| panic!("{class} unread"));
             let SzValue::Object(object) = &parsed.value else {
@@ -2185,8 +2171,14 @@ mod tests {
             r#"{"prop":"maskLinear","value":{"to":{"color":"%"}}}"#
         );
         // Not a layer or keyword: left to the prefix path.
-        assert_eq!(mask_json("mask-b-20"), r#"{"prop":"mask","value":"b-20"}"#);
-        assert_eq!(mask_json("mask-none"), r#"{"prop":"mask","value":"none"}"#);
+        assert_eq!(
+            mask_json("mask-b-20"),
+            r#"{"prop":"mask","value":"b-20","cssProperty":"mask"}"#
+        );
+        assert_eq!(
+            mask_json("mask-none"),
+            r#"{"prop":"mask","value":"none","cssProperty":"mask"}"#
+        );
     }
 
     /// A number alone in a `leading` modifier's brackets keeps them, since

@@ -168,16 +168,17 @@ macro_rules! shadow_family {
     };
 }
 
-/// A border side with a colour key: an untyped variable is the side's colour,
-/// as Tailwind reads `border-t-(--v)`, and anything else takes the general
-/// reading, as on a prefix with no table. The sides with no colour key
-/// (`border-s`, `border-bs`, …) leave an untyped variable in `className`.
+/// A border side: a number or a length is its width, as Tailwind reads it, and
+/// anything else its colour, an untyped variable (`border-t-(--v)`) included. A
+/// side with no colour key (`border-s`, `border-bs`, …) leaves its colour in
+/// `className`: `borderS` is the width, and would write another property.
 macro_rules! border_side {
-    ($colour:literal) => {
+    ($($colour:literal)?) => {
         [
-            rule!(StartsWith("(--"), Key($colour), Unwrapped),
-            rule!(StartsWith("[var("), Key($colour), Unwrapped),
-            rule!(Always, Reverse, ParseValue),
+            rule!(Integer, Reverse, Number),
+            rule!(Hinted("length"), Reverse, AfterHint("length")),
+            rule!(ArbitraryDimension, Reverse, Unwrapped),
+            $(rule!(Always, Key($colour), Unwrapped),)?
         ]
     };
 }
@@ -255,11 +256,7 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
     (
         "border",
         &[
-            rule!(
-                Keyword(tables::border_width_keywords),
-                Key("border"),
-                Number
-            ),
+            rule!(Integer, Key("border"), Number),
             rule!(Is("px"), Key("border"), Verbatim),
             rule!(
                 Keyword(tables::border_style_keywords),
@@ -299,6 +296,8 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
             rule!(Hinted("length"), Key("bgSize"), AfterHint("length")),
             rule!(Hinted("position"), Key("bgPos"), AfterHint("position")),
             rule!(Is("none"), Key("bgImg"), Verbatim),
+            // One length is a position: `bg-[3px]`.
+            rule!(ArbitraryDimension, Key("bgPos"), Unwrapped),
             rule!(Always, Key("bg"), Unwrapped),
         ],
     ),
@@ -359,6 +358,7 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
                 Key("decorationStyle"),
                 Verbatim,
             ),
+            rule!(Integer, Key("decorationThickness"), Number),
             rule!(
                 Keyword(tables::decoration_thickness_keywords),
                 Key("decorationThickness"),
@@ -382,6 +382,11 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
             rule!(
                 Keyword(tables::transition_property_keywords),
                 Key("transition"),
+                Verbatim,
+            ),
+            rule!(
+                OneOf(&["discrete", "normal"]),
+                Key("transitionBehavior"),
                 Verbatim,
             ),
             rule!(Always, Key("transition"), Unwrapped),
@@ -447,6 +452,12 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
     ("border-l", &border_side!("borderLColor")),
     ("border-x", &border_side!("borderXColor")),
     ("border-y", &border_side!("borderYColor")),
+    // The logical sides have a width key and no colour key, so a colour on one
+    // stays in `className`.
+    ("border-s", &border_side!()),
+    ("border-e", &border_side!()),
+    ("border-bs", &border_side!()),
+    ("border-be", &border_side!()),
     ("from", GRADIENT_STOP_RULES),
     ("via", GRADIENT_STOP_RULES),
     ("to", GRADIENT_STOP_RULES),
@@ -690,11 +701,23 @@ const CSS_DIMENSION_UNITS: &[&str] = &[
     "pc", "cm", "mm", "in",
 ];
 
-/// Whether a value is a bracketed CSS dimension, such as `[1.5px]`.
+/// The CSS functions Tailwind reads as a length on every key that takes one.
+const MATH_FUNCTIONS: &[&str] = &[
+    "calc(", "min(", "max(", "clamp(", "mod(", "rem(", "round(", "hypot(",
+];
+
+/// Whether a value is a bracketed CSS dimension, such as `[1.5px]`, or a math
+/// function, such as `[calc(1px+2px)]`, whose result is one.
 pub fn is_arbitrary_dimension(value: &str) -> bool {
     let Some(dimension) = wrapped(value, '[', ']') else {
         return false;
     };
+    if MATH_FUNCTIONS
+        .iter()
+        .any(|function| dimension.starts_with(function))
+    {
+        return true;
+    }
     CSS_DIMENSION_UNITS.iter().any(|unit| {
         dimension.strip_suffix(unit).is_some_and(|magnitude| {
             let magnitude = magnitude.strip_prefix('-').unwrap_or(magnitude);
@@ -703,6 +726,22 @@ pub fn is_arbitrary_dimension(value: &str) -> bool {
                     .bytes()
                     .all(|byte| byte.is_ascii_digit() || byte == b'.')
         })
+    })
+}
+
+/// Whether a key takes every value its prefix's table does not know.
+///
+/// Such a key holds guesses: `border-t-hair` reads as a colour, and a theme may
+/// declare it as a width. Two classes on one of them may set two properties.
+///
+/// O(r) over the rule tables, a constant; no allocation.
+pub fn takes_unknown_values(prop: &str) -> bool {
+    RULE_TABLES.iter().any(|(_, rules)| {
+        rules.len() > 1
+            && matches!(
+                rules.last(),
+                Some(Rule { when: Always, prop: Key(key), .. }) if *key == prop
+            )
     })
 }
 
@@ -879,6 +918,25 @@ mod tests {
         assert!(!is_hinted("length:v"));
         assert!(!is_hinted("Length:--v"));
         assert!(!is_hinted("--v"));
+    }
+
+    /// `border-t-hair` may be a width or a colour. `divide-hair` can only be a
+    /// colour, since a width names its axis (`divide-x-hair`).
+    #[test]
+    fn only_a_prefix_with_several_kinds_of_value_takes_unknown_ones() {
+        assert!(takes_unknown_values("borderTColor"));
+        assert!(!takes_unknown_values("divideColor"));
+        assert!(!takes_unknown_values("p"));
+    }
+
+    #[test]
+    fn a_math_function_is_a_dimension_as_a_plain_length_is() {
+        for value in ["[1.5px]", "[-2rem]", "[calc(1px+2px)]", "[max(1px,0.1vw)]"] {
+            assert!(is_arbitrary_dimension(value), "{value}");
+        }
+        for value in ["[thin]", "[red]", "[var(--w)]", "[calc]", "calc(1px+2px)"] {
+            assert!(!is_arbitrary_dimension(value), "{value}");
+        }
     }
 
     #[test]

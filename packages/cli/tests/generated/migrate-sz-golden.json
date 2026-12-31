@@ -426,7 +426,7 @@
             {
                 "class": "bg-[3px]",
                 "sz": {
-                    "bg": "3px"
+                    "bgPos": "3px"
                 }
             }
         ],
@@ -582,7 +582,7 @@
             {
                 "class": "border-b-red-500",
                 "sz": {
-                    "borderB": "red-500"
+                    "borderBColor": "red-500"
                 }
             },
             {
@@ -601,9 +601,10 @@
             },
             {
                 "class": "border-be-red-500",
-                "sz": {
-                    "borderBe": "red-500"
-                }
+                "sz": {},
+                "unrecognized": [
+                    "border-be-red-500"
+                ]
             },
             {
                 "class": "border-be-[3px]",
@@ -621,9 +622,10 @@
             },
             {
                 "class": "border-bs-red-500",
-                "sz": {
-                    "borderBs": "red-500"
-                }
+                "sz": {},
+                "unrecognized": [
+                    "border-bs-red-500"
+                ]
             },
             {
                 "class": "border-bs-[3px]",
@@ -641,9 +643,10 @@
             },
             {
                 "class": "border-e-red-500",
-                "sz": {
-                    "borderE": "red-500"
-                }
+                "sz": {},
+                "unrecognized": [
+                    "border-e-red-500"
+                ]
             },
             {
                 "class": "border-e-[3px]",
@@ -662,7 +665,7 @@
             {
                 "class": "border-l-red-500",
                 "sz": {
-                    "borderL": "red-500"
+                    "borderLColor": "red-500"
                 }
             },
             {
@@ -682,7 +685,7 @@
             {
                 "class": "border-r-red-500",
                 "sz": {
-                    "borderR": "red-500"
+                    "borderRColor": "red-500"
                 }
             },
             {
@@ -701,9 +704,10 @@
             },
             {
                 "class": "border-s-red-500",
-                "sz": {
-                    "borderS": "red-500"
-                }
+                "sz": {},
+                "unrecognized": [
+                    "border-s-red-500"
+                ]
             },
             {
                 "class": "border-s-[3px]",
@@ -783,7 +787,7 @@
             {
                 "class": "border-t-red-500",
                 "sz": {
-                    "borderT": "red-500"
+                    "borderTColor": "red-500"
                 }
             },
             {
@@ -803,7 +807,7 @@
             {
                 "class": "border-x-red-500",
                 "sz": {
-                    "borderX": "red-500"
+                    "borderXColor": "red-500"
                 }
             },
             {
@@ -823,7 +827,7 @@
             {
                 "class": "border-y-red-500",
                 "sz": {
-                    "borderY": "red-500"
+                    "borderYColor": "red-500"
                 }
             },
             {
@@ -1221,7 +1225,7 @@
             {
                 "class": "decoration-2",
                 "sz": {
-                    "decorationThickness": "2"
+                    "decorationThickness": 2
                 }
             },
             {

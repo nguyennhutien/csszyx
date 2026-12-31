@@ -329,12 +329,15 @@ describe('class-parser', () => {
         });
 
         it('word break (break-*)', () => {
-            expect(parseClass('break-normal')).toEqual({ prop: 'break', value: 'normal' });
-            expect(parseClass('break-all')).toEqual({ prop: 'break', value: 'all' });
-            expect(parseClass('break-keep')).toEqual({ prop: 'break', value: 'keep' });
-            // `break-words` is overflow-wrap; `wrap: 'break-word'` would write
-            // `wrap-break-word`, which Tailwind serves from 4.1 only.
-            expect(parseClass('break-words')).toEqual({ prop: 'break', value: 'words' });
+            // `break-words` is overflow-wrap and the others are word-break, so
+            // each names its property: two of them stay in `className`.
+            const parsed = (value: string) => ({ prop: 'break', value, cssProperty: 'break' });
+            expect(parseClass('break-normal')).toEqual(parsed('normal'));
+            expect(parseClass('break-all')).toEqual(parsed('all'));
+            expect(parseClass('break-keep')).toEqual(parsed('keep'));
+            // `wrap: 'break-word'` would write `wrap-break-word`, which
+            // Tailwind serves from 4.1 only.
+            expect(parseClass('break-words')).toEqual(parsed('words'));
         });
 
         it('overflow wrap (wrap-*)', () => {

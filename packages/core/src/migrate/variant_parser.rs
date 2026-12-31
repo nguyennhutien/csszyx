@@ -11,6 +11,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::class_parser::{find_top_level_slash, parse_class_judged};
+use super::class_rules::takes_unknown_values;
 use super::class_rules::wrapped;
 use super::value::{is_class_space, SzObject, SzValue};
 use super::verdict::Judge;
@@ -253,11 +254,16 @@ impl ParsedToken {
 fn parse_class_token(token: &str, judge: Judge<'_>) -> Option<ParsedToken> {
     let (variants, base_class) = extract_variants(token);
     let parsed = parse_class_judged(base_class, judge)?;
+    // A key that takes every unknown value names itself as the property, so
+    // two classes on it both stay in `className`, where both apply.
+    let css_property = parsed
+        .css_property
+        .or_else(|| takes_unknown_values(&parsed.prop).then(|| parsed.prop.clone()));
     Some(ParsedToken {
         key_path: variants.into_iter().flat_map(map_variant).collect(),
         prop: parsed.prop,
         value: parsed.value,
-        css_property: parsed.css_property,
+        css_property,
         extra: parsed.extra.map(|extra| (extra.prop, extra.value)),
     })
 }

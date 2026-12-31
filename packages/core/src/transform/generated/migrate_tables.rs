@@ -157,14 +157,6 @@ pub(crate) fn border_style_keywords(value: &str) -> bool {
     )
 }
 
-/// `BORDER_WIDTH_KEYWORDS` from reverse-map.ts, in source order.
-pub(crate) const BORDER_WIDTH_KEYWORDS: &[&str] = &["0", "2", "4", "8"];
-
-/// Whether `value` is in `BORDER_WIDTH_KEYWORDS`.
-pub(crate) fn border_width_keywords(value: &str) -> bool {
-    matches!(value, "0" | "2" | "4" | "8")
-}
-
 /// `COLOR_NAMES` from reverse-map.ts, in source order.
 pub(crate) const COLOR_NAMES: &[&str] = &[
     "inherit",
@@ -313,12 +305,11 @@ pub(crate) fn decoration_style_keywords(value: &str) -> bool {
 }
 
 /// `DECORATION_THICKNESS_KEYWORDS` from reverse-map.ts, in source order.
-pub(crate) const DECORATION_THICKNESS_KEYWORDS: &[&str] =
-    &["auto", "from-font", "0", "1", "2", "4", "8"];
+pub(crate) const DECORATION_THICKNESS_KEYWORDS: &[&str] = &["auto", "from-font"];
 
 /// Whether `value` is in `DECORATION_THICKNESS_KEYWORDS`.
 pub(crate) fn decoration_thickness_keywords(value: &str) -> bool {
-    matches!(value, "auto" | "from-font" | "0" | "1" | "2" | "4" | "8")
+    matches!(value, "auto" | "from-font")
 }
 
 /// `EASE_KEYWORDS` from reverse-map.ts, in source order.
@@ -1092,11 +1083,6 @@ pub(crate) const MIGRATE_SETS: &[MigrateSet] = &[
         "BORDER_STYLE_KEYWORDS",
         BORDER_STYLE_KEYWORDS,
         border_style_keywords,
-    ),
-    (
-        "BORDER_WIDTH_KEYWORDS",
-        BORDER_WIDTH_KEYWORDS,
-        border_width_keywords,
     ),
     ("COLOR_NAMES", COLOR_NAMES, color_names),
     ("COLOR_SCALE_NAMES", COLOR_SCALE_NAMES, color_scale_names),

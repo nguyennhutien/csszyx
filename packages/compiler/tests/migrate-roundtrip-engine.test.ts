@@ -213,3 +213,51 @@ describe('migrate → lower keeps a has under not or a named scope', () => {
         expectRoundTrip(className);
     });
 });
+
+/**
+ * Class strings whose classes share a prefix, or read as another key's value
+ * until the rules looked at the number: the object, then what stays in
+ * `className`.
+ */
+const SHARED_PREFIX_CLASSES: [string, object, string[]?][] = [
+    ...['X', 'Y', 'T', 'R', 'B', 'L'].flatMap((side): [string, object][] => {
+        const prefix = `border-${side.toLowerCase()}`;
+        const both = { [`border${side}`]: 2, [`border${side}Color`]: 'red-500' };
+        return [
+            [`${prefix}-2 ${prefix}-red-500`, both],
+            [`${prefix}-red-500 ${prefix}-2`, both],
+            [`hover:${prefix}-2 hover:${prefix}-red-500`, { hover: both }],
+        ];
+    }),
+    [
+        'border-t border-t-gray-200/50',
+        { borderT: true, borderTColor: { color: 'gray-200', op: 50 } },
+    ],
+    ['border-b-[3px] border-b-[#fff]', { borderB: '3px', borderBColor: '#fff' }],
+    ['border-l-(length:--w) border-l-(--c)', { borderL: '--w', borderLColor: '--c' }],
+    ['border-3 border-red-500', { border: 3, borderColor: 'red-500' }],
+    ['border-s-2 border-s-red-500', { borderS: 2 }, ['border-s-red-500']],
+    ['border-be-red-500 border-be-3', { borderBe: 3 }, ['border-be-red-500']],
+    ['decoration-3 decoration-red-500', { decorationThickness: 3, decorationColor: 'red-500' }],
+    ['decoration-from-font', { decorationThickness: 'from-font' }],
+    ['transition-none transition-discrete', { transition: 'none', transitionBehavior: 'discrete' }],
+    ['bg-red-500 bg-[3px]', { bg: 'red-500', bgPos: '3px' }],
+    ['break-all break-words', {}, ['break-all', 'break-words']],
+    ['md:break-words break-all', { md: { break: 'words' }, break: 'all' }],
+];
+
+describe('migrate keeps both classes of one prefix', () => {
+    it.each(SHARED_PREFIX_CLASSES)('%s', (className, sz, kept = []) => {
+        const { szObject, unrecognized } = migrateRustClassName(className);
+        expect(szObject).toEqual(sz);
+        expect(unrecognized).toEqual(kept);
+        const rest = className.split(' ').filter(name => !kept.includes(name));
+        if (rest.length === 0) return;
+        const source = `export const A = () => <div sz={${escapeUnsafeChars(JSON.stringify(szObject))}} />;`;
+        for (const [name, engine] of ENGINES) {
+            const run = captureWarnings(engine, source, '/p/src/M.tsx');
+            expect(run.className?.split(' ').sort(), name).toEqual([...rest].sort());
+            expect(run.warnings, name).toEqual([]);
+        }
+    });
+});

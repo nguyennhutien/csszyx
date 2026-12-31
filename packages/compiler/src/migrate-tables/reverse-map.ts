@@ -490,8 +490,6 @@ export const FONT_WEIGHT_KEYWORDS: ReadonlySet<string> = new Set([
 
 export const FONT_FAMILY_KEYWORDS: ReadonlySet<string> = new Set(['sans', 'serif', 'mono']);
 
-export const BORDER_WIDTH_KEYWORDS: ReadonlySet<string> = new Set(['0', '2', '4', '8']);
-
 export const BORDER_STYLE_KEYWORDS: ReadonlySet<string> = new Set([
     'solid',
     'dashed',
@@ -583,15 +581,7 @@ export const DECORATION_STYLE_KEYWORDS: ReadonlySet<string> = new Set([
     'wavy',
 ]);
 
-export const DECORATION_THICKNESS_KEYWORDS: ReadonlySet<string> = new Set([
-    'auto',
-    'from-font',
-    '0',
-    '1',
-    '2',
-    '4',
-    '8',
-]);
+export const DECORATION_THICKNESS_KEYWORDS: ReadonlySet<string> = new Set(['auto', 'from-font']);
 
 export const TRANSITION_PROPERTY_KEYWORDS: ReadonlySet<string> = new Set([
     'none',

@@ -506,22 +506,29 @@ impl<'a> Migration<'_, '_> {
     }
 
     /// A `@sz-todo` comment above the element, when asked for and there is
-    /// something to list.
+    /// something to list. One an earlier run left there is not written again.
     fn inject_todo_comment(&mut self, unrecognized: &[String]) {
         if !self.options.inject_todos || unrecognized.is_empty() {
             return;
         }
         let start = self.parent_start();
+        let comment = format!("{{/* @sz-todo: {} */}}", unrecognized.join(", "));
+        if self.source[..start].trim_end().ends_with(&comment) {
+            return;
+        }
         self.replacements.push(Replacement {
             start,
             end: start,
-            text: format!("\n{{/* @sz-todo: {} */}}\n", unrecognized.join(", ")),
+            text: format!("\n{comment}\n"),
         });
     }
 
     fn apply_static_class_migration(&mut self, value: &str, range: (usize, usize)) {
-        let Some((replacement, unrecognized)) = process_static_string(value, self.lookup) else {
-            self.stats.class_names_skipped += 1;
+        let (replacement, unrecognized) = process_static_string(value, self.lookup);
+        let Some(replacement) = replacement else {
+            // Static text is no dynamic pattern: every class of it is listed.
+            self.stats.class_names_skipped += u32::from(unrecognized.is_empty());
+            self.classes_unrecognized.extend(unrecognized);
             return;
         };
         self.replacements.push(Replacement {
@@ -742,34 +749,120 @@ fn writes_back(remaining: &[String]) -> bool {
 }
 
 /// A static className as the attribute text that replaces it: `sz={{ … }}`,
-/// preceded by the classes that stay in className when there are any.
-fn process_static_string(class_name: &str, lookup: Lookup<'_>) -> Option<(String, Vec<String>)> {
-    let trimmed = class_name.trim_matches(is_class_space);
-    if trimmed.is_empty() {
-        return None;
-    }
-    let converted = class_name_to_sz_object_with(trimmed, lookup);
-    if converted.sz_object.is_empty() {
-        return None;
-    }
-    let expression = sz_expression(&converted.sz_object);
+/// preceded by the classes that stay in className when there are any. `None`
+/// leaves the attribute as written. The classes the parser does not know come
+/// with either answer.
+fn process_static_string(class_name: &str, lookup: Lookup<'_>) -> (Option<String>, Vec<String>) {
+    let converted = class_name_to_sz_object_with(class_name.trim_matches(is_class_space), lookup);
     let mut remaining = converted.keep_in_class_name;
     remaining.extend(converted.unrecognized.iter().cloned());
-    if remaining.is_empty() {
-        return Some((format!("sz={expression}"), Vec::new()));
+    if converted.sz_object.is_empty() || !writes_back(&remaining) {
+        return (None, converted.unrecognized);
     }
-    if !writes_back(&remaining) {
-        return None;
-    }
-    Some((
-        format!("className=\"{}\" sz={expression}", remaining.join(" ")),
+    let expression = sz_expression(&converted.sz_object);
+    let kept = if remaining.is_empty() {
+        String::new()
+    } else {
+        format!("className=\"{}\" ", remaining.join(" "))
+    };
+    (
+        Some(format!("{kept}sz={expression}")),
         converted.unrecognized,
-    ))
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What replaces the attribute holds `sz` alone, so an expression with a
+    /// class the object cannot carry stays as written, and names the class.
+    #[test]
+    fn leaves_an_expression_with_a_class_it_cannot_write() {
+        let migrate = |class_name: &str| {
+            let source = format!("const A = () => <div className={{{class_name}}} />;");
+            let result = transform_source(&source, "A.tsx", &TransformOptions::default());
+            (result.changed, result.stats.classes_unrecognized.join(" "))
+        };
+        for (class_name, named) in [
+            ("cn('p-4 my-class', on && 'm-2')", "my-class"),
+            (
+                "cn('p-4 text-gray-900 text-brand', on && 'm-2')",
+                "text-gray-900 text-brand",
+            ),
+            (
+                "cn('p-4 transition transition-all')",
+                "transition transition-all",
+            ),
+            ("cn('p-4', on && 'm-2 my-class')", "my-class"),
+            ("`p-4 my-class ${on ? 'm-2' : 'm-4'}`", "my-class"),
+            ("`my-class ${on && 'm-2'}`", "my-class"),
+            ("`p-4 ${'my-class'} ${on && 'm-2'}`", "my-class"),
+            (
+                "`text-gray-900 ${'text-brand'}`",
+                "text-gray-900 text-brand",
+            ),
+            ("on ? 'p-4 my-a' : 'm-2 my-b'", "my-a my-b"),
+            ("on && 'p-4 my-class'", "my-class"),
+            ("`p-4 ${'\\ud800'}`", ""),
+            ("`p-4 ${size}`", ""),
+        ] {
+            assert_eq!(
+                migrate(class_name),
+                (false, named.to_string()),
+                "{class_name}"
+            );
+        }
+    }
+
+    #[test]
+    fn writes_the_todo_of_an_expression_it_leaves_once() {
+        let options = TransformOptions {
+            inject_todos: true,
+            ..TransformOptions::default()
+        };
+        let source = "const A = () => <p><i className={on && 'p-4 my-class'} /></p>;";
+        let once = transform_source(source, "A.tsx", &options).code;
+        assert_eq!(once.matches("@sz-todo: my-class").count(), 1);
+        let again = transform_source(&once, "A.tsx", &options);
+        assert_eq!(again.stats.classes_unrecognized, ["my-class"]);
+        assert_eq!(again.code, once);
+    }
+
+    #[test]
+    fn lists_the_classes_of_a_static_class_name_it_leaves() {
+        let source = "const A = () => <div className=\"foo bg-red-500 bg-repeat-round\" />;";
+        let result = transform_source(source, "A.tsx", &TransformOptions::default());
+        assert_eq!(result.code, source);
+        assert_eq!(
+            result.stats.classes_unrecognized,
+            ["foo", "bg-red-500", "bg-repeat-round"]
+        );
+        assert_eq!(result.stats.class_names_skipped, 0);
+    }
+
+    /// A class name with nothing to convert and nothing to list is counted.
+    #[test]
+    fn counts_an_empty_class_name_as_skipped() {
+        let source = "const A = () => <div className=\" \" />;";
+        let result = transform_source(source, "A.tsx", &TransformOptions::default());
+        assert_eq!(result.code, source);
+        assert_eq!(result.stats.class_names_skipped, 1);
+    }
+
+    #[test]
+    fn reads_a_string_in_a_template_as_its_static_text() {
+        let source =
+            "const A = () => <div className={`p-4 ${'flex'} ${on && 'm-2'} ${'gap-2'}`} />;";
+        let result = transform_source(source, "A.tsx", &TransformOptions::default());
+        assert!(
+            result
+                .code
+                .contains("sz={[{\n  p: 4,\n  display: 'flex',\n  gap: 2,\n}, on && { m: 2 }]}"),
+            "{}",
+            result.code
+        );
+    }
 
     /// A file nested past the transform's limit is left unchanged without a
     /// parse, so the recursive parser cannot overflow the stack.
@@ -810,9 +903,10 @@ mod tests {
 
     #[test]
     fn a_blank_class_string_is_nothing_to_migrate() {
-        assert_eq!(process_static_string("", Lookup::default()), None);
-        assert_eq!(process_static_string(" \u{00A0} ", Lookup::default()), None);
-        assert_eq!(process_static_string("mystery", Lookup::default()), None);
+        let answer = |class_name| process_static_string(class_name, Lookup::default());
+        assert_eq!(answer(""), (None, Vec::new()));
+        assert_eq!(answer(" \u{00A0} "), (None, vec!["\u{00A0}".to_string()]));
+        assert_eq!(answer("mystery"), (None, vec!["mystery".to_string()]));
     }
 
     /// A static `className` is a `class` attribute: a NEL joins two names into

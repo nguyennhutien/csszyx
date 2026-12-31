@@ -150,26 +150,6 @@ function carries(expected: string, output: ReadonlySet<string>): boolean {
  */
 const KNOWN_CLASS_LOSS: ReadonlyMap<string, string> = new Map([
     [
-        'border-transparent bg-current bg-dash-icon dark:border-transparent dark:bg-current',
-        '`bg-dash-icon` is a project utility; read as a colour it overwrites `bg-current`',
-    ],
-    [
-        'flex touch-none p-px transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent',
-        'bare `border-t` and `border-t-transparent` both write the side key',
-    ],
-    [
-        'text-md font-semibold text-gray-900 dark:text-gray-50',
-        '`text-md` is a project size; read as a colour it meets `text-gray-900`',
-    ],
-    [
-        'text-tremor-default text-tremor-content-strong dark:text-dark-tremor-content-strong font-medium',
-        'two project `text-*` tokens, a size and a colour, both read as a colour',
-    ],
-    [
-        'text-tremor-default text-tremor-content dark:text-dark-tremor-content',
-        'two project `text-*` tokens, a size and a colour, both read as a colour',
-    ],
-    [
         'outline outline-offset-2 outline-0 focus-visible:outline-2',
         'bare `outline` and `outline-0` both write `outline`',
     ],

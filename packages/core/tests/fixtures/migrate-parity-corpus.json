@@ -6,7 +6,7 @@
   "corpus": 2131,
   "edgeCases": 412
  },
- "count": 4028,
+ "count": 4040,
  "entries": [
   {
    "c": "accent-2",
@@ -1044,18 +1044,18 @@
   {
    "c": "bg-[3px]",
    "p": {
-    "prop": "bg",
+    "prop": "bgPos",
     "value": "3px"
    },
    "o": {
     "sz": {
-     "bg": "3px"
+     "bgPos": "3px"
     },
-    "szText": "{\"bg\":\"3px\"}",
+    "szText": "{\"bgPos\":\"3px\"}",
     "u": [],
     "k": [],
-    "g": "{ bg: '3px' }",
-    "h": "bg: '3px'"
+    "g": "{ bgPos: '3px' }",
+    "h": "bgPos: '3px'"
    }
   },
   {
@@ -1429,18 +1429,18 @@
   {
    "c": "border-b-red-500",
    "p": {
-    "prop": "borderB",
+    "prop": "borderBColor",
     "value": "red-500"
    },
    "o": {
     "sz": {
-     "borderB": "red-500"
+     "borderBColor": "red-500"
     },
-    "szText": "{\"borderB\":\"red-500\"}",
+    "szText": "{\"borderBColor\":\"red-500\"}",
     "u": [],
     "k": [],
-    "g": "{ borderB: 'red-500' }",
-    "h": "borderB: 'red-500'"
+    "g": "{ borderBColor: 'red-500' }",
+    "h": "borderBColor: 'red-500'"
    }
   },
   {
@@ -1479,19 +1479,16 @@
   },
   {
    "c": "border-be-red-500",
-   "p": {
-    "prop": "borderBe",
-    "value": "red-500"
-   },
+   "p": null,
    "o": {
-    "sz": {
-     "borderBe": "red-500"
-    },
-    "szText": "{\"borderBe\":\"red-500\"}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "border-be-red-500"
+    ],
     "k": [],
-    "g": "{ borderBe: 'red-500' }",
-    "h": "borderBe: 'red-500'"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -1530,19 +1527,16 @@
   },
   {
    "c": "border-bs-red-500",
-   "p": {
-    "prop": "borderBs",
-    "value": "red-500"
-   },
+   "p": null,
    "o": {
-    "sz": {
-     "borderBs": "red-500"
-    },
-    "szText": "{\"borderBs\":\"red-500\"}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "border-bs-red-500"
+    ],
     "k": [],
-    "g": "{ borderBs: 'red-500' }",
-    "h": "borderBs: 'red-500'"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -1581,19 +1575,16 @@
   },
   {
    "c": "border-e-red-500",
-   "p": {
-    "prop": "borderE",
-    "value": "red-500"
-   },
+   "p": null,
    "o": {
-    "sz": {
-     "borderE": "red-500"
-    },
-    "szText": "{\"borderE\":\"red-500\"}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "border-e-red-500"
+    ],
     "k": [],
-    "g": "{ borderE: 'red-500' }",
-    "h": "borderE: 'red-500'"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -1633,18 +1624,18 @@
   {
    "c": "border-l-red-500",
    "p": {
-    "prop": "borderL",
+    "prop": "borderLColor",
     "value": "red-500"
    },
    "o": {
     "sz": {
-     "borderL": "red-500"
+     "borderLColor": "red-500"
     },
-    "szText": "{\"borderL\":\"red-500\"}",
+    "szText": "{\"borderLColor\":\"red-500\"}",
     "u": [],
     "k": [],
-    "g": "{ borderL: 'red-500' }",
-    "h": "borderL: 'red-500'"
+    "g": "{ borderLColor: 'red-500' }",
+    "h": "borderLColor: 'red-500'"
    }
   },
   {
@@ -1684,18 +1675,18 @@
   {
    "c": "border-r-red-500",
    "p": {
-    "prop": "borderR",
+    "prop": "borderRColor",
     "value": "red-500"
    },
    "o": {
     "sz": {
-     "borderR": "red-500"
+     "borderRColor": "red-500"
     },
-    "szText": "{\"borderR\":\"red-500\"}",
+    "szText": "{\"borderRColor\":\"red-500\"}",
     "u": [],
     "k": [],
-    "g": "{ borderR: 'red-500' }",
-    "h": "borderR: 'red-500'"
+    "g": "{ borderRColor: 'red-500' }",
+    "h": "borderRColor: 'red-500'"
    }
   },
   {
@@ -1734,19 +1725,16 @@
   },
   {
    "c": "border-s-red-500",
-   "p": {
-    "prop": "borderS",
-    "value": "red-500"
-   },
+   "p": null,
    "o": {
-    "sz": {
-     "borderS": "red-500"
-    },
-    "szText": "{\"borderS\":\"red-500\"}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "border-s-red-500"
+    ],
     "k": [],
-    "g": "{ borderS: 'red-500' }",
-    "h": "borderS: 'red-500'"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -1936,18 +1924,18 @@
   {
    "c": "border-t-red-500",
    "p": {
-    "prop": "borderT",
+    "prop": "borderTColor",
     "value": "red-500"
    },
    "o": {
     "sz": {
-     "borderT": "red-500"
+     "borderTColor": "red-500"
     },
-    "szText": "{\"borderT\":\"red-500\"}",
+    "szText": "{\"borderTColor\":\"red-500\"}",
     "u": [],
     "k": [],
-    "g": "{ borderT: 'red-500' }",
-    "h": "borderT: 'red-500'"
+    "g": "{ borderTColor: 'red-500' }",
+    "h": "borderTColor: 'red-500'"
    }
   },
   {
@@ -1987,18 +1975,18 @@
   {
    "c": "border-x-red-500",
    "p": {
-    "prop": "borderX",
+    "prop": "borderXColor",
     "value": "red-500"
    },
    "o": {
     "sz": {
-     "borderX": "red-500"
+     "borderXColor": "red-500"
     },
-    "szText": "{\"borderX\":\"red-500\"}",
+    "szText": "{\"borderXColor\":\"red-500\"}",
     "u": [],
     "k": [],
-    "g": "{ borderX: 'red-500' }",
-    "h": "borderX: 'red-500'"
+    "g": "{ borderXColor: 'red-500' }",
+    "h": "borderXColor: 'red-500'"
    }
   },
   {
@@ -2038,18 +2026,18 @@
   {
    "c": "border-y-red-500",
    "p": {
-    "prop": "borderY",
+    "prop": "borderYColor",
     "value": "red-500"
    },
    "o": {
     "sz": {
-     "borderY": "red-500"
+     "borderYColor": "red-500"
     },
-    "szText": "{\"borderY\":\"red-500\"}",
+    "szText": "{\"borderYColor\":\"red-500\"}",
     "u": [],
     "k": [],
-    "g": "{ borderY: 'red-500' }",
-    "h": "borderY: 'red-500'"
+    "g": "{ borderYColor: 'red-500' }",
+    "h": "borderYColor: 'red-500'"
    }
   },
   {
@@ -2222,6 +2210,7 @@
   {
    "c": "break-2",
    "p": {
+    "cssProperty": "break",
     "prop": "break",
     "value": "2"
    },
@@ -2239,6 +2228,7 @@
   {
    "c": "break-red-500",
    "p": {
+    "cssProperty": "break",
     "prop": "break",
     "value": "red-500"
    },
@@ -2256,6 +2246,7 @@
   {
    "c": "break-[3px]",
    "p": {
+    "cssProperty": "break",
     "prop": "break",
     "value": "[3px]"
    },
@@ -3030,17 +3021,17 @@
    "c": "decoration-2",
    "p": {
     "prop": "decorationThickness",
-    "value": "2"
+    "value": 2
    },
    "o": {
     "sz": {
-     "decorationThickness": "2"
+     "decorationThickness": 2
     },
-    "szText": "{\"decorationThickness\":\"2\"}",
+    "szText": "{\"decorationThickness\":2}",
     "u": [],
     "k": [],
-    "g": "{ decorationThickness: '2' }",
-    "h": "decorationThickness: '2'"
+    "g": "{ decorationThickness: 2 }",
+    "h": "decorationThickness: 2"
    }
   },
   {
@@ -5810,6 +5801,7 @@
   {
    "c": "mask-2",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": 2
    },
@@ -5827,6 +5819,7 @@
   {
    "c": "mask-red-500",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "red-500"
    },
@@ -5844,6 +5837,7 @@
   {
    "c": "mask-[3px]",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "3px"
    },
@@ -6011,6 +6005,7 @@
   {
    "c": "mask-repeat-2",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "repeat-2"
    },
@@ -6028,6 +6023,7 @@
   {
    "c": "mask-repeat-red-500",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "repeat-red-500"
    },
@@ -6045,6 +6041,7 @@
   {
    "c": "mask-repeat-[3px]",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "repeat-[3px]"
    },
@@ -18102,6 +18099,7 @@
   {
    "c": "break-all",
    "p": {
+    "cssProperty": "break",
     "prop": "break",
     "value": "all"
    },
@@ -18119,6 +18117,7 @@
   {
    "c": "break-keep",
    "p": {
+    "cssProperty": "break",
     "prop": "break",
     "value": "keep"
    },
@@ -18136,6 +18135,7 @@
   {
    "c": "break-normal",
    "p": {
+    "cssProperty": "break",
     "prop": "break",
     "value": "normal"
    },
@@ -19992,68 +19992,68 @@
    "c": "decoration-0",
    "p": {
     "prop": "decorationThickness",
-    "value": "0"
+    "value": 0
    },
    "o": {
     "sz": {
-     "decorationThickness": "0"
+     "decorationThickness": 0
     },
-    "szText": "{\"decorationThickness\":\"0\"}",
+    "szText": "{\"decorationThickness\":0}",
     "u": [],
     "k": [],
-    "g": "{ decorationThickness: '0' }",
-    "h": "decorationThickness: '0'"
+    "g": "{ decorationThickness: 0 }",
+    "h": "decorationThickness: 0"
    }
   },
   {
    "c": "decoration-1",
    "p": {
     "prop": "decorationThickness",
-    "value": "1"
+    "value": 1
    },
    "o": {
     "sz": {
-     "decorationThickness": "1"
+     "decorationThickness": 1
     },
-    "szText": "{\"decorationThickness\":\"1\"}",
+    "szText": "{\"decorationThickness\":1}",
     "u": [],
     "k": [],
-    "g": "{ decorationThickness: '1' }",
-    "h": "decorationThickness: '1'"
+    "g": "{ decorationThickness: 1 }",
+    "h": "decorationThickness: 1"
    }
   },
   {
    "c": "decoration-4",
    "p": {
     "prop": "decorationThickness",
-    "value": "4"
+    "value": 4
    },
    "o": {
     "sz": {
-     "decorationThickness": "4"
+     "decorationThickness": 4
     },
-    "szText": "{\"decorationThickness\":\"4\"}",
+    "szText": "{\"decorationThickness\":4}",
     "u": [],
     "k": [],
-    "g": "{ decorationThickness: '4' }",
-    "h": "decorationThickness: '4'"
+    "g": "{ decorationThickness: 4 }",
+    "h": "decorationThickness: 4"
    }
   },
   {
    "c": "decoration-8",
    "p": {
     "prop": "decorationThickness",
-    "value": "8"
+    "value": 8
    },
    "o": {
     "sz": {
-     "decorationThickness": "8"
+     "decorationThickness": 8
     },
-    "szText": "{\"decorationThickness\":\"8\"}",
+    "szText": "{\"decorationThickness\":8}",
     "u": [],
     "k": [],
-    "g": "{ decorationThickness: '8' }",
-    "h": "decorationThickness: '8'"
+    "g": "{ decorationThickness: 8 }",
+    "h": "decorationThickness: 8"
    }
   },
   {
@@ -25429,6 +25429,7 @@
   {
    "c": "mask-(--my-mask)",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "--my-mask"
    },
@@ -25446,6 +25447,7 @@
   {
    "c": "mask-[url(/img.png)]",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "url(/img.png)"
    },
@@ -25548,6 +25550,7 @@
   {
    "c": "mask-none",
    "p": {
+    "cssProperty": "mask",
     "prop": "mask",
     "value": "none"
    },
@@ -36183,35 +36186,35 @@
   {
    "c": "transition-discrete",
    "p": {
-    "prop": "transition",
+    "prop": "transitionBehavior",
     "value": "discrete"
    },
    "o": {
     "sz": {
-     "transition": "discrete"
+     "transitionBehavior": "discrete"
     },
-    "szText": "{\"transition\":\"discrete\"}",
+    "szText": "{\"transitionBehavior\":\"discrete\"}",
     "u": [],
     "k": [],
-    "g": "{ transition: 'discrete' }",
-    "h": "transition: 'discrete'"
+    "g": "{ transitionBehavior: 'discrete' }",
+    "h": "transitionBehavior: 'discrete'"
    }
   },
   {
    "c": "transition-normal",
    "p": {
-    "prop": "transition",
+    "prop": "transitionBehavior",
     "value": "normal"
    },
    "o": {
     "sz": {
-     "transition": "normal"
+     "transitionBehavior": "normal"
     },
-    "szText": "{\"transition\":\"normal\"}",
+    "szText": "{\"transitionBehavior\":\"normal\"}",
     "u": [],
     "k": [],
-    "g": "{ transition: 'normal' }",
-    "h": "transition: 'normal'"
+    "g": "{ transitionBehavior: 'normal' }",
+    "h": "transitionBehavior: 'normal'"
    }
   },
   {
@@ -54162,15 +54165,15 @@
     "sz": {
      "data": {
       "horizontal": {
-       "borderT": "transparent"
+       "borderTColor": "transparent"
       }
      }
     },
-    "szText": "{\"data\":{\"horizontal\":{\"borderT\":\"transparent\"}}}",
+    "szText": "{\"data\":{\"horizontal\":{\"borderTColor\":\"transparent\"}}}",
     "u": [],
     "k": [],
-    "g": "{\n  data: {\n    horizontal: { borderT: 'transparent' },\n  },\n}",
-    "h": "data: {\n    horizontal: { borderT: 'transparent' },\n  },"
+    "g": "{\n  data: {\n    horizontal: { borderTColor: 'transparent' },\n  },\n}",
+    "h": "data: {\n    horizontal: { borderTColor: 'transparent' },\n  },"
    }
   },
   {
@@ -54584,15 +54587,15 @@
     "sz": {
      "data": {
       "vertical": {
-       "borderL": "transparent"
+       "borderLColor": "transparent"
       }
      }
     },
-    "szText": "{\"data\":{\"vertical\":{\"borderL\":\"transparent\"}}}",
+    "szText": "{\"data\":{\"vertical\":{\"borderLColor\":\"transparent\"}}}",
     "u": [],
     "k": [],
-    "g": "{\n  data: {\n    vertical: { borderL: 'transparent' },\n  },\n}",
-    "h": "data: {\n    vertical: { borderL: 'transparent' },\n  },"
+    "g": "{\n  data: {\n    vertical: { borderLColor: 'transparent' },\n  },\n}",
+    "h": "data: {\n    vertical: { borderLColor: 'transparent' },\n  },"
    }
   },
   {
@@ -64695,6 +64698,7 @@
   {
    "c": "break-words",
    "p": {
+    "cssProperty": "break",
     "prop": "break",
     "value": "words"
    },
@@ -67083,19 +67087,15 @@
    "c": "hover:bg-red-500 hover:bg-red-500/50",
    "p": null,
    "o": {
-    "sz": {
-     "hover": {
-      "bg": {
-       "color": "red-500",
-       "op": 50
-      }
-     }
-    },
-    "szText": "{\"hover\":{\"bg\":{\"color\":\"red-500\",\"op\":50}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "hover:bg-red-500",
+     "hover:bg-red-500/50"
+    ],
     "k": [],
-    "g": "{\n  hover: { bg: { color: 'red-500', op: 50 } },\n}",
-    "h": "hover: { bg: { color: 'red-500', op: 50 } },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -68213,6 +68213,210 @@
     "k": [],
     "g": "{ from: '10' }",
     "h": "from: '10'"
+   }
+  },
+  {
+   "c": "border-t-(length:--w)",
+   "p": {
+    "prop": "borderT",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderT": "--w"
+    },
+    "szText": "{\"borderT\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderT: '--w' }",
+    "h": "borderT: '--w'"
+   }
+  },
+  {
+   "c": "border-r-(length:--w)",
+   "p": {
+    "prop": "borderR",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderR": "--w"
+    },
+    "szText": "{\"borderR\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderR: '--w' }",
+    "h": "borderR: '--w'"
+   }
+  },
+  {
+   "c": "border-b-(length:--w)",
+   "p": {
+    "prop": "borderB",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderB": "--w"
+    },
+    "szText": "{\"borderB\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderB: '--w' }",
+    "h": "borderB: '--w'"
+   }
+  },
+  {
+   "c": "border-l-(length:--w)",
+   "p": {
+    "prop": "borderL",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderL": "--w"
+    },
+    "szText": "{\"borderL\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderL: '--w' }",
+    "h": "borderL: '--w'"
+   }
+  },
+  {
+   "c": "border-x-(length:--w)",
+   "p": {
+    "prop": "borderX",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderX": "--w"
+    },
+    "szText": "{\"borderX\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderX: '--w' }",
+    "h": "borderX: '--w'"
+   }
+  },
+  {
+   "c": "border-y-(length:--w)",
+   "p": {
+    "prop": "borderY",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderY": "--w"
+    },
+    "szText": "{\"borderY\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderY: '--w' }",
+    "h": "borderY: '--w'"
+   }
+  },
+  {
+   "c": "border-s-(length:--w)",
+   "p": {
+    "prop": "borderS",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderS": "--w"
+    },
+    "szText": "{\"borderS\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderS: '--w' }",
+    "h": "borderS: '--w'"
+   }
+  },
+  {
+   "c": "border-e-(length:--w)",
+   "p": {
+    "prop": "borderE",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderE": "--w"
+    },
+    "szText": "{\"borderE\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderE: '--w' }",
+    "h": "borderE: '--w'"
+   }
+  },
+  {
+   "c": "border-bs-(length:--w)",
+   "p": {
+    "prop": "borderBs",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderBs": "--w"
+    },
+    "szText": "{\"borderBs\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderBs: '--w' }",
+    "h": "borderBs: '--w'"
+   }
+  },
+  {
+   "c": "border-be-(length:--w)",
+   "p": {
+    "prop": "borderBe",
+    "value": "--w"
+   },
+   "o": {
+    "sz": {
+     "borderBe": "--w"
+    },
+    "szText": "{\"borderBe\":\"--w\"}",
+    "u": [],
+    "k": [],
+    "g": "{ borderBe: '--w' }",
+    "h": "borderBe: '--w'"
+   }
+  },
+  {
+   "c": "border-t-3",
+   "p": {
+    "prop": "borderT",
+    "value": 3
+   },
+   "o": {
+    "sz": {
+     "borderT": 3
+    },
+    "szText": "{\"borderT\":3}",
+    "u": [],
+    "k": [],
+    "g": "{ borderT: 3 }",
+    "h": "borderT: 3"
+   }
+  },
+  {
+   "c": "decoration-3",
+   "p": {
+    "prop": "decorationThickness",
+    "value": 3
+   },
+   "o": {
+    "sz": {
+     "decorationThickness": 3
+    },
+    "szText": "{\"decorationThickness\":3}",
+    "u": [],
+    "k": [],
+    "g": "{ decorationThickness: 3 }",
+    "h": "decorationThickness: 3"
    }
   }
  ],
