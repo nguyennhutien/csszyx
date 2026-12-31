@@ -94,7 +94,11 @@ describe('the closed-enum keys in the types', () => {
         const line = types.split('\n').findIndex(text => text.trimStart().startsWith(`${key}?:`));
         if (line === -1) return undefined;
         const rest = types.split('\n').slice(line).join('\n');
-        return rest.slice(0, rest.indexOf(';'));
+        const declared = rest.slice(0, rest.indexOf(';'));
+        // A named union (`DisplayKeyword`) lists its values where it is declared.
+        const alias = /\b\w+Keyword\b/.exec(declared)?.[0];
+        const at = alias === undefined ? -1 : types.indexOf(`type ${alias} =`);
+        return at === -1 ? declared : declared + types.slice(at, types.indexOf(';', at));
     };
 
     it('declare each key with every value its table lowers', () => {

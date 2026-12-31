@@ -109,6 +109,30 @@ Both cache keys are combined on purpose: Jest caches transformer output under
 that key, and csszyx's half changes when the build's answer for a file changes
 — which a change in *another* module can do without touching the file itself.
 
+### A component that calls `dynamic()`
+
+`@csszyx/dynamic` ships ES modules only. Name its files, and let the transformer
+read them:
+
+```js
+// jest.config.js
+module.exports = {
+    moduleNameMapper: {
+        '^(?:@csszyx|csszyx)/dynamic$':
+            '<rootDir>/node_modules/@csszyx/dynamic/dist/index.mjs',
+        '^(?:@csszyx|csszyx)/dynamic/react$':
+            '<rootDir>/node_modules/@csszyx/dynamic/dist/react.mjs',
+    },
+    transformIgnorePatterns: ['/node_modules/(?!.*@csszyx/dynamic/)'],
+    // `transform` must match `.mjs` too, for example '\\.m?[jt]sx?$'.
+};
+```
+
+Without the mapping Jest reports `Cannot find module '@csszyx/dynamic'`. It covers
+`csszyx/dynamic` too, which loads the same files. Under pnpm, `<rootDir>/node_modules`
+holds `@csszyx/dynamic` only when your `package.json` lists it. The rest of csszyx
+loads as it is.
+
 ### A suite that keeps its own transformer
 
 A suite that compiles with Babel (or `ts-jest`, `@swc/jest`) and does not chain

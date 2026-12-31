@@ -8,7 +8,7 @@
  * @module @csszyx/runtime/variants
  */
 
-import type { SzProps, VariantModifiers } from '@csszyx/compiler';
+import type { GroupSelector, SzProps, VariantModifiers } from '@csszyx/compiler';
 import type { SzObject } from '@csszyx/compiler/browser';
 import { keysDisplacedBy, keysSettledAway } from '@csszyx/compiler/keyword-families';
 import {
@@ -40,6 +40,24 @@ type RowTableVariant = {
 }[keyof VariantModifiers];
 
 /**
+ * What a name in the body of a variant key holds: `group` and `peer` take a
+ * group's name, which holds the group's states, or a selector, which holds an
+ * sz row; `@min` and `@max` take a size, which holds a row. The last two are
+ * tables, which `RowTableVariant` cannot show: `keyof` folds them into the
+ * `@…` index signature, whose own type has a table in it for their sake.
+ * Listed, not read off `VariantModifiers`: comparing every member's type to
+ * tell these apart took the type cost gate from 60,000 instantiations to
+ * 93,000.
+ */
+type NamesIn<Variant> = Variant extends 'group' | 'peer'
+    ? 'states'
+    : Variant extends '@min' | '@max'
+      ? 'rows'
+      : `@${string}` extends Variant
+        ? 'rows'
+        : never;
+
+/**
  * What an unknown row key is re-typed to. An object no string or number
  * satisfies, so the typo is an error, and one that names the key. A string
  * literal would not do: the row is also checked against `V`, and the
@@ -56,23 +74,44 @@ type NotAnSzKey<P> = { readonly 'not an sz key': P };
  * through variant keys (`hover`, `md`, `group-hover`, `aria.expanded`, ...),
  * whose bodies are sz rows; an object VALUE such as `bgImg: { gradient }` or
  * `css: { ... }` is left to the constraint, its keys are not sz keys.
+ *
+ * With `Names`, a key `SzProps` does not have is a name when it holds what
+ * `Names` says, and that body is checked too.
  */
-type KnownRowKeys<T> = {
+type KnownRowKeys<T, Names extends 'states' | 'rows' = never> = {
     [P in keyof T]: P extends keyof SzProps
         ? P extends keyof VariantModifiers
-            ? VariantBodyKeys<T[P], P extends RowTableVariant ? true : false>
+            ? VariantBodyKeys<T[P], P>
             : T[P]
-        : NotAnSzKey<P>;
+        : IsName<P, T[P], Names> extends true
+          ? KnownRowKeys<T[P]>
+          : NotAnSzKey<P>;
 };
+
+/**
+ * Whether an unknown key is a name, for the body it holds. A group's name holds
+ * states alone, so a typo of one (`hovr: { p: 4 }`) is no name.
+ */
+type IsName<P, Body, Names extends 'states' | 'rows'> = [Names] extends [never]
+    ? false
+    : Body extends object
+      ? Names extends 'rows'
+          ? true
+          : P extends GroupSelector
+            ? true
+            : keyof Body extends keyof VariantModifiers
+              ? true
+              : false
+      : false;
 
 /**
  * A variant body: an sz row, or a table of sz rows. Scalars (`group: true`,
  * `'@container': true`) pass through.
  */
-type VariantBodyKeys<T, IsTable extends boolean> = T extends object
-    ? IsTable extends true
+type VariantBodyKeys<T, Variant> = T extends object
+    ? Variant extends RowTableVariant
         ? { [K in keyof T]: KnownRowKeys<T[K]> }
-        : KnownRowKeys<T>
+        : KnownRowKeys<T, NamesIn<Variant>>
     : T;
 
 /** Every row of every dimension, key-checked. */

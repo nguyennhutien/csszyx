@@ -32,12 +32,14 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /**
  * Instantiation ceiling for `FIXTURE_CALLS` calls of the fixture below, under
  * the pinned TypeScript (`@typescript/native`). Measured 2026-10-09 at
- * 57,911 on TS 7.0.2; set about 10% above. A legitimate rise is a one-line
+ * 57,911 on TS 7.0.2 and 2027-01-01 at 63,795, where the `!` form of the
+ * closed keywords adds 152 once, whatever the number of calls; set about 1%
+ * above. A legitimate rise is a one-line
  * change here plus a sentence in the commit saying what grew it. A count far
  * below the budget means the budget should come down with it, or it stops
  * catching anything.
  */
-export const INSTANTIATION_BUDGET = 63_700;
+export const INSTANTIATION_BUDGET = 64_500;
 
 /** How many factories the fixture declares. */
 export const FIXTURE_CALLS = 24;

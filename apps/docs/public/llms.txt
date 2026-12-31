@@ -306,7 +306,7 @@ compile error, so typos and legacy CSS-property names are caught by `tsc` (run
 } // ✅ allowed; the runtime still emits the class
 ```
 
-Arbitrary variants are allowed by pattern: `{ '@container': {…} }`, `{ 'min-[320px]': {…} }`,
+The types take arbitrary variants by pattern: `{ '@md': {…} }`, `{ 'min-[320px]': {…} }`,
 `{ '[&>span]': {…} }`. The value under a variant key is an object of sz keys:
 `{ 'data-[open]': { srOnly: true } }` → `data-[open]:sr-only`. **csszyx types custom breakpoints from your CSS** — define one once in
 Tailwind `@theme` and csszyx auto-generates the type:

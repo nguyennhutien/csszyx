@@ -69,7 +69,11 @@ export const exoticKeys: SzProps = szv({
                 'group-hover': { bg: 'blue-500' },
                 '@md': { p: 4 },
                 '--brand': 'navy',
-                group: { hover: { opacity: 100 } },
+                group: { hover: { opacity: 100 }, card: { hover: { ring: 3 } } },
+                peer: { '.is-dirty': { break: 'words' } },
+                min: { md: { p: 4 } },
+                '@container': 'sidebar',
+                '@min': { sidebar: { flexDir: 'row' } },
                 aria: { expanded: { bg: 'blue-100' } },
                 color: { color: 'indigo-900', op: 66 },
             },
@@ -127,6 +131,29 @@ export function szvRejects(): void {
                         // @ts-expect-error - `bgg` under `hover` is not an sz key either
                         bgg: 'red-500',
                     },
+                },
+            },
+        },
+    });
+    szv({
+        variants: {
+            tone: {
+                info: {
+                    group: {
+                        // @ts-expect-error - a group's name holds states, and `bgg` is none
+                        card: { bgg: 'red-500' },
+                        // @ts-expect-error - a typo of `hover` reads as a name that holds no state
+                        hovr: { p: 4 },
+                        '.is-open': {
+                            p: 4,
+                            // @ts-expect-error - a selector holds an sz row, so its keys are checked
+                            bgg: 'red-500',
+                        },
+                    },
+                },
+                warn: {
+                    // @ts-expect-error - a name holds a row, so a scalar here is a typo
+                    peer: { bgg: 'red-500' },
                 },
             },
         },

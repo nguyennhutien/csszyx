@@ -8,10 +8,12 @@
  * lowest Node the packages accept, which is the one that matters: the check
  * pins that version to `engines`.
  *
- * The exception is what `@csszyx/runtime` loads. The runtime ships CommonJS,
- * and a Jest suite runs it inside Jest's own module system, which cannot
- * `require()` an ES module (Jest 29.7, 30.0 and 30.5 all fail), so those
- * compiler subpaths keep a CommonJS file, and only those.
+ * The exception is what the packages an app imports load. A Jest suite runs
+ * them inside Jest's own module system, which cannot `require()` an ES module
+ * (Jest 29.7, 30.0 and 30.5 all fail), so those compiler subpaths keep a
+ * CommonJS file, and only those. `@csszyx/runtime` ships CommonJS;
+ * `@csszyx/dynamic` ships ES modules, which a suite transforms to CommonJS and
+ * then requires the same subpaths from.
  *
  * Reads the built packages and FAILS when they are not built, so a missing
  * input never reads as a pass.
@@ -72,10 +74,14 @@ function runCommonJs(script) {
  */
 const APP_PACKAGES = ['runtime', 'dynamic', 'types', 'csszyx'];
 
+/** The root entry of `csszyx` outside a browser: it loads the build plugin. */
+const CSSZYX_NODE_ENTRY = path.join(ROOT, 'packages/csszyx/dist/index.mjs');
+
 /**
- * The `@csszyx/compiler` subpaths a CommonJS file of an app package requires,
- * and those the compiler's own CommonJS files require in turn: `./browser`
- * reaches its reporter through `@csszyx/compiler/report`.
+ * The `@csszyx/compiler` subpaths a Jest suite requires: those a CommonJS file
+ * of an app package names, or an ES file of one that ships no CommonJS, and
+ * those the compiler's own CommonJS files require in turn: `./browser` reaches
+ * its reporter through `@csszyx/compiler/report`.
  *
  * @returns {Set<string>} The specifiers.
  */
@@ -84,11 +90,14 @@ function compilerSubpathsRequiredFromCommonJs() {
     for (const name of [...APP_PACKAGES, 'compiler']) {
         const dist = path.join(ROOT, 'packages', name, 'dist');
         if (!existsSync(dist)) continue;
-        for (const file of readdirSync(dist)) {
-            if (!file.endsWith('.cjs')) continue;
-            const text = readFileSync(path.join(dist, file), 'utf8');
+        const files = readdirSync(dist);
+        const extension = files.some(file => file.endsWith('.cjs')) ? '.cjs' : '.mjs';
+        for (const file of files) {
+            const built = path.join(dist, file);
+            if (!file.endsWith(extension) || built === CSSZYX_NODE_ENTRY) continue;
+            const text = readFileSync(built, 'utf8');
             for (const [, specifier] of text.matchAll(
-                /require\("(@csszyx\/compiler(?:\/[\w-]+)?)"\)/g,
+                /(?:require\(|from |import )"(@csszyx\/compiler(?:\/[\w-]+)?)"/g,
             )) {
                 found.add(specifier);
             }
@@ -161,7 +170,7 @@ test('require() and import() hand out the same error classes', () => {
     assert.match(stdout, /EngineVersionSkewError/);
 });
 
-test('only the compiler subpaths an app package requires from CommonJS keep a CommonJS build', () => {
+test('the compiler subpaths a Jest suite requires, and only those, have a CommonJS build', () => {
     const required = compilerSubpathsRequiredFromCommonJs();
     assert.ok(required.size > 0, 'build packages/runtime first');
     const withCommonJs = new Set(

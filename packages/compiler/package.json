@@ -95,8 +95,14 @@
       }
     },
     "./color-modifier": {
-      "types": "./dist/color-modifier.d.mts",
-      "default": "./dist/color-modifier.mjs"
+      "import": {
+        "types": "./dist/color-modifier.d.mts",
+        "default": "./dist/color-modifier.mjs"
+      },
+      "require": {
+        "types": "./dist/color-modifier.d.cts",
+        "default": "./dist/color-modifier.cjs"
+      }
     },
     "./spacing-var": {
       "import": {
