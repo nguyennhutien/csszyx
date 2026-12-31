@@ -55,10 +55,10 @@ function options(mode: 'development' | 'production', env: Record<string, string>
 
 const REPLACED = 'export const App = () => <p sz={{ ordinal: true, p: 4 }} />;\n';
 const CLEAN = 'export const App = () => <p sz={{ p: 4 }} />;\n';
-// A spread, and beside it a value the build cannot read: the spread is
-// reported in every build, the advisory nudge only in development.
+// A spread, and beside it a bracketed value Tailwind writes without: the
+// spread is reported in every build, the note only in development.
 const SPREAD =
-    'export const App = (props: any) => <p sz={{ ...props.x }}><b sz={props.s} /></p>;\n';
+    "export const App = (props: any) => <p sz={{ ...props.x }}><b sz={{ p: '[4px]' }} /></p>;\n";
 
 /**
  * A project holding one page with the given source.
@@ -240,7 +240,7 @@ describe('Next Turbopack loader diagnostics', () => {
         expect(emitted[0]).toMatch(/^\[csszyx\] removed-key: src\/App\.tsx:1:\d+\n/);
     }, 60_000);
 
-    it('reports an unresolvable spread in production but holds the advisory fallback', () => {
+    it('reports an unresolvable spread in production but holds the usage nudge', () => {
         const production = load(SPREAD, { mode: 'production' });
         expect(production.emitted).toHaveLength(1);
         expect(production.emitted[0]).toMatch(
@@ -248,10 +248,10 @@ describe('Next Turbopack loader diagnostics', () => {
         );
         expect(production.emitted[0].match(/\[csszyx\]/g)).toHaveLength(1);
 
-        // A dev server lists the advisory beside it, as the other lanes do.
+        // A dev server lists the nudge beside it, as the other lanes do.
         const development = load(SPREAD);
         expect(development.emitted).toHaveLength(2);
-        expect(development.emitted.join('\n')).toContain('fallback-nudge: ');
+        expect(development.emitted.join('\n')).toContain('redundant-bracket: ');
     }, 60_000);
 
     it('splits each line where Next joins it again, so it prints the line as written', () => {

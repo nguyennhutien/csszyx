@@ -119,6 +119,8 @@ pub struct DeferredVariantKeyIr {
     pub path: String,
     /// Offset of the property that holds the runtime value.
     pub start: u32,
+    /// Span of that value, which this report stands for.
+    pub value_span: TextSpan,
 }
 
 /// A key of a stand-alone keyword family that takes a runtime value beside a
@@ -421,12 +423,12 @@ pub struct SzrImportRewriteIr {
 
 /// A construct that could not be resolved at build time.
 ///
-/// Carries the site because `szr(expr)` and `szv(config)` fail the same way
-/// `sz={expr}` does, but the consequence and the advice differ, so the renderer
-/// needs to know which one it was.
+/// Carries the site because `szr(expr)`, `szv(config)` and a value inside an
+/// `sz` fail the same way, but the consequence and the advice differ, so the
+/// renderer needs to know which one it was.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SiteFallbackIr {
-    /// Which construct hit the failure (`szr` or `szv`).
+    /// Which construct hit the failure.
     pub site: SzFallbackSiteIr,
     /// Shape classification driving the matrix entry.
     pub kind: RuntimeFallbackKindIr,
@@ -448,6 +450,8 @@ pub enum SzFallbackSiteIr {
     Szr,
     /// `szv(<config>)` — the variant config could not be read.
     Szv,
+    /// A value inside an `sz` left to the runtime that the build could not read.
+    Sz,
 }
 
 /// Matrix classification of a runtime-fallback sz expression (ADR 0011).
@@ -457,8 +461,12 @@ pub enum SzFallbackSiteIr {
 /// diagnostic later without re-parsing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RuntimeFallbackKindIr {
-    /// A call expression; `detail` carries the callee name.
+    /// A call to a bare name, which `detail` carries.
     Call,
+    /// A call to anything else, such as a method; `detail` carries the last
+    /// name of the callee. Kept apart from `Call` because that name says
+    /// nothing about a binding of the file.
+    MethodCall,
     /// A bare identifier; `detail` carries its name.
     Identifier,
     /// An expression rooted in an imported binding; `detail` carries the local

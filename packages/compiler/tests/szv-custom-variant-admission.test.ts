@@ -29,41 +29,35 @@ import { ENGINES } from './engine-parity-harness.js';
 const IMPORT = "import { szv, szr } from '@csszyx/runtime';\n";
 
 /**
- * Compile one szv config and report whether it precompiled.
+ * Whether one szv config compiles to a table, so its call leaves `szr`.
  *
  * @param engine - Engine entry under test.
  * @param config - The szv config source.
  * @param selection - The factory call's argument.
- * @returns The diagnostics, empty when the config precompiled.
+ * @returns True when no `szr` call is left in the output.
  */
-function refusals(
-    engine: (source: string, options?: { filename?: string }) => { diagnostics?: string[] },
+function precompiles(
+    engine: (source: string, options?: { filename?: string }) => { code?: string },
     config: string,
     selection = '{}',
-): string[] {
+): boolean {
     const source = `${IMPORT}const t = szv(${config});\nexport const a = szr(t(${selection}));`;
-    return (
-        (engine(source, { filename: '/p/t.tsx' }).diagnostics ?? [])
-            .map(String)
-            // Only the precompile verdict; an unknown key also draws the ordinary
-            // unknown-property warning, which is a different question.
-            .filter(message => message.includes('could not be compiled'))
-    );
+    return !engine(source, { filename: '/p/t.tsx' }).code?.includes('szr(t(');
 }
 
 describe.each(ENGINES)('a custom breakpoint inside a branch (%s)', (_name, engine) => {
     it('precompiles in base, like the built-in breakpoint beside it', () => {
-        expect(refusals(engine, '{ base: { px: 2, tablet: { px: 4 } } }')).toEqual([]);
+        expect(precompiles(engine, '{ base: { px: 2, tablet: { px: 4 } } }')).toBe(true);
     });
 
     it('precompiles in a variant value', () => {
         expect(
-            refusals(
+            precompiles(
                 engine,
                 "{ variants: { size: { lg: { px: 2, 'desktop-sm': { px: 4 } } } } }",
                 "{ size: 'lg' }",
             ),
-        ).toEqual([]);
+        ).toBe(true);
     });
 
     it('emits the prefixed class, not just a quiet pass', () => {
@@ -87,17 +81,17 @@ describe.each(ENGINES)('a custom breakpoint inside a branch (%s)', (_name, engin
 describe.each(ENGINES)('an attribute variant inside a branch (%s)', (_name, engine) => {
     it('precompiles a data attribute variant', () => {
         expect(
-            refusals(
+            precompiles(
                 engine,
                 "{ variants: { dir: { left: { p: 2, 'data-[active]': { p: 4 } } } } }",
                 "{ dir: 'left' }",
             ),
-        ).toEqual([]);
+        ).toBe(true);
     });
 
     it('precompiles an aria attribute variant', () => {
-        expect(refusals(engine, "{ base: { p: 2, 'aria-[expanded=true]': { p: 4 } } }")).toEqual(
-            [],
+        expect(precompiles(engine, "{ base: { p: 2, 'aria-[expanded=true]': { p: 4 } } }")).toBe(
+            true,
         );
     });
 });
@@ -106,42 +100,35 @@ describe.each(ENGINES)('what must still disqualify (%s)', (_name, engine) => {
     it('refuses an unknown key carrying a SCALAR', () => {
         // `nonsenseKey: 'x'` lowers to `nonsenseKey-x`, a name the overlap
         // detector cannot place — that is what the refusal is for.
-        const refused = refusals(engine, "{ base: { nonsenseKey: 'x' } }");
-
-        expect(refused).toHaveLength(1);
-        expect(refused[0]).toContain('base.nonsenseKey');
+        expect(precompiles(engine, "{ base: { nonsenseKey: 'x' } }")).toBe(false);
     });
 
     it('refuses a bare op, which fuses rather than composes', () => {
-        const refused = refusals(engine, '{ base: { op: 50 } }');
-
-        expect(refused).toHaveLength(1);
-        expect(refused[0]).toContain('base.op');
+        expect(precompiles(engine, '{ base: { op: 50 } }')).toBe(false);
     });
 
     it('still catches an overlap through a custom variant', () => {
         // Admitting the key must not blind the detector inside it: two
         // dimensions setting the same property under the same breakpoint still
         // conflict.
-        const refused = refusals(
-            engine,
-            '{ variants: { a: { x: { tablet: { p: 2 } } }, b: { y: { tablet: { p: 4 } } } } }',
-            "{ a: 'x', b: 'y' }",
-        );
-
-        expect(refused).toHaveLength(1);
-        expect(refused[0]).toContain('variants.b.y.tablet.p');
+        expect(
+            precompiles(
+                engine,
+                '{ variants: { a: { x: { tablet: { p: 2 } } }, b: { y: { tablet: { p: 4 } } } } }',
+                "{ a: 'x', b: 'y' }",
+            ),
+        ).toBe(false);
     });
 
     it('keeps a custom variant distinct from the bare property', () => {
         // The mirror of the case above: `px` and `tablet.px` are different
         // media contexts and must NOT read as a conflict.
         expect(
-            refusals(
+            precompiles(
                 engine,
                 '{ base: { px: 2 }, variants: { s: { lg: { tablet: { px: 4 } } } } }',
                 "{ s: 'lg' }",
             ),
-        ).toEqual([]);
+        ).toBe(true);
     });
 });

@@ -232,10 +232,9 @@ const SITE_LABEL: Readonly<Record<SzFallbackSite, string>> = {
  * What the reader of one diagnostic must fear.
  *
  * `missing-css`: classes were never collected, so nothing downstream was told
- * to generate the CSS the runtime will ask for — an integrity failure that
- * must surface in production builds too. `nudge`: the classes were collected
- * even though the expression itself fell back, so the diagnostic is advisory
- * and stays dev-only.
+ * to generate the CSS the runtime will ask for: `fallback-missing-css`, an
+ * error. `nudge`: this place collected none, and the build cannot tell whether
+ * another one does: `fallback-nudge`, a warning.
  *
  * The distinction is what was COLLECTED, not whether a runtime fallback
  * remains — both kinds keep one. A per-file compiler cannot see the project's

@@ -172,16 +172,21 @@ fn canonical_sz_key(key: &str) -> &str {
     }
 }
 
-/// One collected leaf: the canonical path the conflict test compares, and the
-/// author's own dot-joined key path for the diagnostic.
+/// One collected leaf: the canonical path the conflict test compares, and what
+/// the verdict on a conflict needs to know about how the leaf was written.
 ///
-/// Two names because they answer different questions. Canonical folds a fusion
-/// family to a shared token so `leading` and `text` are seen to collide; the raw
-/// path is what the reader has to find in their file, and reporting the canonical
-/// form would name a key they never wrote.
+/// Canonical folds a fusion family to a shared token so `leading` and `text`
+/// are seen to collide; `raw` is the author's own dot-joined path, because
+/// reporting the canonical form would name a key they never wrote.
 struct CanonicalLeaf {
     canonical: String,
     raw: String,
+    /// The key at the end of the path, as written.
+    key: String,
+    /// The member names of a property's object form (`{ color, op }`).
+    members: Option<Vec<String>>,
+    /// Whether the key sits directly in its branch, under no variant.
+    top_level: bool,
 }
 
 /// Collect every canonical LEAF path of one branch, NUL-joined.
@@ -198,30 +203,27 @@ fn collect_canonical_leaf_paths(
         } else {
             format!("{prefix}\u{0}{canon}")
         };
-        let raw = if raw_prefix.is_empty() {
-            property.key.clone()
-        } else {
-            joined_config_path(raw_prefix, &property.key)
-        };
-        match &property.value {
-            // A nested object under a PROPERTY key is a fusion unit (the
-            // color-opacity form lowers to ONE composite class): fold the
-            // subtree to the parent path. Variant keys keep composing.
-            StaticSzValue::Object(nested) => {
-                if property_prefix(&property.key).is_some() {
-                    out.push(CanonicalLeaf {
-                        canonical: path,
-                        raw,
-                    });
-                } else {
-                    collect_canonical_leaf_paths(nested, &path, &raw, out);
-                }
+        let raw = joined_config_path(raw_prefix, &property.key);
+        // A nested object under a PROPERTY key is a fusion unit (the
+        // color-opacity form lowers to ONE composite class): fold the subtree
+        // to the parent path. Variant keys keep composing.
+        let members = match &property.value {
+            StaticSzValue::Object(nested) if property_prefix(&property.key).is_none() => {
+                collect_canonical_leaf_paths(nested, &path, &raw, out);
+                continue;
             }
-            _ => out.push(CanonicalLeaf {
-                canonical: path,
-                raw,
-            }),
-        }
+            StaticSzValue::Object(value) => {
+                Some(value.properties.iter().map(|m| m.key.clone()).collect())
+            }
+            _ => None,
+        };
+        out.push(CanonicalLeaf {
+            canonical: path,
+            raw,
+            key: property.key.clone(),
+            members,
+            top_level: prefix.is_empty(),
+        });
     }
 }
 
@@ -233,33 +235,28 @@ fn extends_leaf_path(long: &str, short: &str) -> bool {
     long.len() > short.len() && long.as_bytes()[short.len()] == 0 && long.starts_with(short)
 }
 
-/// The first pair of leaves that conflict under deep merge — equal canonical
-/// paths, or one prefixing the other. Mirrors `leafPathsConflict`, and returns
-/// the pair rather than a bool so the diagnostic can name the property instead
-/// of only the branch that holds it.
-fn conflicting_leaves<'a>(
-    a: &'a [CanonicalLeaf],
-    b: &'a [CanonicalLeaf],
-) -> Option<(&'a CanonicalLeaf, &'a CanonicalLeaf)> {
-    for leaf_a in a {
-        for leaf_b in b {
-            if leaf_a.canonical == leaf_b.canonical
-                || extends_leaf_path(&leaf_a.canonical, &leaf_b.canonical)
-                || extends_leaf_path(&leaf_b.canonical, &leaf_a.canonical)
-            {
-                return Some((leaf_a, leaf_b));
-            }
-        }
-    }
-    None
+/// Whether two leaves conflict under deep merge: equal canonical paths, or one
+/// prefixing the other. Mirrors `leafPathsConflict`.
+fn leaves_conflict(a: &CanonicalLeaf, b: &CanonicalLeaf) -> bool {
+    a.canonical == b.canonical
+        || extends_leaf_path(&a.canonical, &b.canonical)
+        || extends_leaf_path(&b.canonical, &a.canonical)
 }
 
-/// Whether every key in a branch is canonicalizable — a property-map entry or
-/// a known variant. Mirrors `branchKeysCanonicalizable`: anything else (a
-/// special-cased property like `lineHeight`, a custom theme variant) could alias
-/// another key's target invisibly, so its config bails. A flag utility is
-/// decided by its value in `branch_disqualify_path` instead: the boolean is
-/// canonical, a scalar on the same key is not.
+/// Whether the later of two conflicting leaves takes the place of the earlier,
+/// so the merged class is one a branch already has. Two object forms merge
+/// member by member: a member only the earlier one sets stays, and the two
+/// make a class neither branch has.
+fn later_replaces(earlier: &CanonicalLeaf, later: &CanonicalLeaf) -> bool {
+    if earlier.canonical != later.canonical || earlier.key != later.key {
+        return false;
+    }
+    match (&earlier.members, &later.members) {
+        (Some(kept), Some(set)) => kept.iter().all(|member| set.contains(member)),
+        _ => true,
+    }
+}
+
 /// Special-cased property keys outside the property map, verified
 /// fusion-free. Mirrors `SPECIAL_ALLOWED_SZ_KEYS`.
 const SPECIAL_ALLOWED_SZ_KEYS: [&str; 4] =
@@ -277,15 +274,13 @@ fn is_boolean_flag_key(key: &str) -> bool {
         || super::generated::tables::is_boolean_shorthand(key)
 }
 
-/// The key walk behind the overlap check, naming the first position that
-/// stops the branch canonicalizing — a property-map entry or a known variant
-/// everywhere, mirrors `branchKeysCanonicalizable`. One walk serves the
-/// verdict and the szr diagnostic; a separate diagnostic copy would be the
-/// subset-copy drift this module bans.
-/// The returned path is dot-joined under `prefix` in the author's raw keys.
-fn branch_disqualify_path(branch: &StaticSzObject, prefix: &str) -> Option<String> {
-    for property in &branch.properties {
-        let path = joined_config_path(prefix, &property.key);
+/// Whether every key in a branch is canonicalizable — a property-map entry or
+/// a known variant. Mirrors `branchKeysCanonicalizable`: anything else (a
+/// special-cased property like `lineHeight`) could alias another key's target
+/// invisibly, so its config gets no table. The class of such a key is still
+/// collected, and a key that is wrong has its own report at the key.
+fn branch_keys_canonicalizable(branch: &StaticSzObject) -> bool {
+    branch.properties.iter().all(|property| {
         // A nested object under a PROPERTY key is the fusion form, and
         // `collect_canonical_leaf_paths` folds the whole subtree onto the
         // property's own path — its children never become paths, so they need
@@ -296,72 +291,61 @@ fn branch_disqualify_path(branch: &StaticSzObject, prefix: &str) -> Option<Strin
         if property_prefix(&property.key).is_some()
             && matches!(property.value, StaticSzValue::Object(_))
         {
-            continue;
+            return true;
         }
         // A bare `op` fuses into whichever color-bearing key it meets at
         // lowering; per-key compilation cannot represent that.
         if property.key == "op" {
-            return Some(path);
+            return false;
         }
         // The `css` escape hatch is a NAMESPACE: each child is an arbitrary
         // CSS property emitting its own class. One level only. Mirrors the
         // TypeScript walk.
         if property.key == "css" {
             if let StaticSzValue::Object(declarations) = &property.value {
-                for declaration in &declarations.properties {
-                    if matches!(declaration.value, StaticSzValue::Object(_)) {
-                        return Some(joined_config_path(&path, &declaration.key));
-                    }
-                }
-                continue;
+                return !declarations
+                    .properties
+                    .iter()
+                    .any(|declaration| matches!(declaration.value, StaticSzValue::Object(_)));
             }
         }
-        if property_prefix(&property.key).is_none()
-            && !is_known_variant(&property.key)
-            && !SPECIAL_ALLOWED_SZ_KEYS.contains(&property.key.as_str())
-        {
-            // An OBJECT value means variant nesting, and variant names are
-            // open-ended: a `--breakpoint-*` token from the project's `@theme`
-            // (`{ tablet: { px: 4 } }`) or an inline attribute variant
-            // (`{ 'data-[active]': { p: 4 } }`) cannot appear in a table this
-            // compiler ships. The ordinary lowering already treats such a key as
-            // a variant and emits `tablet:px-4`; refusing it here made the
-            // precompile the one place that read "not in a table" as "not
-            // understood", and it fell on responsive variants, which is most of
-            // what a variant system holds.
-            //
-            // Safe because a variant COMPOSES into the canonical path rather
-            // than aliasing one — `px` and `tablet\0px` stay distinct, exactly
-            // as `md` already did — so the overlap detector keeps working
-            // through it. A SCALAR on an unknown key is the opposite: it lowers
-            // to `key-value`, which could be another key's target under a name
-            // this walk cannot recognise, so that still disqualifies. Mirrors
-            // the descent `collect_unknown_sz_keys` already makes.
-            //
-            // A BOOLEAN is the exception, and for the same reason the special
-            // keys are admitted: on a flag utility the boolean IS the canonical
-            // spelling — Tailwind has no value form for `sr-only` — and measured
-            // merged vs separate, no flag composites with any property key or
-            // any other flag the way `text` + `leading` does. So the flag's own
-            // name identifies its target. Mirrors the TypeScript walk.
-            match &property.value {
-                StaticSzValue::Boolean(_) if is_boolean_flag_key(&property.key) => continue,
-                StaticSzValue::Object(nested) => {
-                    if let Some(inner) = branch_disqualify_path(nested, &path) {
-                        return Some(inner);
-                    }
-                    continue;
-                }
-                _ => return Some(path),
+        // An OBJECT value means variant nesting, and variant names are
+        // open-ended: a `--breakpoint-*` token from the project's `@theme`
+        // (`{ tablet: { px: 4 } }`) or an inline attribute variant
+        // (`{ 'data-[active]': { p: 4 } }`) cannot appear in a table this
+        // compiler ships. The ordinary lowering already treats such a key as
+        // a variant and emits `tablet:px-4`; refusing it here made the
+        // precompile the one place that read "not in a table" as "not
+        // understood", and it fell on responsive variants, which is most of
+        // what a variant system holds.
+        //
+        // Safe because a variant COMPOSES into the canonical path rather
+        // than aliasing one — `px` and `tablet\0px` stay distinct, exactly
+        // as `md` already did — so the overlap detector keeps working
+        // through it. A SCALAR on an unknown key is the opposite: it lowers
+        // to `key-value`, which could be another key's target under a name
+        // this walk cannot recognise, so that still disqualifies. Mirrors
+        // the descent `collect_unknown_sz_keys` already makes.
+        //
+        // A BOOLEAN is the exception, and for the same reason the special
+        // keys are admitted: on a flag utility the boolean IS the canonical
+        // spelling — Tailwind has no value form for `sr-only` — and measured
+        // merged vs separate, no flag composites with any property key or
+        // any other flag the way `text` + `leading` does. So the flag's own
+        // name identifies its target. Mirrors the TypeScript walk.
+        match &property.value {
+            StaticSzValue::Object(nested) => branch_keys_canonicalizable(nested),
+            _ if property_prefix(&property.key).is_some()
+                || is_known_variant(&property.key)
+                || SPECIAL_ALLOWED_SZ_KEYS.contains(&property.key.as_str()) =>
+            {
+                true
+            }
+            value => {
+                matches!(value, StaticSzValue::Boolean(_)) && is_boolean_flag_key(&property.key)
             }
         }
-        if let StaticSzValue::Object(nested) = &property.value {
-            if let Some(inner) = branch_disqualify_path(nested, &path) {
-                return Some(inner);
-            }
-        }
-    }
-    None
+    })
 }
 
 /// Join one raw key under a dot-joined config path.
@@ -373,88 +357,91 @@ fn joined_config_path(prefix: &str, key: &str) -> String {
     format!("{prefix}.{key}")
 }
 
-/// Whether the config's co-occurring branches are free of canonical overlap.
-/// Mirrors `szvConfigFreeOfOverlap`.
-pub(crate) fn szv_config_free_of_overlap(config: &StaticSzvConfig) -> bool {
-    overlap_disqualify_path(config).is_none()
+/// Why a config the build read gets no table.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum TableRefusal {
+    /// The runtime merges the branches, and every class it can write was
+    /// collected: a later value takes the place of an earlier one, or a key
+    /// could stand for another key's property.
+    Collected,
+    /// Two branches fuse into one class the build did not collect. Holds the
+    /// author's dot-joined path to the property.
+    Fused(String),
 }
 
-/// The same overlap decision, naming the position that broke it.
+/// Whether a config may compile to a table, and why not.
 ///
 /// One walk serves the verdict and the fallback diagnostic. Which position gets
 /// named is a DX decision, and the two conflict shapes answer it differently:
 ///
-/// - **A variant shadowing `base`.** `base` is applied first to every selection,
-///   so every variant that sets the same property collides with it. Naming the
-///   first such variant made fixing it reveal the next, one refusal per
-///   dimension, while the shared cause sat in `base` and was never named. The
-///   base property is named instead: one position, one fix, however many
-///   variants shadow it.
+/// - **A variant fusing with `base`.** `base` is applied first to every
+///   selection, so every variant that sets the same property collides with it.
+///   The base property is named: one position, one fix, however many variants
+///   meet it.
 /// - **Two dimensions.** Neither is applied first, so there is no shared cause.
 ///   The second branch in declaration order is named, where a reader going top
 ///   to bottom meets the conflict.
 ///
 /// Both name the PROPERTY, not just the branch that holds it: a branch that
 /// reads as correct on its own tells the author nothing about why it was
-/// refused. A key that cannot canonicalize was already reported at the key.
-pub(crate) fn overlap_disqualify_path(config: &StaticSzvConfig) -> Option<String> {
-    if let Some(base) = &config.base {
-        if let Some(path) = branch_disqualify_path(base, "base") {
-            return Some(path);
-        }
-    }
-    for (dimension, leaves) in &config.variants {
-        for (value, leaf) in leaves {
-            if let Some(path) =
-                branch_disqualify_path(leaf, &format!("variants.{dimension}.{value}"))
-            {
-                return Some(path);
-            }
-        }
-    }
+/// refused.
+pub(crate) fn table_refusal(config: &StaticSzvConfig) -> Option<TableRefusal> {
     let mut base_leaves: Vec<CanonicalLeaf> = Vec::new();
     if let Some(base) = &config.base {
         collect_canonical_leaf_paths(base, "", "base", &mut base_leaves);
     }
-    let per_dimension: Vec<Vec<Vec<CanonicalLeaf>>> = config
+    let per_dimension: Vec<Vec<CanonicalLeaf>> = config
         .variants
         .iter()
         .map(|(dimension, leaves)| {
-            leaves
-                .iter()
-                .map(|(value, leaf)| {
-                    let mut collected = Vec::new();
-                    collect_canonical_leaf_paths(
-                        leaf,
-                        "",
-                        &format!("variants.{dimension}.{value}"),
-                        &mut collected,
-                    );
-                    collected
-                })
-                .collect()
+            let mut collected = Vec::new();
+            for (value, leaf) in leaves {
+                let root = format!("variants.{dimension}.{value}");
+                collect_canonical_leaf_paths(leaf, "", &root, &mut collected);
+            }
+            collected
         })
         .collect();
 
-    for dimension in &per_dimension {
-        for leaf in dimension {
-            if let Some((base_leaf, _)) = conflicting_leaves(&base_leaves, leaf) {
-                return Some(base_leaf.raw.clone());
+    let mut branches = config.base.iter().chain(
+        config
+            .variants
+            .iter()
+            .flat_map(|(_, leaves)| leaves.iter().map(|(_, leaf)| leaf)),
+    );
+    let mut refusal =
+        (!branches.all(branch_keys_canonicalizable)).then_some(TableRefusal::Collected);
+    for base in &base_leaves {
+        for leaf in per_dimension.iter().flatten() {
+            if !leaves_conflict(base, leaf) {
+                continue;
             }
+            // The collected classes of a branch are lowered with the plain keys
+            // of `base` beside it, so `text` + `leading` is collected fused.
+            let collected_fused = base.top_level
+                && leaf.top_level
+                && base.members.is_none()
+                && leaf.members.is_none();
+            if !collected_fused && !later_replaces(base, leaf) {
+                return Some(TableRefusal::Fused(base.raw.clone()));
+            }
+            refusal = Some(TableRefusal::Collected);
         }
     }
-    for i in 0..per_dimension.len() {
-        for j in (i + 1)..per_dimension.len() {
-            for leaf_a in &per_dimension[i] {
-                for leaf_b in &per_dimension[j] {
-                    if let Some((_, second)) = conflicting_leaves(leaf_a, leaf_b) {
-                        return Some(second.raw.clone());
-                    }
+    for (index, first) in per_dimension.iter().enumerate() {
+        for second in per_dimension[index + 1..].iter().flatten() {
+            for leaf in first {
+                if !leaves_conflict(leaf, second) {
+                    continue;
                 }
+                if !later_replaces(leaf, second) {
+                    return Some(TableRefusal::Fused(second.raw.clone()));
+                }
+                refusal = Some(TableRefusal::Collected);
             }
         }
     }
-    None
+    refusal
 }
 
 /// Compile a validated, overlap-free config into its table.
@@ -789,37 +776,18 @@ mod tests {
 
     #[test]
     fn flags_equal_prefix_and_suffix_conflicts_only() {
-        let path = |value: &str| {
-            vec![CanonicalLeaf {
-                canonical: value.to_string(),
-                raw: value.replace('\u{0}', "."),
-            }]
+        let path = |value: &str| CanonicalLeaf {
+            canonical: value.to_string(),
+            raw: String::new(),
+            key: String::new(),
+            members: None,
+            top_level: true,
         };
-        assert!(conflicting_leaves(&path("p"), &path("p")).is_some());
-        assert!(conflicting_leaves(&path("md"), &path("md\u{0}p")).is_some());
-        assert!(conflicting_leaves(&path("md\u{0}p"), &path("md")).is_some());
-        assert!(conflicting_leaves(&path("md\u{0}p"), &path("md\u{0}m")).is_none());
-        assert!(conflicting_leaves(&path("p"), &path("md\u{0}p")).is_none());
-    }
-
-    #[test]
-    fn reports_the_pair_so_a_diagnostic_can_name_either_side() {
-        // The reason this returns a pair rather than a bool: a base conflict
-        // names the base side and a cross-dimension conflict names the second,
-        // and both need the RAW key, not the canonical token a fusion family
-        // collapses to.
-        let left = vec![CanonicalLeaf {
-            canonical: "text\u{0}leading".to_string(),
-            raw: "base.leading".to_string(),
-        }];
-        let right = vec![CanonicalLeaf {
-            canonical: "text\u{0}leading".to_string(),
-            raw: "variants.s.lg.text".to_string(),
-        }];
-
-        let (first, second) = conflicting_leaves(&left, &right).expect("fusion family collides");
-        assert_eq!(first.raw, "base.leading");
-        assert_eq!(second.raw, "variants.s.lg.text");
+        assert!(leaves_conflict(&path("p"), &path("p")));
+        assert!(leaves_conflict(&path("md"), &path("md\u{0}p")));
+        assert!(leaves_conflict(&path("md\u{0}p"), &path("md")));
+        assert!(!leaves_conflict(&path("md\u{0}p"), &path("md\u{0}m")));
+        assert!(!leaves_conflict(&path("p"), &path("md\u{0}p")));
     }
 
     #[test]
@@ -850,7 +818,7 @@ mod tests {
             )]),
         )])
         .expect("well-shaped config qualifies");
-        assert!(szv_config_free_of_overlap(&config));
+        assert_eq!(table_refusal(&config), None);
     }
 
     #[test]
@@ -869,7 +837,7 @@ mod tests {
             ]),
         )])
         .expect("well-shaped config qualifies");
-        assert!(!szv_config_free_of_overlap(&config));
+        assert!(table_refusal(&config).is_some());
 
         let base_overlap = config_from(vec![
             entry("base", nested(vec![entry("p", number(1.0))])),
@@ -882,7 +850,7 @@ mod tests {
             ),
         ])
         .expect("well-shaped config qualifies");
-        assert!(!szv_config_free_of_overlap(&base_overlap));
+        assert!(table_refusal(&base_overlap).is_some());
     }
 
     #[test]
@@ -923,7 +891,7 @@ mod tests {
             )]),
         )])
         .expect("shape qualifies; overlap is the separate verdict");
-        assert!(!szv_config_free_of_overlap(&config));
+        assert!(table_refusal(&config).is_some());
     }
 
     #[test]
@@ -933,7 +901,7 @@ mod tests {
             nested(vec![entry("css", nested(vec![entry("--x", text("1px"))]))]),
         )])
         .expect("shape qualifies");
-        assert!(szv_config_free_of_overlap(&flat));
+        assert_eq!(table_refusal(&flat), None);
 
         let deep = config_from(vec![entry(
             "base",
@@ -946,14 +914,14 @@ mod tests {
             )]),
         )])
         .expect("shape qualifies");
-        assert!(!szv_config_free_of_overlap(&deep));
+        assert!(table_refusal(&deep).is_some());
 
         let scalar_css = config_from(vec![entry(
             "base",
             nested(vec![entry("css", text("invalid"))]),
         )])
         .expect("shape qualifies");
-        assert!(!szv_config_free_of_overlap(&scalar_css));
+        assert!(table_refusal(&scalar_css).is_some());
     }
 
     #[test]
@@ -972,7 +940,7 @@ mod tests {
             ]),
         )])
         .expect("well-shaped config qualifies");
-        assert!(!szv_config_free_of_overlap(&config));
+        assert!(table_refusal(&config).is_some());
     }
 
     #[test]
@@ -1211,7 +1179,7 @@ mod tests {
         // style is written — refusing it disqualified a config spelled exactly
         // as the reference documents it.
         assert_eq!(
-            overlap_disqualify_path(&base_config(vec![entry(
+            table_refusal(&base_config(vec![entry(
                 "srOnly",
                 StaticSzValue::Boolean(true)
             )])),
@@ -1219,7 +1187,7 @@ mod tests {
         );
         // Same for a flag whose class name differs from its key.
         assert_eq!(
-            overlap_disqualify_path(&base_config(vec![entry(
+            table_refusal(&base_config(vec![entry(
                 "numSlashedZero",
                 StaticSzValue::Boolean(true)
             )])),
@@ -1231,14 +1199,14 @@ mod tests {
         // `divideXReverse` is only in the differing-class table. Admitting a
         // flag has to be either table on its own.
         assert_eq!(
-            overlap_disqualify_path(&base_config(vec![entry(
+            table_refusal(&base_config(vec![entry(
                 "truncate",
                 StaticSzValue::Boolean(true)
             )])),
             None
         );
         assert_eq!(
-            overlap_disqualify_path(&base_config(vec![entry(
+            table_refusal(&base_config(vec![entry(
                 "divideXReverse",
                 StaticSzValue::Boolean(true)
             )])),
@@ -1247,14 +1215,14 @@ mod tests {
         // The admission is on the VALUE: a scalar on the same key lowers to
         // `sr-only-weird`, the aliasing shape the refusal exists for.
         assert_eq!(
-            overlap_disqualify_path(&base_config(vec![entry("srOnly", text("weird"))])),
-            Some(String::from("base.srOnly"))
+            table_refusal(&base_config(vec![entry("srOnly", text("weird"))])),
+            Some(TableRefusal::Collected)
         );
         // Admitting the key must not cost the same-name catch: deep merge
         // replaces, so one branch turning the flag off cannot be represented by
         // concatenating both branches' classes.
         assert_eq!(
-            overlap_disqualify_path(
+            table_refusal(
                 &config_from(vec![
                     entry(
                         "base",
@@ -1273,12 +1241,12 @@ mod tests {
                 ])
                 .expect("shape qualifies")
             ),
-            Some(String::from("base.srOnly"))
+            Some(TableRefusal::Collected)
         );
     }
 
     #[test]
-    fn overlap_disqualify_paths_name_the_key_that_cannot_canonicalize() {
+    fn a_key_that_cannot_canonicalize_gets_no_table_and_loses_no_class() {
         let leaf_config = |leaf: Vec<StaticSzProperty>| {
             config_from(vec![entry(
                 "variants",
@@ -1288,13 +1256,13 @@ mod tests {
         };
         // A bare `op` fuses at lowering; per-key compilation cannot hold it.
         assert_eq!(
-            overlap_disqualify_path(&leaf_config(vec![entry("op", number(35.0))])),
-            Some(String::from("variants.c.blue.op"))
+            table_refusal(&leaf_config(vec![entry("op", number(35.0))])),
+            Some(TableRefusal::Collected)
         );
         // A custom variant nested under a known one composes rather than
         // disqualifying — the project's `@theme` names it, so no table can.
         assert_eq!(
-            overlap_disqualify_path(&leaf_config(vec![entry(
+            table_refusal(&leaf_config(vec![entry(
                 "hover",
                 nested(vec![entry(
                     "desktop-sm",
@@ -1304,89 +1272,115 @@ mod tests {
             None
         );
         // A SCALAR under one is the case the refusal is for: it lowers to
-        // `key-value`, which the overlap detector cannot place, and it is named
-        // in full.
+        // `key-value`, which the overlap detector cannot place.
         assert_eq!(
-            overlap_disqualify_path(&leaf_config(vec![entry(
+            table_refusal(&leaf_config(vec![entry(
                 "hover",
                 nested(vec![entry(
                     "desktop-sm",
                     nested(vec![entry("nonsenseKey", text("x"))])
                 )]),
             )])),
-            Some(String::from("variants.c.blue.hover.desktop-sm.nonsenseKey"))
+            Some(TableRefusal::Collected)
         );
-        // The css namespace is one level deep; a nested declaration is named.
+        // The css namespace is one level deep.
         assert_eq!(
-            overlap_disqualify_path(&leaf_config(vec![entry(
+            table_refusal(&leaf_config(vec![entry(
                 "css",
                 nested(vec![entry("margin", nested(vec![entry("x", number(1.0))]))]),
             )])),
-            Some(String::from("variants.c.blue.css.margin"))
+            Some(TableRefusal::Collected)
         );
-        // The base branch reports under its own prefix.
+        // The base branch is walked too.
         let base_config = config_from(vec![entry("base", nested(vec![entry("op", number(35.0))]))])
             .expect("shape qualifies");
-        assert_eq!(
-            overlap_disqualify_path(&base_config),
-            Some(String::from("base.op"))
-        );
+        assert_eq!(table_refusal(&base_config), Some(TableRefusal::Collected));
+    }
+
+    /// A config of a base style and one style per dimension.
+    fn styles(
+        base: Vec<StaticSzProperty>,
+        dimensions: Vec<Vec<StaticSzProperty>>,
+    ) -> StaticSzvConfig {
+        let variants = dimensions
+            .into_iter()
+            .zip(["a", "b", "c"])
+            .map(|(style, name)| entry(name, nested(vec![entry("on", nested(style))])))
+            .collect();
+        config_from(vec![
+            entry("base", nested(base)),
+            entry("variants", nested(variants)),
+        ])
+        .expect("shape qualifies")
     }
 
     #[test]
-    fn overlap_disqualify_paths_name_the_conflicting_branch() {
-        // Base × leaf: the BASE property, because base is applied to every
-        // selection — naming the first shadowing leaf made fixing it reveal the
-        // next while the shared cause went unnamed.
-        let base_conflict = config_from(vec![
-            entry("base", nested(vec![entry("p", number(2.0))])),
-            entry(
-                "variants",
-                nested(vec![entry(
-                    "pad",
-                    nested(vec![entry("sm", nested(vec![entry("p", number(4.0))]))]),
-                )]),
+    fn a_later_value_of_one_key_replaces_and_loses_no_class() {
+        let p = |value: f64| vec![entry("p", number(value))];
+        let hover = |value: f64| vec![entry("hover", nested(p(value)))];
+        let bg = |value: StaticSzValue| vec![entry("bg", value)];
+        let color = || entry("color", text("red-500"));
+        let half = || entry("op", number(50.0));
+        for config in [
+            styles(p(2.0), vec![p(4.0)]),
+            styles(hover(2.0), vec![hover(4.0)]),
+            styles(vec![], vec![p(2.0), p(4.0)]),
+            styles(vec![], vec![p(2.0), vec![], p(4.0)]),
+            styles(bg(text("sub")), vec![bg(nested(vec![color(), half()]))]),
+            styles(bg(nested(vec![color(), half()])), vec![bg(text("sub"))]),
+            styles(
+                bg(nested(vec![color()])),
+                vec![bg(nested(vec![color(), half()]))],
             ),
-        ])
-        .expect("shape qualifies");
-        assert_eq!(
-            overlap_disqualify_path(&base_conflict),
-            Some(String::from("base.p"))
-        );
-        // Leaf × leaf across dimensions: the second branch in declaration
-        // order, where a top-to-bottom reader meets the conflict, down to the
-        // property — the branch alone reads as correct in isolation.
-        let cross_conflict = config_from(vec![entry(
-            "variants",
-            nested(vec![
-                entry(
-                    "a",
-                    nested(vec![entry("x", nested(vec![entry("p", number(2.0))]))]),
+            // The branch is collected with the base's plain keys beside it, so
+            // `text-lg/7` is among the collected classes.
+            styles(
+                vec![entry("text", text("lg"))],
+                vec![vec![entry("leading", number(7.0))]],
+            ),
+        ] {
+            assert_eq!(table_refusal(&config), Some(TableRefusal::Collected));
+        }
+        assert_eq!(table_refusal(&styles(p(2.0), vec![hover(4.0)])), None);
+    }
+
+    #[test]
+    fn two_branches_that_fuse_into_one_class_are_named() {
+        let bg = |member: StaticSzProperty| vec![entry("bg", nested(vec![member]))];
+        let red = || entry("color", text("red-500"));
+        let half = || entry("op", number(50.0));
+        let size = || vec![entry("text", text("lg"))];
+        let line = || vec![entry("leading", number(7.0))];
+        let hover = |style: Vec<StaticSzProperty>| vec![entry("hover", nested(style))];
+        for (config, path) in [
+            // The base property: one position, however many variants meet it.
+            (styles(bg(red()), vec![bg(half()), bg(half())]), "base.bg"),
+            (
+                styles(hover(size()), vec![hover(line())]),
+                "base.hover.text",
+            ),
+            // The second dimension in declaration order, down to the property
+            // and in the author's own key.
+            (
+                styles(vec![], vec![size(), line()]),
+                "variants.b.on.leading",
+            ),
+            (
+                styles(vec![], vec![bg(red()), vec![], bg(half())]),
+                "variants.c.on.bg",
+            ),
+            // A pair that only replaces, met first, does not hide it.
+            (
+                styles(
+                    vec![entry("p", number(1.0))],
+                    vec![[size(), vec![entry("p", number(2.0))]].concat(), line()],
                 ),
-                entry(
-                    "b",
-                    nested(vec![entry("y", nested(vec![entry("p", number(4.0))]))]),
-                ),
-            ]),
-        )])
-        .expect("shape qualifies");
-        assert_eq!(
-            overlap_disqualify_path(&cross_conflict),
-            Some(String::from("variants.b.y.p"))
-        );
-        // A clean config has nothing to name.
-        let clean = config_from(vec![entry(
-            "variants",
-            nested(vec![entry(
-                "tone",
-                nested(vec![entry(
-                    "primary",
-                    nested(vec![entry("bg", text("blue-500"))]),
-                )]),
-            )]),
-        )])
-        .expect("shape qualifies");
-        assert_eq!(overlap_disqualify_path(&clean), None);
+                "variants.b.on.leading",
+            ),
+        ] {
+            let named = Some(TableRefusal::Fused(path.to_string()));
+            assert_eq!(table_refusal(&config), named, "{path}");
+        }
     }
 
     /// A table with more than one entry per level, serialized in full.

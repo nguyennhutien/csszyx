@@ -177,6 +177,42 @@ impl<'a> DeclaratorScope<'a> {
         })
     }
 
+    /// Whether `name` read at `reference` reads the binding declared at
+    /// `binding`, or the import of that name for `None`, and still holds what
+    /// it was declared with. The declaration may stand below the read.
+    pub fn reads_binding(&self, name: &str, binding: Option<u32>, reference: u32) -> bool {
+        binding.map_or_else(
+            || self.reads_only_the_import(name, reference),
+            |at| {
+                self.binding_read(name, reference)
+                    .is_some_and(|bound| bound.at == at)
+            },
+        )
+    }
+
+    /// The binding `name` reads at `reference`, the narrowest one visible
+    /// there, when nothing in its scope writes to the name. `None` where one
+    /// scope declares the name twice: which of them is read is not asked.
+    #[inline(never)]
+    fn binding_read(&self, name: &str, reference: u32) -> Option<BoundName> {
+        let names = self.names.get(name)?;
+        let mut read = None;
+        let mut narrowest = u32::MAX;
+        for bound in &names.bound {
+            let width = bound.scope.len();
+            if width <= narrowest && span_contains(bound.scope, reference) {
+                read = (width < narrowest).then_some(*bound);
+                narrowest = width;
+            }
+        }
+        read.filter(|read| {
+            !names
+                .writes
+                .iter()
+                .any(|&write| span_contains(read.scope, write))
+        })
+    }
+
     /// Whether the file writes to any binding named `name`, or its import.
     #[cfg(test)]
     pub fn is_reassigned(&self, name: &str) -> bool {

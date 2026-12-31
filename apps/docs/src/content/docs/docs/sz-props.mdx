@@ -814,11 +814,9 @@ import { variants } from './styles';
 For style maps keyed at runtime, use [`szv()`](/docs/szv) (variants are
 declared statically) or [`dynamic()`](/docs/dynamic) (injects CSS at runtime).
 
-csszyx reports both shapes while it builds. When the value comes from an
-**import**, that report is kept in **production** builds too and survives
-`quiet: 'nudges'` — the compiler went looking for a module-level value, could
-not read it, and no class was collected anywhere, which is a build result
-rather than style advice. Reading imported objects is on by default
+csszyx reports both shapes when it builds, in production too: at `error` when the
+value comes from an **import**, since the build collected no class anywhere, and at
+`warn` otherwise. Reading imported objects is on by default
 ([`importedStaticSz`](/docs/reference/config/#imported-static-sz-objects-importedstaticsz)
 in `csszyx.config`),
 so the report means the import did not qualify — or that the setting was

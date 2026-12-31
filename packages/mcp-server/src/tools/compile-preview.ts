@@ -12,7 +12,7 @@
  */
 
 import { projectAnswers } from '@csszyx/cli';
-import { type ModuleLoad, scanModuleLinks, transformSource } from '@csszyx/compiler/engine';
+import { scanModuleLinks, transformSource } from '@csszyx/compiler/engine';
 import { underscoreSpaceMessage } from '@csszyx/unplugin/diagnostics';
 import { z } from 'zod';
 
@@ -110,24 +110,8 @@ function mergesSomewhere(result: {
 /** The entries whose `szr` lowers objects; the build moves a proven `szr` to `/core`. */
 const LOWERING_ENTRIES: ReadonlySet<string> = new Set(['csszyx', '@csszyx/runtime']);
 
-/**
- * Whether a module reads `szr` from a full csszyx entry, as the engine's parse
- * lists its loads: a load with no name (a namespace) reads every export.
- *
- * @param loads - What the module loads.
- * @returns True when it is read.
- */
-function readsFullSzr(loads: readonly ModuleLoad[]): boolean {
-    return loads.some(
-        load =>
-            LOWERING_ENTRIES.has(load.specifier) &&
-            !load.bare &&
-            (load.name == null || load.name === 'szr'),
-    );
-}
-
-/** What the report of a factory that could not be compiled says. */
-const CONFIG_FAILS = 'its config fails at';
+/** What the report of a factory whose config could not be read says. */
+const CONFIG_FAILS = 'its config fails';
 
 /**
  * The note for a module whose build loads the object lowering, or null.
@@ -150,13 +134,19 @@ function loweringNoteFor(
     // A module that does not parse comes back as written, so its imports say
     // nothing about a build; the parse error is the answer.
     if (scans.some(links => links.parseFailed)) return null;
-    const loads = scans.flatMap(links => links.loads);
+    // What the module reads from a full entry, as the engine's parse lists it:
+    // a load with no name (a namespace) reads every export.
+    const names = scans
+        .flatMap(links => links.loads)
+        .filter(load => LOWERING_ENTRIES.has(load.specifier) && !load.bare)
+        .map(load => load.name);
     const causes: LoweringCauses = {
         openSz:
             result.usesRuntime ||
             result.usesMerge ||
             (result.usesSzPart && !result.szPartArgsProvable),
-        szrTakesObjects: readsFullSzr(loads),
+        szrTakesObjects: names.some(name => (name ?? 'szr') === 'szr'),
+        declaresFactory: names.includes('szv'),
         configFails: result.diagnostics.some(text => text.includes(CONFIG_FAILS)),
     };
     return causes.openSz || causes.szrTakesObjects ? loweringNote(causes) : null;

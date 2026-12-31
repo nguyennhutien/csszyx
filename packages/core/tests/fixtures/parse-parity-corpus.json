@@ -532,11 +532,11 @@
     "issues": [
       {
         "code": "fallback-nudge",
-        "start": 40,
+        "start": 43,
         "args": {
           "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
+          "shape": "identifier",
+          "detail": "k",
           "path": ""
         }
       }
@@ -605,18 +605,7 @@
       "bg-red-500/50"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 30,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const color = 'red-500'; const A = ({ c }) => <div sz={{ bg: { color, op: c ? 50 : 20 } }} />;",
@@ -625,18 +614,7 @@
       "bg-red-500/50"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 55,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const A = ({ c }) => <div sz={{ bg: { color: 'red-500', op: c ? 50 : 20 } }} />;",
@@ -656,18 +634,7 @@
       "bg-purple-500/50"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 33,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const A = ({ c }) => <div sz={{ shadow: { size: 'lg', op: c ? 50 : 20 } }} />;",
@@ -676,18 +643,7 @@
       "shadow-lg/50"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 30,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const A = ({ c }) => <div sz={{ ring: { ...(c ? {} : {}), color: 'pink-500', op: 40 } }} />;",
@@ -695,18 +651,7 @@
       "ring-pink-500/40"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 30,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const A = ({ rest }) => <div sz={{ ring: { ...rest, color: 'pink-500', op: 40 } }} />;",
@@ -717,11 +662,11 @@
     "issues": [
       {
         "code": "fallback-nudge",
-        "start": 33,
+        "start": 46,
         "args": {
           "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
+          "shape": "identifier",
+          "detail": "rest",
           "path": ""
         }
       }
@@ -734,11 +679,11 @@
     "issues": [
       {
         "code": "fallback-nudge",
-        "start": 30,
+        "start": 45,
         "args": {
           "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
+          "shape": "identifier",
+          "detail": "k",
           "path": ""
         }
       }
@@ -753,11 +698,11 @@
     "issues": [
       {
         "code": "fallback-nudge",
-        "start": 30,
+        "start": 60,
         "args": {
           "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
+          "shape": "identifier",
+          "detail": "k",
           "path": ""
         }
       }
@@ -772,11 +717,11 @@
     "issues": [
       {
         "code": "fallback-nudge",
-        "start": 30,
+        "start": 65,
         "args": {
           "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
+          "shape": "identifier",
+          "detail": "k",
           "path": ""
         }
       }
@@ -788,18 +733,7 @@
       "bg-red-500/40"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 25,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const A = ({ c }) => <div sz={{ ring: { ...(c ? 'x' : { op: 40 }), color: 'pink-500' } }} />;",
@@ -808,18 +742,7 @@
       "ring-pink-500/40"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 30,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const A = ({ c }) => <div sz={{ ring: { color: 'pink-500', ...(c ? { color: 'sky-500' } : {}) } }} />;",
@@ -828,18 +751,7 @@
       "ring-sky-500"
     ],
     "rawClassNames": [],
-    "issues": [
-      {
-        "code": "fallback-nudge",
-        "start": 30,
-        "args": {
-          "site": "sz",
-          "shape": "other",
-          "detail": "ObjectExpression",
-          "path": ""
-        }
-      }
-    ]
+    "issues": []
   },
   {
     "source": "const A = ({ c }) => <div sz={{ bg: { color: c === 0 ? 'tone-0' : c === 1 ? 'tone-1' : c === 2 ? 'tone-2' : c === 3 ? 'tone-3' : c === 4 ? 'tone-4' : c === 5 ? 'tone-5' : c === 6 ? 'tone-6' : c === 7 ? 'tone-7' : 'tone-8', op: c === 0 ? 1 : c === 1 ? 2 : c === 2 ? 3 : c === 3 ? 4 : c === 4 ? 5 : c === 5 ? 6 : c === 6 ? 7 : c === 7 ? 8 : 9 } }} />;",
@@ -913,11 +825,11 @@
     "issues": [
       {
         "code": "fallback-nudge",
-        "start": 30,
+        "start": 227,
         "args": {
           "site": "sz",
           "shape": "other",
-          "detail": "ObjectExpression",
+          "detail": "ConditionalExpression",
           "path": ""
         }
       }
@@ -1748,11 +1660,11 @@
     "issues": [
       {
         "code": "fallback-nudge",
-        "start": 60,
+        "start": 69,
         "args": {
           "site": "sz",
-          "shape": "other",
-          "detail": "ArrayExpression",
+          "shape": "identifier",
+          "detail": "rest",
           "path": ""
         }
       }

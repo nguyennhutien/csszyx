@@ -65,7 +65,7 @@ describe('csszyx check', () => {
         );
         expect(reported).toMatch(/│ {2}csszyx check {2,}│/);
         expect(reported).toContain(
-            'Scope: static `sz` props and `szv()`/`szr()` catalogs; keys built from runtime data (an array, a spread, a `dynamic()` value) cannot be checked.',
+            'Scope: static `sz` props and `szv()`/`szr()` catalogs; a name or a call in an `sz` array, a style passed in another prop and a `dynamic()` value are not checked.',
         );
         expect(process.exitCode).not.toBe(1);
     });

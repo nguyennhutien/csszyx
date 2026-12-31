@@ -224,4 +224,28 @@ describe('a barrel on the Turbopack lane', () => {
             resolve(root, "import { LAYER } from '../index';\n").statics.szObjects,
         ).toBeUndefined();
     });
+
+    it('leaves out a factory whose file the build does not collect, and keeps an object', () => {
+        const root = projectWith({
+            'src/styles.ts':
+                "import { szv } from 'csszyx';\nexport const card = szv({ base: { p: 7 } });\nexport const cardSz = { p: 7 };\n",
+            'src/index.ts': "export { card, cardSz } from './styles';\n",
+        });
+        const forwarded = (uncollected?: string) =>
+            resolveNextCrossModule({
+                root,
+                filename: join(root, 'src/ui/Card.tsx'),
+                source: "import { card, cardSz } from '../index';\n",
+                collects: uncollected
+                    ? file => file !== join(root, uncollected).replaceAll('\\', '/')
+                    : undefined,
+            }).statics;
+
+        expect(forwarded().szvConfigs?.['../index']?.card).toBeDefined();
+        // The barrel is not where the factory is declared.
+        expect(forwarded('src/index.ts').szvConfigs?.['../index']?.card).toBeDefined();
+        const left = forwarded('src/styles.ts');
+        expect(left.szvConfigs).toBeUndefined();
+        expect(left.szObjects?.['../index']?.cardSz).toEqual({ p: 7 });
+    });
 });

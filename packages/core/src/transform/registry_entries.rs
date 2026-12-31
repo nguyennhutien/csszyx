@@ -1,8 +1,8 @@
 //! The values a module exports for the bundler's cross-module registry: each
 //! szv factory and static sz object an importer may compile against.
 //!
-//! The registry is only correct if an export qualifies exactly when the same
-//! initializer would compile beside its use, so nothing here evaluates
+//! The registry is only correct if an export is read exactly as the same
+//! initializer would be beside its use, so nothing here evaluates
 //! anything: every initializer goes through the reader the file's own code
 //! gets ([`super::parser::exported_static_value`]). What this module owns is
 //! which bindings are exported, and under which name.
@@ -355,9 +355,21 @@ mod tests {
         let source = "import { szv } from '@csszyx/runtime';\n\
                       const PAD = 4;\n\
                       export const a = szv({ base: { p: PAD } });\n\
-                      export const b = szv(config);\n\
-                      export const c = szv({ base: { p: 4 }, variants: { pad: { lg: { p: 8 } } } });";
+                      export const b = szv(config);";
         assert_eq!(entries(source), []);
+    }
+
+    /// The importer needs the config to know every class of a factory it gets
+    /// no table for.
+    #[test]
+    fn a_factory_whose_branches_set_one_property_is_read() {
+        assert_eq!(
+            names(
+                "import { szv } from '@csszyx/runtime';\n\
+                 export const c = szv({ base: { p: 4 }, variants: { pad: { lg: { p: 8 } } } });"
+            ),
+            ["c"]
+        );
     }
 
     #[test]

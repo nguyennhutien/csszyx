@@ -332,26 +332,18 @@ full stop. Rather than emit a class string that renders differently from the
 object, csszyx declines to precompile the config and the factory keeps its
 (correct) runtime path.
 
-Your CSS stays complete when this happens: the build still collects every branch's
-classes, although the note of the report says they were not collected. The factory then lowers objects in the browser, with the bundle cost above.
+The page stays correct when this happens, and the build reports nothing: it collects
+every branch's classes at the declaration. What you lose is the table, so the factory
+lowers objects in the browser, with the bundle cost above. These configs get no table:
 
-The report names the position to change:
-
-```text
-szv factory `card()` could not be compiled: its config fails at `base.color`
-```
-
-Read the position by which half it names:
-
-| Position | Meaning | Fix |
-| --- | --- | --- |
-| `base.<key>` | a variant sets the same property as `base` | drop the key from `base` and give each variant value its own |
-| `variants.<dim>.<value>.<key>` | two **different** dimensions set the same property | keep the property in one dimension |
-| `variants.<dim>.<value>` | the row is a constant, a call or a spread | write the row's object in the config |
-| `variants.<dim>.<value>.<key>` on a key csszyx cannot canonicalize | the key is neither a property nor a variant, and its value is not an object | use a canonical key |
+| In the config | How to get the table back |
+| --- | --- |
+| a variant sets the same property as `base` | drop the key from `base` and give each variant value its own |
+| two **different** dimensions set the same property | keep the property in one dimension |
+| a key that is neither a property nor a variant, whose value is not an object | use a canonical key |
 
 ```tsx
-// ❌ `px` in base and in size: fails at `base.px`
+// ❌ `px` in base and in size: no table
 const btnSz = szv({ base: { px: 4 }, variants: { size: { lg: { px: 6 } } } });
 
 // ✅ every size sets its own `px`
@@ -362,12 +354,40 @@ const btnSz = szv({
 ```
 
 `text` and `leading` count as one property, because Tailwind writes the pair as one class
-(`text-sm/6`). Keep both in the same dimension.
+(`text-sm/6`). Keep both in the same dimension. Values of the *same* dimension never
+conflict with each other: a selection picks only one.
 
-A base conflict always names the **base** key, even when several variants shadow
-it: `base` applies to every selection, so it is the one edit that resolves all of
-them. Values of the *same* dimension never conflict with each other — they are
-mutually exclusive, so only one is ever picked.
+### When the build does report a factory
+
+The build reports two kinds of config, and names the position in them:
+
+```text
+szv factory `card()` could not be compiled: its config fails at `base.bg`
+```
+
+| Position | Meaning | Fix |
+| --- | --- | --- |
+| `variants.<dim>.<value>` | the row is a constant, a call or a spread, not an object literal. A call or an import has no CSS, and a constant of the same file has it | write the row's object in the config |
+| `base.<key>` or `variants.<dim>.<value>.<key>` | two branches each set a part of one class, so the runtime writes a class neither holds | write the whole value in both branches |
+
+```tsx
+// ❌ `base` gives the opacity and the variant the colour: `bg-blue-500/50` has no CSS
+const card = szv({
+  base: { bg: { color: 'red-500', op: 50 } },
+  variants: { tone: { blue: { bg: { color: 'blue-500' } } } },
+});
+
+// ✅ every value holds its colour and its opacity
+const card = szv({
+  variants: {
+    tone: {
+      red: { bg: { color: 'red-500', op: 50 } },
+      blue: { bg: { color: 'blue-500', op: 50 } },
+    },
+  },
+  defaultVariants: { tone: 'red' },
+});
+```
 
 ### Variants your project defines are fine here
 

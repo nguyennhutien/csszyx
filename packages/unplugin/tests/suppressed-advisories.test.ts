@@ -1,11 +1,9 @@
 /**
- * Unit net for the disclosure that a build's fallback list is partial.
+ * Unit net for the disclosure that a build's list of findings is partial.
  *
- * Four of the five `sz`-site fallback kinds never print in a production build,
- * so a log can list every `szr` fallback it found and hold back every
- * `sz={factory()}` beside them. Suppression is the right default; leaving the
- * reader to infer zero from it is not, and a consumer counting affected sites
- * from such a log counted half the real number.
+ * A production build holds back every finding at `info`. Suppression is the
+ * right default; leaving the reader to infer zero from it is not, and a consumer
+ * counting affected sites from such a log counts too few.
  */
 import { describe, expect, it } from 'vitest';
 import { errorsNotStoppedMessage } from '../src/transform-diagnostics.js';
@@ -26,18 +24,15 @@ describe('suppressedAdvisoryMessage', () => {
             '[csszyx] diagnostics-held:\n' +
                 '  This build held back 3 finding(s) at `info` and listed none of them.\n' +
                 '  help: run a development build with `quiet` unset to see each one with its file and position, or `csszyx check` to list the sz findings among them.\n' +
-                '  note: they are every finding at `info`: by default the ones csszyx handles itself, such as an `sz` prop that falls back to the runtime or a class an `sz` class on the same element covers, and any finding `csszyx.config` sets to `info`.\n' +
+                '  note: they are every finding at `info`: by default the ones csszyx handles itself, such as a class an `sz` class on the same element covers, and any finding `csszyx.config` sets to `info`.\n' +
                 '  docs: https://csszyx.com/e/diagnostics-held',
         );
     });
 
-    // The count is every `info` finding a build holds back, and two of the
-    // three recommended `info` kinds are not sz fallbacks at all: a className whose precedence over
-    // `sz` is unstated, and a CSS-variable hoist the planner declined. Naming
-    // the count after one of its three members told a reader a project with no
-    // fallback at all that it had some, so the note names the whole level and
-    // gives the fallback only as an example.
-    it('names every kind it counts, not only the fallback', () => {
+    // The count is every `info` finding a build holds back, of several kinds.
+    // Naming it after one of them told a reader whose project had none of that
+    // kind that it had some, so the note names the whole level.
+    it('names the level it counts, not one kind', () => {
         const message = suppressedAdvisoryMessage(3) ?? '';
         expect(message).toContain(
             '  note: they are every finding at `info`: by default the ones csszyx handles itself, such as ',

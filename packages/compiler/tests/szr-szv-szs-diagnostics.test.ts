@@ -78,7 +78,7 @@ const WARNING_CASES: ReadonlyArray<readonly [string, string, ExpectedFallback]> 
     // instead of the circular "convert to szv()" call advice.
     [
         'szr call to a disqualified szv factory',
-        "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: 'blue-500' } } } });\nexport const a = szr(t({ c: 'blue' }));",
+        "const t = szv({ base: { color: pick() }, variants: { c: { blue: { color: 'blue-500' } } } });\nexport const a = szr(t({ c: 'blue' }));",
         { site: 'szr', shape: 'szv-factory', detail: 't', path: 'base.color', at: '3:22' },
     ],
     [
@@ -104,6 +104,11 @@ const SILENT_CASES: ReadonlyArray<readonly [string, string]> = [
     // entire point of it, so questioning the argument would be noise.
     ['dynamic identifier', 'export const d = dynamic(cfg);'],
     ['dynamic member', 'export const d = dynamic(cfg.x);'],
+    // The build read the config, so it collected every class the call can write.
+    [
+        'szr call to a szv factory whose variant replaces a base value',
+        "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: 'blue-500' } } } });\nexport const a = szr(t({ c: 'blue' }));",
+    ],
     ['szr static object', 'export const a = szr({ p: 4 });'],
     ['szv static config', 'export const v = szv({ variants: { pad: { a: { p: 4 } } } });'],
 ];

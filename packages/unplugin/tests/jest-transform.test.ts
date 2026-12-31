@@ -344,13 +344,12 @@ describe('what the transformer reports', () => {
         expect(lines.join('\n')).toContain('`zzz` is not an sz property.');
     });
 
-    // A usage nudge says the runtime path was taken where a compiled one was
-    // possible. Under jest the runtime path renders the same classes, so the
-    // nudge is the plugin's business, not the suite's.
+    // A usage nudge is advice about output that is complete, which is the
+    // plugin's business, not the suite's.
     it('keeps a usage nudge out of the test log', () => {
         const { lines } = warned(() =>
             createTransformer({ cacheRoot: '/nonexistent' }).process(
-                'export const A = props => <div sz={props.sz} />;',
+                "export const A = () => <div sz={{ p: '[4px]' }} />;",
                 '/repo/a.tsx',
             ),
         );

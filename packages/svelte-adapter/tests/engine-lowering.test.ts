@@ -96,25 +96,25 @@ describe.each(PARSERS)('the %s artifact', parser => {
     });
 
     it.each([
-        ['a variable', '{ p: size }'],
-        ['an array value', '{ p: [4] }'],
-        ['a call', '{ p: pad() }'],
-        ['a conditional', '{ p: big ? 8 : 4 }'],
-        ['a template with a substitution', '{ p: `${size}` }'],
-        ['a bare identifier', 'styles'],
-    ])('reports %s as an error and leaves the attribute as written', (_name, value) => {
+        ['a variable', '{ p: size }', 10],
+        ['an array value', '{ p: [4] }', 15],
+        ['a call', '{ p: pad() }', 10],
+        ['a conditional', '{ p: big ? 8 : 4 }', 10],
+        ['a template with a substitution', '{ p: `${size}` }', 10],
+        ['a bare identifier', 'styles', 10],
+    ])('reports %s as an error and leaves the attribute as written', (_name, value, column) => {
         const source = `${SCRIPT}<div sz={${value}}></div>`;
         const result = run(source);
         expect(result.code).toBe(source);
         expect(result.diagnostics).toEqual([
             {
                 severity: 'error',
-                message: runtime('App.svelte:2:10'),
+                message: runtime(`App.svelte:2:${column}`),
                 code: 'template-runtime-value',
                 args: {},
                 file: 'App.svelte',
                 line: 2,
-                column: 10,
+                column,
             },
         ]);
     });

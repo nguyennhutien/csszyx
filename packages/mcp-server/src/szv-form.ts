@@ -61,8 +61,10 @@ export const SZV_CONFIG_RULES =
 
 /** What made a module load the object lowering; more than one may hold. */
 export interface LoweringCauses {
-    /** A `szr` holds a factory whose config the build could not compile. */
+    /** A `szr` holds a factory whose config the build could not read. */
     configFails: boolean;
+    /** The module declares a `szv` factory, whose config may have no table. */
+    declaresFactory: boolean;
     /** It reads `szr` from the full entry, where objects may still reach it. */
     szrTakesObjects: boolean;
     /** An `sz` attribute holds a value the build could not settle. */
@@ -85,12 +87,17 @@ export function loweringNote(causes: LoweringCauses): string {
     ];
     if (causes.configFails) {
         // Such a factory keeps `szr` on the full entry by itself.
-        notes.push(`The config of a \`szv\` factory here does not compile. ${SZV_CONFIG_RULES}`);
+        notes.push(`The config of a \`szv\` factory does not compile. ${SZV_CONFIG_RULES}`);
     } else if (causes.szrTakesObjects) {
         notes.push(
-            '`szr` may take only literal strings, conditions on them, or one `szv` factory call, and the file may not name it in other ' +
+            '`szr` takes only literal strings, conditions on them, or one `szv` factory call whose config compiles, and the file may not name it in other ' +
                 'text: join a prop or a function call with `szcn`, and import the wrapper of a factory of another file.',
         );
+        if (causes.declaresFactory) {
+            // A config the build read reports nothing when it gets no table, so
+            // the result cannot say whether that is the cause.
+            notes.push(SZV_CONFIG_RULES);
+        }
     }
     if (causes.openSz) {
         // The result does not say which function a call in `sz` names, so the

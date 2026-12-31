@@ -90,13 +90,13 @@ describe.each(PARSERS)('the %s artifact', parser => {
     });
 
     it.each([
-        ['a variable', '{ p: size }'],
-        ['an array value', '{ p: [4] }'],
-        ['a call', '{ p: pad() }'],
-        ['a conditional', '{ p: big ? 8 : 4 }'],
-        ['a template with a substitution', '{ p: `${size}` }'],
-        ['a bare identifier', 'styles'],
-    ])('reports %s as an error and leaves the attribute as written', (_name, value) => {
+        ['a variable', '{ p: size }', 21],
+        ['an array value', '{ p: [4] }', 26],
+        ['a call', '{ p: pad() }', 21],
+        ['a conditional', '{ p: big ? 8 : 4 }', 21],
+        ['a template with a substitution', '{ p: `${size}` }', 21],
+        ['a bare identifier', 'styles', 21],
+    ])('reports %s as an error and leaves the attribute as written', (_name, value, column) => {
         const source = sfc(`<div :sz="${value}" />`);
         const result = run(source);
         expect(result.code).toBe(source);
@@ -104,12 +104,12 @@ describe.each(PARSERS)('the %s artifact', parser => {
         expect(result.diagnostics).toEqual([
             {
                 severity: 'error',
-                message: runtime('App.vue:2:21'),
+                message: runtime(`App.vue:2:${column}`),
                 code: 'template-runtime-value',
                 args: {},
                 file: 'App.vue',
                 line: 2,
-                column: 21,
+                column,
             },
         ]);
     });

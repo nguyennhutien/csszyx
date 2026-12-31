@@ -626,7 +626,7 @@ export const SZ_DIAGNOSTIC_DEFAULT_LEVELS: Readonly<
     'has-nested-state': ['info', 'warn'],
     'class-precedence': ['info', 'warn'],
     'duplicate-sz': ['info', 'warn'],
-    'fallback-nudge': ['info', 'warn'],
+    'fallback-nudge': ['warn', 'warn'],
     'merge-classifier-unavailable': ['warn', 'warn'],
     'mangle-vars-hoist-skipped': ['info', 'info'],
     'variable-shadow-opacity': ['info', 'warn'],

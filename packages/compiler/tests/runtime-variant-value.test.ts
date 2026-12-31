@@ -128,12 +128,15 @@ describe.each(ENGINES)('a runtime value under a variant key (%s)', (_name, engin
         // A css variable or a conditional class beside the deferred key has no
         // home in an szcn composition, so the object takes the runtime path it
         // takes for an unresolvable spread; the classes it can see are still
-        // collected.
+        // collected. No variable is left for `p` then, so `y` is a loss too.
         const source = 'export const A = ({ x, y }) => <div sz={{ m: 1, p: y, hover: x }} />;';
         const run = compile(engine, source);
 
         expect(run.result.code).toContain('className={_sz({ m: 1, p: y, hover: x })}');
-        expect(issuesOf(run)).toEqual([['fallback-missing-css', 1, source.indexOf('hover') + 1]]);
+        expect(issuesOf(run)).toEqual([
+            ['fallback-nudge', 1, source.indexOf('y, hover') + 1],
+            ['fallback-missing-css', 1, source.indexOf('hover') + 1],
+        ]);
     });
 
     it("defers a key from the project's own variant namespace", () => {
@@ -236,7 +239,10 @@ describe.each(ENGINES)('a runtime variant value in an sz array element (%s)', (_
         const run = compile(engine, source);
 
         expect(run.result.code).toContain('className={_szcn(_szPart({ m: 1, p: y, hover: x }))}');
-        expect(issuesOf(run)).toEqual([['fallback-missing-css', 1, source.indexOf('hover') + 1]]);
+        expect(issuesOf(run)).toEqual([
+            ['fallback-nudge', 1, source.indexOf('y, hover') + 1],
+            ['fallback-missing-css', 1, source.indexOf('hover') + 1],
+        ]);
     });
 
     it('reports the key of a guarded element', () => {

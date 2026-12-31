@@ -39,11 +39,20 @@ afterEach(() => {
  * The `kind key` of each sz finding a project reports, by file.
  *
  * @param cwd - Project root.
+ * @param narrowed - What the run is narrowed to, when it is.
+ * @param narrowed.files - The only files to read.
+ * @param narrowed.dir - The only folder to read.
  * @returns One `file kind key` line per finding.
  */
-async function szFindings(cwd: string): Promise<string[]> {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    await check({ cwd, json: true });
+async function szFindings(
+    cwd: string,
+    narrowed?: { files?: string[]; dir?: string },
+): Promise<string[]> {
+    const log = vi
+        .spyOn(console, 'log')
+        .mockReset()
+        .mockImplementation(() => {});
+    await check({ cwd, json: true, ...narrowed });
     const { findings } = JSON.parse(log.mock.calls.flat().join('\n'));
     return findings
         .filter((finding: { rule: string }) => finding.rule === 'sz-diagnostic')
@@ -224,8 +233,9 @@ describe('the positions and names the engine reads an import in', () => {
         });
         // A's read is the import and is checked once; B's is the prop, so the
         // import's values are not reported for it and nothing calls it an
-        // import that could not be read.
+        // import that could not be read, only a prop this file does not give.
         expect(await szFindings(cwd)).toEqual([
+            'src/A.tsx fallback-nudge undefined',
             'src/A.tsx off-scale-value p',
             'src/A.tsx closed-enum-value truncate',
         ]);
@@ -254,5 +264,39 @@ describe('importedStaticSz in csszyx.config on `check`', () => {
             'src/A.tsx': `import { card } from './tokens';\n${USES_CARD}`,
         });
         expect(await szFindings(cwd)).toEqual(['src/A.tsx fallback-missing-css undefined']);
+    });
+});
+
+describe('an szv factory declared in a file the run does not read', () => {
+    const USES =
+        "import { szr } from 'csszyx';\nimport { t } from 'PROVIDER';\nexport const a = (x) => szr(t({ pad: x }));\n";
+    const TABLE =
+        "import { szv } from 'csszyx';\nexport const t = szv({ variants: { pad: { lg: { p: 5 } } } });\n";
+    const TWICE =
+        "import { szv } from 'csszyx';\nexport const t = szv({ base: { p: 3 }, variants: { pad: { lg: { p: 5 } } } });\n";
+
+    it.each([
+        ['compiles to a table', TABLE],
+        ['sets one property twice', TWICE],
+    ])('is missing CSS outside the project, when its config %s', async (_shape, provider) => {
+        // The build reads no file outside the project, so nothing collects `p-5`.
+        const root = projectWith({
+            'ui/card.ts': provider,
+            'app/src/A.tsx': USES.replace('PROVIDER', '../../ui/card'),
+        });
+        expect(await szFindings(join(root, 'app'))).toEqual([
+            'src/A.tsx fallback-missing-css undefined',
+        ]);
+    });
+
+    it('is read by the build when only this run leaves its file out', async () => {
+        const cwd = projectWith({
+            'src/card.ts': TWICE,
+            'src/A.tsx': USES.replace('PROVIDER', './card'),
+            'src/pages/B.tsx': USES.replace('PROVIDER', '../card'),
+        });
+        expect(await szFindings(cwd)).toEqual([]);
+        expect(await szFindings(cwd, { files: ['src/A.tsx'] })).toEqual([]);
+        expect(await szFindings(cwd, { dir: 'src/pages' })).toEqual([]);
     });
 });

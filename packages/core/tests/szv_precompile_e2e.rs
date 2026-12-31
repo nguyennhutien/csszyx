@@ -382,3 +382,17 @@ fn a_boolean_leaf_in_a_catalog_reaches_the_safelist() {
         result.classes
     );
 }
+
+/// Keys that sit outside the property map and share no property with another
+/// key: a config holding one still reads its classes from a table.
+#[test]
+fn a_special_key_with_a_target_of_its_own_precompiles() {
+    let result = run(&format!(
+        "{IMPORTS}const rowSz = szv({{ base: {{ alignContent: 'center' }}, variants: {{ pad: {{ sm: {{ p: 2 }} }} }} }});\nexport const x = szr(rowSz({{ pad: 'sm' }}));\n"
+    ));
+    assert!(
+        result.code.contains("szr(\"content-center p-2\")"),
+        "{}",
+        result.code
+    );
+}
