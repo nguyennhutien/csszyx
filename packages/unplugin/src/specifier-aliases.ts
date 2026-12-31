@@ -200,12 +200,13 @@ function patternToAliases(base: string, pattern: string, targets: unknown): Spec
     if (wildcard !== -1 && wildcard !== pattern.length - 1) return [];
     const exact = wildcard === -1;
     const find = exact ? pattern : pattern.slice(0, -1);
-    const declared = Array.isArray(targets) ? targets : [targets];
-    return declared
+    return [targets]
+        .flat()
         .filter((target): target is string => typeof target === 'string')
         .map(target => ({
             find,
-            replacement: absolute(base, target.endsWith('*') ? target.slice(0, -1) : target),
+            // `*` alone is the base directory, which `./` says with its separator.
+            replacement: absolute(base, target.replace(/\*$/, '') || './'),
             exact,
         }));
 }

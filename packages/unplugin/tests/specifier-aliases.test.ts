@@ -92,6 +92,17 @@ describe('tsconfig paths', () => {
         ]);
     });
 
+    it('reads a target that is the wildcard alone as the base directory', () => {
+        const root = projectWith({
+            'tsconfig.json': JSON.stringify({
+                compilerOptions: { baseUrl: 'src', paths: { '@/*': ['*'] } },
+            }),
+        });
+        expect(aliasedSpecifierBases('@/card/look', aliasesFromTsconfig(root))).toEqual([
+            `${root}/src/card/look`,
+        ]);
+    });
+
     it('falls back to the config directory when baseUrl is absent', () => {
         // TypeScript 5 allows `paths` with no `baseUrl`, and the scaffolds that
         // ship that shape are exactly the modern ones. Requiring baseUrl would
