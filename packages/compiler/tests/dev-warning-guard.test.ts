@@ -306,9 +306,19 @@ function calleeName(call: Node): string {
 }
 
 /**
+ * The function declaration a node sits in.
+ * @param chain - The node's ancestors, root first.
+ * @returns The innermost declaration, or `undefined` at the top level.
+ */
+function enclosingFunction(chain: Node[]): (Node & { id?: { name?: string } }) | undefined {
+    return chain.findLast(node => node.type === 'FunctionDeclaration');
+}
+
+/**
  * Whether production never reaches a call: a development branch holds it, or
  * it sits in a module-local function every call of which production never
- * reaches.
+ * reaches. A call from a function already on the path is no way in: a
+ * function that calls itself is entered from outside it first.
  * @param located - The call and its ancestors.
  * @param calls - Every call in the file.
  * @param seen - Functions already on the path, so recursion ends.
@@ -323,13 +333,16 @@ function isDevelopmentOnly(
     if (chain.some((child, i) => i > 0 && isDevelopmentBranch(chain[i - 1] as Node, child))) {
         return true;
     }
-    const at = chain.findLastIndex(node => node.type === 'FunctionDeclaration');
-    const helper = chain[at] as (Node & { id?: { name?: string } }) | undefined;
+    const helper = enclosingFunction(chain);
     const name = helper?.id?.name;
-    if (name === undefined || seen.has(name)) return false;
-    if (chain[at - 1]?.type.startsWith('Export')) return false;
-    const callers = calls.filter(other => calleeName(other.call) === name);
+    if (helper === undefined || name === undefined) return false;
+    if (chain[chain.indexOf(helper) - 1]?.type.startsWith('Export')) return false;
     const inner = new Set([...seen, name]);
+    const callers = calls.filter(
+        other =>
+            calleeName(other.call) === name &&
+            !inner.has(enclosingFunction(other.chain)?.id?.name ?? ''),
+    );
     return callers.length > 0 && callers.every(caller => isDevelopmentOnly(caller, calls, inner));
 }
 
@@ -463,6 +476,10 @@ describe('the szReport gate itself', () => {
         [
             "function a(v) { throw new Error(szRender({ diagnostic: LITE_SZ_OBJECT, args: v })); } if (process.env.NODE_ENV !== 'production') a(k); for (const x of k) { if (process.env.NODE_ENV !== 'production') a(x); }",
         ],
+        // A function that calls itself is entered from outside it first.
+        [
+            "function b(v) { szRender({ diagnostic: LITE_SZ_OBJECT, args: v }); } function a(v) { b(v); if (v.x) a(v.x); } if (process.env.NODE_ENV !== 'production') a(k);",
+        ],
     ])('accepts a thrown message worded on a development branch: %s', body => {
         expect(gated(body)).toEqual([true]);
     });
@@ -479,6 +496,9 @@ describe('the szReport gate itself', () => {
         ],
         ['function a(v) { throw new Error(szRender({ diagnostic: LITE_SZ_OBJECT, args: v })); }'],
         ['function a(v) { return a(szRender({ diagnostic: LITE_SZ_OBJECT, args: v })); }'],
+        [
+            "function b(v) { szRender({ diagnostic: LITE_SZ_OBJECT, args: v }); } function a(v) { b(v); if (v.x) a(v.x); } if (process.env.NODE_ENV !== 'production') a(k); a(args);",
+        ],
     ])('refuses a thrown message production can reach: %s', body => {
         expect(gated(body)).toEqual([false]);
     });

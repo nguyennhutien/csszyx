@@ -141,6 +141,24 @@ export const COMPUTED = {
         summary:
             'The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.',
     },
+    nestedState: {
+        reads: ['state', 'under'],
+        summary:
+            'The nested condition as written: `disabled`, or `not: { checked: … }` when `under` names the variant that holds it.',
+    },
+    hasPath: {
+        reads: ['form', 'argument'],
+        summary: 'The `has` around it, inside its `group`, `peer` or `not`.',
+    },
+    innerState: {
+        reads: ['form', 'argument', 'state', 'under'],
+        summary:
+            'The same `has` with the condition in its selector (`input:not(:checked)`), which tests the element inside (ARIA_STATES).',
+    },
+    outerState: {
+        reads: ['form', 'argument', 'state', 'under'],
+        summary: 'The condition around the `has`, which tests this element.',
+    },
     valueLiteral: {
         reads: ['value', 'valueType'],
         summary:
@@ -628,19 +646,16 @@ export const DIAGNOSTICS = [
             form: formArg(['has', 'group', 'peer', 'not']),
             argument: STRING,
             state: STRING,
+            // The variant that holds the state: `not: { checked: … }`.
+            under: { type: ['enum', 'not', 'data', 'aria'], optional: true },
         },
         text: {
-            has: '`{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.',
-            group: '`{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.',
-            peer: '`{state}` under `peer: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the peer.',
-            not: '`{state}` under `not: { has: { {argument}: … } }` tests this element, not the `{argument}` it contains.',
+            has: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.',
+            group: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the group.',
+            peer: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the peer.',
+            not: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.',
         },
-        help: {
-            has: "for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.",
-            group: "for the `{argument}`, write `group: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { group: { has: { {argument}: … } } }`.",
-            peer: "for the `{argument}`, write `peer: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { peer: { has: { {argument}: … } } }`.",
-            not: "for the `{argument}`, write `not: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { not: { has: { {argument}: … } } }`.",
-        },
+        help: 'for the `{argument}`, write `{innerState}`; for this element, `{outerState}`.',
         sources: [ENGINE, CORE_TS],
     },
     {

@@ -863,10 +863,18 @@ fn push_has_argument_diagnostics(
             (None, HasScope::Group) => issue::has_argument_variant_group(argument),
             (None, HasScope::Peer) => issue::has_argument_variant_peer(argument),
             (None, HasScope::Not) => issue::has_argument_variant_not(argument),
-            (Some(state), HasScope::Has) => issue::has_nested_state_has(argument, state),
-            (Some(state), HasScope::Group) => issue::has_nested_state_group(argument, state),
-            (Some(state), HasScope::Peer) => issue::has_nested_state_peer(argument, state),
-            (Some(state), HasScope::Not) => issue::has_nested_state_not(argument, state),
+            (Some(state), HasScope::Has) => {
+                issue::has_nested_state_has(argument, state, finding.under)
+            }
+            (Some(state), HasScope::Group) => {
+                issue::has_nested_state_group(argument, state, finding.under)
+            }
+            (Some(state), HasScope::Peer) => {
+                issue::has_nested_state_peer(argument, state, finding.under)
+            }
+            (Some(state), HasScope::Not) => {
+                issue::has_nested_state_not(argument, state, finding.under)
+            }
         };
         out.push_issue(reported, finding.at);
     }

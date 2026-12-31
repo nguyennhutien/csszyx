@@ -59,7 +59,7 @@ export interface SzDiagnosticArgs {
     'per-side-border-style': { readonly key: string; readonly value: string };
     'property-object': { readonly key: string; readonly nestedKeys: readonly string[] };
     'has-argument-variant': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly key: string };
-    'has-nested-state': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly argument: string; readonly state: string };
+    'has-nested-state': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly argument: string; readonly state: string; readonly under?: 'not' | 'data' | 'aria' };
     'non-variant-object': { readonly key: string };
     'unknown-field': { readonly owner: string; readonly member: string; readonly allowed: readonly string[] };
     'runtime-value': { readonly form: 'no-utility' | 'unread-object' | 'unfollowed-option'; readonly key: string };

@@ -2328,8 +2328,8 @@ pub(crate) enum HasScope {
 
 /// A `has` argument a reader is told about: a known variant Tailwind cannot
 /// test inside `:has()` (`state` is `None`, `has-argument-variant`), or a
-/// state written directly under an element argument (`has-nested-state`),
-/// which tests the element carrying `sz`.
+/// state written under an element argument (`has-nested-state`), which tests
+/// the element carrying `sz`.
 #[cfg(feature = "native-engine")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct HasArgumentFinding {
@@ -2338,6 +2338,8 @@ pub(crate) struct HasArgumentFinding {
     pub argument: String,
     /// The nested state as written, for `has-nested-state`.
     pub state: Option<String>,
+    /// The variant that holds the state (`not`, `data`, `aria`), if one does.
+    pub under: Option<&'static str>,
     /// The argument's offset, or the state's.
     pub at: u32,
 }
@@ -2346,7 +2348,8 @@ pub(crate) struct HasArgumentFinding {
 /// lowering reaches, in source order.
 ///
 /// `n` is the properties of the object, nested ones included: each is visited
-/// once, and a `has` argument's direct children once more, so linear.
+/// once, and what a `has` argument holds once more, up to the next `has`, so
+/// linear.
 #[cfg(feature = "native-engine")]
 pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasArgumentFinding>) {
     for property in &object.properties {
@@ -2394,7 +2397,7 @@ pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasAr
 /// The findings of one `has` object's arguments. A selector written with its
 /// colon (`':checked'`) and a compound argument are what they say; a known
 /// variant without a compound is reported; any other argument is an element,
-/// and a state directly under it is reported.
+/// and each state under it is reported.
 #[cfg(feature = "native-engine")]
 fn has_argument_findings(
     scope: HasScope,
@@ -2414,22 +2417,95 @@ fn has_argument_findings(
                 scope,
                 argument: argument.to_string(),
                 state: None,
+                under: None,
                 at: property.span.start,
             });
             continue;
         }
-        for state in &body.properties {
-            if matches!(state.value, StaticSzValue::Object(_))
-                && has_compound_name(&state.key).is_some()
-            {
-                out.push(HasArgumentFinding {
-                    scope,
-                    argument: argument.to_string(),
-                    state: Some(state.key.clone()),
-                    at: state.span.start,
-                });
+        nested_state_findings(scope, argument, body, out);
+    }
+}
+
+/// The states under the element argument of a `has`: by name, under `not`,
+/// `data` or `aria`, as one key (`'data-[open]'`), and any of them inside a
+/// breakpoint or another condition.
+///
+/// Another element's state is left alone: `group` and `peer` name theirs, and
+/// a selector key (`'[&>span]'`, `'*'`) moves to a child. A `has` inside is an
+/// argument list of its own. Mirrors `reportHasNestedStates` in
+/// `transform-core.ts`.
+#[cfg(feature = "native-engine")]
+fn nested_state_findings(
+    scope: HasScope,
+    argument: &str,
+    body: &StaticSzObject,
+    out: &mut Vec<HasArgumentFinding>,
+) {
+    for property in &body.properties {
+        let StaticSzValue::Object(inner) = &property.value else {
+            continue;
+        };
+        let mut report = |under, state, at| push_state(out, scope, argument, under, state, at);
+        // `data-[open]` and `dataOpen` are `data: { open }` in one key. Mirrors
+        // `nestedForm` in `transform-core.ts`.
+        let written = get_variant_prefix(&property.key);
+        let (name, flat) = match written.split_once('-') {
+            Some((name, state)) if !state.is_empty() => (name, state),
+            _ => (written.as_ref(), ""),
+        };
+        let under = match name {
+            "not" => Some("not"),
+            "data" => Some("data"),
+            "aria" => Some("aria"),
+            _ => None,
+        };
+        if under.is_some() && !flat.is_empty() {
+            let state = flat
+                .strip_prefix('[')
+                .and_then(|inner| inner.strip_suffix(']'))
+                .filter(|inner| !inner.is_empty())
+                .unwrap_or(flat);
+            report(under, state, property.span.start);
+        } else if under.is_some() {
+            for state in &inner.properties {
+                if matches!(state.value, StaticSzValue::Object(_)) {
+                    report(under, &state.key, state.span.start);
+                }
             }
+        } else if has_compound_name(&property.key).is_some() {
+            report(None, &property.key, property.span.start);
+        } else if !matches!(property.key.as_str(), "has" | "group" | "peer")
+            && property
+                .key
+                .starts_with(|first: char| first.is_ascii_alphanumeric() || "@_".contains(first))
+        {
+            for_each_sz_object_in(&property.key, inner, &mut |object| {
+                nested_state_findings(scope, argument, object, out);
+            });
         }
+    }
+}
+
+/// Add the finding of one state. Under `not`, only a name with a `has-*`
+/// compound is a state of an element.
+#[cfg(feature = "native-engine")]
+#[inline(never)]
+fn push_state(
+    out: &mut Vec<HasArgumentFinding>,
+    scope: HasScope,
+    argument: &str,
+    under: Option<&'static str>,
+    state: &str,
+    at: u32,
+) {
+    if under != Some("not") || has_compound_name(state).is_some() {
+        out.push(HasArgumentFinding {
+            scope,
+            argument: argument.to_string(),
+            state: Some(state.to_string()),
+            under,
+            at,
+        });
     }
 }
 
@@ -7928,6 +8004,7 @@ mod tests {
             scope,
             argument: argument.to_string(),
             state: state.map(str::to_string),
+            under: None,
             at,
         };
         assert_eq!(
@@ -7944,6 +8021,77 @@ mod tests {
                 finding(HasScope::Not, "input", Some("checked"), 15),
             ]
         );
+    }
+
+    #[cfg(feature = "native-engine")]
+    #[test]
+    fn collects_the_states_under_an_element_wherever_they_test_this_one() {
+        use super::collect_has_arguments;
+        let body = || object(vec![property("p", StaticSzValue::Number(4.0))]);
+        let one = |key: &str, value: StaticSzValue| object(vec![property(key, value)]);
+        let found = |held: StaticSzValue| {
+            let root = StaticSzObject {
+                properties: vec![property("has", one("input", held))],
+            };
+            let mut out = Vec::new();
+            collect_has_arguments(&root, &mut out);
+            out.into_iter()
+                .map(|finding| (finding.under, finding.state.unwrap_or_default()))
+                .collect::<Vec<_>>()
+        };
+        let state = |under, name: &str| vec![(under, name.to_string())];
+        // `not`, `data` and `aria` hold the state.
+        assert_eq!(
+            found(one("not", one("checked", body()))),
+            state(Some("not"), "checked")
+        );
+        assert_eq!(
+            found(one("data", one("state=open", body()))),
+            state(Some("data"), "state=open")
+        );
+        assert_eq!(
+            found(one("aria", one("sort", body()))),
+            state(Some("aria"), "sort")
+        );
+        // So does one key that names both.
+        for (key, under, name) in [
+            ("not-checked", "not", "checked"),
+            ("data-[state=open]", "data", "state=open"),
+            ("dataOpen", "data", "open"),
+            ("data-[]", "data", "[]"),
+            ("aria-expanded", "aria", "expanded"),
+        ] {
+            assert_eq!(found(one(key, body())), state(Some(under), name), "{key}");
+        }
+        // Inside a breakpoint, a project's own, or a named condition. `data-`
+        // names no state, so it is one of these.
+        for key in ["md", "@md", "2xl", "tablet", "data-"] {
+            assert_eq!(
+                found(one(key, one("disabled", body()))),
+                state(None, "disabled"),
+                "{key}"
+            );
+        }
+        assert_eq!(
+            found(one("min", one("600px", one("not", one("open", body()))))),
+            state(Some("not"), "open")
+        );
+        // No state of this element: a media condition, a value, the group's
+        // state, a child's, and one inside a `has` of its own.
+        for held in [
+            one("not", one("md", body())),
+            one("not-md", body()),
+            one("group-hover", body()),
+            one("data", one("open", StaticSzValue::Number(1.0))),
+            one("group", one("hover", body())),
+            one("peer", one("hover", body())),
+            one("*", one("hover", body())),
+            one("[&>span]", one("hover", body())),
+            one("has", one("checked", body())),
+            one("css", one("hover", body())),
+        ] {
+            assert_eq!(found(held), []);
+        }
     }
 
     #[test]

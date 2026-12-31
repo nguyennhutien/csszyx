@@ -821,3 +821,24 @@ export const NUMERIC_TEXT_KEYS: ReadonlySet<string> = new Set([
     'group',
     'peer',
 ]);
+
+// ============================================================================
+// ARIA_STATES: Standard aria boolean states (vs arbitrary aria-[*] syntax)
+// ============================================================================
+/** @internal Used by csszyx's own packages; not a stable API. */
+export const ARIA_STATES: ReadonlySet<string> = new Set([
+    'checked',
+    'disabled',
+    'expanded',
+    'hidden',
+    'pressed',
+    'readonly',
+    'required',
+    'selected',
+    'busy',
+    'current',
+    'invalid',
+    'live',
+    'atomic',
+    'modal',
+]);

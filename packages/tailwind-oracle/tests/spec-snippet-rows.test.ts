@@ -167,7 +167,7 @@ describe('the sz objects of the spec snippets', async () => {
         // A table with no sz header gives no object and no problem, and so
         // does a row dropped from a table. The count is held exactly, so an
         // object the reader stops reading changes this number.
-        expect(lowerSnippets(files)).toHaveLength(1513);
+        expect(lowerSnippets(files)).toHaveLength(1515);
     });
 
     it.each([

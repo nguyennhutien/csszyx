@@ -23,7 +23,9 @@ import { SZ_DIAGNOSTIC_CONSTANTS, SZ_DIAGNOSTIC_WORDS } from './diagnostic-const
 import type { SzDiagnosticComputed } from './diagnostic-template.js';
 import { joinKeyWords } from './key-words.js';
 import { GLOBAL_KEYWORD_GROUPS } from './keyword-families.js';
-import { MIGRATION_NOTES, SUGGESTION_MAP } from './sz-key-tables.js';
+import { own } from './own.js';
+import { ARIA_STATES, MIGRATION_NOTES, SUGGESTION_MAP } from './sz-key-tables.js';
+import { topLevelParts } from './top-level-parts.js';
 
 /** One arg value, as the wire carries it. */
 type Args = Parameters<SzDiagnosticComputed>[0];
@@ -152,6 +154,88 @@ function docsSearchOf(args: Args): string {
     return words === '' ? '' : before + words + after;
 }
 
+/**
+ * A string as a JS literal, in the quotes it does not hold where it can.
+ *
+ * @param text - The string.
+ * @returns The literal.
+ */
+function quoted(text: string): string {
+    const escaped = text.replaceAll('\\', String.raw`\\`);
+    if (!text.includes("'")) return `'${escaped}'`;
+    const inDoubleQuotes = escaped.replaceAll('"', String.raw`\"`);
+    return `"${inDoubleQuotes}"`;
+}
+
+/**
+ * An object key as written: bare when it is an identifier.
+ *
+ * @param key - The key.
+ * @returns The key's source text.
+ */
+function keyText(key: string): string {
+    return /^[a-z_$][\w$]*$/i.test(key) ? key : quoted(key);
+}
+
+/**
+ * A `has` with one argument, inside the scope the issue's form names:
+ * `group: { has: { input: … } }`.
+ *
+ * @param args - The issue's args.
+ * @param selector - What follows the argument in its selector.
+ * @returns The property's source text.
+ */
+function hasPathOf(args: Args, selector: string): string {
+    const has = `has: { ${keyText(textArg(args, 'argument') + selector)}: … }`;
+    const scope = textArg(args, 'form');
+    return scope === 'has' ? has : `${scope}: { ${has} }`;
+}
+
+/**
+ * The issue's state holding a value, inside the variant that holds it:
+ * `not: { checked: … }`.
+ *
+ * @param args - The issue's args.
+ * @param value - The value's source text.
+ * @returns The property's source text.
+ */
+function stateHolding(args: Args, value: string): string {
+    const state = `${keyText(textArg(args, 'state'))}: ${value}`;
+    const under = textArg(args, 'under');
+    return under === '' ? state : `${under}: { ${state} }`;
+}
+
+/** The states whose CSS selector is not a pseudo-class of their own name. */
+const STATE_SELECTORS: Readonly<Record<string, string>> = {
+    first: ':first-child',
+    last: ':last-child',
+    only: ':only-child',
+    odd: ':nth-child(odd)',
+    even: ':nth-child(even)',
+    ltr: ':dir(ltr)',
+    rtl: ':dir(rtl)',
+    open: '[open]',
+    inert: '[inert]',
+};
+
+/**
+ * The CSS selector of the issue's state, to write after an element: the
+ * pseudo-class (`:focus-visible`) or the attribute (`[data-open]`) its
+ * variant tests.
+ *
+ * @param args - The issue's args.
+ * @returns The selector.
+ */
+function stateSelectorOf(args: Args): string {
+    const state = textArg(args, 'state');
+    const under = textArg(args, 'under');
+    if (under === 'data') return `[data-${state}]`;
+    if (under === 'aria') return `[aria-${state}${ARIA_STATES.has(state) ? '=true' : ''}]`;
+    const pseudoClass = state.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+    const selector = own(STATE_SELECTORS, state) ?? `:${pseudoClass}`;
+    return under === 'not' ? `:not(${selector})` : selector;
+}
+
 /** Every computed value a browser fills, by the name a template uses. */
 export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDiagnosticComputed>> =
     {
@@ -184,6 +268,18 @@ export const SZ_BROWSER_DIAGNOSTIC_COMPUTED_VALUES: Readonly<Record<string, SzDi
         docsSearch: docsSearchOf,
         parserMessage: args => textArg(args, 'message').replace(/\.$/, ''),
         writtenBy: writtenByOf,
+        nestedState: args =>
+            textArg(args, 'under') === '' ? textArg(args, 'state') : stateHolding(args, '…'),
+        hasPath: args => hasPathOf(args, ''),
+        innerState: args => {
+            // A list takes the state on each selector, not on its last one. An
+            // `:is()` around it matches nothing when one starts with `>`.
+            const state = stateSelectorOf(args);
+            const selectors = topLevelParts(textArg(args, 'argument'), ',');
+            const argument = selectors.map(selector => selector.trim() + state).join(', ');
+            return hasPathOf({ ...args, argument }, '');
+        },
+        outerState: args => stateHolding(args, `{ ${hasPathOf(args, '')} }`),
         groupLiteral: args => literal(textArg(args, 'groupValue')),
         valueLiteral: args =>
             textArg(args, 'valueType') === 'string'

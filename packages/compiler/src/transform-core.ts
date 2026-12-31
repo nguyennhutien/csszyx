@@ -35,6 +35,7 @@ import {
     withSzWarningsMuted,
 } from './sz-dev-warnings.js';
 import {
+    ARIA_STATES,
     BOOLEAN_SHORTHANDS,
     FLAG_ONLY_KEYS,
     KNOWN_SPECIAL_PROPERTIES,
@@ -62,6 +63,7 @@ export {
 export { keysDisplacedBy, keysSettledAway } from './keyword-families.js';
 // The key vocabulary, re-exported for the reason the closed-enum tables are.
 export {
+    ARIA_STATES,
     BOOLEAN_SHORTHANDS,
     KNOWN_SPECIAL_PROPERTIES,
     KNOWN_VARIANTS,
@@ -489,27 +491,6 @@ export const SPECIAL_VARIANTS: ReadonlySet<string> = new Set([
     'data',
     'aria',
     'supports',
-]);
-
-// ============================================================================
-// ARIA_STATES: Standard aria boolean states (vs arbitrary aria-[*] syntax)
-// ============================================================================
-/** @internal Used by csszyx's own packages; not a stable API. */
-export const ARIA_STATES: ReadonlySet<string> = new Set([
-    'checked',
-    'disabled',
-    'expanded',
-    'hidden',
-    'pressed',
-    'readonly',
-    'required',
-    'selected',
-    'busy',
-    'current',
-    'invalid',
-    'live',
-    'atomic',
-    'modal',
 ]);
 
 // ============================================================================
@@ -2200,8 +2181,8 @@ const _warnedHasArguments = new Set<string>();
 /**
  * Report a `has` argument the way the engine does: a known variant Tailwind
  * cannot test inside `:has()` (`has-argument-variant`), or a state written
- * directly under an element argument (`has-nested-state`), which tests the
- * element carrying `sz`. Development only, once per argument and state.
+ * under an element argument (`has-nested-state`), which tests the element
+ * carrying `sz`. Development only, once per argument and state.
  * @param scope - The scope the `has` is written under.
  * @param argument - The argument as written.
  * @param body - What the argument holds.
@@ -2219,7 +2200,7 @@ function reportHasArgument(scope: HasScope, argument: string, body: SzValue): vo
         if (isKnownVariantKey(argument)) {
             reportHasArgumentVariant(scope, argument);
         } else {
-            reportHasNestedStates(scope, argument, body);
+            reportHasNestedStates(scope, argument, body, MAX_SZ_DEPTH);
         }
     }
 }
@@ -2242,28 +2223,120 @@ function reportHasArgumentVariant(scope: HasScope, argument: string): void {
 }
 
 /**
- * `has-nested-state` for each state directly under an element argument, once
- * per scope, argument and state. The caller checks `NODE_ENV`.
+ * `has-nested-state` for each state under an element argument: by its name,
+ * under `not`, `data` or `aria`, as one key (`'data-[open]'`), and any of them
+ * inside a breakpoint or another condition. The caller checks `NODE_ENV`.
+ *
+ * Another element's state is left alone: `group` and `peer` name theirs, and
+ * a selector key (`'[&>span]'`, `'*'`) moves to a child. A `has` inside is an
+ * argument list of its own. Mirrors `nested_state_findings` in `lower.rs`.
  * @param scope - The scope the `has` is written under.
  * @param argument - The element argument.
  * @param body - What the argument holds.
+ * @param depth - The levels left; an object that holds itself ends here, and
+ * the lowering refuses it.
  */
 function reportHasNestedStates(
     scope: HasScope,
     argument: string,
     body: Record<string, unknown>,
+    depth: number,
 ): void {
-    for (const [state, inner] of Object.entries(body)) {
-        const seen = `${scope}\0${argument}\0${state}`;
-        if (!isRecordValue(inner) || hasCompoundName(state) === null) continue;
-        if (_warnedHasArguments.has(seen)) continue;
-        _warnedHasArguments.add(seen);
-        szReport({
-            diagnostic: HAS_NESTED_STATE,
-            args: { form: scope, argument, state },
-            at: szWarnLocation,
-        });
+    if (depth === 0) return;
+    for (const [written, value] of recordEntries(body)) {
+        const [key, inner] = nestedForm(written, value);
+        if (key === 'not' || key === 'data' || key === 'aria') {
+            for (const state of statesUnder(key, inner)) {
+                reportHasNestedState(scope, argument, state, key);
+            }
+        } else if (hasCompoundName(key) !== null) {
+            reportHasNestedState(scope, argument, key);
+        } else {
+            for (const nested of sameElementBodies(key, inner)) {
+                reportHasNestedStates(scope, argument, nested, depth - 1);
+            }
+        }
     }
+}
+
+/**
+ * A `not-*`, `data-*` or `aria-*` key as the two keys it stands for:
+ * `'data-[open]'` and `dataOpen` are `data: { open }`. Mirrors
+ * `nested_state_findings` in `lower.rs`.
+ * @param key - The key as written.
+ * @param inner - What it holds.
+ * @returns The variant and the state under it, or the entry as it is.
+ */
+function nestedForm(
+    key: string,
+    inner: Record<string, unknown>,
+): [key: string, inner: Record<string, unknown>] {
+    const flat = /^(not|data|aria)-(?:\[(.+)\]|(.+))$/s.exec(getVariantPrefix(key));
+    return flat ? [flat[1], { [flat[2] ?? flat[3]]: inner }] : [key, inner];
+}
+
+/**
+ * The states `not`, `data` or `aria` holds: under `not`, only a name with a
+ * `has-*` compound is one (`not: { md: … }` is a media condition).
+ * @param key - The variant.
+ * @param inner - What it holds.
+ * @returns The states as written.
+ */
+function statesUnder(key: 'not' | 'data' | 'aria', inner: Record<string, unknown>): string[] {
+    const states = recordEntries(inner).map(entry => entry[0]);
+    return key === 'not' ? states.filter(state => hasCompoundName(state) !== null) : states;
+}
+
+/**
+ * The entries of an object whose values are objects.
+ * @param object - The object.
+ * @returns Those entries, in order.
+ */
+function recordEntries(
+    object: Record<string, unknown>,
+): Array<[key: string, value: Record<string, unknown>]> {
+    return Object.entries(object).filter((entry): entry is [string, Record<string, unknown>] =>
+        isRecordValue(entry[1]),
+    );
+}
+
+/**
+ * The objects of sz keys a condition holds, when it is one on the element
+ * itself: a breakpoint, or `supports`, `min` and `max`, which name one each.
+ * @param key - The key, no state and none of `not`, `data` and `aria`.
+ * @param inner - What it holds.
+ * @returns The objects, or none when the key names another element.
+ */
+function sameElementBodies(
+    key: string,
+    inner: Record<string, unknown>,
+): Array<Record<string, unknown>> {
+    const level = key === 'has' || !/^[@\w]/.test(key) ? 5 : szLevelUnder(0, key);
+    if (level === 1) return recordEntries(inner).map(entry => entry[1]);
+    return level === 0 ? [inner] : [];
+}
+
+/**
+ * `has-nested-state`, once per scope, argument and state.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - The element argument.
+ * @param state - The state as written.
+ * @param under - The variant that holds it, when one does.
+ */
+function reportHasNestedState(
+    scope: HasScope,
+    argument: string,
+    state: string,
+    under?: 'not' | 'data' | 'aria',
+): void {
+    const seen = `${scope}\0${argument}\0${under}\0${state}`;
+    if (_warnedHasArguments.has(seen)) return;
+    _warnedHasArguments.add(seen);
+    szReport({
+        diagnostic: HAS_NESTED_STATE,
+        args: { form: scope, argument, state, ...(under && { under }) },
+        at: szWarnLocation,
+    });
 }
 
 /**

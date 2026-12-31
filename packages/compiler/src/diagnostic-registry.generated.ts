@@ -38,7 +38,7 @@ export const SZ_DIAGNOSTIC_REGISTRY_FORMAT = 1;
 export { SZ_DIAGNOSTIC_CONSTANTS } from './diagnostic-constants.generated.js';
 
 /** The computed values a template may name beside its args. */
-export const SZ_DIAGNOSTIC_COMPUTED: readonly string[] = ["canonical","note","enumAllowed","canonicalAllowed","bare","movedKey","movedValue","groups","maxNestingDepth","mergeTableFormat","fallbackReason","fallbackSuggestion","fallbackNote","earlier","example","spreadPlace","spellingHint","docsSearch","parserMessage","groupLiteral","writtenBy","valueLiteral"];
+export const SZ_DIAGNOSTIC_COMPUTED: readonly string[] = ["canonical","note","enumAllowed","canonicalAllowed","bare","movedKey","movedValue","groups","maxNestingDepth","mergeTableFormat","fallbackReason","fallbackSuggestion","fallbackNote","earlier","example","spreadPlace","spellingHint","docsSearch","parserMessage","groupLiteral","writtenBy","nestedState","hasPath","innerState","outerState","valueLiteral"];
 
 /** Every live id as the renderer reads it, in registry order. */
 export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
@@ -192,19 +192,14 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
     {
         "id": "has-nested-state",
         "position": "site",
-        "args": "form argument state",
+        "args": "form argument state under?",
         "text": {
-            "has": "`{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.",
-            "group": "`{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.",
-            "peer": "`{state}` under `peer: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the peer.",
-            "not": "`{state}` under `not: { has: { {argument}: … } }` tests this element, not the `{argument}` it contains."
+            "has": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.",
+            "group": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the group.",
+            "peer": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the peer.",
+            "not": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains."
         },
-        "help": {
-            "has": "for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.",
-            "group": "for the `{argument}`, write `group: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { group: { has: { {argument}: … } } }`.",
-            "peer": "for the `{argument}`, write `peer: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { peer: { has: { {argument}: … } } }`.",
-            "not": "for the `{argument}`, write `not: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { not: { has: { {argument}: … } } }`."
-        }
+        "help": "for the `{argument}`, write `{innerState}`; for this element, `{outerState}`."
     },
     {
         "id": "non-variant-object",

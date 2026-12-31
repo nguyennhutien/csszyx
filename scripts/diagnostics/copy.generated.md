@@ -200,21 +200,15 @@ help (not): put the condition around it, `{key}: { not: { has: { … } } }`, and
 
 summary: A state nested under a `has` argument, which applies to the element carrying `sz`.
 
-text (has): `{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.
+text (has): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.
 
-text (group): `{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.
+text (group): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the group.
 
-text (peer): `{state}` under `peer: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the peer.
+text (peer): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the peer.
 
-text (not): `{state}` under `not: { has: { {argument}: … } }` tests this element, not the `{argument}` it contains.
+text (not): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.
 
-help (has): for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.
-
-help (group): for the `{argument}`, write `group: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { group: { has: { {argument}: … } } }`.
-
-help (peer): for the `{argument}`, write `peer: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { peer: { has: { {argument}: … } } }`.
-
-help (not): for the `{argument}`, write `not: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { not: { has: { {argument}: … } } }`.
+help: for the `{argument}`, write `{innerState}`; for this element, `{outerState}`.
 
 ## non-variant-object
 
@@ -2227,6 +2221,22 @@ summary: `groupValue` as a JS literal: `true` bare, otherwise quoted.
 ## computed writtenBy
 
 summary: The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.
+
+## computed nestedState
+
+summary: The nested condition as written: `disabled`, or `not: { checked: … }` when `under` names the variant that holds it.
+
+## computed hasPath
+
+summary: The `has` around it, inside its `group`, `peer` or `not`.
+
+## computed innerState
+
+summary: The same `has` with the condition in its selector (`input:not(:checked)`), which tests the element inside (ARIA_STATES).
+
+## computed outerState
+
+summary: The condition around the `has`, which tests this element.
 
 ## computed valueLiteral
 

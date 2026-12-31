@@ -280,8 +280,18 @@ write a pseudo-class with its colon (`':checked'`) to keep it a selector.
 A state nested under an element applies to this element, not the one inside:
 `has: { input: { disabled: … } }` → `has-[input]:disabled:` styles this element
 while it is disabled. For the input, write `has: { 'input:disabled': … }`; to
-say it plainly, write `disabled: { has: { input: … } }`. The build reports the
-nested form as `has-nested-state` (`info`).
+say it plainly, write `disabled: { has: { input: … } }`. The same holds for a
+state under `not`, `data` or `aria`, and for one inside a breakpoint:
+
+| To test the element inside | Write |
+| --- | --- |
+| a state | `has: { 'input:disabled': … }` |
+| not in a state | `has: { 'input:not(:checked)': … }` |
+| a data attribute | `has: { 'a[data-open]': … }` |
+| an ARIA state | `has: { 'a[aria-expanded=true]': … }` |
+
+The build reports the nested form as `has-nested-state` (`info`), with the
+selector to write.
 
 A breakpoint, `dark`, `print` or a pseudo-element cannot be tested inside
 `:has()`: `has: { sm: … }` keeps `has-[:sm]`, which matches nothing, and is

@@ -116,7 +116,7 @@ function readTables() {
             removedBooleanSugarReplacement: core.objectOfStringObjects('REMOVED_BOOLEAN_SUGAR'),
             replacedKeys: core.stringSet('REPLACED_KEYS'),
             knownVariants: keyTables.stringSet('KNOWN_VARIANTS'),
-            ariaStates: core.stringSet('ARIA_STATES'),
+            ariaStates: keyTables.stringSet('ARIA_STATES'),
             hasArgumentVariants: stateVariants.stringSet('HAS_ARGUMENT_VARIANTS'),
             specialVariants: core.stringSet('SPECIAL_VARIANTS'),
             suggestionMap: keyTables.stringObject('SUGGESTION_MAP'),
