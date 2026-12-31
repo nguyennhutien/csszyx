@@ -174,9 +174,10 @@ export interface CheckOptions {
      * paths, not a glob. Given, this replaces the glob scan entirely — a hook
      * that also walked the project would report files the author did not touch.
      *
-     * Scoping is sound because the scan lowers each file on its own, with no
-     * cross-module registry, so a file checked alone yields exactly what it
-     * yields in a whole-project run.
+     * The scan lowers each file on its own, reading what it imports from disk,
+     * so a file checked alone yields what it yields in a whole-project run,
+     * but for one finding: only a whole run knows that the build does not read
+     * the file an imported `szv` factory is declared in.
      */
     files?: string[];
 }
@@ -202,12 +203,9 @@ interface SzIssue {
 }
 
 /**
- * The engine diagnostics of one file that `check` lists. It leaves two to the
- * build log: a fallback whose classes another `sz` may collect, which is advice
- * about one sz prop, and every syntax error after a file's first, since a file
- * that does not parse is one finding however many errors it holds. A fallback
- * whose classes were never collected (`fallback-missing-css`) is listed: those
- * classes have no CSS.
+ * The engine diagnostics of one file that `check` lists: all but every syntax
+ * error after the first, since a file that does not parse is one finding
+ * however many errors it holds.
  *
  * @param issues - The diagnostics of one file.
  * @returns The ones `check` lists, in order.
@@ -215,7 +213,6 @@ interface SzIssue {
 function checkedIssues<T extends Pick<SzIssue, 'code'>>(issues: readonly T[]): T[] {
     let parseErrorListed = false;
     return issues.filter(issue => {
-        if (issue.code === 'fallback-nudge') return false;
         if (issue.code !== 'parse-error') return true;
         if (parseErrorListed) return false;
         parseErrorListed = true;
@@ -986,7 +983,7 @@ function printDeadClassReport(out: Reporter, report: DeadClassReport): void {
 
     if (found.length === 0 && broken.length === 0) {
         out.success(
-            `Every one of the ${emittedCount} emitted class(es) produces CSS under this project's Tailwind${acceptedNote}.`,
+            `Every one of the ${emittedCount} class(es) the build read produces CSS under this project's Tailwind${acceptedNote}.`,
         );
         return;
     }
@@ -1156,6 +1153,8 @@ interface Lowering {
     classPrefix: string | null;
     /** Whether imported sz objects are lowered, as `csszyx.config` sets it. */
     importedStaticSz: boolean;
+    /** Whether the build collects a file's classes; absent when the run cannot tell. */
+    collects?: (file: string) => boolean;
 }
 
 /** The engine could not run: its error message, for the run to print. */
@@ -1260,6 +1259,7 @@ async function collectSzDiagnostics(
  *        the file reports an imported binding it could not read.
  * @param sinks.classPrefix - The Tailwind prefix to lower with, or null.
  * @param sinks.importedStaticSz - Whether imported sz objects are lowered.
+ * @param sinks.collects - Whether the build collects a file's classes.
  * @param sinks.modules - Provider modules already read in this run.
  * @returns The file's compiler diagnostics, the first line of the error the
  *          engine threw on it, or the engine's error when it cannot run.
@@ -1275,10 +1275,12 @@ function recordFileClasses(
         unfollowed: UnfollowedImport[];
         classPrefix: string | null;
         importedStaticSz: boolean;
+        collects?: (file: string) => boolean;
         modules: ProviderModuleCache;
     },
 ): SzDiagnosticIssue[] | string | EngineDown {
-    const { classOrigins, underscoreSites, classPrefix, importedStaticSz, modules } = sinks;
+    const { classOrigins, underscoreSites, classPrefix, importedStaticSz, collects, modules } =
+        sinks;
     try {
         // The imported sz objects and szv factories the build hands this file,
         // so an object the build reads is lowered and checked here too.
@@ -1287,6 +1289,7 @@ function recordFileClasses(
             source,
             root: cwd,
             importedStaticSz,
+            collects,
             modules,
         });
         const options: TransformSourceOptions = { filename: file, rootDir: cwd, classPrefix };
@@ -1920,8 +1923,8 @@ function reportSelectedIssues(
             : `No selected sz issues across ${fileCount} files; ${leftOut} left out by --rule or --ignore-rule.`,
     );
     out.info(
-        'Scope: static `sz` props and `szv()`/`szr()` catalogs; keys built from runtime data ' +
-            '(an array, a spread, a `dynamic()` value) cannot be checked.',
+        'Scope: static `sz` props and `szv()`/`szr()` catalogs; a name or a call in an `sz` array, ' +
+            'a style passed in another prop and a `dynamic()` value are not checked.',
     );
 }
 
@@ -2192,13 +2195,13 @@ async function lowerWithProjectPrefix(
     out: Reporter,
     files: string[],
     cwd: string,
-    project: { importedStaticSz: boolean; known?: OpenedOracles },
+    project: Omit<Lowering, 'classPrefix'> & { known?: OpenedOracles },
 ): Promise<{
     lowered: SzDiagnostics;
     opened: OpenedOracles;
     disagreement: string[] | null;
 } | null> {
-    const { importedStaticSz, known } = project;
+    const { known, ...shared } = project;
     // Each provider module is read once for the run: no file changes during
     // it, and what a module exports does not depend on the prefix.
     const modules: ProviderModuleCache = new Map();
@@ -2206,7 +2209,7 @@ async function lowerWithProjectPrefix(
         out,
         files,
         cwd,
-        { classPrefix: null, importedStaticSz },
+        { classPrefix: null, ...shared },
         modules,
     );
     if (!unprefixed) return null;
@@ -2222,7 +2225,7 @@ async function lowerWithProjectPrefix(
                   out,
                   files,
                   cwd,
-                  { classPrefix: prefix, importedStaticSz },
+                  { classPrefix: prefix, ...shared },
                   modules,
               );
     return lowered && { lowered, opened, disagreement };
@@ -2262,6 +2265,28 @@ async function withNamedSources(
     const files =
         named !== null && named.length > 0 ? sortStrings([...scan.files, ...named]) : scan.files;
     return { files, known };
+}
+
+/**
+ * Which files the build collects classes from: the ones a whole run reads.
+ *
+ * A run narrowed by a directory, `--files`, `--pattern` or `--ignore` reads
+ * fewer than the build does, so it cannot say that a file it left out has no
+ * CSS. The plugin's options are not known here: a folder outside the project
+ * counts as left out, also where the build opts it in with `compileSources`.
+ *
+ * @param files - The files this run reads.
+ * @param options - The run's options.
+ * @returns The test for one absolute path, or undefined on a narrowed run.
+ */
+function collectedFiles(
+    files: readonly string[],
+    options: CheckOptions,
+): ((file: string) => boolean) | undefined {
+    const { dir, files: named, pattern, ignore } = options;
+    if (dir !== undefined || named || pattern !== undefined || ignore?.length) return undefined;
+    const collected = new Set(files.map(withPosixSeparators));
+    return file => collected.has(withPosixSeparators(file));
 }
 
 /**
@@ -2309,6 +2334,7 @@ export async function check(options: CheckOptions = {}): Promise<void> {
     const scanned = await lowerWithProjectPrefix(out, files, cwd, {
         // `csszyx.config` sets it for every lane; `check` has no flag of its own.
         importedStaticSz: projectImportedStaticSz(policy.options.importedStaticSz, undefined),
+        collects: collectedFiles(files, options),
         known,
     });
     if (!scanned) return;

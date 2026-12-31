@@ -134,7 +134,7 @@ export default defineConfig({
 
 | Field | Meaning |
 | --- | --- |
-| `preset` | The starting levels. `recommended` (the default) makes every finding an `error`, a value csszyx drops such as a gradient layer on `mask` (`moved-value`) included, except notes about a choice the author made or output that is still complete — `class-precedence`, `duplicate-sz`, `has-nested-state`, `merge-covered-key`, `merge-covered-class`, `fallback-nudge`, `mangle-vars-hoist-skipped`, `redundant-bracket` and `variable-shadow-opacity` are `info`, and `merge-classifier-unavailable` is `warn`. `slash-opacity-string` and `color-slash-opacity` stay `error` although the class is written: a hex, a colour function or a variable with a slash opacity writes a value no browser takes, which the dead-class check cannot see. `atomic` raises the notes to `warn`, for an app reviewing every site where csszyx changed what was written. |
+| `preset` | The starting levels. `recommended` (the default) makes every finding an `error`, a value csszyx drops such as a gradient layer on `mask` (`moved-value`) included, except notes about a choice the author made, output that is still complete, or a value the build could not read — `class-precedence`, `duplicate-sz`, `has-nested-state`, `merge-covered-key`, `merge-covered-class`, `mangle-vars-hoist-skipped`, `redundant-bracket` and `variable-shadow-opacity` are `info`, and `fallback-nudge` and `merge-classifier-unavailable` are `warn`. `slash-opacity-string` and `color-slash-opacity` stay `error` although csszyx writes the class: a hex, a colour function or a variable with a slash opacity writes a value no browser takes, which the dead-class check cannot see. `atomic` raises the notes to `warn`, for an app reviewing every site where csszyx changed the source spelling. |
 | `rules` | A level per id: `off`, `info`, `warn` or `error`. An id is a pass of `csszyx check` (`sz-diagnostic`, `dead-class`, `broken-opacity`, `sibling-keyword`, `theme-collision`, `merge-covered-key`, `merge-covered-class`) or a kind (`unknown-key`, `class-precedence`, `prefix-disagreement` and the rest of the [kinds `check --json` reports](/docs/reference/warnings/#running-it-as-a-git-hook)). A pass id sets every kind under it; a kind id beats its pass. |
 | `allow` | Names to leave out of every report: `classes` that produce no CSS on purpose (as `check --allow`), theme `tokens` that shadow a utility on purpose (as `check --allow-token`). A filter on the report only — the class is still emitted. |
 | `importedStaticSz` | Top level, beside `diagnostics`. Whether a static sz object imported from another module is compiled into its importers; on unless set. Every bundler lane, `csszyx next prebuild`/`watch` and `csszyx check` read it here, and it wins over the plugin option of the same name; when the two disagree the build says so. See [below](#imported-static-sz-objects-importedstaticsz). |
@@ -716,6 +716,11 @@ is skipped (no CSS) — csszyx warns at build end and lists those files, naming
 any that export `szv` factories, because those also cost every importer its
 cross-module precompile. A path that does not resolve to a directory is reported
 in a build warning.
+
+`csszyx check` does not read this option. It reports a call to a factory from a
+folder outside the project as `fallback-missing-css`, also where the build
+compiles that folder. Turn the finding off for the files that import it with
+`overrides` in `csszyx.config`.
 
 <Aside type="caution" title="This option was renamed">
 It used to be `compilePackages`, which took package **names**. If your config

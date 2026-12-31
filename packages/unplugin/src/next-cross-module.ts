@@ -79,6 +79,12 @@ export interface NextCrossModuleInput {
     importedStaticSz?: boolean;
     /** Modules read earlier in the same run; one per resolution when absent. */
     modules?: ProviderModuleCache;
+    /**
+     * Whether the build collects the classes of a file. A factory config from a
+     * file it does not is left out: its classes were read and still have no
+     * CSS. Absent, every provider counts as collected.
+     */
+    collects?: (file: string) => boolean;
 }
 
 /**
@@ -122,8 +128,9 @@ export function clearNextAliasCache(): void {
  * @returns The registry slice and the providers it came from.
  */
 export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossModuleResolution {
-    const empty: NextCrossModuleResolution = { statics: {}, providers: [], unaliased: [] };
-    if (!input.source.includes('from')) return empty;
+    const resolution: NextCrossModuleResolution = { statics: {}, providers: [], unaliased: [] };
+    if (!input.source.includes('from')) return resolution;
+    const { statics, providers, unaliased } = resolution;
 
     let aliases = aliasesByRoot.get(input.root);
     if (aliases === undefined) {
@@ -132,9 +139,6 @@ export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossMo
     }
 
     const directory = path.dirname(input.filename);
-    const statics: ResolvedCrossModuleEntries = {};
-    const providers: string[] = [];
-    const unaliased: string[] = [];
 
     // At least one cache per resolution: a barrel and the file that imports it
     // often name the same provider, and re-reading it per specifier would parse
@@ -151,12 +155,12 @@ export function resolveNextCrossModule(input: NextCrossModuleInput): NextCrossMo
             // says so, and an edit that ADDS an export has to invalidate this
             // importer too.
             providers.push(provider);
-            const walk: ForwardContext = { aliases, modules, providers };
+            const walk: ForwardContext = { ...input, aliases, modules, providers };
             recordEntries(statics, specifier, providerExports(provider, walk), input, names);
             break;
         }
     }
-    return { statics, providers, unaliased };
+    return resolution;
 }
 
 /** One provider module as this lane reads it: what it has, and where it points. */
@@ -171,6 +175,7 @@ interface ForwardContext {
     modules: Map<string, ProviderModule>;
     /** Appended in place: every module followed THROUGH must be watched too. */
     providers: string[];
+    collects?: (file: string) => boolean;
 }
 
 /**
@@ -188,8 +193,7 @@ function providerExports(
     provider: string,
     context: ForwardContext,
 ): readonly CrossModuleRegistryEntry[] {
-    const module = readProviderModule(provider, context.modules);
-    if (module.forwards.length === 0) return module.entries;
+    const module = readProviderModule(provider, context);
     const declared = new Set(module.entries.map(entry => entry.exportName));
     const resolved = [...module.entries];
     for (const forward of module.forwards) {
@@ -199,7 +203,7 @@ function providerExports(
             hops: MAX_FORWARD_HOPS,
             visited: new Set([forwardVisitKey(provider, forward.exportName)]),
         });
-        if (found !== undefined) resolved.push({ ...found, exportName: forward.exportName });
+        if (found) resolved.push({ ...found, exportName: forward.exportName });
     }
     return resolved;
 }
@@ -239,12 +243,11 @@ function followForward(
         if (walk.visited.has(key)) return undefined;
         walk.visited.add(key);
         context.providers.push(next);
-        const module = readProviderModule(next, context.modules);
+        const module = readProviderModule(next, context);
         const own = module.entries.find(entry => entry.exportName === forward.importedName);
-        if (own !== undefined) return own;
+        if (own) return own;
         const link = module.forwards.find(item => item.exportName === forward.importedName);
-        if (link === undefined) return undefined;
-        return followForward(next, link, context, { hops: walk.hops - 1, visited: walk.visited });
+        return link && followForward(next, link, context, { ...walk, hops: walk.hops - 1 });
     }
     return undefined;
 }
@@ -253,12 +256,12 @@ function followForward(
  * Read one provider's exports and links, once per resolution.
  *
  * @param provider - Absolute provider path.
- * @param cache - Modules already read during this resolution.
+ * @param context - Modules already read, and which files are collected.
  * @returns What the module has and where it points.
  */
-function readProviderModule(provider: string, cache: Map<string, ProviderModule>): ProviderModule {
-    const hit = cache.get(provider);
-    if (hit !== undefined) return hit;
+function readProviderModule(provider: string, context: ForwardContext): ProviderModule {
+    const hit = context.modules.get(provider);
+    if (hit) return hit;
     let module: ProviderModule = { entries: [], forwards: [] };
     try {
         const text = readFileSync(provider, 'utf8');
@@ -267,7 +270,12 @@ function readProviderModule(provider: string, cache: Map<string, ProviderModule>
         const links = scanModuleLinks([{ filename: provider, source: text }], {
             registryEntries: true,
         })[0] as ModuleLinks;
-        module = { entries: links.registryEntries, forwards: links.forwards };
+        module = {
+            entries: links.registryEntries.filter(
+                entry => entry.kind === 'sz-object' || context.collects?.(provider) !== false,
+            ),
+            forwards: links.forwards,
+        };
     } catch (error) {
         // A provider that cannot be read costs the optimization for its
         // importers. Letting it throw would fail the build of a file whose own
@@ -284,7 +292,7 @@ function readProviderModule(provider: string, cache: Map<string, ProviderModule>
             throw error;
         }
     }
-    cache.set(provider, module);
+    context.modules.set(provider, module);
     return module;
 }
 
@@ -371,5 +379,5 @@ export function configWithImportedStaticSz(
  * @returns The same paths, deduplicated and separator-normalized.
  */
 export function normalizeProviderPaths(providers: readonly string[]): string[] {
-    return [...new Set(providers.map(provider => withPosixSeparators(provider)))];
+    return [...new Set(providers.map(withPosixSeparators))];
 }

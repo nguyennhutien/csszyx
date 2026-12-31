@@ -1,7 +1,7 @@
 /**
  * One cause, one message — wherever a refused szv factory surfaces.
  *
- * A factory the build saw declared as `szv` and refused to precompile already
+ * A factory the build saw declared as `szv` and could not read already
  * reported well at the `szr` position: it named the factory as what it is and
  * the config path that disqualified it. At the sz-attribute position the same
  * factory reported as a generic unknown function instead, so the message told
@@ -13,7 +13,7 @@
  * the call site instead of the config. Both positions now route through the same
  * classifier.
  *
- * The narrow boundary here: only a CONFIG-level refusal rewrites. A call to a
+ * The narrow boundary here: only a config the build could not read rewrites. A call to a
  * function the parse never saw declared as `szv` is still a generic unknown
  * function, and a factory that qualified has nothing in its config to point at.
  */
@@ -36,9 +36,9 @@ function diagnosticsFor(engine: ParityEngine, body: string): string[] {
         .filter(message => !message.includes('Tip: run'));
 }
 
-/** A factory whose config disqualifies at a position worth naming. */
+/** A factory whose config holds a value the build cannot read. */
 const DISQUALIFIED_FACTORY =
-    "const t = szv({ base: { color: 'red-500' }, " +
+    'const t = szv({ base: { color: pick() }, ' +
     "variants: { c: { blue: { color: 'blue-500' } } } });\n";
 
 describe.each(ENGINES)('a refused szv factory in an sz attribute (%s)', (_name, engine) => {

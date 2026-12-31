@@ -103,11 +103,11 @@ describe('config docs sync', () => {
             'utf8',
         );
         const row = configDocs.split('\n').find(line => line.startsWith('| `preset` |')) ?? '';
-        // "… — `a`, `b` … are `info`, and `c` is `warn`. `atomic` …"
+        // "… — `a`, `b` … are `info`, and `c` and `d` are `warn`. `atomic` …"
         const [infoClause = '', rest = ''] = row
             .slice(row.indexOf(' — '))
             .split(' are `info`, and ');
-        const warnClause = rest.split(' is `warn`')[0] ?? '';
+        const warnClause = rest.split(' are `warn`')[0] ?? '';
         const ids = (clause: string): string[] =>
             [...clause.matchAll(/`([a-z-]+)`/g)].map(match => match[1] as string).sort();
         const recommended = (level: string): string[] =>

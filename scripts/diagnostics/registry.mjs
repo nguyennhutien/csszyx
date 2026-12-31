@@ -897,9 +897,10 @@ export const DIAGNOSTICS = [
         id: 'fallback-nudge',
         summary: 'A value the build leaves to the runtime, which turns it into classes.',
         surfaces: { engine: {} },
-        // Advisory: another `sz`, `szs` or `szv` may give the classes their CSS,
-        // and the build cannot tell from here.
-        defaults: { recommended: 'info', atomic: 'warn' },
+        // One for each value the build could not read. Not an error: another
+        // `sz`, `szs` or `szv` may give its classes their CSS, and the build
+        // cannot tell from here.
+        defaults: { recommended: 'warn', atomic: 'warn' },
         position: 'site',
         args: {
             site: { type: ['enum', 'sz', 'sz-array-element'] },
@@ -2893,7 +2894,7 @@ export const DIAGNOSTICS = [
         args: { count: NUMBER },
         text: 'This build held back {count} finding(s) at `info` and listed none of them.',
         help: 'run a development build with `quiet` unset to see each one with its file and position, or `csszyx check` to list the sz findings among them.',
-        note: 'they are every finding at `info`: by default the ones csszyx handles itself, such as an `sz` prop that falls back to the runtime or a class an `sz` class on the same element covers, and any finding `csszyx.config` sets to `info`.',
+        note: 'they are every finding at `info`: by default the ones csszyx handles itself, such as a class an `sz` class on the same element covers, and any finding `csszyx.config` sets to `info`.',
         sources: ['packages/unplugin/src/transform-diagnostics.ts'],
     },
     {

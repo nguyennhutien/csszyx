@@ -137,11 +137,12 @@ describe.each(ARTIFACTS)('explainSz on the %s artifact', (_name, engine) => {
         ['{ p: [4] }', /cannot be read at build time/],
         ['{ p: [1, , 2] }', /cannot be read at build time/],
         ['{ ...props }', /unresolvable-spread|cannot be read at build time/],
-        ['{ [key]: 4 }', /cannot be read at build time/],
-        ['{ go() {} }', /cannot be read at build time/],
+        ['{ [key]: 4 }', /`key` could not be resolved/],
+        // Neither names a class, so the build has no value to report.
+        ['{ go() {} }'],
         ['someVar', /`someVar` could not be resolved/],
-        ['42', /cannot be read at build time/],
-    ])('%s is left to the runtime, as the build leaves it', (sz, reason) => {
+        ['42'],
+    ])('%s is left to the runtime, as the build leaves it', (sz, reason?: RegExp) => {
         expect(() => buildClassName(engine, sz)).toThrow(/left .* to the runtime/);
         expect(() => explainSz(sz, engine)).toThrow(ExplainParseError);
         expect(() => explainSz(sz, engine)).toThrow(
@@ -150,7 +151,11 @@ describe.each(ARTIFACTS)('explainSz on the %s artifact', (_name, engine) => {
         expect(() => explainSz(sz, engine)).not.toThrow(/\d:\d/);
         expect(thrown(() => explainSz(sz, engine))).toMatchObject({
             code: 'explain-input-invalid',
-            args: { form: 'runtime-only', input: sz, diagnostics: [expect.stringMatching(reason)] },
+            args: {
+                form: 'runtime-only',
+                input: sz,
+                ...(reason && { diagnostics: [expect.stringMatching(reason)] }),
+            },
         });
     });
 

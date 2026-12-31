@@ -1005,7 +1005,7 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             "engine": {}
         },
         "defaults": {
-            "recommended": "info",
+            "recommended": "warn",
             "atomic": "warn"
         },
         "position": "site",

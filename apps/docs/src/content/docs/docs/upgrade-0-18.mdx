@@ -119,6 +119,7 @@ which you search for.
 | [Global variable map format](#the-global-variable-map-carries-its-format) | a tool reading `.csszyx/global-var-map.json` reads no aliases | your tool | you, if a tool reads it |
 | [Logical keys need Tailwind 4.2](#logical-block-and-inline-keys-need-tailwind-42) | `[csszyx] dead-class:` on `pbs-4` | the build, `csszyx check` | you |
 | [`migrate` asks your Tailwind](#migrate-leaves-classes-your-tailwind-does-not-serve) | more entries under `Unrecognized classes` | `csszyx migrate` | you |
+| [A value the build cannot read](#a-value-the-build-cannot-read-is-a-warning) | `[csszyx] fallback-nudge:` on `sz={next()}`, now also from a production build | the build, `csszyx check` | you |
 | [Config edits apply without a restart](#csszyxconfig-sets-how-loudly-each-finding-is-reported) | findings printed again at their new level | dev and watch lanes | nothing |
 | [Server Component loads](#a-server-component-stops-on-every-way-it-loads-client-only-csszyx) | `[csszyx] rsc-boundary-violation:` on a re-export, `require()` or `import()` of client-only csszyx | the build | you |
 
@@ -2016,6 +2017,41 @@ value in every array.
 
 **The edit.** Write the colour beside every `op` in an array element, and
 update the snapshots whose class order changed.
+
+## A value the build cannot read is a warning
+
+Since 0.18.1. `fallback-nudge` names an `sz` value whose classes the build could
+not collect, such as `sz={next()}`. The element gets a class with no CSS unless
+another `sz`, `szs` or `szv` names it. The finding was `info`: the dev build
+printed it, and `csszyx check` left it out.
+
+| | 0.18.0 | 0.18.1 |
+| --- | --- | --- |
+| Level under `recommended` | `info` | `warn` |
+| `csszyx check` | does not list it | lists it, and still exits 0 |
+| `csszyx check --fail-on warn` | exits 0 | exits 1 |
+| Production build | does not print it | prints it |
+| Place it names | the element | the value inside `sz` |
+
+A call to an `szv` factory whose config the build read is no longer reported:
+every class it can return has its CSS.
+
+**This reaches you** when `csszyx check` lists `fallback-nudge`.
+
+**The edit.** Write the value as
+[one of the spellings the build reads](/docs/build-time-vs-runtime/#which-spelling-for-which-value).
+To return to the 0.18.0 level while you do, set it in `csszyx.config`:
+
+```ts
+export default { diagnostics: { rules: { 'fallback-nudge': 'info' } } };
+```
+
+`'off'` removes it from the dev build and from `csszyx check` as well.
+
+A ternary of style objects under a name, `const s = user.on ? { m: 1 } : { m: 2 }`,
+is now merged in the browser when its test can change between the declaration
+and the element. The classes and their CSS are the same. To keep it compiled,
+write the ternary inside `sz`, or read `on` into a `const` first.
 
 ## classNameToSzObject takes an options object
 

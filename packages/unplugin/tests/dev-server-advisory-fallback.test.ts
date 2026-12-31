@@ -1,12 +1,11 @@
 /**
- * Advisory sz fallbacks in a dev server.
+ * Usage nudges in a dev server.
  *
- * An advisory fallback says the runtime path was taken where a compiled one
- * was possible. A production build holds the list back and prints a count at
+ * A nudge is a finding at `info`: a note where the output is complete. A production build holds the list back and prints a count at
  * the end instead; a dev server has no end, so if it holds the list back the
  * reader is told nothing at all. The production signal was read from
  * `NODE_ENV`, which a monorepo script may well set while running `vite dev`,
- * and that combination reported neither the fallbacks nor the count.
+ * and that combination reported neither the nudges nor the count.
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,7 +31,10 @@ afterEach(async () => {
 async function warningsFromDevServer(quiet?: 'nudges' | 'all'): Promise<string[]> {
     const root = mkdtempSync(join(tmpdir(), 'csszyx-dev-advisory-'));
     mkdirSync(join(root, 'src'), { recursive: true });
-    writeFileSync(join(root, 'src/App.tsx'), 'export const App = ({ box }) => <div sz={box} />;\n');
+    writeFileSync(
+        join(root, 'src/App.tsx'),
+        "export const App = () => <div sz={{ p: '[4px]' }} />;\n",
+    );
     const warnings: string[] = [];
     const record = (message: string): void => {
         warnings.push(message);
@@ -62,28 +64,28 @@ async function warningsFromDevServer(quiet?: 'nudges' | 'all'): Promise<string[]
     return warnings;
 }
 
-describe('advisory fallbacks in a dev server', () => {
-    it('lists a fallback even when NODE_ENV says production', async () => {
+describe('usage nudges in a dev server', () => {
+    it('lists a nudge even when NODE_ENV says production', async () => {
         const before = process.env.NODE_ENV;
         process.env.NODE_ENV = 'production';
         try {
             const warnings = await warningsFromDevServer();
-            expect(warnings.join('\n')).toContain('fallback-nudge');
+            expect(warnings.join('\n')).toContain('redundant-bracket');
         } finally {
             if (before === undefined) delete process.env.NODE_ENV;
             else process.env.NODE_ENV = before;
         }
     }, 60_000);
 
-    it('lists a fallback in an ordinary dev server', async () => {
+    it('lists a nudge in an ordinary dev server', async () => {
         const warnings = await warningsFromDevServer();
-        expect(warnings.join('\n')).toContain('fallback-nudge');
+        expect(warnings.join('\n')).toContain('redundant-bracket');
     }, 60_000);
 
     // Asking for a calmer log is a decision about this list, and it holds in a
     // dev server exactly as it does in a build.
     it('holds the list back when a quiet mode asked for it', async () => {
         const warnings = await warningsFromDevServer('nudges');
-        expect(warnings.join('\n')).not.toContain('fallback-nudge');
+        expect(warnings.join('\n')).not.toContain('redundant-bracket');
     }, 60_000);
 });

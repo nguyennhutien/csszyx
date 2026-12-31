@@ -2,10 +2,10 @@
  * Engine-boundary edges of `csszyx check`.
  *
  * The scan runs the real engine over every file, so two things must hold that
- * the happy-path suite never exercises: a fallback whose classes were still
- * collected is the build log's note, not a check finding, while one whose
- * classes were never collected is; and a file the engine cannot process at
- * all is named and fails the run, without stopping the scan of the rest.
+ * the happy-path suite never exercises: a value the build could not read is
+ * listed, and one it read whole but left to the runtime is not; and a file the
+ * engine cannot process at all is named and fails the run, without stopping
+ * the scan of the rest.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,12 +78,34 @@ afterEach(() => {
 });
 
 describe('csszyx check engine edges', () => {
-    it('leaves a fallback whose classes were collected to the build log', async () => {
+    it('lists an sz value the build could not read, at warn, and passes', async () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-        // A forwarded prop is `fallback-nudge`: the caller's literal is
-        // collected where the caller writes it.
         const cwd = projectWith({
-            'src/Fallback.tsx': 'export const C = ({ s }) => <div sz={s} />;',
+            'src/Fallback.tsx': 'export const C = ({ on, s }) => <div sz={on ? { m: 1 } : s} />;',
+        });
+
+        await check({ cwd, json: true });
+
+        const { findings } = JSON.parse(log.mock.calls.flat().join('\n'));
+        expect(findings).toContainEqual(
+            expect.objectContaining({
+                rule: 'sz-diagnostic',
+                kind: 'fallback-nudge',
+                file: 'src/Fallback.tsx',
+                level: 'warn',
+                line: 1,
+                column: 58,
+                args: expect.objectContaining({ shape: 'identifier', detail: 's' }),
+            }),
+        );
+        expect(process.exitCode).not.toBe(1);
+    });
+
+    it('says nothing of a runtime sz value the build read whole', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const cwd = projectWith({
+            'src/Read.tsx':
+                'export const C = ({ on, up }) => <div sz={on ? { m: up ? 1 : 2 } : { m: 3 }} />;',
         });
 
         await check({ cwd, json: true });

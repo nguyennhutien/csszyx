@@ -4,10 +4,11 @@
 //! result contract without enabling source rewrite yet.
 
 use super::{
+    contract::Args,
     css_var_planner::apply_css_variable_mangling,
     diagnostics::Diagnostics,
     fast_path::{triage_source, FastPathTriage},
-    generated::diagnostic_codes::issue,
+    generated::diagnostic_codes::{issue, DiagnosticCode},
     global_var_aliases::apply_global_var_aliases,
     lower::{collect_unknown_sz_keys, lower_source_ir_classes},
     parser::{parse_source_shell_with_registries, CrossModuleRegistries, AST_BUDGET},
@@ -305,7 +306,6 @@ fn transform_static_classes_with_options(
     diagnostics.extend(site_fallback_diagnostics(&parsed.ir));
     diagnostics.extend(deferred_variant_diagnostics(&parsed.ir));
     diagnostics.extend(style_spread_collision_diagnostics(&parsed.ir));
-    diagnostics.extend(deferred_array_object_diagnostics(&parsed.ir));
     diagnostics.extend(unsupported_recovery_diagnostics(&parsed.ir));
     diagnostics.extend(unknown_property_diagnostics(&parsed.ir));
     diagnostics.extend(var_hostile_diagnostics(&parsed.ir));
@@ -551,14 +551,15 @@ fn site_fallback_diagnostics(ir: &super::SourceIr) -> Diagnostics {
 
     ir.site_fallbacks
         .iter()
-        .map(|fallback| {
+        .filter_map(|fallback| {
             // An unread `szr` argument or `szv` config never had its classes
             // collected, whatever the expression's kind.
             let site_name = match fallback.site {
                 SzFallbackSiteIr::Szr => "szr",
                 SzFallbackSiteIr::Szv => "szv",
+                SzFallbackSiteIr::Sz => return None,
             };
-            (
+            Some((
                 issue::fallback_missing_css(
                     site_name,
                     Some(fallback_shape(fallback.kind)),
@@ -567,9 +568,15 @@ fn site_fallback_diagnostics(ir: &super::SourceIr) -> Diagnostics {
                     None,
                 ),
                 fallback.offset,
-            )
+            ))
         })
         .collect()
+}
+
+/// The span of an `sz` array element that is an object literal left whole to
+/// the runtime. Its own report says why: one runtime value takes the element.
+fn object_element_span(part: &super::StaticArrayPartIr) -> Option<super::TextSpan> {
+    part.dynamic_span.filter(|_| part.dynamic_object_literal)
 }
 
 /// The `shape` arg of a fallback diagnostic: what the build found in place
@@ -577,7 +584,7 @@ fn site_fallback_diagnostics(ir: &super::SourceIr) -> Diagnostics {
 const fn fallback_shape(kind: super::RuntimeFallbackKindIr) -> &'static str {
     use super::RuntimeFallbackKindIr;
     match kind {
-        RuntimeFallbackKindIr::Call => "call",
+        RuntimeFallbackKindIr::Call | RuntimeFallbackKindIr::MethodCall => "call",
         RuntimeFallbackKindIr::Identifier => "identifier",
         RuntimeFallbackKindIr::Import => "import",
         RuntimeFallbackKindIr::Member => "member",
@@ -610,55 +617,83 @@ fn deferred_variant_diagnostics(ir: &super::SourceIr) -> Diagnostics {
         .collect()
 }
 
-/// Build-log diagnostics for `sz` props left to the runtime `_sz(...)` helper.
-///
-/// Emits one finding per attribute: for an object literal with a top-level
-/// spread, the unresolvable-spread notice; otherwise missing CSS or a nudge,
-/// as the shared matrix decides for the expression's kind.
-fn runtime_fallback_diagnostics(ir: &super::SourceIr) -> Diagnostics {
+/// The finding that stands for a whole `sz` left to the runtime: an object with
+/// a spread the build cannot read, or a value whose kind always costs its
+/// classes, as the shared matrix says. Any other is reported value by value.
+fn attribute_fallback_issue(attr: &super::SzAttributeIr) -> Option<(DiagnosticCode, Args)> {
     use super::generated::sz_fallback_matrix::{sz_site_fallback_misses_css, SzFallbackKind};
     use super::RuntimeFallbackKindIr;
 
+    let diagnostic = attr.runtime_fallback_diagnostic.as_ref()?;
+    if attr.runtime_fallback_spread {
+        return Some(issue::unresolvable_spread());
+    }
+    let kind = match diagnostic.kind {
+        // A factory is a call here: only the report of a single value names it.
+        RuntimeFallbackKindIr::Call
+        | RuntimeFallbackKindIr::MethodCall
+        | RuntimeFallbackKindIr::SzvFactory => SzFallbackKind::Call,
+        RuntimeFallbackKindIr::Identifier => SzFallbackKind::Identifier,
+        RuntimeFallbackKindIr::Import => SzFallbackKind::Import,
+        RuntimeFallbackKindIr::Member => SzFallbackKind::Member,
+        RuntimeFallbackKindIr::Other => SzFallbackKind::Other,
+        RuntimeFallbackKindIr::LoneSurrogate => SzFallbackKind::LoneSurrogate,
+    };
+    sz_site_fallback_misses_css(kind).then(|| {
+        issue::fallback_missing_css(
+            "sz",
+            Some(fallback_shape(diagnostic.kind)),
+            Some(&diagnostic.detail),
+            Some(&diagnostic.path),
+            None,
+        )
+    })
+}
+
+/// The findings for `sz` props left to the runtime: one for each value the
+/// build could not read, where it is written, or the one that stands for a
+/// stretch of the source and every such value in it.
+fn runtime_fallback_diagnostics(ir: &super::SourceIr) -> Diagnostics {
+    let holds = |span: &super::TextSpan, value: &super::SiteFallbackIr| {
+        (span.start..span.end).contains(&value.offset)
+    };
     let mut out = Diagnostics::default();
+    let mut unread: Vec<&super::SiteFallbackIr> = ir
+        .site_fallbacks
+        .iter()
+        .filter(|fallback| fallback.site == super::SzFallbackSiteIr::Sz)
+        .collect();
+    unread.retain(|value| {
+        !ir.deferred_variant_keys
+            .iter()
+            .any(|key| holds(&key.value_span, value))
+    });
     for attr in &ir.sz_attributes {
-        let Some(diagnostic) = &attr.runtime_fallback_diagnostic else {
-            continue;
-        };
-        // `sz={szr(t(…))}`: the szr report names the argument it could not
-        // read, and a nudge for the same value would advise converting the
-        // szr call itself to szv().
-        if diagnostic.kind == RuntimeFallbackKindIr::Call
-            && diagnostic.detail == "szr"
-            && ir.site_fallbacks.iter().any(|fallback| {
-                fallback.site == super::SzFallbackSiteIr::Szr
-                    && (attr.value_span.start..attr.value_span.end).contains(&fallback.offset)
-            })
-        {
-            continue;
+        if let Some(issue) = attribute_fallback_issue(attr) {
+            out.push_issue(issue, attr.value_span.start);
+            unread.retain(|value| !holds(&attr.value_span, value));
         }
-        let kind = match diagnostic.kind {
-            RuntimeFallbackKindIr::Call => SzFallbackKind::Call,
-            RuntimeFallbackKindIr::Identifier => SzFallbackKind::Identifier,
-            RuntimeFallbackKindIr::Import => SzFallbackKind::Import,
-            RuntimeFallbackKindIr::Member => SzFallbackKind::Member,
-            RuntimeFallbackKindIr::SzvFactory => SzFallbackKind::SzvFactory,
-            RuntimeFallbackKindIr::Other => SzFallbackKind::Other,
-            RuntimeFallbackKindIr::LoneSurrogate => SzFallbackKind::LoneSurrogate,
-        };
-        let shape = Some(fallback_shape(diagnostic.kind));
-        let detail = Some(diagnostic.detail.as_str());
-        let path = Some(diagnostic.path.as_str());
-        // A spread object is an object literal, never a missing-CSS kind, and
-        // its notice names the unreadable part and the fix: a nudge for the
-        // same site would only say the whole object cannot be read.
-        let issue = if attr.runtime_fallback_spread {
-            issue::unresolvable_spread()
-        } else if sz_site_fallback_misses_css(kind) {
-            issue::fallback_missing_css("sz", shape, detail, path, None)
-        } else {
-            issue::fallback_nudge("sz", shape, detail, path)
-        };
-        out.push_issue(issue, attr.value_span.start);
+        for element in attr.array_parts.iter().filter_map(object_element_span) {
+            let before = unread.len();
+            unread.retain(|value| !holds(&element, value));
+            if unread.len() < before {
+                out.push_issue(
+                    issue::fallback_nudge("sz-array-element", None, None, None),
+                    element.start,
+                );
+            }
+        }
+    }
+    for value in unread {
+        out.push_issue(
+            issue::fallback_nudge(
+                "sz",
+                Some(fallback_shape(value.kind)),
+                Some(&value.detail),
+                Some(&value.path),
+            ),
+            value.offset,
+        );
     }
     out
 }
@@ -1646,27 +1681,6 @@ fn class_name_precedence_advisories(ir: &super::SourceIr) -> Diagnostics {
         out.push_issue(issue::class_precedence(), span.start);
     }
     out
-}
-
-/// Dev diagnostic for an sz ARRAY element that is an object literal carrying a
-/// runtime value: the whole element degrades to `_szPart` at runtime instead
-/// of compiling statically. Only object literals warn — identifiers, calls,
-/// and member expressions are legitimate forwarded slots.
-fn deferred_array_object_diagnostics(ir: &super::SourceIr) -> Diagnostics {
-    ir.sz_attributes
-        .iter()
-        .flat_map(|attr| &attr.array_parts)
-        .filter(|part| part.dynamic_object_literal)
-        .filter_map(|part| {
-            let span = part.dynamic_span?;
-            // Its literal classes are collected; the class of the runtime value
-            // is not, and may come from another `sz`.
-            Some((
-                issue::fallback_nudge("sz-array-element", None, None, None),
-                span.start,
-            ))
-        })
-        .collect()
 }
 
 /// The `szRecover` diagnostics.
@@ -2857,7 +2871,7 @@ mod tests {
             filename: "/repo/src/Tag.tsx".to_string(),
             source: [
                 "import { szr, szv } from 'csszyx';",
-                "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: 'blue-500' } } } });",
+                "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: pick() } } } });",
                 "export const A = () => <div className={szr(t({ c: 'blue' }))} />;",
             ]
             .join("\n"),
@@ -2871,7 +2885,7 @@ mod tests {
         let found = located(
             &result,
             &file.source,
-            r#"fallback-missing-css {"site":"szr","shape":"szv-factory","detail":"t","path":"base.color"}"#,
+            r#"fallback-missing-css {"site":"szr","shape":"szv-factory","detail":"t","path":"variants.c.blue.color"}"#,
         );
         assert_eq!(found.len(), 1, "{diagnostics}");
         assert_eq!((found[0].1, found[0].2), (3, 44), "{diagnostics}");
@@ -2891,7 +2905,7 @@ mod tests {
             source: [
                 "import { szv } from 'csszyx';",
                 "export const A = () => <div sz={t({ c: 'blue' })} />;",
-                "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: 'blue-500' } } } });",
+                "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: pick() } } } });",
             ]
             .join("\n"),
         };
@@ -2901,7 +2915,7 @@ mod tests {
         let found = located(
             &result,
             &file.source,
-            r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"t","path":"base.color"}"#,
+            r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"t","path":"variants.c.blue.color"}"#,
         );
         assert_eq!(found.len(), 1, "{diagnostics}");
         assert_eq!((found[0].1, found[0].2), (2, 33), "{diagnostics}");
@@ -2970,27 +2984,64 @@ mod tests {
     }
 
     #[test]
-    fn static_engine_keeps_the_generic_call_wording_for_a_qualified_factory() {
-        // A factory whose CONFIG is fine can still keep its runtime path for
-        // usage reasons (here: an extra reference fails the accounting).
-        // Claiming "config disqualified" there would send the author to a
-        // config with nothing wrong in it, so those keep the generic wording.
+    fn a_factory_the_build_read_is_not_reported_when_it_reads_no_table() {
+        // Each keeps its call: an extra reference, a variant that replaces a
+        // base value, a key no table can place. Every class they write was
+        // collected at the declaration, so the call loses nothing.
+        for (config, uses) in [
+            (
+                "{ variants: { c: { blue: { bg: 'blue-500' } } } }",
+                "console.log(t);",
+            ),
+            (
+                "{ base: { p: 1 }, variants: { c: { blue: { p: 2 } } } }",
+                "",
+            ),
+            (
+                "{ base: { group: 'x' }, variants: { c: { blue: { p: 2 } } } }",
+                "",
+            ),
+        ] {
+            let file = TransformFile {
+                filename: "/repo/src/Ok.tsx".to_string(),
+                source: format!(
+                    "import {{ szr, szv }} from 'csszyx';\nconst t = szv({config});\n{uses}\n\
+                     export const A = () => <div className={{szr(t({{ c: 'blue' }}))}} />;\n\
+                     export const B = () => <div sz={{t({{ c: 'blue' }})}} />;"
+                ),
+            };
+            let result = transform_static_classes(&file, 0, super::Instant::now());
+
+            assert!(
+                result.code.contains("szr(t({ c: 'blue' }))"),
+                "{}",
+                result.code
+            );
+            assert_eq!(lines(&result), Vec::<String>::new(), "{config}");
+        }
+    }
+
+    #[test]
+    fn a_factory_whose_branches_fuse_is_named_at_each_call() {
+        // The runtime writes `bg-blue-500/50`, which no branch holds.
         let file = TransformFile {
-            filename: "/repo/src/Ok.tsx".to_string(),
+            filename: "/repo/src/Fused.tsx".to_string(),
             source: [
                 "import { szr, szv } from 'csszyx';",
-                "const t = szv({ variants: { c: { blue: { bg: 'blue-500' } } } });",
-                "console.log(t);",
+                "const t = szv({ base: { bg: { color: 'red-500', op: 50 } }, variants: { c: { blue: { bg: { color: 'blue-500' } } } } });",
                 "export const A = () => <div className={szr(t({ c: 'blue' }))} />;",
+                "export const B = () => <div sz={t({ c: 'blue' })} />;",
             ]
             .join("\n"),
         };
         let result = transform_static_classes(&file, 0, super::Instant::now());
-        let diagnostics = lines(&result).join("\n");
 
         assert_eq!(
-            diagnostics,
-            r#"fallback-missing-css {"site":"szr","shape":"call","detail":"t","path":""}"#
+            lines(&result),
+            [
+                r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"t","path":"base.bg"}"#,
+                r#"fallback-missing-css {"site":"szr","shape":"szv-factory","detail":"t","path":"base.bg"}"#,
+            ]
         );
     }
 
@@ -3035,9 +3086,9 @@ mod tests {
                 r#"fallback-missing-css {"site":"sz","shape":"import","detail":"cardSz","path":""}"#,
                 r#"fallback-missing-css {"site":"sz","shape":"import","detail":"fallbackSz","path":""}"#,
                 r#"fallback-missing-css {"site":"sz","shape":"import","detail":"S","path":""}"#,
-                r#"fallback-nudge {"site":"sz","shape":"identifier","detail":"sz","path":""}"#,
                 r#"fallback-missing-css {"site":"sz","shape":"import","detail":"cardSz","path":""}"#,
                 r#"fallback-missing-css {"site":"sz","shape":"import","detail":"S","path":""}"#,
+                r#"fallback-nudge {"site":"sz","shape":"identifier","detail":"sz","path":""}"#,
                 r#"fallback-missing-css {"site":"szr","shape":"import","detail":"cardSz","path":""}"#,
             ],
             "{diagnostics}"
@@ -5513,8 +5564,8 @@ mod tests {
                 "import { szv } from 'csszyx';",
                 "export const A = () => <div sz={t({ c: 'blue' })} />;",
                 "export const B = () => <div sz={u({ c: 'blue' })} />;",
-                "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: 'blue-500' } } } });",
-                "const u = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: 'blue-500' } } } });",
+                "const t = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: pick() } } } });",
+                "const u = szv({ base: { color: 'red-500' }, variants: { c: { blue: { color: pick() } } } });",
             ]
             .join("\n"),
         };
@@ -5525,8 +5576,8 @@ mod tests {
         assert_eq!(
             lines(&result),
             [
-                r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"t","path":"base.color"}"#,
-                r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"u","path":"base.color"}"#,
+                r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"t","path":"variants.c.blue.color"}"#,
+                r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"u","path":"variants.c.blue.color"}"#,
             ],
             "{diagnostics}"
         );
@@ -5559,15 +5610,10 @@ mod tests {
         );
     }
 
-    /// A boolean in an szv config disqualifies it, and the path says where.
-    ///
-    /// The v1 contract wants string and number leaves, so `underline: true`
-    /// is refused — but by the config checker one layer past the literal
-    /// reader, which accepts booleans. Both layers name the same path, which
-    /// is why deleting the reader's boolean arm changes nothing observable:
-    /// this test pins the surface those two layers agree on.
+    /// A boolean that is no flag utility keeps its config out of a table, and
+    /// is reported once, at the key.
     #[test]
-    fn a_boolean_in_an_szv_config_disqualifies_at_its_path() {
+    fn a_boolean_in_an_szv_config_is_reported_at_the_key_alone() {
         let file = TransformFile {
             filename: "/repo/src/Bool.tsx".to_string(),
             source: [
@@ -5584,7 +5630,6 @@ mod tests {
         assert_eq!(
             lines(&result),
             [
-                r#"fallback-nudge {"site":"sz","shape":"szv-factory","detail":"t","path":"base.underline"}"#,
                 r#"removed-key {"form":"sugar","key":"underline","replacement":"decoration: 'underline'"}"#,
             ],
             "{diagnostics}"
@@ -5670,24 +5715,22 @@ mod tests {
         }
     }
 
-    /// A method inside an `sz` object leaves the whole object to the runtime,
-    /// with the report its other members would get.
+    /// A method inside an `sz` object leaves the whole object to the runtime.
+    /// It names no class, so only the other members are reported.
     #[test]
     fn an_sz_object_holding_a_method_is_left_to_the_runtime() {
-        for (sz, report) in [
-            (
-                "{ p: 4, helper() {} }",
-                r#"fallback-nudge {"site":"sz","shape":"other","detail":"ObjectExpression","path":""}"#,
-            ),
+        let cases: [(&str, &[&str]); 3] = [
+            ("{ p: 4, helper() {} }", &[]),
             (
                 "{ p: 4, m: gap, helper() {} }",
-                r#"fallback-nudge {"site":"sz","shape":"other","detail":"ObjectExpression","path":""}"#,
+                &[r#"fallback-nudge {"site":"sz","shape":"identifier","detail":"gap","path":""}"#],
             ),
             (
                 "{ ...(on ? { p: 1 } : { p: 2 }), helper() {} }",
-                "unresolvable-spread {}",
+                &["unresolvable-spread {}"],
             ),
-        ] {
+        ];
+        for (sz, reports) in cases {
             let file = TransformFile {
                 filename: "/repo/src/Holds.tsx".to_string(),
                 source: format!("export const A = ({{ on, gap }}) => <div sz={{{sz}}} />;"),
@@ -5700,7 +5743,7 @@ mod tests {
                 "{}",
                 result.code
             );
-            assert_eq!(lines(&result), [report], "{sz}");
+            assert_eq!(lines(&result), reports, "{sz}");
         }
     }
 
@@ -6757,7 +6800,7 @@ mod tests {
     }
 
     /// Each source compiles to the expected fragment and reports its deferred
-    /// key as `fallback-missing-css`, with no nudge beside it.
+    /// key as `fallback-missing-css`, with no nudge for the value `x` under it.
     fn assert_deferred_and_reported(cases: &[(&str, &str)]) {
         for (source, expected) in cases {
             let result = run_variant_source(source);
@@ -6768,13 +6811,12 @@ mod tests {
                 .filter(|issue| issue.code == crate::transform::DiagnosticCode::FallbackMissingCss)
                 .count();
             assert!(deferred >= 1, "{source}: {:?}", result.issues);
-            // The key's report replaces the element nudge, whose "classes are
-            // still safelisted" is untrue of the deferred key.
+            // The value under the key is reported at the key, not a second time.
             assert!(
-                !result
-                    .issues
+                !lines(&result)
                     .iter()
-                    .any(|issue| issue.code == crate::transform::DiagnosticCode::FallbackNudge),
+                    .any(|line| line.starts_with("fallback-nudge")
+                        && line.contains(r#""detail":"x""#)),
                 "{source}: {:?}",
                 result.issues
             );
@@ -6804,15 +6846,14 @@ mod tests {
                 "className={_sz(({ hover: x }) || c)}",
             ),
         ]);
-        // No deferred key in any branch: the conditional keeps its nudge.
+        // No deferred key in any branch: each branch reports its own value.
         let result = run_variant_source("const A = ({ c, y }) => <div sz={c ? { p: y } : s} />;");
         assert_eq!(
-            result
-                .issues
-                .iter()
-                .map(|issue| issue.code)
-                .collect::<Vec<_>>(),
-            [crate::transform::DiagnosticCode::FallbackNudge]
+            lines(&result),
+            [
+                r#"fallback-nudge {"site":"sz","shape":"identifier","detail":"y","path":""}"#,
+                r#"fallback-nudge {"site":"sz","shape":"identifier","detail":"s","path":""}"#,
+            ]
         );
     }
 

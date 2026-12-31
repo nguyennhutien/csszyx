@@ -252,7 +252,7 @@ describe('csszyx check — what it does with nothing to check', () => {
         const report = await reportFor(cwd);
 
         expect(report).toContain('No sz issues found');
-        expect(report).not.toContain('emitted class(es)');
+        expect(report).not.toContain('class(es)');
         expect(process.exitCode).not.toBe(1);
     });
 

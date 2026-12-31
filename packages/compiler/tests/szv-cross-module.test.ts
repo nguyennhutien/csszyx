@@ -213,13 +213,24 @@ describe('extractCrossModuleRegistryEntries — the szv arm', () => {
         expect(entries[0].value).toEqual({ variants: { p1: { x: { p: 1 } } } });
     });
 
-    it('skips factories that fail qualification', () => {
+    it('skips a factory whose config it cannot read', () => {
         const source =
             "import { szv } from '@csszyx/runtime';\n" +
-            // overlap: base and leaf touch the same canonical key
-            'export const bad = szv({ base: { p: 4 }, variants: { pad: { lg: { p: 8 } } } });\n' +
-            'export const dynamic2 = szv(cfg);\n';
+            'export const named = szv(cfg);\n' +
+            'export const member = szv({ base: { p: pad } });\n';
         expect(extractCrossModuleRegistryEntries(source, { filename: '/p/styles.ts' })).toEqual([]);
+    });
+
+    it('keeps a config that sets one property twice, which the importer reads again', () => {
+        // The importer compiles no table from it, and still has to know that
+        // the call is a factory whose classes this module collects.
+        const source =
+            "import { szv } from '@csszyx/runtime';\n" +
+            'export const card = szv({ base: { p: 4 }, variants: { pad: { lg: { p: 8 } } } });\n';
+        const entries = extractCrossModuleRegistryEntries(source, { filename: '/p/styles.ts' });
+        expect(entries.map(entry => [entry.exportName, entry.kind])).toEqual([
+            ['card', 'szv-config'],
+        ]);
     });
 
     it('returns nothing for unparseable sources or non-sz exports', () => {

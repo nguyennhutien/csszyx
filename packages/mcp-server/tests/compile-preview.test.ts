@@ -160,6 +160,8 @@ describe('csszyx_compile_preview', () => {
     const STRINGS_ONLY = 'join a prop or a function call with `szcn`';
     const FORWARDING = 'is supported and has this cost';
     const CONFIG = 'Set each CSS property in one dimension only';
+    /** What a module that declares a factory is told when no report names the cause. */
+    const EITHER = [STRINGS_ONLY, CONFIG];
     const BAD =
         'const badSz = szv({ base: { p: 1 }, variants: { size: { sm: { p: 2 } } } }); const badCls = selection => szr(badSz(selection)); ';
 
@@ -177,7 +179,7 @@ describe('csszyx_compile_preview', () => {
         [
             'a config that sets one property twice',
             "import { szr, szv } from 'csszyx'; const boxSz = szv({ base: { p: 1 }, variants: { size: { sm: { p: 2 } } } }); export const boxCls = selection => szr(boxSz(selection));",
-            [CONFIG],
+            EITHER,
         ],
         [
             'a row that names a constant',
@@ -187,17 +189,17 @@ describe('csszyx_compile_preview', () => {
         [
             'a wrapper that takes the class of the caller too',
             `${FACTORY} export const boxCls = (selection, c) => szr(boxSz(selection), c);`,
-            [STRINGS_ONLY],
+            EITHER,
         ],
         [
             'a wrapper read through a second szr',
             `${FACTORY}${WRAPPER} export const A = ({ on }) => <b className={szr(boxCls(), on && 'x')} />;`,
-            [STRINGS_ONLY],
+            EITHER,
         ],
         [
             'an object given to szr beside a wrapper',
             `${FACTORY}${WRAPPER} export const A = ({ c }) => <b className={szcn(boxCls(), szr({ mt: 2 }), c)} />;`,
-            [STRINGS_ONLY],
+            EITHER,
         ],
         [
             'a class joined with szr from the runtime package',
@@ -245,9 +247,9 @@ describe('csszyx_compile_preview', () => {
             [FORM, FORWARDING],
         ],
         [
-            'a second factory whose config fails',
+            'a second factory whose config sets one property twice',
             `${FACTORY}${WRAPPER}${BAD} export const A = () => <b className={boxCls()}><i className={badCls()} /></b>;`,
-            [CONFIG],
+            EITHER,
         ],
         [
             'a forwarded class beside a factory whose selection is static',

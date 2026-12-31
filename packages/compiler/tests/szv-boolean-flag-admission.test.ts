@@ -26,53 +26,54 @@ import { ENGINES } from './engine-parity-harness.js';
 const IMPORT = "import { szv, szr } from '@csszyx/runtime';\n";
 
 /**
- * Compile one szv config and report whether it precompiled.
+ * Whether one szv config compiles to a table, so its call leaves `szr`.
  *
  * @param engine - Engine entry under test.
  * @param config - The szv config source.
  * @param selection - The factory call's argument.
- * @returns The precompile refusals, empty when the config precompiled.
+ * @returns True when no `szr` call is left in the output.
  */
-function refusals(
-    engine: (source: string, options?: { filename?: string }) => { diagnostics?: string[] },
+function precompiles(
+    engine: (source: string, options?: { filename?: string }) => { code?: string },
     config: string,
     selection = '{}',
-): string[] {
+): boolean {
     const source = `${IMPORT}const t = szv(${config});\nexport const a = szr(t(${selection}));`;
-    return (engine(source, { filename: '/p/t.tsx' }).diagnostics ?? [])
-        .map(String)
-        .filter(message => message.includes('could not be compiled'));
+    return !engine(source, { filename: '/p/t.tsx' }).code?.includes('szr(t(');
 }
 
 describe.each(ENGINES)('a canonical boolean flag inside a branch (%s)', (_name, engine) => {
     it('precompiles in base', () => {
         expect(
-            refusals(engine, '{ base: { srOnly: true }, variants: { pad: { sm: { p: 2 } } } }'),
-        ).toEqual([]);
+            precompiles(engine, '{ base: { srOnly: true }, variants: { pad: { sm: { p: 2 } } } }'),
+        ).toBe(true);
     });
 
     it('precompiles in a variant value', () => {
         expect(
-            refusals(engine, '{ variants: { reader: { only: { srOnly: true }, all: { p: 2 } } } }'),
-        ).toEqual([]);
+            precompiles(
+                engine,
+                '{ variants: { reader: { only: { srOnly: true }, all: { p: 2 } } } }',
+            ),
+        ).toBe(true);
     });
 
     it('precompiles a flag whose class name differs from the key', () => {
         expect(
-            refusals(
+            precompiles(
                 engine,
                 '{ base: { numSlashedZero: true }, variants: { pad: { sm: { p: 2 } } } }',
             ),
-        ).toEqual([]);
+        ).toBe(true);
     });
 
     it('precompiles a flag nested under a variant', () => {
         expect(
-            refusals(
+            precompiles(
                 engine,
                 '{ base: { hover: { textEllipsis: true } }, variants: { pad: { sm: { p: 2 } } } }',
             ),
-        ).toEqual([]);
+        ).toBe(true);
     });
 
     it('still refuses the same flag set by two co-occurring branches', () => {
@@ -81,19 +82,19 @@ describe.each(ENGINES)('a canonical boolean flag inside a branch (%s)', (_name, 
         // off. Equal canonical paths, so the detector bails — admitting the key
         // must not cost that.
         expect(
-            refusals(
+            precompiles(
                 engine,
                 '{ base: { srOnly: true }, variants: { reader: { off: { srOnly: false } } } }',
             ),
-        ).toHaveLength(1);
+        ).toBe(false);
     });
 
     it('still refuses a SCALAR on the same key, which lowers to key-value', () => {
-        const messages = refusals(
-            engine,
-            "{ base: { srOnly: 'weird' }, variants: { pad: { sm: { p: 2 } } } }",
-        );
-        expect(messages).toHaveLength(1);
-        expect(messages[0]).toContain('base.srOnly');
+        expect(
+            precompiles(
+                engine,
+                "{ base: { srOnly: 'weird' }, variants: { pad: { sm: { p: 2 } } } }",
+            ),
+        ).toBe(false);
     });
 });

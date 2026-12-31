@@ -1323,8 +1323,8 @@ mod tests {
             "const A=({on})=><div sz={(on?{p:2}:{p:4}) as const}/>;",
             "const A=({on})=><div sz={(on?{p:2}:{p:4}) satisfies object}/>;",
             "const A=({on})=><div sz={(on?{p:2}:{p:4})!}/>;",
-            "const STYLE=(on?{p:2}:{p:4}) as const; const A=()=> <div sz={STYLE}/>;",
-            "const STYLE=((on?{p:2}:{p:4}) as const)!; const A=()=> <div sz={STYLE}/>;",
+            "const on=f(); const STYLE=(on?{p:2}:{p:4}) as const; const A=()=> <div sz={STYLE}/>;",
+            "const on=f(); const STYLE=((on?{p:2}:{p:4}) as const)!; const A=()=> <div sz={STYLE}/>;",
         ];
 
         for source in cases {

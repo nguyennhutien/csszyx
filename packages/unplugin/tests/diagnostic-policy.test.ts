@@ -31,7 +31,7 @@ describe('the recommended preset', () => {
         const notError = new Map([
             ['class-precedence', 'info'],
             ['duplicate-sz', 'info'],
-            ['fallback-nudge', 'info'],
+            ['fallback-nudge', 'warn'],
             ['has-nested-state', 'info'],
             ['merge-classifier-unavailable', 'warn'],
             ['mangle-vars-hoist-skipped', 'info'],

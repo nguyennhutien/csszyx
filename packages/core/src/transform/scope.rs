@@ -136,6 +136,8 @@ struct BoundName {
     /// The span the binding is visible in. Never narrower than the language
     /// scope: a `var` takes its function, a parameter its whole function.
     scope: TextSpan,
+    /// Whether a `var` declares it.
+    var: bool,
 }
 
 impl<'a> DeclaratorScope<'a> {
@@ -174,6 +176,52 @@ impl<'a> DeclaratorScope<'a> {
                     .bound
                     .iter()
                     .any(|bound| span_contains(bound.scope, reference_start))
+        })
+    }
+
+    /// Whether `name` read at `first`, and read again later at `second`, gives
+    /// the same value: the binding read at `second` holds both reads, and
+    /// nothing in its scope writes to the name. An import is refused, since its
+    /// module may write to it, and so is a `var`: one binding serves every turn
+    /// of a loop.
+    pub fn reads_one_value(&self, name: &str, first: u32, second: u32) -> bool {
+        self.binding_read(name, second)
+            .is_some_and(|bound| !bound.var && span_contains(bound.scope, first))
+    }
+
+    /// Whether `name` read at `reference` reads the binding declared at
+    /// `binding`, or the import of that name for `None`, and still holds what
+    /// it was declared with. The declaration may stand below the read.
+    pub fn reads_binding(&self, name: &str, binding: Option<u32>, reference: u32) -> bool {
+        binding.map_or_else(
+            || self.reads_only_the_import(name, reference),
+            |at| {
+                self.binding_read(name, reference)
+                    .is_some_and(|bound| bound.at == at)
+            },
+        )
+    }
+
+    /// The binding `name` reads at `reference`, the narrowest one visible
+    /// there, when nothing in its scope writes to the name. `None` where one
+    /// scope declares the name twice: which of them is read is not asked.
+    #[inline(never)]
+    fn binding_read(&self, name: &str, reference: u32) -> Option<BoundName> {
+        let names = self.names.get(name)?;
+        let mut read = None;
+        let mut narrowest = u32::MAX;
+        for bound in &names.bound {
+            let width = bound.scope.len();
+            if width <= narrowest && span_contains(bound.scope, reference) {
+                read = (width < narrowest).then_some(*bound);
+                narrowest = width;
+            }
+        }
+        read.filter(|read| {
+            !names
+                .writes
+                .iter()
+                .any(|&write| span_contains(read.scope, write))
         })
     }
 
@@ -453,7 +501,8 @@ impl<'a> ScopeCollector<'a> {
             return;
         }
         self.last_bound = Some(at);
-        self.names_of(name).bound.push(BoundName { at, scope });
+        let var = self.in_var;
+        self.names_of(name).bound.push(BoundName { at, scope, var });
     }
 
     /// Out of line for the reason [`Self::record_bound`] is.

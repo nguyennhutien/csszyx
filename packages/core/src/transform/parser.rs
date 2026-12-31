@@ -149,6 +149,7 @@ pub fn parse_source_shell_with_registries(
         let imported_namespaces =
             collect_imported_namespaces(&parsed.program, registries.sz_objects);
         let imported_names = collect_imported_names(&parsed.program);
+        let unread = std::cell::RefCell::default();
         let mut visitor = CsszyxIrVisitor {
             source: &file.source,
             ir: &mut ir,
@@ -162,7 +163,7 @@ pub fn parse_source_shell_with_registries(
             szr_import: None,
             szr_call_args: Vec::new(),
             pending_szr_fallbacks: Vec::new(),
-            szv_disqualified: Vec::new(),
+            szv_seen: Vec::new(),
             szv_candidates: Vec::new(),
             szv_call_sites: Vec::new(),
             szv_type_query_counts: Vec::new(),
@@ -171,12 +172,14 @@ pub fn parse_source_shell_with_registries(
             imported_sz_objects: &imported_sz_objects,
             imported_namespaces: &imported_namespaces,
             imported_names: &imported_names,
+            unread: &unread,
         };
         let ir_start = Instant::now();
         visitor.visit_program(&parsed.program);
         let replaced_spans = visitor.finalize_szv_precompile();
         visitor.emit_pending_szr_fallbacks(&replaced_spans);
-        visitor.name_disqualified_szv_factories_in_attributes();
+        let unread = visitor.unread_sz_values();
+        visitor.ir.site_fallbacks.extend(unread);
         visitor.finalize_szr_import_rewrite(&replaced_spans);
         timings.ir_ns = elapsed_ns(ir_start);
         visitor.ast_budget_exceeded
@@ -294,10 +297,8 @@ struct CsszyxIrVisitor<'source, 'ir, 'p> {
     /// whether that is a real fallback is decided at finalize, after the szv
     /// precompile has proven (or failed to prove) the argument.
     pending_szr_fallbacks: Vec<PendingSzrFallback>,
-    /// szv factories THIS parse saw and refused: binding name to the
-    /// disqualifying position inside the config, for the szr fallback that
-    /// would otherwise blame the factory with generic call advice.
-    szv_disqualified: Vec<(String, String)>,
+    /// The szv factories this parse saw, local or imported.
+    szv_seen: Vec<SeenSzvFactory>,
     /// File-local `const F = szv(<literal config>)` candidates that passed the
     /// shape and overlap checks (reference accounting is deferred).
     szv_candidates: Vec<SzvFactoryRecord>,
@@ -321,6 +322,8 @@ struct CsszyxIrVisitor<'source, 'ir, 'p> {
     imported_namespaces: &'p [(String, StaticSzObject)],
     /// Local names this module introduced with an import, any form.
     imported_names: &'p HashSet<String>,
+    /// The `sz` values the build could not read, filled by the candidate walk.
+    unread: &'p std::cell::RefCell<Vec<super::SiteFallbackIr>>,
 }
 
 /// One qualifying szr import clause, recorded for the deferred rewrite.
@@ -360,6 +363,18 @@ struct PendingSzrFallback {
     call_span: super::TextSpan,
     /// Pre-classified fallback payload.
     fallback: super::SiteFallbackIr,
+}
+
+/// An szv factory, and what its config told the build.
+struct SeenSzvFactory {
+    name: String,
+    /// Start of the binding it is declared as, `None` for an import. A call by
+    /// the same name can be a call to something else.
+    binding: Option<u32>,
+    /// The place in the config the build could not take. `None` when it read
+    /// the config, so it knows every class the factory writes, compiled to a
+    /// table or not.
+    refused: Option<String>,
 }
 
 /// One qualified-so-far szv factory.
@@ -816,6 +831,13 @@ struct ResolveContext<'p> {
     imported_sz_objects: &'p [(String, StaticSzObject)],
     /// Namespace imports of registry-backed modules, by LOCAL binding name.
     imported_namespaces: &'p [(String, StaticSzObject)],
+    /// Local names this module introduced with an import, any form.
+    imported_names: &'p HashSet<String>,
+    /// Where [`note_unread`] records a value.
+    unread: &'p std::cell::RefCell<Vec<super::SiteFallbackIr>>,
+    /// Whether the walk stands at an `sz` array element, where a name, a member
+    /// read or a call may hold a class string, so not reading it is no loss.
+    may_be_class_string: bool,
 }
 
 impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
@@ -824,6 +846,9 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
             scope: self.scope,
             imported_sz_objects: self.imported_sz_objects,
             imported_namespaces: self.imported_namespaces,
+            imported_names: self.imported_names,
+            unread: self.unread,
+            may_be_class_string: false,
         }
     }
 
@@ -1600,19 +1625,12 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
             let Some(init) = &declarator.init else {
                 continue;
             };
-            let config = match read_szv_factory(init) {
-                None => continue,
-                Some(Err(path)) => {
-                    self.record_szv_disqualified(&name, path);
-                    continue;
-                }
-                Some(Ok(qualified)) => qualified.config,
+            let Some(read) = read_szv_factory(init) else {
+                continue;
             };
-            self.szv_candidates.push(SzvFactoryRecord {
-                name: name.to_string(),
-                statement_end: declaration.span.end,
-                table: super::szv_precompile::compile_szv_table(&config),
-            });
+            let binding = Some(declarator.id.span().start);
+            let read = read.map(|factory| factory.config);
+            self.see_szv_factory(&name, binding, declaration.span.end, read);
         }
     }
 
@@ -1660,14 +1678,7 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
             else {
                 continue;
             };
-            if !super::szv_precompile::szv_config_free_of_overlap(&config) {
-                continue;
-            }
-            self.szv_candidates.push(SzvFactoryRecord {
-                name: local.to_string(),
-                statement_end: declaration.span.end,
-                table: super::szv_precompile::compile_szv_table(&config),
-            });
+            self.see_szv_factory(local, None, declaration.span.end, Ok(config));
         }
     }
 
@@ -1806,67 +1817,91 @@ impl<'p> CsszyxIrVisitor<'_, '_, 'p> {
                 .find(|call| call.span == record.call_span)
                 .and_then(|call| call.args.first())
                 .is_some_and(|analysis| szr_argument_proven(analysis, replaced_spans));
-            if proven {
+            if proven || !self.costs_classes(&mut record.fallback) {
                 continue;
-            }
-            // A call to a factory this parse saw declared as szv and refused:
-            // the generic call advice ("convert to szv()") is circular there,
-            // so name the factory as what it is and the config position that
-            // disqualified it. Only CONFIG-level refusals rewrite — a factory
-            // that qualified but kept its runtime path for usage reasons has
-            // nothing wrong in its config to point at.
-            if record.fallback.kind == super::RuntimeFallbackKindIr::Call {
-                if let Some((_, path)) = self
-                    .szv_disqualified
-                    .iter()
-                    .find(|(name, _)| *name == record.fallback.detail)
-                {
-                    record.fallback.kind = super::RuntimeFallbackKindIr::SzvFactory;
-                    record.fallback.path.clone_from(path);
-                }
             }
             self.ir.site_fallbacks.push(record.fallback);
         }
     }
 
-    /// Re-classify sz-attribute fallbacks that call a refused szv factory.
-    ///
-    /// Same substitution `emit_pending_szr_fallbacks` makes for the szr
-    /// position, for the same reason: telling an author to "convert to szv()" a
-    /// factory that IS an szv reads as the compiler not understanding the code,
-    /// and the generic message names no position, so the reader bisects the call
-    /// site while the fault is in the config.
+    /// The values of this file's `sz` props the build could not read, less the
+    /// calls whose classes come from elsewhere: `szr` reports its own argument,
+    /// `dynamic` writes its rules in the browser, and the classes of an szv
+    /// factory were read at its declaration.
     ///
     /// Runs after the walk because an attribute can precede the declaration it
-    /// calls — deciding during the walk would answer correctly only when the
-    /// factory happened to be declared first.
-    fn name_disqualified_szv_factories_in_attributes(&mut self) {
-        if self.szv_disqualified.is_empty() {
-            return;
-        }
-        for attribute in &mut self.ir.sz_attributes {
-            let Some(diagnostic) = &mut attribute.runtime_fallback_diagnostic else {
-                continue;
-            };
-            if diagnostic.kind != super::RuntimeFallbackKindIr::Call {
-                continue;
-            }
-            if let Some((_, path)) = self
-                .szv_disqualified
-                .iter()
-                .find(|(name, _)| *name == diagnostic.detail)
-            {
-                diagnostic.kind = super::RuntimeFallbackKindIr::SzvFactory;
-                diagnostic.path.clone_from(path);
-            }
-        }
+    /// calls. A factory whose config could not be read is named as the factory
+    /// it is, with the place in the config: "convert it to `szv()`" would be
+    /// circular there.
+    fn unread_sz_values(&self) -> Vec<super::SiteFallbackIr> {
+        let mut unread = self.unread.take();
+        unread.retain_mut(|value| {
+            let elsewhere = value.kind == super::RuntimeFallbackKindIr::Call
+                && matches!(value.detail.as_str(), "szr" | "dynamic");
+            !elsewhere && self.costs_classes(value)
+        });
+        unread
     }
 
-    /// Remember one refused szv factory, first declaration wins.
-    fn record_szv_disqualified(&mut self, name: &str, path: String) {
-        if !self.szv_disqualified.iter().any(|(seen, _)| seen == name) {
-            self.szv_disqualified.push((name.to_string(), path));
+    /// Whether the build missed classes of a value it could not read. A call to
+    /// an szv factory whose config it read costs none: every class it can write
+    /// was collected at the declaration.
+    ///
+    /// A call to a refused factory is renamed to the factory it is, with the
+    /// place in the config: "convert it to `szv()`" would be circular there.
+    #[inline(never)]
+    fn costs_classes(&self, value: &mut super::SiteFallbackIr) -> bool {
+        if value.kind != super::RuntimeFallbackKindIr::Call {
+            return true;
         }
+        let Some(factory) = self.szv_seen.iter().find(|seen| {
+            seen.name == value.detail
+                && self
+                    .scope
+                    .reads_binding(&seen.name, seen.binding, value.offset)
+        }) else {
+            return true;
+        };
+        let Some(path) = &factory.refused else {
+            return false;
+        };
+        value.kind = super::RuntimeFallbackKindIr::SzvFactory;
+        value.path.clone_from(path);
+        true
+    }
+
+    /// Remember a factory by its config, or by the place in the config the
+    /// build could not read, and compile the config that gets a table.
+    #[inline(never)]
+    fn see_szv_factory(
+        &mut self,
+        name: &str,
+        binding: Option<u32>,
+        statement_end: u32,
+        read: Result<super::szv_precompile::StaticSzvConfig, String>,
+    ) {
+        use super::szv_precompile::TableRefusal;
+
+        let refused = match read {
+            Err(path) => Some(path),
+            Ok(config) => match super::szv_precompile::table_refusal(&config) {
+                None => {
+                    self.szv_candidates.push(SzvFactoryRecord {
+                        name: name.to_string(),
+                        statement_end,
+                        table: super::szv_precompile::compile_szv_table(&config),
+                    });
+                    None
+                }
+                Some(TableRefusal::Collected) => None,
+                Some(TableRefusal::Fused(path)) => Some(path),
+            },
+        };
+        self.szv_seen.push(SeenSzvFactory {
+            name: name.to_string(),
+            binding,
+            refused,
+        });
     }
 
     /// Decide the szr import rewrite after the whole file was walked.
@@ -2558,19 +2593,54 @@ fn jsx_member_expression_object_name(object: &JSXMemberExpressionObject<'_>) -> 
 /// where one or both branches are not statically lowerable. Callers fall back
 /// to the regular static-object path on `None`, which keeps the existing
 /// fail-closed semantics for dynamic sz attributes untouched.
+///
+/// A ternary kept under a name is written again at the attribute, so its tests
+/// have to give the same answer there; see [`test_gives_one_answer`].
 fn static_ternary_from_jsx_expression(
     expression: &JSXExpression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<(StaticTernaryIr, TextSpan)> {
     let expression = expression.as_expression()?;
     if let Expression::Identifier(identifier) = expression {
+        let place = identifier.span.start;
         let initializer = ctx
             .scope
-            .resolve_initializer_before(&identifier.name, identifier.span.start)?;
+            .resolve_const_initializer_before(&identifier.name, place)?;
+        let mut choice = Choice::of_value(initializer);
+        while let Some(next) = choice {
+            if !test_gives_one_answer(next.test, place, ctx.scope) {
+                return None;
+            }
+            choice = next.otherwise.and_then(Choice::of_value);
+        }
         let (ternary, _) = static_ternary_from_expression(initializer, ctx)?;
         return Some((ternary, text_span(identifier.span)));
     }
     static_ternary_from_expression(expression, ctx)
+}
+
+/// Whether a test evaluated where it is written gives the same answer when it
+/// is evaluated again at `place`. A call may answer otherwise, a member may
+/// have changed and a name may hold another value, so only literals, operators
+/// and names that hold one value are taken.
+fn test_gives_one_answer(
+    test: &Expression<'_>,
+    place: u32,
+    scope: &super::scope::DeclaratorScope<'_>,
+) -> bool {
+    let same = |operand| test_gives_one_answer(operand, place, scope);
+    match unwrap_expression(test) {
+        Expression::Identifier(name) => {
+            name.name == "undefined" || scope.reads_one_value(&name.name, name.span.start, place)
+        }
+        Expression::UnaryExpression(unary) => same(&unary.argument),
+        // `in` reads the members an object has.
+        Expression::BinaryExpression(binary) => {
+            !binary.operator.is_in() && same(&binary.left) && same(&binary.right)
+        }
+        Expression::LogicalExpression(logical) => same(&logical.left) && same(&logical.right),
+        literal => literal.is_literal(),
+    }
 }
 
 /// Lower a choice between styles, `cond ? { … } : { … }` or `cond && { … }`,
@@ -3073,6 +3143,7 @@ fn deferred_variant_key_irs(
     deferred.iter().map(|variant| DeferredVariantKeyIr {
         path: variant.path.join("."),
         start: variant.start,
+        value_span: variant.expression_span,
     })
 }
 
@@ -3132,6 +3203,10 @@ fn dynamic_array_part(
     // `_szPart` still lowers the original object without the build's table.
     // Candidate collection must retain every class it can emit at runtime.
     let _unmerged = super::merge::MergeTableScope::enter(None);
+    let ctx = ResolveContext {
+        may_be_class_string: true,
+        ..ctx
+    };
     StaticArrayPartIr {
         condition_span: None,
         classes: Vec::new(),
@@ -3463,8 +3538,9 @@ fn strict_static_selection(
     Some(selection)
 }
 
-/// An `szv(<config>)` initializer whose config passed every precompile check.
-pub(super) struct QualifiedSzvFactory {
+/// An `szv(<config>)` initializer whose config the build read. Whether it may
+/// compile to a table is the overlap check, which each caller runs.
+pub(super) struct ReadSzvFactory {
     /// The config as written, literal values only.
     pub(super) config_object: StaticSzObject,
     /// The same config read into variant-table form.
@@ -3477,7 +3553,7 @@ pub(super) struct QualifiedSzvFactory {
 /// names the first position that kept a factory from qualifying. The local
 /// precompile and the cross-module registry both ask this, so a config cannot
 /// qualify in one and not the other.
-fn read_szv_factory(init: &Expression<'_>) -> Option<Result<QualifiedSzvFactory, String>> {
+fn read_szv_factory(init: &Expression<'_>) -> Option<Result<ReadSzvFactory, String>> {
     let Expression::CallExpression(call) = unwrap_expression(init) else {
         return None;
     };
@@ -3494,14 +3570,11 @@ fn read_szv_factory(init: &Expression<'_>) -> Option<Result<QualifiedSzvFactory,
     Some(qualify_szv_config_object(object))
 }
 
-/// The literal, shape and overlap checks one szv config object must pass.
-fn qualify_szv_config_object(object: &ObjectExpression<'_>) -> Result<QualifiedSzvFactory, String> {
+/// The literal and shape checks one szv config object must pass.
+fn qualify_szv_config_object(object: &ObjectExpression<'_>) -> Result<ReadSzvFactory, String> {
     let config_object = strict_literal_object_diagnosed(object, "")?;
     let config = super::szv_precompile::static_szv_config_from_object_diagnosed(&config_object)?;
-    if let Some(path) = super::szv_precompile::overlap_disqualify_path(&config) {
-        return Err(path);
-    }
-    Ok(QualifiedSzvFactory {
+    Ok(ReadSzvFactory {
         config_object,
         config,
     })
@@ -3510,7 +3583,8 @@ fn qualify_szv_config_object(object: &ObjectExpression<'_>) -> Result<QualifiedS
 /// What one module-scope initializer offers a module that imports it.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum ExportedStaticValue {
-    /// An szv factory's config, which the importer compiles into a table.
+    /// An szv factory's config, which the importer compiles into a table when
+    /// no two of its classes set one property.
     SzvConfig(StaticSzObject),
     /// A static sz object, which the importer lowers as if written locally.
     SzObject(StaticSzObject),
@@ -3536,7 +3610,7 @@ pub(super) fn exported_static_value<'p>(
     if let Some(read) = read_szv_factory(init) {
         return read
             .ok()
-            .map(|qualified| ExportedStaticValue::SzvConfig(qualified.config_object));
+            .map(|factory| ExportedStaticValue::SzvConfig(factory.config_object));
     }
     if !is_const {
         return None;
@@ -3551,6 +3625,9 @@ pub(super) fn exported_static_value<'p>(
         scope,
         imported_sz_objects: &[],
         imported_namespaces: &[],
+        imported_names: &HashSet::new(),
+        unread: &std::cell::RefCell::default(),
+        may_be_class_string: false,
     };
     static_object_from_object_expression(object, ctx).map(ExportedStaticValue::SzObject)
 }
@@ -3820,7 +3897,9 @@ fn classify_expression_fallback(
     let (kind, detail) = match expression {
         Expression::CallExpression(call) => {
             let callee_name = match &call.callee {
-                Expression::Identifier(identifier) => identifier.name.as_str(),
+                Expression::Identifier(identifier) => {
+                    return (RuntimeFallbackKindIr::Call, identifier.name.to_string());
+                }
                 Expression::StaticMemberExpression(member) => member.property.name.as_str(),
                 Expression::ComputedMemberExpression(member) => match &member.expression {
                     Expression::Identifier(identifier) => identifier.name.as_str(),
@@ -3828,7 +3907,7 @@ fn classify_expression_fallback(
                 },
                 _ => super::generated::sz_fallback_matrix::SZ_FALLBACK_UNKNOWN_CALLEE,
             };
-            (RuntimeFallbackKindIr::Call, callee_name.to_string())
+            (RuntimeFallbackKindIr::MethodCall, callee_name.to_string())
         }
         Expression::Identifier(identifier) => (
             RuntimeFallbackKindIr::Identifier,
@@ -4090,14 +4169,32 @@ fn candidate_classes_from_expression(
     }
     let named = match expression {
         Expression::ArrayExpression(array) => {
-            return array
-                .elements
-                .iter()
-                .filter_map(|element| element.as_expression())
-                .flat_map(under)
-                .collect();
+            let mut classes = Vec::new();
+            for element in &array.elements {
+                let (value, may_be_class_string) = match element {
+                    ArrayExpressionElement::Elision(_) => continue,
+                    // What a spread adds are elements the build never sees.
+                    ArrayExpressionElement::SpreadElement(spread) => (&spread.argument, false),
+                    _ => (element.to_expression(), true),
+                };
+                let ctx = ResolveContext {
+                    may_be_class_string,
+                    ..ctx
+                };
+                classes.extend(candidate_classes_from_expression(
+                    value,
+                    ctx,
+                    variant_keys,
+                    followed,
+                ));
+            }
+            return classes;
         }
         Expression::ObjectExpression(object) => {
+            let ctx = ResolveContext {
+                may_be_class_string: false,
+                ..ctx
+            };
             return candidate_classes_from_object_expression(object, ctx, variant_keys, followed);
         }
         Expression::Identifier(identifier) => match object_named_by(identifier, ctx) {
@@ -4115,7 +4212,48 @@ fn candidate_classes_from_expression(
         Expression::StaticMemberExpression(member) => static_object_from_member(member, ctx),
         _ => None,
     };
-    named.map_or_else(Vec::new, |object| lower_under(variant_keys, object))
+    let Some(object) = named else {
+        if !ctx.may_be_class_string {
+            note_unread(expression, ctx);
+        }
+        return Vec::new();
+    };
+    lower_under(variant_keys, object)
+}
+
+/// Record a computed key the build cannot read: the class it names is lost.
+fn note_unread_key(key: &PropertyKey<'_>, ctx: ResolveContext<'_>) {
+    if let Some(expression) = key.as_expression() {
+        note_unread(expression, ctx);
+    }
+}
+
+/// Record a value of an `sz` the build cannot read, once, where it is written:
+/// the runtime turns it into classes no CSS was made for. A value that names no
+/// class, such as `undefined` or a number in place of an object, is no loss.
+/// A string with a lone surrogate has its own report, on the whole `sz`.
+#[inline(never)]
+fn note_unread(expression: &Expression<'_>, ctx: ResolveContext<'_>) {
+    let no_class = expression.is_literal() && !matches!(expression, Expression::StringLiteral(_));
+    if no_class
+        || is_absent_sz_expression(expression)
+        || lone_surrogate_string(expression, ctx.scope).is_some()
+    {
+        return;
+    }
+    let offset = fallback_expression_offset(expression);
+    let mut unread = ctx.unread.borrow_mut();
+    if unread.iter().any(|seen| seen.offset == offset) {
+        return;
+    }
+    let (kind, detail) = classify_expression_fallback(expression, ctx.imported_names, ctx.scope);
+    unread.push(super::SiteFallbackIr {
+        site: super::SzFallbackSiteIr::Sz,
+        kind,
+        detail,
+        offset,
+        path: String::new(),
+    });
 }
 
 #[allow(clippy::too_many_lines)]
@@ -4194,6 +4332,8 @@ fn candidate_classes_from_object_expression(
                             }
                         }
                     }
+                } else {
+                    note_unread_key(&property.key, ctx);
                 }
             }
             // A method names no class.
@@ -4289,6 +4429,10 @@ fn member_readings(
                 (bare && !is_absent_sz_expression(expression))
                     .then_some(StaticSzValue::Boolean(true))
             })
+            .or_else(|| {
+                note_unread(expression, ctx);
+                None
+            })
             .into_iter()
             .collect(),
     }
@@ -4311,23 +4455,27 @@ fn keyed_object_readings(
     }];
     let mut runtime_member = false;
     for property in &object.properties {
-        let (key, values) = match property {
+        let (key, values, written) = match property {
             ObjectPropertyKind::ObjectProperty(prop) => {
                 let key = static_property_key(&prop.key);
-                let values = match key {
-                    Some(_) => member_readings(&prop.value, ctx, false),
-                    None => Vec::new(),
+                let values = if key.is_some() {
+                    member_readings(&prop.value, ctx, false)
+                } else {
+                    note_unread_key(&prop.key, ctx);
+                    Vec::new()
                 };
                 if values.is_empty() {
                     runtime_member = true;
                 }
-                (key, values)
+                (key, values, &prop.value)
             }
             // A method names no class.
             ObjectPropertyKind::MethodProperty(_) => continue,
-            ObjectPropertyKind::SpreadProperty(spread) => {
-                (None, member_readings(&spread.argument, ctx, false))
-            }
+            ObjectPropertyKind::SpreadProperty(spread) => (
+                None,
+                member_readings(&spread.argument, ctx, false),
+                &spread.argument,
+            ),
         };
         if values.is_empty() {
             continue;
@@ -4336,6 +4484,8 @@ fn keyed_object_readings(
         'readings: for reading in &readings {
             for value in &values {
                 if next.len() == KEYED_OBJECT_READINGS {
+                    // The classes of the readings left out are lost.
+                    note_unread(written, ctx);
                     break 'readings;
                 }
                 let mut reading = reading.clone();
@@ -7499,17 +7649,13 @@ export const cls = szr(localCard({ pad: 'sm' }));";
     /// expensive by input. Refusing the WHOLE chain rather than the tail is the
     /// part worth pinning: a partial fold would emit a conditional that can
     /// pick a class list the compiler never lowered.
-    /// Naming a refused factory must not disturb the attributes around it.
-    ///
-    /// The pass rewrites a fallback diagnostic in place, so it walks every sz
-    /// attribute in the file — including ones that compiled cleanly and ones
-    /// that fell back for an unrelated reason. Rewriting either would blame a
-    /// factory for a position that never called it.
+    /// Naming a refused factory must not disturb the attributes around it: one
+    /// that compiled records nothing, one left for its own reason keeps it.
     #[test]
     fn naming_a_refused_factory_leaves_other_attributes_alone() {
         let source = "\
 import { szv } from 'csszyx';
-const card = szv({ base: { color: 'main' }, variants: { s: { lg: { color: 'sub' } } } });
+const card = szv({ base: { color: pick() } });
 export const A = ({ v }) => <div sz={card({ s: v })} />;
 export const B = () => <div sz={{ p: 4 }} />;
 export const C = ({ styles }) => <div sz={styles} />;
@@ -7519,31 +7665,27 @@ export const C = ({ styles }) => <div sz={styles} />;
             source: source.to_string(),
         });
 
-        let kinds = parsed
+        let unread = parsed
             .ir
-            .sz_attributes
+            .site_fallbacks
             .iter()
-            .map(|attribute| {
-                attribute
-                    .runtime_fallback_diagnostic
-                    .as_ref()
-                    .map(|diagnostic| diagnostic.kind)
-            })
+            .map(|value| (value.kind, value.detail.as_str(), value.path.as_str()))
             .collect::<Vec<_>>();
 
-        assert!(
-            kinds.contains(&Some(super::super::RuntimeFallbackKindIr::SzvFactory)),
-            "the factory call must be renamed: {kinds:?}"
-        );
-        assert!(
-            kinds.contains(&None),
-            "a clean attribute must keep no diagnostic: {kinds:?}"
-        );
-        assert!(
-            kinds
-                .iter()
-                .any(|kind| matches!(kind, Some(other) if *other != super::super::RuntimeFallbackKindIr::SzvFactory)),
-            "an unrelated fallback must keep its own kind: {kinds:?}"
+        assert_eq!(
+            unread,
+            [
+                (
+                    super::super::RuntimeFallbackKindIr::SzvFactory,
+                    "card",
+                    "base.color"
+                ),
+                (
+                    super::super::RuntimeFallbackKindIr::Identifier,
+                    "styles",
+                    ""
+                ),
+            ]
         );
     }
 

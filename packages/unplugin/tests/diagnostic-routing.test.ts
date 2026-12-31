@@ -257,10 +257,10 @@ describe('the level the config sets', () => {
 
     it('keeps missing output and holds a nudge under quiet: nudges', () => {
         const routed = route({
-            diagnostics: ['[csszyx] szr fallback note', '[csszyx] sz fallback note'],
+            diagnostics: ['[csszyx] szr fallback note', '[csszyx] bracket note'],
             issues: [
                 { code: 'fallback-missing-css', line: 1, column: 1 },
-                { code: 'fallback-nudge', line: 2, column: 1 },
+                { code: 'redundant-bracket', line: 2, column: 1 },
             ],
             quiet: 'nudges',
             holdInfo: true,
