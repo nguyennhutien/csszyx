@@ -848,7 +848,7 @@ const item = { p: 3, rounded: "md", bg: "white" } as const;
 ```
 
 Use object spread (`sz={{ ...var, ... }}`) only when you need to **override or
-add** properties. Last key wins:
+add** properties. A later literal replaces the same key:
 
 ```tsx
 const card = { p: 6, rounded: 'xl', shadow: 'md' } as const;
@@ -856,6 +856,9 @@ const card = { p: 6, rounded: 'xl', shadow: 'md' } as const;
 <div sz={{ ...card, p: 4 }} />          // p: 4 overrides card's p: 6
 <div sz={{ shadow: 'sm', ...card }} />  // card's shadow: 'md' wins
 ```
+
+Override with a literal. Keep a key whose value changes while the app runs out of the
+shared object: see [Override with Spread](/docs/reusing-styles/#override-with-spread).
 
 Multiple spreads and nested variant objects are also resolved statically at
 build time:
