@@ -506,6 +506,27 @@ test('merge decorates colliding base entries without mutating them', () => {
     assert.strictEqual(bg2.labelDetails.description, 'from types');
 });
 
+test('a key TypeScript lists in quotes is not listed twice', () => {
+    const { buildSzKeyEntries } = require('../dist/completions.js');
+    const { mergeCompletions } = require('../dist/merge.js');
+    const prior = {
+        isGlobalCompletion: false,
+        isMemberCompletion: true,
+        isNewIdentifierLocation: false,
+        entries: [{ name: '"@md"', kind: 'property', kindModifiers: '', sortText: '12' }],
+    };
+    const additions = buildSzKeyEntries({
+        tsMod: ts,
+        limit: 512,
+        replacementSpan: { start: 0, length: 0 },
+    });
+    assert.strictEqual(additions.find(entry => entry.name === '@md')?.insertText, "'@md'");
+    const names = mergeCompletions(prior, additions, 2048).entries.map(entry => entry.name);
+    assert.ok(names.includes('"@md"'), 'the entry TypeScript resolved stays');
+    assert.ok(!names.includes('@md'), 'and the plugin does not repeat it');
+    assert.ok(names.includes('@lg'), 'a key TypeScript did not list is still offered');
+});
+
 test('top-level completion includes canonical dedicated-branch properties', () => {
     const { buildSzKeyEntries } = require('../dist/completions.js');
     const { KNOWN_SPECIAL_PROPERTIES } = require('@csszyx/tooling-metadata');

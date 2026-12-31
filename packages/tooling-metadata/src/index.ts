@@ -21,6 +21,8 @@ export {
     type StyleChainResolution,
     szvStyleChain,
 } from './relations';
+export { objectKeyText, singleQuoted } from './source-text';
+export { negativeValueSuggestions, valueSuggestionsFor } from './suggestions';
 export { THEME_AUGMENT_MODULES, type ThemeAugmentModule } from './theme-modules';
 export {
     BOOLEAN_SHORTHANDS,
@@ -32,40 +34,9 @@ export {
     PROPERTY_MAP,
     SPECIAL_VARIANTS,
     SUGGESTION_MAP,
+    SZ_PROPERTY_KEYS,
+    SZ_VARIANT_KEYS,
     THEME_VALUE_PROPERTIES,
     type ThemeValueCategory,
     VALUE_SUGGESTIONS,
 } from './tooling.generated';
-export { negativeValueSuggestions } from './value-suggestions';
-
-import { NEGATIVE_VALUE_KEYS, VALUE_SUGGESTIONS } from './tooling.generated';
-import { negativeValueSuggestions } from './value-suggestions';
-
-/**
- * Values a key suggests, positives first then their negative counterparts.
- *
- * Negatives rank last on purpose: with an empty prefix the dropdown should read
- * as the natural positive scale, and a consumer that truncates the list keeps
- * the positives. Typing `-` filters to the negatives immediately.
- *
- * @param key - The sz prop key.
- * @returns Suggested values, or an empty array when the key has none.
- */
-export function valueSuggestionsFor(key: string): string[] {
-    const positives = VALUE_SUGGESTIONS[key];
-    if (!positives) return [];
-    return [
-        ...positives,
-        ...negativeValueSuggestions(key, (NEGATIVE_VALUE_KEYS as readonly string[]).includes(key)),
-    ];
-}
-
-/** Completion metadata schema supported by this package. */
-export interface ToolingMetadata {
-    readonly schemaVersion: number;
-    readonly propertyMap: Readonly<Record<string, string>>;
-    readonly booleanShorthands: readonly string[];
-    readonly knownVariants: readonly string[];
-    readonly suggestionMap: Readonly<Record<string, string>>;
-    readonly valueSuggestions: Readonly<Record<string, readonly string[]>>;
-}

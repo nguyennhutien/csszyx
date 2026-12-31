@@ -58,6 +58,7 @@ const { validateDocument } = await import('../src/diagnostic-provider.js');
 const { KNOWN_SPECIAL_PROPERTIES, MIGRATION_NOTES, SUGGESTION_MAP } = await import(
     '../src/data.js'
 );
+const { SZ_PROPERTY_KEYS, SZ_VARIANT_KEYS } = await import('@csszyx/tooling-metadata');
 const { REMOVED_BOOLEAN_SUGAR, REPLACED_KEYS } = await import('@csszyx/compiler/browser');
 const { renderSzDiagnosticParts, SZ_DIAGNOSTIC_COMPUTED_VALUES } = await import('@csszyx/compiler');
 const { transformSource } = await import('@csszyx/compiler/engine');
@@ -152,6 +153,14 @@ describe('validateDocument — unknown keys', () => {
         ]) {
             expect(diagnosticsFor(source), source).toEqual([]);
         }
+    });
+
+    it('accepts every key the type declares', () => {
+        const entries = [...SZ_PROPERTY_KEYS, ...SZ_VARIANT_KEYS]
+            .filter(key => /^[a-z]\w*$/i.test(key))
+            .map(key => `${key}: 'test'`)
+            .join(', ');
+        expect(diagnosticsFor(`const A = () => <div sz={{ ${entries} }} />;`)).toEqual([]);
     });
 
     it('accepts canonical properties lowered by dedicated compiler branches', () => {

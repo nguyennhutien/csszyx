@@ -41,6 +41,8 @@ import {
     PROPERTY_MAP,
     SPECIAL_VARIANTS,
     SUGGESTION_MAP,
+    SZ_PROPERTY_KEYS,
+    SZ_VARIANT_KEYS,
 } from './data.js';
 import { findSzExpressions } from './parser.js';
 import { parseObjectLiteralSafe } from './safe-eval.js';
@@ -78,6 +80,8 @@ const VALID_KEYS = new Set<string>([
     ...KNOWN_SPECIAL_PROPERTIES,
     ...KNOWN_VARIANTS,
     ...SPECIAL_VARIANTS,
+    ...SZ_PROPERTY_KEYS,
+    ...SZ_VARIANT_KEYS,
 ]);
 
 /**

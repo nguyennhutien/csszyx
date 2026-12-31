@@ -1,9 +1,9 @@
 /**
  * CompletionItemProvider for sz props.
  *
- * - Key position (depth 1): PROPERTY_MAP keys + BOOLEAN_SHORTHANDS + KNOWN_VARIANTS + `css`
+ * - Key position (depth 1): every key the `SzProps` type declares
  * - Value position (depth 1): curated VALUE_SUGGESTIONS for the current key
- * - Variant key position (depth 2): PROPERTY_MAP keys only (no nested variants)
+ * - Variant key position (depth 2): property keys only (no nested variants)
  * - Variant value position (depth 2): same VALUE_SUGGESTIONS lookup
  *
  * All completions are built once at activation and returned synchronously.

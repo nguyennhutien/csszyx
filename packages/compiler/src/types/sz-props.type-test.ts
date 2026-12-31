@@ -27,6 +27,10 @@ const _themeTokens: SzProps = {
     insetRingColor: 'brand',
 };
 
+// Completion names only the values Tailwind serves by default. A value the
+// project's theme may declare (`--font-weight-450`) still passes.
+const _themeServed: SzProps = { weight: 450, gap: 'auto', insetShadow: 'lg', bg: 'black-50' };
+
 // Known variant nesting passes.
 const _variant: SzProps = { hover: { bg: 'blue-700' } };
 
@@ -119,6 +123,7 @@ export {
     _szsRead,
     _szsTypo,
     _szsWrite,
+    _themeServed,
     _themeTokens,
     _typo,
     _variant,

@@ -119,20 +119,20 @@ export type SpacingScale =
     | 96
     | (number & {}); // Tailwind v4: any positive number is valid
 
-/** Spacing value that can be scale, keyword, arbitrary, or custom token */
-export type SpacingValue =
-    | SpacingScale
-    | 'px'
-    | 'auto'
-    | CT_Spacings
-    | (number & {})
-    | (string & {});
+/**
+ * Spacing value that can be scale, keyword, arbitrary, or custom token.
+ * `auto` is not named here: Tailwind serves it on margins and insets only.
+ */
+export type SpacingValue = SpacingScale | 'px' | CT_Spacings | (number & {}) | (string & {});
 
 /**
  * A spacing value that may be negative. Any number is written `number & {}`: a
  * bare `number` would take the scale's numbers out of the completions.
  */
 export type NegativeSpacingValue = SpacingValue | (number & {});
+
+/** A margin or an inset: a spacing value, or `auto`. */
+type AutoSpacingValue = NegativeSpacingValue | 'auto';
 
 /** Shared overflow utility values. */
 type OverflowValue = Keyword<'auto' | 'hidden' | 'clip' | 'visible' | 'scroll'>;
@@ -235,6 +235,12 @@ export type ColorName =
     | 'mist'
     | 'taupe';
 
+/** The colors that come in shades: `red-500`, and no `black-500`. */
+type ShadedColorName = Exclude<
+    ColorName,
+    'inherit' | 'current' | 'transparent' | 'black' | 'white'
+>;
+
 /** Tailwind color shades */
 export type ColorShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
 
@@ -245,7 +251,7 @@ export type ColorValue =
     | 'transparent'
     | 'black'
     | 'white'
-    | `${ColorName}-${ColorShade}`
+    | `${ShadedColorName}-${ColorShade}`
     | CT_Colors
     | (string & {});
 
@@ -324,8 +330,34 @@ export type BorderRadiusValue =
     | true
     | (string & {});
 
-/** The shadow keywords every shadow key takes. */
-type ShadowKeyword = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'inner' | 'none' | true | (string & {});
+/** The box-shadow sizes. */
+type ShadowKeyword =
+    | '2xs'
+    | 'xs'
+    | 'sm'
+    | 'md'
+    | 'lg'
+    | 'xl'
+    | '2xl'
+    | 'inner'
+    | 'none'
+    | true
+    | (string & {});
+
+/** The inset-shadow sizes, and the project's `--inset-shadow-*` tokens. */
+type InsetShadowSize = '2xs' | 'xs' | 'sm' | 'none' | true | CT_InsetShadows | (string & {});
+
+/** The text-shadow sizes, and the project's `--text-shadow-*` tokens. */
+type TextShadowSize =
+    | '2xs'
+    | 'xs'
+    | 'sm'
+    | 'md'
+    | 'lg'
+    | 'none'
+    | true
+    | CT_TextShadows
+    | (string & {});
 
 /**
  * A shadow size with its alpha: `{ size: 'sm', op: 50 }` writes
@@ -340,6 +372,7 @@ export interface ShadowSizeObject<Size> {
 
 /** The drop-shadow sizes, and the project's `--drop-shadow-*` tokens. */
 type DropShadowSize =
+    | 'xs'
     | 'sm'
     | 'md'
     | 'lg'
@@ -492,23 +525,23 @@ export interface LayoutProps {
     position?: Keyword<'static' | 'fixed' | 'absolute' | 'relative' | 'sticky'>;
 
     /** @see https://tailwindcss.com/docs/top-right-bottom-left */
-    inset?: SpacingValue;
-    insetX?: SpacingValue;
-    insetY?: SpacingValue;
-    top?: NegativeSpacingValue;
-    right?: NegativeSpacingValue;
-    bottom?: NegativeSpacingValue;
-    left?: NegativeSpacingValue;
-    start?: SpacingValue;
-    end?: SpacingValue;
+    inset?: AutoSpacingValue;
+    insetX?: AutoSpacingValue;
+    insetY?: AutoSpacingValue;
+    top?: AutoSpacingValue;
+    right?: AutoSpacingValue;
+    bottom?: AutoSpacingValue;
+    left?: AutoSpacingValue;
+    start?: AutoSpacingValue;
+    end?: AutoSpacingValue;
     /** inset-inline-start (camelCase alias for start, emits inset-s-*) */
-    insetS?: SpacingValue;
+    insetS?: AutoSpacingValue;
     /** inset-inline-end (camelCase alias for end, emits inset-e-*) */
-    insetE?: SpacingValue;
+    insetE?: AutoSpacingValue;
     /** inset-block-start */
-    insetBs?: SpacingValue;
+    insetBs?: AutoSpacingValue;
     /** inset-block-end */
-    insetBe?: SpacingValue;
+    insetBe?: AutoSpacingValue;
 
     /** @see https://tailwindcss.com/docs/visibility */
     visibility?: Keyword<'visible' | 'hidden' | 'collapse'>;
@@ -744,27 +777,27 @@ export interface SpacingProps {
     pbe?: SpacingValue;
 
     /** Margin - all sides */
-    m?: NegativeSpacingValue;
+    m?: AutoSpacingValue;
     /** Margin - X axis (left/right) */
-    mx?: NegativeSpacingValue;
+    mx?: AutoSpacingValue;
     /** Margin - Y axis (top/bottom) */
-    my?: NegativeSpacingValue;
+    my?: AutoSpacingValue;
     /** Margin - top */
-    mt?: NegativeSpacingValue;
+    mt?: AutoSpacingValue;
     /** Margin - right */
-    mr?: NegativeSpacingValue;
+    mr?: AutoSpacingValue;
     /** Margin - bottom */
-    mb?: NegativeSpacingValue;
+    mb?: AutoSpacingValue;
     /** Margin - left */
-    ml?: NegativeSpacingValue;
+    ml?: AutoSpacingValue;
     /** Margin - inline start (logical) */
-    ms?: NegativeSpacingValue;
+    ms?: AutoSpacingValue;
     /** Margin - inline end (logical) */
-    me?: NegativeSpacingValue;
+    me?: AutoSpacingValue;
     /** Margin - block-start (logical) */
-    mbs?: NegativeSpacingValue;
+    mbs?: AutoSpacingValue;
     /** Margin - block-end (logical) */
-    mbe?: NegativeSpacingValue;
+    mbe?: AutoSpacingValue;
 
     /** Space between child elements - X axis */
     spaceX?: NegativeSpacingValue;
@@ -936,7 +969,6 @@ export interface SizingProps {
         | 'px'
         | 'full'
         | 'none'
-        | 'prose'
         | 'min'
         | 'max'
         | 'fit'
@@ -996,16 +1028,8 @@ export interface TypographyProps {
         | 'bold'
         | 'extrabold'
         | 'black'
-        | 100
-        | 200
-        | 300
-        | 400
-        | 500
-        | 600
-        | 700
-        | 800
-        | 900
         | CT_FontWeights
+        | (number & {})
         | (string & {});
     /** Explicit font-family key. Use `font` for the short form */
     fontFamily?: 'sans' | 'serif' | 'mono' | CT_Fonts | (string & {});
@@ -1337,15 +1361,12 @@ export interface EffectsProps {
     shadowColor?: ColorPropValue;
 
     /** Text shadow; the project's tokens are `--text-shadow-*`. */
-    textShadow?: ShadowKeyword | CT_TextShadows | ShadowSizeObject<ShadowKeyword | CT_TextShadows>;
+    textShadow?: TextShadowSize | ShadowSizeObject<TextShadowSize>;
     /** Text shadow color */
     textShadowColor?: ColorPropValue;
 
     /** Inset shadow; the project's tokens are `--inset-shadow-*`. */
-    insetShadow?:
-        | ShadowKeyword
-        | CT_InsetShadows
-        | ShadowSizeObject<ShadowKeyword | CT_InsetShadows>;
+    insetShadow?: InsetShadowSize | ShadowSizeObject<InsetShadowSize>;
     /** Inset shadow color */
     insetShadowColor?: ColorPropValue;
 
@@ -1713,7 +1734,7 @@ export interface InteractivityProps {
         | (string & {});
 
     /** @see https://tailwindcss.com/docs/caret-color */
-    caret?: 'auto' | ColorPropValue;
+    caret?: ColorPropValue;
 
     /** @see https://tailwindcss.com/docs/pointer-events */
     pointerEvents?: Keyword<'none' | 'auto'>;

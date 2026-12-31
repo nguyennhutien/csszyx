@@ -9,13 +9,11 @@
  * key or a number missing from it is refused in an editor while the build
  * compiles it.
  *
- * One TypeScript program for all of them, so the cost is one check of the type
- * and one assignment per object.
+ * Each test checks its objects in one TypeScript program.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -25,33 +23,12 @@ import {
     snippetRows,
 } from '../../../scripts/gen-key-tests.mjs';
 import { type SzObject, transform } from '../../compiler/src/transform-core.js';
+import { readSzType } from '../../tooling-metadata/scripts/sz-type.mjs';
 import { createEmittedClassOracle } from '../src/index.js';
+import { refusedBySzProps, type Taught } from './sz-props-check.js';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 const MIGRATE_CORPUS = path.join(REPO, 'packages/core/tests/fixtures/migrate-parity-corpus.json');
-/** The virtual module that holds the objects, beside the type it imports. */
-const PROBE = path.join(REPO, 'packages/compiler/src/__taught-spellings__.ts');
-
-/**
- * What a project declares for the names the snippets use as its own: the
- * breakpoints and variants of its CSS, and one `@utility` it wrote.
- */
-const PROJECT_TYPES = `import type { SzProps } from './types/sz-props.js';
-declare module './types/sz-props.js' {
-    interface VariantModifiers {
-        tablet?: SzProps;
-        tabletLarge?: SzProps;
-        myVariant?: SzProps;
-    }
-    interface LayoutProps { tabActive?: boolean }
-}`;
-
-/** An `sz` object and where it comes from. */
-interface Taught {
-    at: string;
-    sz: object;
-}
-
 /** One record of the migrate corpus, as far as this test reads it. */
 interface MigrateRecord {
     /** The class. */
@@ -93,51 +70,6 @@ async function migratedObjects(): Promise<Taught[]> {
         .map(({ c, o }) => ({ at: `migrate ${c}`, sz: o.sz }));
 }
 
-/**
- * Type-checks each object as an `SzProps`.
- *
- * @param taught - The objects.
- * @returns One line per object the type refuses, each object once.
- */
-function refusedBySzProps(taught: readonly Taught[]): string[] {
-    const head = PROJECT_TYPES.split('\n').length;
-    const source = [
-        PROJECT_TYPES,
-        ...taught.map(
-            ({ sz }, index) => `export const _${index}: SzProps = ${JSON.stringify(sz)};`,
-        ),
-    ].join('\n');
-    const options: ts.CompilerOptions = {
-        strict: true,
-        noEmit: true,
-        skipLibCheck: true,
-        module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-        target: ts.ScriptTarget.ES2022,
-        types: [],
-    };
-    const host = ts.createCompilerHost(options);
-    const { fileExists, readFile, getSourceFile } = host;
-    host.fileExists = name => name === PROBE || fileExists(name);
-    host.readFile = name => (name === PROBE ? source : readFile(name));
-    host.getSourceFile = (name, languageVersion, ...rest) =>
-        name === PROBE
-            ? ts.createSourceFile(name, source, languageVersion, true)
-            : getSourceFile(name, languageVersion, ...rest);
-    const refused = new Map<string, string>();
-    for (const { file, start, messageText } of ts.getPreEmitDiagnostics(
-        ts.createProgram([PROBE], options, host),
-    )) {
-        const line = file?.getLineAndCharacterOfPosition(start ?? 0).line ?? 0;
-        const row = file?.fileName === PROBE ? taught[line - head] : undefined;
-        // A report outside the objects is a broken fixture, not a refusal.
-        if (!row) throw new Error(ts.flattenDiagnosticMessageText(messageText, '\n'));
-        const text = JSON.stringify(row.sz);
-        if (!refused.has(text)) refused.set(text, `${text} (${row.at})`);
-    }
-    return [...refused.values()];
-}
-
 describe('SzProps takes what csszyx teaches', () => {
     it('every object of the spec snippets', () => {
         const taught = snippetObjects();
@@ -149,6 +81,14 @@ describe('SzProps takes what csszyx teaches', () => {
         const taught = await migratedObjects();
         expect(taught.length).toBeGreaterThan(3000);
         expect(refusedBySzProps(taught)).toEqual([]);
+    });
+
+    it('every closed keyword with the `!` a class can carry', () => {
+        const important = [...readSzType()].flatMap(([key, { keywords }]) =>
+            keywords.map(value => ({ at: key, sz: { [key]: `${value}!` } })),
+        );
+        expect(important.length).toBeGreaterThan(400);
+        expect(refusedBySzProps(important)).toEqual([]);
     });
 
     it('and still refuses a key, a keyword or a colour number it does not know', () => {
@@ -167,5 +107,8 @@ describe('SzProps takes what csszyx teaches', () => {
             { min: { md: { bgg: 'red-500' } } },
         ].map(sz => ({ at: 'typo', sz }));
         expect(refusedBySzProps(wrong)).toHaveLength(wrong.length);
+        // Among objects it takes, the report names the refused one alone.
+        const taken = { at: 'taken', sz: { p: 4, border: 1 } };
+        expect(refusedBySzProps([taken, wrong[2], taken])).toEqual(['{"borderColor":3} (typo)']);
     });
 });

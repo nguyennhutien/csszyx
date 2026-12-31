@@ -7,9 +7,10 @@ import {
     BOOLEAN_SHORTHANDS,
     MIGRATION_NOTES as GENERATED_MIGRATION_NOTES,
     SUGGESTION_MAP as GENERATED_SUGGESTION_MAP,
-    KNOWN_SPECIAL_PROPERTIES,
-    KNOWN_VARIANTS,
+    objectKeyText,
     PROPERTY_MAP,
+    SZ_PROPERTY_KEYS,
+    SZ_VARIANT_KEYS,
     valueSuggestionsFor,
 } from '@csszyx/tooling-metadata';
 import * as vscode from 'vscode';
@@ -35,61 +36,61 @@ function doc(tailwindPrefix: string): vscode.MarkdownString {
     return md;
 }
 
-/** CompletionItems for every canonical top-level sz property. */
-export const KEY_COMPLETIONS: vscode.CompletionItem[] = [
-    // Regular props from PROPERTY_MAP
-    ...Object.entries(PROPERTY_MAP).map(([key, twPrefix]) => {
+const PREFIXES: Readonly<Record<string, string>> = PROPERTY_MAP;
+const FLAGS: ReadonlySet<string> = new Set(BOOLEAN_SHORTHANDS);
+
+/**
+ * Build the completion item for one property key.
+ * @param key - A key the `SzProps` type declares.
+ * @returns The item, inserting `key: ,` with the cursor on the value.
+ */
+function propertyItem(key: string): vscode.CompletionItem {
+    const prefix = PREFIXES[key];
+    if (key === 'css') {
         const item = new vscode.CompletionItem(key, vscode.CompletionItemKind.Property);
-        item.documentation = doc(twPrefix);
-        item.detail = `sz prop → ${twPrefix}-*`;
-        item.insertText = new vscode.SnippetString(`${key}: $1,`);
-        return item;
-    }),
-    // Boolean shorthands — value is always `true`
-    ...[...BOOLEAN_SHORTHANDS].map(key => {
-        const item = new vscode.CompletionItem(key, vscode.CompletionItemKind.Field);
-        item.documentation = new vscode.MarkdownString(`**CSSzyx** boolean shorthand → \`${key}\``);
-        item.detail = `sz boolean → ${key}`;
-        item.insertText = new vscode.SnippetString(`${key}: true,`);
-        return item;
-    }),
-    // Canonical props with dedicated compiler lowering rather than a prefix.
-    ...KNOWN_SPECIAL_PROPERTIES.filter(key => key !== 'css').map(key => {
-        const item = new vscode.CompletionItem(key, vscode.CompletionItemKind.Property);
-        item.documentation = new vscode.MarkdownString(`**CSSzyx** special sz prop → \`${key}\``);
-        item.detail = 'sz prop';
-        item.insertText = new vscode.SnippetString(`${key}: $1,`);
-        return item;
-    }),
-    // Special: css key for arbitrary CSS
-    (() => {
-        const item = new vscode.CompletionItem('css', vscode.CompletionItemKind.Property);
         item.documentation = new vscode.MarkdownString(
             '**CSSzyx** arbitrary CSS escape hatch.\n\nAccepts any `CSS.Properties` key + CSS custom properties (`--*`).',
         );
         item.detail = 'sz arbitrary CSS';
         item.insertText = new vscode.SnippetString('css: { $1 },');
         return item;
-    })(),
-];
-
-/** CompletionItems for variant keys (inside a variant object like `hover: { | }`). */
-export const VARIANT_KEY_COMPLETIONS: vscode.CompletionItem[] = Object.entries(PROPERTY_MAP).map(
-    ([key, twPrefix]) => {
+    }
+    if (prefix !== undefined) {
         const item = new vscode.CompletionItem(key, vscode.CompletionItemKind.Property);
-        item.documentation = doc(twPrefix);
-        item.detail = `sz prop → ${twPrefix}-*`;
+        item.documentation = doc(prefix);
+        item.detail = `sz prop → ${prefix}-*`;
         item.insertText = new vscode.SnippetString(`${key}: $1,`);
         return item;
-    },
-);
+    }
+    if (FLAGS.has(key)) {
+        const item = new vscode.CompletionItem(key, vscode.CompletionItemKind.Field);
+        item.documentation = new vscode.MarkdownString(`**CSSzyx** boolean shorthand → \`${key}\``);
+        item.detail = `sz boolean → ${key}`;
+        item.insertText = new vscode.SnippetString(`${key}: true,`);
+        return item;
+    }
+    // A property with its own lowering rather than a prefix.
+    const item = new vscode.CompletionItem(key, vscode.CompletionItemKind.Property);
+    item.documentation = new vscode.MarkdownString(`**CSSzyx** special sz prop → \`${key}\``);
+    item.detail = 'sz prop';
+    item.insertText = new vscode.SnippetString(`${objectKeyText(key)}: $1,`);
+    return item;
+}
+
+/** CompletionItems for every property key the `SzProps` type declares. */
+export const KEY_COMPLETIONS: vscode.CompletionItem[] = SZ_PROPERTY_KEYS.map(propertyItem);
+
+/** CompletionItems for the keys inside a variant object like `hover: { | }`. */
+export const VARIANT_KEY_COMPLETIONS: vscode.CompletionItem[] = SZ_PROPERTY_KEYS.filter(
+    key => key !== 'css',
+).map(propertyItem);
 
 /** CompletionItems for top-level variant keys (hover, focus, sm, md, ...). */
-export const TOP_LEVEL_VARIANT_COMPLETIONS: vscode.CompletionItem[] = [...KNOWN_VARIANTS].map(v => {
+export const TOP_LEVEL_VARIANT_COMPLETIONS: vscode.CompletionItem[] = SZ_VARIANT_KEYS.map(v => {
     const item = new vscode.CompletionItem(v, vscode.CompletionItemKind.Module);
     item.documentation = new vscode.MarkdownString(`**CSSzyx** variant → \`${v}:\` prefix`);
     item.detail = 'sz variant';
-    item.insertText = new vscode.SnippetString(`${v}: { $1 },`);
+    item.insertText = new vscode.SnippetString(`${objectKeyText(v)}: { $1 },`);
     return item;
 });
 
@@ -127,9 +128,13 @@ export function getValueCompletions(key: string): vscode.CompletionItem[] {
     });
 }
 
-// Only re-exported, never read here, so it travels straight through rather
+// Only re-exported, never read here, so they travel straight through rather
 // than being imported into this module's scope first.
-export { SPECIAL_VARIANTS } from '@csszyx/tooling-metadata';
+export {
+    KNOWN_SPECIAL_PROPERTIES,
+    KNOWN_VARIANTS,
+    SPECIAL_VARIANTS,
+} from '@csszyx/tooling-metadata';
 // Export compiler data for use by diagnostic-provider and hover-provider
 // Re-export for use by diagnostic-provider (avoids a second import of compiler/browser)
-export { BOOLEAN_SHORTHANDS, KNOWN_SPECIAL_PROPERTIES, KNOWN_VARIANTS, PROPERTY_MAP };
+export { BOOLEAN_SHORTHANDS, PROPERTY_MAP, SZ_PROPERTY_KEYS, SZ_VARIANT_KEYS };

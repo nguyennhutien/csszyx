@@ -13,18 +13,17 @@ import {
     classifyStyleChain,
     descendObjectForm,
     isUtilityPropertyKey,
+    negativeValueSuggestions,
+    objectKeyText,
     objectValueForm,
     PROPERTY_KEYS,
     resolveStyleChain,
+    singleQuoted,
     szvStyleChain,
     THEME_VALUE_PROPERTIES,
+    VALUE_SUGGESTIONS,
     valueSuggestionsFor,
 } from '../src/index.js';
-import {
-    COLOR_VALUE_PROPS,
-    negativeValueSuggestions,
-    VALUE_SUGGESTIONS,
-} from '../src/value-suggestions.js';
 
 describe('isUtilityPropertyKey', () => {
     it('is true for utility properties and false for variants/unknowns', () => {
@@ -200,11 +199,26 @@ describe('szvStyleChain', () => {
 });
 
 describe('metadata data surface', () => {
-    it('derives the color-property set from the shared value table', () => {
-        expect(COLOR_VALUE_PROPS).toContain('bg');
-        expect(COLOR_VALUE_PROPS.length).toBeGreaterThan(0);
-        // COLOR_OBJECT_PROPS is the set form of the same list.
-        expect([...COLOR_OBJECT_PROPS].sort()).toEqual([...COLOR_VALUE_PROPS].sort());
+    it('takes the `{ color, op }` keys from the type', () => {
+        for (const key of ['bg', 'fill', 'stroke', 'borderXColor', 'scrollbarThumb']) {
+            expect(COLOR_OBJECT_PROPS.has(key), key).toBe(true);
+        }
+        expect(COLOR_OBJECT_PROPS.has('border')).toBe(false);
+    });
+
+    it('writes a key as an object literal needs it', () => {
+        expect(objectKeyText('hover')).toBe('hover');
+        expect(objectKeyText('2xl')).toBe("'2xl'");
+        expect(objectKeyText('@md')).toBe("'@md'");
+        expect(objectKeyText('')).toBe("''");
+        expect(singleQuoted("a'b\\c")).toBe("'a\\'b\\\\c'");
+    });
+
+    it('puts the curated values first, then the names only the type has', () => {
+        expect(valueSuggestionsFor('break').sort()).toEqual(['all', 'keep', 'normal', 'words']);
+        const display = valueSuggestionsFor('display');
+        expect(display[0]).toBe('block');
+        expect(display).toContain('table-caption');
     });
 
     it('exposes non-empty property keys and value suggestions', () => {

@@ -981,7 +981,12 @@ export const SIZE_BUDGETS = [
         // Raised to 53,950 on 2026-12-03, measured 53,915: a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
         // Raised to 54,300 on 2026-12-22, measured 54,021 (53,847 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
         // Raised to 54,350 the same day, measured 54,307: the `unknown-key` help leaves its docs search out for a key with no ASCII word, so the clause is a computed value.
-        maxGzipBytes: 54_350,
+        // Raised to 61,000 on 2027-01-01, measured 60,839 (54,300 on `main`):
+        // the editor suggests every key and keyword the `sz` type takes, from
+        // lists generated from the type, and `has-nested-state` covers a state
+        // under `not`, `data`, `aria` or a breakpoint, and its help writes the
+        // state as a CSS selector. No app ships this bundle.
+        maxGzipBytes: 61_000,
         // Built as production, so the leak gate reads it, except for the ids
         // whose words the extension shows as its own editor diagnostics
         // (`diagnostic-provider.ts`, from `SZ_EDITOR_DIAGNOSTIC_TEMPLATES`).

@@ -15,6 +15,7 @@ import {
     SPECIAL_VARIANTS,
     SUGGESTION_MAP,
 } from '../../compiler/src/transform-core.ts';
+import { readSzType } from './sz-type.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outputPath = resolve(here, '../src/tooling.generated.ts');
@@ -125,14 +126,44 @@ const readValueSuggestionKeys = async () => {
 // Drift gate: every curated value key must be a real sz key, or its suggestions
 // are dead (never surface at a value slot). Runs in both generate and --check.
 const validKeys = new Set([...Object.keys(PROPERTY_MAP), ...BOOLEAN_SHORTHANDS]);
-const orphanKeys = (await readValueSuggestionKeys()).filter(key => !validKeys.has(key));
+const orphanKeys = (await readValueSuggestionKeys()).filter(
+    key => !validKeys.has(key) && !KNOWN_SPECIAL_PROPERTIES.has(key),
+);
 if (orphanKeys.length > 0) {
     throw new Error(
-        `value-suggestions.ts keys absent from PROPERTY_MAP ∪ BOOLEAN_SHORTHANDS (dead suggestions): ${orphanKeys.join(', ')}`,
+        `value-suggestions.ts keys that name no sz property (dead suggestions): ${orphanKeys.join(', ')}`,
     );
 }
 
 const themeValueProperties = await readThemeValueProperties(validKeys);
+
+// The keys an editor offers are the ones the type declares: the property map's
+// order first, then the variants, then what only the type names.
+const szType = readSzType();
+const typedKeys = [
+    ...new Set([
+        ...Object.keys(PROPERTY_MAP),
+        ...[...KNOWN_SPECIAL_PROPERTIES].sort(),
+        ...[...BOOLEAN_SHORTHANDS].sort(),
+        ...[...KNOWN_VARIANTS].sort(),
+        ...szType.keys(),
+    ]),
+].filter(key => szType.has(key));
+const variantKeys = typedKeys.filter(key => szType.get(key).holdsStyles);
+const propertyKeys = typedKeys.filter(key => !szType.get(key).holdsStyles);
+
+// Keys that take the same values share one list; 28 colour keys take the same
+// few hundred names, and the spacing keys one scale.
+const valueGroups = new Map();
+for (const key of typedKeys) {
+    const { keywords, numbers } = szType.get(key);
+    const values = [...keywords, ...numbers.sort((a, b) => Number(a) - Number(b))];
+    if (values.length === 0) continue;
+    const id = JSON.stringify(values);
+    const group = valueGroups.get(id) ?? { keys: [], values };
+    group.keys.push(key);
+    valueGroups.set(id, group);
+}
 
 const serialize = value => JSON.stringify(value, null, 4);
 const serializeFrozenRecord = value => {
@@ -173,6 +204,21 @@ export const NEGATIVE_VALUE_KEYS = ${serialize(
         .filter(key => NEGATIVE_ALLOWED.has(PROPERTY_MAP[key]))
         .sort(),
 )} as const;
+/** The keys \`SzProps\` declares that take a value. */
+export const SZ_PROPERTY_KEYS: readonly string[] = ${serialize(propertyKeys)};
+/** The keys \`SzProps\` declares that hold styles, or a record of them. */
+export const SZ_VARIANT_KEYS: readonly string[] = ${serialize(variantKeys)};
+/** The keys that take a \`{ color, op }\` object. */
+export const COLOR_OBJECT_KEYS: readonly string[] = ${serialize(
+    typedKeys.filter(key => szType.get(key).takesColor),
+)};
+/** The values the type names for each key, one list for the keys that share it. */
+export const TYPE_VALUES: readonly {
+    readonly keys: readonly string[];
+    readonly values: readonly string[];
+}[] = [
+${[...valueGroups.values()].map(group => `    ${JSON.stringify(group)},`).join('\n')}
+];
 /** Generated-theme declaration categories understood by editor integrations. */
 export type ThemeValueCategory = ${Object.keys(themeValueProperties)
     .map(category => `'${category}'`)
