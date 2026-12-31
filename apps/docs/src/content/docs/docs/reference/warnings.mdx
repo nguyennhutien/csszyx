@@ -1913,7 +1913,8 @@ example to annotate a pull request; the exit code is the same.
 
 ### Running it as a git hook
 
-`--files` takes the paths a hook hands over, instead of a glob, and `--json`
+`--files` takes the paths a hook hands over, every one up to the next option,
+instead of a glob, and `--json`
 replaces the prose with one parseable document. The exit code is the same
 either way, so the format can change without changing what failing means.
 
@@ -1930,7 +1931,12 @@ Scoping to a subset is sound because the scan lowers each file on its own, with
 no cross-module registry: a file checked alone yields exactly what it yields in
 a whole-project run. Paths that are not a module the build lowers, and
 declaration files and `csszyx.config.*`, are dropped rather than refused, so a
-README staged alongside a component does not fail the hook.
+README staged alongside a component does not fail the hook. So is a path that
+`--ignore` covers, for example
+`--ignore "**/*.stories.tsx" --files {staged_files}`. For a file outside the
+folder the command runs in, such as `../packages/ui/src/Card.tsx`, a glob
+covers it when it starts with `**` or `../`. The command does not take a
+directory among the paths, since it would read none of its files.
 
 A path that *is* a source file and still cannot be read is the opposite case,
 and fails the run. Counting it as scanned is how the command came to print

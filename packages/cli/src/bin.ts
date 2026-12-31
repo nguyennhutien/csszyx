@@ -55,6 +55,7 @@ function runtimeInjection(value: unknown): 'local' | 'cdn' | false {
 // binary, including commands that do not use it.
 const cli = cac('csszyx');
 normalizeNextCommandAlias(process.argv);
+spreadCheckFiles(process.argv);
 
 /**
  * Reads the CLI version from the installed package manifest at runtime.
@@ -200,7 +201,7 @@ cli.command(
         '--allow-token <name>',
         'Accept a theme token that shadows a built-in utility (repeatable)',
     )
-    .option('--files <path>', 'Check exactly these files, for a git hook (repeatable)')
+    .option('--files <path>', 'Check exactly these files, one or more, for a git hook')
     .option('--json', 'Print one JSON document instead of the text report')
     .option('--rule <id>', 'Report only this diagnostic id or check pass (repeatable)')
     .option('--ignore-rule <id>', 'Leave out this diagnostic id or check pass (repeatable)')
@@ -417,4 +418,28 @@ function normalizeNextCommandAlias(argv: string[]): void {
     if (argv[2] === 'next' && (argv[3] === 'prebuild' || argv[3] === 'watch')) {
         argv.splice(2, 2, `next-${argv[3]}`);
     }
+}
+
+/**
+ * Let `check --files` take every path up to the next option, which is how a
+ * git hook (`{staged_files}`) and a shell glob hand them over. The option
+ * parser gives a flag one value, so each path gets a flag of its own.
+ *
+ * O(n) over the arguments; a file name that starts with `-` ends the list, as
+ * it does for any option.
+ *
+ * @param argv - The process arguments, edited in place.
+ */
+function spreadCheckFiles(argv: string[]): void {
+    if (argv[2] !== 'check') return;
+    let inFiles = false;
+    const spread = argv.slice(3).flatMap((argument, index, rest) => {
+        if (argument.startsWith('-')) {
+            inFiles = /^--files(?:=|$)/.test(argument);
+            return [argument];
+        }
+        // The first path is the flag's own value.
+        return inFiles && rest[index - 1] !== '--files' ? ['--files', argument] : [argument];
+    });
+    argv.splice(3, argv.length, ...spread);
 }
