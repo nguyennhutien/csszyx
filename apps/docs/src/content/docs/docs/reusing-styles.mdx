@@ -109,7 +109,15 @@ const disabled = { opacity: 50, cursor: 'not-allowed' } as const;
 
 ## Ternary Branches
 
-When a component switches entirely between two styles, use a ternary:
+Write the condition inside `sz`, and name only the styles. When both looks set
+the same keys, put the ternary in the value:
+
+```tsx
+<button sz={{ bg: isActive ? 'blue-500' : 'gray-100' }} />
+// Compiler emits: className={isActive ? "bg-blue-500" : "bg-gray-100"}
+```
+
+When they set different keys, name each look and choose between the names:
 
 ```tsx
 const active   = { bg: 'blue-500', color: 'white', shadow: 'md' } as const;
@@ -120,6 +128,10 @@ const inactive = { bg: 'gray-100', color: 'gray-600' } as const;
 ```
 
 Both branches are compiled to static strings — no runtime object merging.
+A name for the choice itself, `const look = isActive ? active : inactive`, keeps
+the value it had at its declaration. The compiler writes it as this ternary only
+when the condition has the same value at the element. A function call or a member
+read in the condition, for example, leaves `look` to the runtime.
 
 More than two options chain the same way, and compile the same way:
 

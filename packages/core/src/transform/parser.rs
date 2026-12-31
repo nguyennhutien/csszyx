@@ -2593,19 +2593,54 @@ fn jsx_member_expression_object_name(object: &JSXMemberExpressionObject<'_>) -> 
 /// where one or both branches are not statically lowerable. Callers fall back
 /// to the regular static-object path on `None`, which keeps the existing
 /// fail-closed semantics for dynamic sz attributes untouched.
+///
+/// A ternary kept under a name is written again at the attribute, so its tests
+/// have to give the same answer there; see [`test_gives_one_answer`].
 fn static_ternary_from_jsx_expression(
     expression: &JSXExpression<'_>,
     ctx: ResolveContext<'_>,
 ) -> Option<(StaticTernaryIr, TextSpan)> {
     let expression = expression.as_expression()?;
     if let Expression::Identifier(identifier) = expression {
+        let place = identifier.span.start;
         let initializer = ctx
             .scope
-            .resolve_initializer_before(&identifier.name, identifier.span.start)?;
+            .resolve_const_initializer_before(&identifier.name, place)?;
+        let mut choice = Choice::of_value(initializer);
+        while let Some(next) = choice {
+            if !test_gives_one_answer(next.test, place, ctx.scope) {
+                return None;
+            }
+            choice = next.otherwise.and_then(Choice::of_value);
+        }
         let (ternary, _) = static_ternary_from_expression(initializer, ctx)?;
         return Some((ternary, text_span(identifier.span)));
     }
     static_ternary_from_expression(expression, ctx)
+}
+
+/// Whether a test evaluated where it is written gives the same answer when it
+/// is evaluated again at `place`. A call may answer otherwise, a member may
+/// have changed and a name may hold another value, so only literals, operators
+/// and names that hold one value are taken.
+fn test_gives_one_answer(
+    test: &Expression<'_>,
+    place: u32,
+    scope: &super::scope::DeclaratorScope<'_>,
+) -> bool {
+    let same = |operand| test_gives_one_answer(operand, place, scope);
+    match unwrap_expression(test) {
+        Expression::Identifier(name) => {
+            name.name == "undefined" || scope.reads_one_value(&name.name, name.span.start, place)
+        }
+        Expression::UnaryExpression(unary) => same(&unary.argument),
+        // `in` reads the members an object has.
+        Expression::BinaryExpression(binary) => {
+            !binary.operator.is_in() && same(&binary.left) && same(&binary.right)
+        }
+        Expression::LogicalExpression(logical) => same(&logical.left) && same(&logical.right),
+        literal => literal.is_literal(),
+    }
 }
 
 /// Lower a choice between styles, `cond ? { … } : { … }` or `cond && { … }`,

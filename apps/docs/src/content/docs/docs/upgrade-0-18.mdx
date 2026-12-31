@@ -2048,6 +2048,11 @@ export default { diagnostics: { rules: { 'fallback-nudge': 'info' } } };
 
 `'off'` removes it from the dev build and from `csszyx check` as well.
 
+A ternary of style objects under a name, `const s = user.on ? { m: 1 } : { m: 2 }`,
+is now merged in the browser when its test can change between the declaration
+and the element. The classes and their CSS are the same. To keep it compiled,
+write the ternary inside `sz`, or read `on` into a `const` first.
+
 ## classNameToSzObject takes an options object
 
 `classNameToSzObject` from `@csszyx/cli` took the migration map as a second

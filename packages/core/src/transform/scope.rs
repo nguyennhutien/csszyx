@@ -136,6 +136,8 @@ struct BoundName {
     /// The span the binding is visible in. Never narrower than the language
     /// scope: a `var` takes its function, a parameter its whole function.
     scope: TextSpan,
+    /// Whether a `var` declares it.
+    var: bool,
 }
 
 impl<'a> DeclaratorScope<'a> {
@@ -175,6 +177,16 @@ impl<'a> DeclaratorScope<'a> {
                     .iter()
                     .any(|bound| span_contains(bound.scope, reference_start))
         })
+    }
+
+    /// Whether `name` read at `first`, and read again later at `second`, gives
+    /// the same value: the binding read at `second` holds both reads, and
+    /// nothing in its scope writes to the name. An import is refused, since its
+    /// module may write to it, and so is a `var`: one binding serves every turn
+    /// of a loop.
+    pub fn reads_one_value(&self, name: &str, first: u32, second: u32) -> bool {
+        self.binding_read(name, second)
+            .is_some_and(|bound| !bound.var && span_contains(bound.scope, first))
     }
 
     /// Whether `name` read at `reference` reads the binding declared at
@@ -489,7 +501,8 @@ impl<'a> ScopeCollector<'a> {
             return;
         }
         self.last_bound = Some(at);
-        self.names_of(name).bound.push(BoundName { at, scope });
+        let var = self.in_var;
+        self.names_of(name).bound.push(BoundName { at, scope, var });
     }
 
     /// Out of line for the reason [`Self::record_bound`] is.

@@ -115,7 +115,7 @@ describe.each(ENGINES)('a guarded style is a ternary with an empty arm (%s)', (_
     it('folds a guard held by a const, the way a ternary already was', () => {
         const run = captureWarnings(
             engine,
-            "const guarded = on && { color: 'muted' };\nexport const A = ({ on }) => <div sz={guarded} />;",
+            "export const A = ({ on }) => { const guarded = on && { color: 'muted' }; return <div sz={guarded} />; };",
         );
 
         expect(run.result.code).toContain('className={on ? "text-muted" : undefined}');
