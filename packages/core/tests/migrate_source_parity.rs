@@ -175,6 +175,32 @@ fn transform_source_writes_exactly_what_the_typescript_transformer_writes() {
     );
 }
 
+/// A file migrate writes still parses, whatever options it ran with.
+#[test]
+fn every_source_it_writes_parses() {
+    let corpus = corpus();
+    let broken: Vec<String> = corpus
+        .cases
+        .iter()
+        .filter(|case| case.result["changed"] == true)
+        .filter_map(|case| {
+            let file = &corpus.sources[case.src].file;
+            let code = case.result["code"].as_str().expect("the code is a string");
+            let warnings = transform_source(code, file, &TransformOptions::default()).warnings;
+            warnings
+                .into_iter()
+                .find(|warning| warning.starts_with(&parse_error_prefix(file)))
+                .map(|warning| format!("{warning}\n{code}"))
+        })
+        .collect();
+    assert!(
+        broken.is_empty(),
+        "{} files do not parse, first:\n{}",
+        broken.len(),
+        broken[0]
+    );
+}
+
 #[test]
 fn transform_html_writes_exactly_what_the_typescript_transformer_writes() {
     let corpus = corpus();

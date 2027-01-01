@@ -95,16 +95,6 @@ export const ALLOWLIST = [
         name: 'quotedEnd',
         reason: 'reads quoted values inside a CSS declaration value, not stylesheet text',
     },
-    {
-        file: 'packages/cli/src/commands/migrate.ts',
-        name: 'findSzTodoCommentEnd',
-        reason: 'finds the TODO comment migrate itself writes, not any comment',
-    },
-    {
-        file: 'packages/cli/src/commands/migrate.ts',
-        name: 'stripSzTodoComments',
-        reason: 'removes the TODO comments migrate itself writes, not any comment',
-    },
 ];
 
 /**

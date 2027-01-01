@@ -369,12 +369,26 @@ className="block flex"
 npx @csszyx/cli migrate --inject-todos
 ```
 
-Inserts `{/* @sz-todo: classname1, classname2 */}` comments above JSX elements
-that still have unrecognized classes — a visual marker so you can grep or skim
-the diff to find what needs attention.
+Adds a `@sz-todo` comment above each JSX element that still has unrecognized
+classes, and the comment names them. Grep for it, or skim the diff, to find what
+needs attention.
+
+Between the children of an element the comment has braces, as JSX asks for.
+Anywhere else it has none:
+
+```tsx
+return (
+    /* @sz-todo: card */
+    <ul className="card">
+        {/* @sz-todo: badge */}
+        <li className="badge" sz={{ p: 4 }} />
+    </ul>
+);
+```
 
 When `--resolve-todos` is active, `--inject-todos` is automatically enabled for
-any still-unresolved classes.
+any still-unresolved classes. That pass also takes out the comments of the
+classes your map decides.
 
 ## Full Workflow
 

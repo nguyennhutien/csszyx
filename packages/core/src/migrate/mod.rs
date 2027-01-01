@@ -23,6 +23,7 @@ mod property_keys;
 mod source;
 mod stylesheet_order;
 mod sz_codegen;
+mod todo_comments;
 mod value;
 mod variant_parser;
 mod verdict;

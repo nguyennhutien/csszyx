@@ -15,11 +15,11 @@ use std::collections::BTreeMap;
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     CallExpression, Expression, ImportDeclaration, ImportDeclarationSpecifier, JSXAttribute,
-    JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXElementName, JSXExpression,
+    JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElementName, JSXExpression,
     JSXOpeningElement, LogicalOperator,
 };
 use oxc_ast_visit::{walk, Visit};
-use oxc_parser::{ParseOptions, Parser};
+use oxc_parser::{ParseOptions, Parser, ParserReturn};
 use oxc_span::SourceType;
 use serde::Serialize;
 
@@ -34,6 +34,7 @@ use super::line_endings::{detect_line_ending, with_line_ending};
 use super::normalize::{normalize_sz_expression, properties_left, LeftProperty};
 use super::stylesheet_order::position_among;
 use super::sz_codegen::{sz_expression, sz_html_value, sz_object_literal};
+use super::todo_comments::{without_margin_todo_lines, without_todo_comments};
 use super::value::{is_class_space, is_js_whitespace, SzObject};
 use super::variant_parser::{class_name_to_sz_object_with, tokenize, Lookup};
 use super::verdict::{
@@ -112,8 +113,66 @@ pub struct Replacement {
 }
 
 /// Migrate a JSX/TSX source, replacing `className` with `sz`.
+///
+/// With a resolution map, the `@sz-todo` comments of an earlier run go first,
+/// and come back for the classes the map leaves undecided. A file that cannot
+/// be read is left as it is, comments included.
 #[must_use]
 pub fn transform_source(
+    source: &str,
+    file_path: &str,
+    options: &TransformOptions<'_>,
+) -> TransformResult {
+    let bare = (options.custom_map.is_some() && !options.keys_only)
+        .then(|| without_earlier_todos(source))
+        .flatten();
+    let Some(bare) = bare else {
+        return transform_as_written(source, file_path, options);
+    };
+    let mut result = transform_as_written(&bare, file_path, options);
+    result.changed = result.code != source;
+    result
+}
+
+/// The source without the `@sz-todo` comments of an earlier run, or `None`
+/// when there is none to take out or the file cannot be read.
+fn without_earlier_todos(source: &str) -> Option<String> {
+    if !source.contains("@sz-todo:") || nesting_past_limit(source).is_some() {
+        return None;
+    }
+    let allocator = Allocator::default();
+    let parsed = parse(&allocator, source);
+    let bare = if parse_error(&parsed).is_none() {
+        without_todo_comments(source, &parsed.program.comments)
+    } else {
+        without_margin_todo_lines(source)
+    };
+    bare.filter(|bare| parse_error(&parse(&Allocator::default(), bare)).is_none())
+}
+
+/// Parse a file the way every file is parsed, as TSX.
+fn parse<'a>(allocator: &'a Allocator, source: &'a str) -> ParserReturn<'a> {
+    Parser::new(allocator, source, SourceType::tsx())
+        .with_options(ParseOptions {
+            preserve_parens: false,
+            ..ParseOptions::default()
+        })
+        .parse()
+}
+
+/// Why a file did not parse, or `None` when it did.
+///
+/// oxc folds warnings into `diagnostics`; only error-severity entries are
+/// parse failures, which is what the removed TypeScript migrate's Babel parse
+/// threw on.
+fn parse_error(parsed: &ParserReturn<'_>) -> Option<String> {
+    let first_error = parsed.diagnostics.errors().next();
+    (parsed.fatal_error || first_error.is_some())
+        .then(|| first_error.map_or(String::new(), |error| error.message.to_string()))
+}
+
+/// Migrate a source as it is written.
+fn transform_as_written(
     source: &str,
     file_path: &str,
     options: &TransformOptions<'_>,
@@ -132,18 +191,8 @@ pub fn transform_source(
     }
 
     let allocator = Allocator::default();
-    let parsed = Parser::new(&allocator, source, SourceType::tsx())
-        .with_options(ParseOptions {
-            preserve_parens: false,
-            ..ParseOptions::default()
-        })
-        .parse();
-    // oxc folds warnings into `diagnostics`; only error-severity entries are
-    // parse failures, which is what the removed TypeScript migrate's Babel
-    // parse threw on.
-    let first_error = parsed.diagnostics.errors().next();
-    if parsed.fatal_error || first_error.is_some() {
-        let message = first_error.map_or(String::new(), |error| error.message.to_string());
+    let parsed = parse(&allocator, source);
+    if let Some(message) = parse_error(&parsed) {
         let mut result = unchanged_result(source);
         result
             .warnings
@@ -173,6 +222,7 @@ pub fn transform_source(
         has_cva_import: false,
         class_name_depth: 0,
         elements: Vec::new(),
+        child_start: None,
     };
     visitor.visit_program(&parsed.program);
 
@@ -295,6 +345,8 @@ struct StaticSz {
 /// What the walk needs to know about the element an attribute sits on.
 struct ElementContext {
     start: usize,
+    /// Whether it stands between the children of another element.
+    child: bool,
     name: String,
     custom_component: bool,
     sibling_sz: SiblingSz,
@@ -317,6 +369,8 @@ struct Migration<'s, 'o> {
     /// How many className attributes the walk is currently inside.
     class_name_depth: u32,
     elements: Vec<ElementContext>,
+    /// Where the child element visited last starts.
+    child_start: Option<u32>,
 }
 
 /// The packages whose default and named imports are composition helpers.
@@ -373,8 +427,17 @@ impl<'a> Visit<'a> for Migration<'_, '_> {
         walk::walk_call_expression(self, call);
     }
 
+    fn visit_jsx_child(&mut self, child: &JSXChild<'a>) {
+        if let JSXChild::Element(element) = child {
+            self.child_start = Some(element.span.start);
+        }
+        walk::walk_jsx_child(self, child);
+    }
+
     fn visit_jsx_opening_element(&mut self, element: &JSXOpeningElement<'a>) {
-        self.elements.push(element_context(self.source, element));
+        let child = self.child_start == Some(element.span.start);
+        self.elements
+            .push(element_context(self.source, element, child));
         walk::walk_jsx_opening_element(self, element);
         self.elements.pop();
     }
@@ -405,7 +468,7 @@ const fn span_range(span: oxc_span::Span) -> (usize, usize) {
 }
 
 /// What the walk needs to know about an element before its attributes.
-fn element_context(source: &str, element: &JSXOpeningElement<'_>) -> ElementContext {
+fn element_context(source: &str, element: &JSXOpeningElement<'_>, child: bool) -> ElementContext {
     let (name, custom_component) = match &element.name {
         JSXElementName::Identifier(identifier) => (
             identifier.name.to_string(),
@@ -453,6 +516,7 @@ fn element_context(source: &str, element: &JSXOpeningElement<'_>) -> ElementCont
     }
     ElementContext {
         start: element.span.start as usize,
+        child,
         name,
         custom_component,
         sibling_sz,
@@ -513,25 +577,43 @@ impl<'a> Migration<'_, '_> {
         }
     }
 
-    fn parent_start(&self) -> usize {
-        self.elements.last().map_or(0, |element| element.start)
-    }
-
-    /// A `@sz-todo` comment above the element, when asked for and there is
+    /// A `@sz-todo` comment before the element, when asked for and there is
     /// something to list. One an earlier run left there is not written again.
+    ///
+    /// Between children JSX takes a comment in braces alone, and everywhere
+    /// else braces are an object or a function body. An element that starts
+    /// its line gets the comment on a line of its own. Within a line no space
+    /// goes beside a comment in braces, since JSX would print it.
     fn inject_todo_comment(&mut self, unrecognized: &[String]) {
         if !self.options.inject_todos || unrecognized.is_empty() {
             return;
         }
-        let start = self.parent_start();
-        let comment = format!("{{/* @sz-todo: {} */}}", unrecognized.join(", "));
-        if self.source[..start].trim_end().ends_with(&comment) {
+        let element = self
+            .elements
+            .last()
+            .expect("an attribute is always inside an opening element");
+        let (start, child) = (element.start, element.child);
+        // A class may hold the two characters that end a comment.
+        let classes = unrecognized.join(", ").replace("*/", "*\\/");
+        let mut comment = format!("/* @sz-todo: {classes} */");
+        if child {
+            comment = format!("{{{comment}}}");
+        }
+        let before = &self.source[..start];
+        if before.trim_end().ends_with(&comment) {
             return;
+        }
+        let line = before.trim_end_matches([' ', '\t']);
+        if line.is_empty() || line.ends_with('\n') {
+            comment.push('\n');
+            comment.push_str(&before[line.len()..]);
+        } else if !child {
+            comment.push(' ');
         }
         self.replacements.push(Replacement {
             start,
             end: start,
-            text: format!("\n{comment}\n"),
+            text: comment,
         });
     }
 
@@ -551,7 +633,7 @@ impl<'a> Migration<'_, '_> {
         if as_written || !fits_jsx_attribute_string(&remaining) {
             // Static text is no dynamic pattern: every class of it is listed.
             self.stats.class_names_skipped += u32::from(converted.unrecognized.is_empty());
-            self.classes_unrecognized.extend(converted.unrecognized);
+            self.list_unrecognized(converted.unrecognized);
             return;
         }
         if converted.sz_object.is_empty() {
@@ -909,18 +991,61 @@ mod tests {
         }
     }
 
+    /// Between the children of an element JSX takes a comment in braces, and
+    /// everywhere else braces would be an object or a function body. On an
+    /// element that starts its line the comment gets a line of its own, and no
+    /// space beside one within a line, where JSX would print it.
     #[test]
-    fn writes_the_todo_of_an_expression_it_leaves_once() {
+    fn writes_the_todo_where_a_comment_is_allowed() {
         let options = TransformOptions {
             inject_todos: true,
             ..TransformOptions::default()
         };
-        let source = "const A = () => <p><i className={on && 'p-4 my-class'} /></p>;";
-        let once = transform_source(source, "A.tsx", &options).code;
-        assert_eq!(once.matches("@sz-todo: my-class").count(), 1);
-        let again = transform_source(&once, "A.tsx", &options);
-        assert_eq!(again.stats.classes_unrecognized, ["my-class"]);
-        assert_eq!(again.code, once);
+        for (source, expected) in [
+            (
+                "const A = () => <i className=\"p-4 card\" />;",
+                "const A = () => /* @sz-todo: card */ <i className=\"card\" sz={{ p: 4 }} />;",
+            ),
+            (
+                "const A = () => on && <i className={on && 'p-4 card'} />;",
+                "const A = () => on && /* @sz-todo: card */ <i className={on && 'p-4 card'} />;",
+            ),
+            (
+                "const A = () => <p>a <i className=\"card\" /></p>;",
+                "const A = () => <p>a {/* @sz-todo: card */}<i className=\"card\" /></p>;",
+            ),
+            (
+                "const A = () => <>{<i className=\"card\" />}</>;",
+                "const A = () => <>{/* @sz-todo: card */ <i className=\"card\" />}</>;",
+            ),
+            (
+                "const A = () => <B c=<i className=\"card\" /> />;",
+                "const A = () => <B c=/* @sz-todo: card */ <i className=\"card\" /> />;",
+            ),
+            (
+                "const A = () => (\n  <p>\n    <i className=\"card\" />\n  </p>\n);",
+                "const A = () => (\n  <p>\n    {/* @sz-todo: card */}\n    <i className=\"card\" />\n  </p>\n);",
+            ),
+            (
+                "const A = () => (\n\t<p className=\"card p-4 p-2\" />\n);",
+                "const A = () => (\n\t/* @sz-todo: card, p-4, p-2 */\n\t<p className=\"card p-4 p-2\" />\n);",
+            ),
+            (
+                "<i className=\"card\" />;",
+                "/* @sz-todo: card */\n<i className=\"card\" />;",
+            ),
+            (
+                "const A = () => <i className=\"a*/b\" />;",
+                "const A = () => /* @sz-todo: a*\\/b */ <i className=\"a*/b\" />;",
+            ),
+        ] {
+            let once = transform_source(source, "A.tsx", &options);
+            assert_eq!(once.code, expected);
+            let again = transform_source(&once.code, "A.tsx", &options);
+            assert_eq!(again.code, expected);
+            assert!(!again.changed, "{expected}");
+            assert!(!again.warnings.iter().any(|warning| warning.starts_with("Parse error")));
+        }
     }
 
     #[test]
@@ -1284,6 +1409,206 @@ mod tests {
                 )),
                 format!("const A = () => <b className=\"{left}\" sz={{{sz}}} />;")
             );
+        }
+    }
+
+    /// Only a comment migrate wrote goes, and it is one by where it stands:
+    /// right before an element.
+    #[test]
+    fn a_resolve_pass_takes_out_its_own_comments_alone() {
+        let element = "<b className=\"card\" />";
+        for kept in [
+            "const s = 'write /* @sz-todo: card */ <b>';\n",
+            "const s = `/* @sz-todo: card */ <b>`;\n",
+            "/* @sz-todo: ask about the spacing here */\nconst s = 1;\n",
+            "// @sz-todo: card\n",
+            "/* @sz-todo: */\n",
+            "/* see @sz-todo: card */\n",
+            "/* @sz-todo: card\u{2028} */\n",
+        ] {
+            let source = format!("{kept}const A = () => {element};");
+            assert_eq!(resolved(&source, &[("card", "m", 1.0)]), {
+                format!("{kept}const A = () => <b sz={{{{ m: 1 }}}} />;")
+            });
+        }
+        for (marked, bare) in [
+            ("/* @sz-todo: card */ <b />", "<b />"),
+            // Migrate names a class, on one line: these are not its own.
+            ("/* @sz-todo: */ <b />", "/* @sz-todo: */ <b />"),
+            (
+                "/* @sz-todo: card\n and more */ <b />",
+                "/* @sz-todo: card\n and more */ <b />",
+            ),
+            // A brace on one side only belongs to the expression.
+            ("<p>{/* @sz-todo: card */ <b />}</p>", "<p>{<b />}</p>"),
+            ("x = /* @sz-todo: card */\n<b />", "x = \n<b />"),
+            ("/* @sz-todo: a */ /* @sz-todo: b */ <b />", "<b />"),
+            // A formatter put the element on the next line: the space stays.
+            (
+                "<p>\n  then open {/* @sz-todo: card */}\n  <b />\n</p>",
+                "<p>\n  then open <b />\n</p>",
+            ),
+            (
+                "<p>\n  open {/* @sz-todo: a */}\n  {/* @sz-todo: b */}\n  <b />\n</p>",
+                "<p>\n  open <b />\n</p>",
+            ),
+            (
+                "<p>\n  open {/* @sz-todo: card */} \n  <b />\n</p>",
+                "<p>\n  open <b />\n</p>",
+            ),
+            // The break before the comment would take the space after it.
+            (
+                "<p>\n  open\n  {/* @sz-todo: card */} <b />\n</p>",
+                "<p>\n  open <b />\n</p>",
+            ),
+            (
+                "<p>\n  open{/* @sz-todo: card */}\n  <b />\n</p>",
+                "<p>\n  open\n  <b />\n</p>",
+            ),
+            // No break on either side: each space is text of its own.
+            (
+                "<p>\n  open {/* @sz-todo: card */} <b />\n</p>",
+                "<p>\n  open  <b />\n</p>",
+            ),
+            (
+                "<p>\n  {/* @sz-todo: card */}<b />\n</p>",
+                "<p>\n  <b />\n</p>",
+            ),
+            // Only these blanks fold: an ideographic space is text.
+            (
+                "<p>\n  open {/* @sz-todo: card */}\n\u{3000}<b />\n</p>",
+                "<p>\n  open \u{3000}<b />\n</p>",
+            ),
+            (
+                "<p>\n  {/* @sz-todo: card */}\n  {/* a note */}\n  <b />\n</p>",
+                "<p>\n  {/* a note */}\n  <b />\n</p>",
+            ),
+            (
+                "(\n  /* @sz-todo: card */\n  // a note\n  <b />\n)",
+                "(\n  // a note\n  <b />\n)",
+            ),
+            ("<p>{/* @sz-todo: card */}<b /></p>", "<p><b /></p>"),
+            (
+                "<p>{/* @sz-todo: a */}{/* @sz-todo: b */}<b /></p>",
+                "<p><b /></p>",
+            ),
+            (
+                "<p>\n  {/* @sz-todo: card */}\n  <b />\n</p>",
+                "<p>\n  <b />\n</p>",
+            ),
+            (
+                "<p>\r\n  {/* @sz-todo: card */}\r\n  <b />\r\n</p>",
+                "<p>\r\n  <b />\r\n</p>",
+            ),
+        ] {
+            let source = format!("const a = {marked};\nconst A = () => {element};");
+            assert_eq!(
+                resolved(&source, &[("card", "m", 1.0)]),
+                format!("const a = {bare};\nconst A = () => <b sz={{{{ m: 1 }}}} />;")
+            );
+        }
+    }
+
+    /// A pass that decides nothing in a file leaves its comments: one that only
+    /// renames keys, and one that cannot read the file.
+    #[test]
+    fn a_pass_that_cannot_decide_keeps_the_comments() {
+        let map = SzObject::default();
+        for (source, keys_only) in [
+            (
+                "const A = () => <p>{/* @sz-todo: card */}<b className=\"card\" sz={{ p: 4 }} /></p>;".to_string(),
+                true,
+            ),
+            (
+                "const A = () => <p>{/* @sz-todo: card */}<b className=\"card\" /></p".to_string(),
+                false,
+            ),
+            // Braces that are no JSX: the file needs them.
+            (
+                "function a() {/* @sz-todo: card */}\n<b className=\"card\" />;".to_string(),
+                false,
+            ),
+            (
+                format!(
+                    "const A = () => <p>{{/* @sz-todo: card */}}<b className=\"card\" />{}{}</p>;",
+                    "{".to_string() + &"[".repeat(MAX_SOURCE_NESTING_DEPTH),
+                    "]".repeat(MAX_SOURCE_NESTING_DEPTH) + "}"
+                ),
+                false,
+            ),
+        ] {
+            let result = transform_source(
+                &source,
+                "A.tsx",
+                &TransformOptions {
+                    custom_map: Some(&map),
+                    keys_only,
+                    ..TransformOptions::default()
+                },
+            );
+            assert!(!result.changed);
+            assert_eq!(result.code, source);
+        }
+    }
+
+    /// The project's prefix reaches the reading of each class.
+    #[test]
+    fn reads_the_prefix_of_the_project() {
+        let result = transform_source(
+            "const A = () => <b className=\"tw:p-4 m-2\" />;",
+            "A.tsx",
+            &TransformOptions {
+                prefix: Some("tw"),
+                ..TransformOptions::default()
+            },
+        );
+        assert_eq!(
+            result.code,
+            "const A = () => <b className=\"m-2\" sz={{ p: 4 }} />;"
+        );
+    }
+
+    /// A comment taken out and written back is no change.
+    #[test]
+    fn a_resolve_pass_reports_a_change_when_the_file_differs() {
+        let map = SzObject::default();
+        for (class_name, changed) in [(" className=\"card\"", false), ("", true)] {
+            let source = format!(
+                "const A = () => /* @sz-todo: card */ <i{class_name} sz={{{{ p: 4 }}}} />;"
+            );
+            let result = transform_source(
+                &source,
+                "A.tsx",
+                &TransformOptions {
+                    custom_map: Some(&map),
+                    inject_todos: true,
+                    ..TransformOptions::default()
+                },
+            );
+            assert_eq!(result.changed, changed, "{}", result.code);
+            assert_eq!(result.code == source, !changed);
+        }
+    }
+
+    /// Versions before this one wrote the braces everywhere, and before most
+    /// elements that are no child of another the file does not parse with them.
+    #[test]
+    fn a_resolve_pass_reads_a_file_an_earlier_version_marked() {
+        for (source, expected) in [
+            (
+                "  /* @sz-todo: card */\n<b className=\"card\" />;",
+                "<b sz={{ m: 1 }} />;",
+            ),
+            (
+                "const A = () => \n{/* @sz-todo: card */}\n<b className=\"card\" />;",
+                "const A = () => \n<b sz={{ m: 1 }} />;",
+            ),
+            (
+                "const A = () => (\n{/* @sz-todo: card */}\n<b className=\"card\" />\n);",
+                "const A = () => (\n<b sz={{ m: 1 }} />\n);",
+            ),
+        ] {
+            assert_eq!(resolved(source, &[("card", "m", 1.0)]), expected);
         }
     }
 }

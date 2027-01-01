@@ -225,7 +225,7 @@ props. Handles clsx calls, ternary expressions, and template literals.
 
 Optional parameters:
 - `customMap` — pass a parsed `.csszyx-todo.json` map to resolve custom classes
-- `injectTodos` — insert `{/* @sz-todo: ... */}` comments above unresolved elements
+- `injectTodos` — add a `@sz-todo` comment above each element with unresolved classes
 
 The snippet is read as `csszyx migrate` reads a file of the project the server
 runs in: with the prefix its stylesheets set, and with its Tailwind answering

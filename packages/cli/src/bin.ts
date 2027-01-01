@@ -305,7 +305,7 @@ cli.command('migrate [dir]', 'Convert Tailwind className to sz prop')
         'Local script path for --inject-runtime local (default: csszyx-runtime.js)',
     )
     .option('--audit', 'Scan without modifying files and output .csszyx-todo.json')
-    .option('--inject-todos', 'Inject {/* @sz-todo */} comments above unrecognized classes')
+    .option('--inject-todos', 'Add @sz-todo comments above elements with unrecognized classes')
     .option('--resolve-todos <file>', 'Path to a JSON file mapping custom classes to sz keys')
     .option(
         '--keys-only',

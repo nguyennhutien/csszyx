@@ -43,7 +43,7 @@ describe('resolve-todos merges into an existing sz prop', () => {
             true,
         );
         expect(out.code).toBe(
-            '\n{/* @sz-todo: other */}\n<div sz={{ m: 1, p: 4 }} className="keepme other" />',
+            '/* @sz-todo: other */\n<div sz={{ m: 1, p: 4 }} className="keepme other" />',
         );
         expect(out.stats.classesUnrecognized).toEqual(['other']);
     });
@@ -138,9 +138,7 @@ describe('resolve-todos merges into an existing sz prop', () => {
 
     it('re-marks an element the map did not resolve so the marker survives the strip', () => {
         const out = run('<div sz={{ m: 1 }} className="mystery" />', { other: { p: 4 } }, true);
-        expect(out.code).toBe(
-            '\n{/* @sz-todo: mystery */}\n<div sz={{ m: 1 }} className="mystery" />',
-        );
+        expect(out.code).toBe('/* @sz-todo: mystery */\n<div sz={{ m: 1 }} className="mystery" />');
         expect(out.stats.classNamesSkipped).toBe(1);
         expect(out.stats.classNamesTransformed).toBe(0);
     });

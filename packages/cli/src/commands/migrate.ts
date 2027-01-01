@@ -104,42 +104,6 @@ function createLogFile(cwd: string): {
 }
 
 /**
- * Find the exclusive end offset of one valid migration follow-up comment.
- *
- * @param source Source containing the comment opener.
- * @param open Comment opener offset.
- * @returns End offset including one trailing newline, or null when invalid.
- */
-function findSzTodoCommentEnd(source: string, open: number): number | null {
-    const marker = '@sz-todo:';
-    let markerStart = open + '{/*'.length;
-    while (markerStart < source.length && /\s/.test(source[markerStart] as string)) {
-        markerStart++;
-    }
-    if (!source.startsWith(marker, markerStart)) {
-        return null;
-    }
-    const close = source.indexOf('*/}', markerStart);
-    const newline = source.indexOf('\n', markerStart);
-    if (close === -1 || (newline !== -1 && newline < close)) {
-        return null;
-    }
-    let contentStart = markerStart + marker.length;
-    while (contentStart < close && /\s/.test(source[contentStart] as string)) {
-        contentStart++;
-    }
-    if (contentStart >= close) {
-        return null;
-    }
-    const end = close + '*/}'.length;
-    // Consume the line break the comment sits on, in whichever convention
-    // the file uses; a CRLF file otherwise keeps a blank line where the
-    // comment stood.
-    if (source.startsWith('\r\n', end)) return end + 2;
-    return source[end] === '\n' ? end + 1 : end;
-}
-
-/**
  * Return true if `pattern` appears in the root .gitignore.
  * @param cwd - Project root directory.
  * @param pattern - Pattern string to search for.
@@ -275,7 +239,7 @@ async function prepareMigration(options: MigrateOptions): Promise<MigrationConte
     printHeader('csszyx Migration Tool');
     if (process.stdout.isTTY && !injectTodos && !audit && !resolveTodosPath) {
         injectTodos = await askYesNo(
-            'Add {/* @sz-todo */} comments above elements with unrecognized classes? [y/N] ',
+            'Add @sz-todo comments above elements with unrecognized classes? [y/N] ',
         );
     }
     const customMap = resolveTodosPath ? loadResolutionMap(cwd, resolveTodosPath) : undefined;
@@ -442,7 +406,7 @@ function createMigrationSummary(): MigrationSummary {
 interface MigrationInput {
     filePath: string;
     isHtml: boolean;
-    /** The source the transformer sees: markers stripped on a resolve pass. */
+    /** What the file holds. */
     source: string;
 }
 
@@ -452,11 +416,7 @@ function readMigrationInput(filePath: string, context: MigrationContext): Migrat
     const isHtml = filePath.endsWith('.html');
     if (context.options.keysOnly && isHtml) return null;
     if (!hasMigrationAttributes(source, isHtml, Boolean(context.options.keysOnly))) return null;
-    return {
-        filePath,
-        isHtml,
-        source: context.resolveTodosPath && !isHtml ? stripSzTodoComments(source) : source,
-    };
+    return { filePath, isHtml, source };
 }
 
 /** The HTML options the command passes through. */
@@ -488,7 +448,7 @@ function sourceOptions(context: MigrationContext) {
 
 /** Aggregates, writes and reports one transformed file. */
 function finishMigrationFile(
-    filePath: string,
+    { filePath }: MigrationInput,
     result: MigrateRustResult,
     context: MigrationContext,
     summary: MigrationSummary,
@@ -682,7 +642,7 @@ async function migrateHtmlFile(
         return;
     }
     [result] = await settleTableVerdicts([input], [result], context);
-    finishMigrationFile(input.filePath, result as MigrateRustResult, context, summary, log);
+    finishMigrationFile(input, result as MigrateRustResult, context, summary, log);
 }
 
 /**
@@ -725,7 +685,7 @@ async function processMigrationRun(
             );
             continue;
         }
-        finishMigrationFile(input.filePath, result, context, summary, log);
+        finishMigrationFile(input, result, context, summary, log);
     }
 }
 
@@ -1000,35 +960,3 @@ function flushMigrationLog(cwd: string, log: MigrationLog): void {
 }
 
 /* eslint-enable jsdoc/require-param, jsdoc/require-returns */
-
-/**
- * Remove every migration follow-up comment (with an optional trailing
- * newline), the linear equivalent of
- * regular-expression replacement used with an empty
- * replacement. The old `\S(?:.*\S)?` content run was quadratic-by-search; this
- * finds each `{/*` opener once and scans forward to its `*​/}`. Content is
- * line-scoped (the regex used `.`), so a comment that has no `*​/}` before the
- * next newline is left intact, exactly as the regex left it.
- *
- * @param source - Source to strip migration follow-up comments from.
- * @returns Source with the migration follow-up comments removed.
- */
-function stripSzTodoComments(source: string): string {
-    const OPEN = '{/*';
-    let out = '';
-    let i = 0;
-    for (;;) {
-        const open = source.indexOf(OPEN, i);
-        if (open === -1) {
-            return out + source.slice(i);
-        }
-        const end = findSzTodoCommentEnd(source, open);
-        if (end === null) {
-            out += source.slice(i, open + OPEN.length);
-            i = open + OPEN.length;
-            continue;
-        }
-        out += source.slice(i, open);
-        i = end;
-    }
-}

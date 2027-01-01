@@ -204,6 +204,160 @@ describe('migrate resolve loop on an already-migrated file', () => {
     });
 });
 
+describe('migrate @sz-todo markers, from written to resolved', () => {
+    /** Each place a marker can go, on elements where no class converts. */
+    const SOURCE = [
+        'export const Root = () => <div className="card" />;',
+        'export const List = () => (',
+        '    <ul className="card">',
+        '        <li className="card">one</li>',
+        '        two <b className="card" />',
+        '        {on && <i className="card" />}',
+        '        {on && (',
+        '            <p className={on && "card"} />',
+        '        )}',
+        '    </ul>',
+        ');',
+        '',
+    ];
+
+    /**
+     * Writes the markers into a file, then resolves it with a map.
+     *
+     * @param source - What the file holds first.
+     * @param map - The resolution map.
+     * @returns What the file holds after each pass.
+     */
+    async function markAndResolve(source: string, map: Record<string, unknown>) {
+        mute();
+        vi.spyOn(console, 'info').mockImplementation(() => {});
+        const cwd = fixture();
+        const file = join(cwd, 'src/Marked.tsx');
+        writeFileSync(file, source);
+        await migrate({ cwd, injectTodos: true });
+        const marked = readFileSync(file, 'utf8');
+        writeFileSync(join(cwd, '.csszyx-todo.json'), JSON.stringify(map));
+        await migrate({ cwd, resolveTodos: '.csszyx-todo.json' });
+        return { marked, resolved: readFileSync(file, 'utf8') };
+    }
+
+    it.each(['\n', '\r\n'])(
+        'gives the file back once the map keeps every class (%j)',
+        async eol => {
+            const source = SOURCE.join(eol);
+            const { marked, resolved } = await markAndResolve(source, { card: 'sz:keep' });
+            expect(marked.split('@sz-todo: card')).toHaveLength(7);
+            expect(resolved).toBe(source);
+        },
+    );
+
+    it('leaves the markers of a class the map does not decide', async () => {
+        const { marked, resolved } = await markAndResolve(SOURCE.join('\n'), {});
+        expect(resolved).toBe(marked);
+    });
+
+    it('keeps what only looks like a marker', async () => {
+        const source = [
+            '// @sz-todo: card',
+            'export const A = () => (',
+            '    <p>',
+            '        {/* see @sz-todo: card */}',
+            '        {/* @sz-todo: */}',
+            '        {/* @sz-todo: card',
+            '        */}',
+            '        {/*',
+            '        @sz-todo: card */}',
+            '        <b className="card" />',
+            '    </p>',
+            ');',
+            "export const text = '/* @sz-todo: card';",
+        ].join('\n');
+        const { marked, resolved } = await markAndResolve(source, { card: 'sz:keep' });
+        expect(marked).not.toBe(source);
+        expect(resolved).toBe(source);
+    });
+
+    it('takes out each of two markers on one line', async () => {
+        const source = 'export const A = () => [<b className="card" />, <i className="card" />];';
+        const { marked, resolved } = await markAndResolve(source, { card: 'sz:keep' });
+        expect(marked).toBe(
+            'export const A = () => [/* @sz-todo: card */ <b className="card" />, /* @sz-todo: card */ <i className="card" />];',
+        );
+        expect(resolved).toBe(source);
+    });
+
+    it('takes out the markers an earlier version wrote', async () => {
+        // It wrote the braces everywhere, on a line at the margin.
+        const old = [
+            'export const A = () => ',
+            '{/* @sz-todo: card */}',
+            '<p>',
+            '    ',
+            '{/* @sz-todo: card */}',
+            '<b className="card" /></p>;',
+        ];
+        const { resolved } = await markAndResolve(old.join('\n'), { card: 'sz:keep' });
+        expect(resolved).toBe('export const A = () => \n<p>\n    \n<b className="card" /></p>;');
+    });
+});
+
+describe('migrate on a file an earlier run wrote', () => {
+    /**
+     * Runs migrate over one more file.
+     *
+     * @param name - Its name under `src`.
+     * @param source - What it holds.
+     * @param options - What the command line passes.
+     * @returns What it holds after each of two runs.
+     */
+    async function twoRuns(name: string, source: string, options: object): Promise<string[]> {
+        mute();
+        vi.spyOn(console, 'info').mockImplementation(() => {});
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const cwd = fixture();
+        const file = join(cwd, 'src', name);
+        writeFileSync(file, source);
+        writeFileSync(join(cwd, 'map.json'), '{ "card": "sz:keep" }');
+        const held: string[] = [];
+        for (let run = 0; run < 2; run++) {
+            await migrate({ cwd, ...options });
+            held.push(readFileSync(file, 'utf8'));
+        }
+        return held;
+    }
+
+    it.each([
+        [
+            'a string that holds a whole marker',
+            'export const text = \'/* @sz-todo: card */\';\nexport const A = () => <b className="card" />;\n',
+        ],
+        [
+            'a file that does not parse',
+            'export const A = () => (\n    {/* @sz-todo: card */}\n    <b className="card">\n);\n',
+        ],
+    ])('a resolve pass keeps %s', async (_name, source) => {
+        expect(await twoRuns('Kept.tsx', source, { resolveTodos: 'map.json' })).toEqual([
+            source,
+            source,
+        ]);
+    });
+
+    it('`--keys-only` keeps the markers, whatever the map decides', async () => {
+        const source =
+            'export const A = () => (\n    /* @sz-todo: card */\n    <b className="card" sz={{ flex: true }} />\n);\n';
+        const options = { keysOnly: true, resolveTodos: 'map.json' };
+        for (const held of await twoRuns('Keys.tsx', source, options)) {
+            expect(held).toContain('/* @sz-todo: card */');
+        }
+    });
+
+    it('writes no second `sz` onto an HTML element', async () => {
+        const [first, second] = await twoRuns('a.html', '<p class="p-4 card">a</p>\n', {});
+        expect(first).toMatch(/<p (?=[^>]*class="card")[^>]*sz="/);
+        expect(second).toBe(first);
+    });
+});
+
 describe('migrate reporting overflow paths', () => {
     it('reports still-unresolved todos and overflows past five warnings', async () => {
         const logs = mute();

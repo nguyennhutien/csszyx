@@ -4661,10 +4661,12 @@ runtime are unaffected: those fall back to the WASM engine that ships in the pac
 npx @csszyx/cli migrate --inject-todos
 ```
 
-Inserts `{/* @sz-todo: classname1, classname2 */}` above elements with unrecognized
-classes — a visual marker so you can grep or skim the diff to find what still needs
-attention. When `--resolve-todos` is active, `--inject-todos` is automatically enabled
-for still-unresolved classes.
+Adds a `@sz-todo` comment above each element with unrecognized classes, and the comment
+names them: `{/* @sz-todo: classname1, classname2 */}` between the children of an element,
+`/* @sz-todo: classname1, classname2 */` anywhere else. Grep for it, or skim the diff, to
+find what still needs attention. When `--resolve-todos` is active, `--inject-todos` is
+automatically enabled for still-unresolved classes, and that pass takes out the comments
+of the classes the map decides.
 
 ### Full workflow
 

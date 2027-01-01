@@ -172,7 +172,7 @@ export const TOOLS = [
                 injectTodos: {
                     type: 'boolean' as const,
                     description:
-                        'If true, inserts {/* @sz-todo: ... */} comments above elements with unrecognized classes.',
+                        'If true, adds a @sz-todo comment above each element with unrecognized classes.',
                 },
             },
             required: ['code'],
