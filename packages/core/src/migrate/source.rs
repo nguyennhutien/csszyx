@@ -815,6 +815,26 @@ mod tests {
         }
     }
 
+    /// The parser drops the author's parentheses, and each place a condition
+    /// goes to needs its own.
+    #[test]
+    fn a_condition_keeps_its_meaning() {
+        for (class_name, sz) in [
+            ("a || b ? 'p-4' : ''", "(a || b) && { p: 4 }"),
+            ("a && b ? 'p-4' : ''", "a && b && { p: 4 }"),
+            ("(a ? b : c) && 'p-4'", "(a ? b : c) && { p: 4 }"),
+            ("(a = b) ? 'p-4' : 'p-2'", "(a = b) ? { p: 4 } : { p: 2 }"),
+            ("a || b ? 'p-4' : 'p-2'", "a || b ? { p: 4 } : { p: 2 }"),
+            ("a===b ? '' : 'p-4'", "!(a===b) && { p: 4 }"),
+            ("a ? '' : 'p-4'", "!a && { p: 4 }"),
+        ] {
+            let source = format!("const A = () => <div className={{{class_name}}} />;");
+            let result = transform_source(&source, "A.tsx", &TransformOptions::default());
+            let expected = format!("const A = () => <div sz={{{sz}}} />;");
+            assert_eq!(result.code, expected, "{class_name}");
+        }
+    }
+
     #[test]
     fn writes_the_todo_of_an_expression_it_leaves_once() {
         let options = TransformOptions {

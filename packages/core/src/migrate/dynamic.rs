@@ -262,23 +262,28 @@ fn ternary_inner(
     else {
         return None;
     };
-    let condition = slice(source, conditional.test.span());
+    let test = &conditional.test;
     let consequent = consequent.value.as_str()?.trim_matches(is_class_space);
     let alternate = alternate.value.as_str()?.trim_matches(is_class_space);
 
     if alternate.is_empty() {
         let object = migrate_string(consequent, lookup, unrecognized)?;
-        return Some(format!("{condition} && {object}"));
+        return Some(format!("{} && {object}", operand_of_and(test, source)));
     }
     if consequent.is_empty() {
         let object = migrate_string(alternate, lookup, unrecognized)?;
-        return Some(format!("!{} && {object}", wrap_condition(condition)));
+        return Some(format!("!{} && {object}", operand_of_not(test, source)));
     }
 
     // Both, before either answers: each reports the classes it cannot write.
     let consequent = migrate_string(consequent, lookup, unrecognized);
     let alternate = migrate_string(alternate, lookup, unrecognized);
-    Some(format!("{condition} ? {} : {}", consequent?, alternate?))
+    Some(format!(
+        "{} ? {} : {}",
+        parenthesized_if(binds_looser_than_or(test), test, source),
+        consequent?,
+        alternate?
+    ))
 }
 
 /// `cond && {…}`; the right side must be a string every class of which is
@@ -293,8 +298,10 @@ fn logical_and_inner(
         return None;
     };
     let object = migrate_string(right.value.as_str()?, lookup, unrecognized)?;
-    let condition = slice(source, logical.left.span());
-    Some(format!("{condition} && {object}"))
+    Some(format!(
+        "{} && {object}",
+        operand_of_and(&logical.left, source)
+    ))
 }
 
 /// A class string as an object literal, or `None` when it is empty or holds a
@@ -311,10 +318,46 @@ fn migrate_string(
     (whole && !converted.sz_object.is_empty()).then(|| sz_object_literal(&converted.sz_object))
 }
 
-/// A compound condition in parentheses, so `!` applies to all of it.
-fn wrap_condition(condition: &str) -> String {
-    if condition.contains(' ') || condition.contains("||") || condition.contains("&&") {
-        return format!("({condition})");
+/// The source text of a condition, in parentheses when `wrap` says so. The
+/// parser drops the author's own, so the text never carries them.
+fn parenthesized_if(wrap: bool, condition: &Expression<'_>, source: &str) -> String {
+    let text = slice(source, condition.span());
+    if wrap {
+        return format!("({text})");
     }
-    condition.to_string()
+    text.to_string()
+}
+
+/// Whether an expression binds looser than `||`, so that it is no condition of
+/// a ternary without parentheses.
+const fn binds_looser_than_or(expression: &Expression<'_>) -> bool {
+    matches!(
+        expression,
+        Expression::ConditionalExpression(_)
+            | Expression::AssignmentExpression(_)
+            | Expression::SequenceExpression(_)
+            | Expression::ArrowFunctionExpression(_)
+            | Expression::YieldExpression(_)
+    )
+}
+
+/// A condition as the left side of `&&`: without parentheses the `&&` takes
+/// only the last operand of `a || b`.
+fn operand_of_and(condition: &Expression<'_>, source: &str) -> String {
+    let looser = binds_looser_than_or(condition)
+        || matches!(condition, Expression::LogicalExpression(logical)
+            if logical.operator != LogicalOperator::And);
+    parenthesized_if(looser, condition, source)
+}
+
+/// A condition as the operand of `!`, which would take only the first operand
+/// of a compound one. `await x` and a cast are compound too.
+fn operand_of_not(condition: &Expression<'_>, source: &str) -> String {
+    let compound = binds_looser_than_or(condition)
+        || matches!(
+            condition,
+            Expression::LogicalExpression(_) | Expression::BinaryExpression(_)
+        )
+        || slice(source, condition.span()).contains(' ');
+    parenthesized_if(compound, condition, source)
 }
