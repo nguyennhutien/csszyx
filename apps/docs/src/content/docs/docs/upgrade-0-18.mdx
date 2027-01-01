@@ -39,6 +39,9 @@ which you search for.
    `@csszyx/unplugin` entry, and writes to the exported tables and defaults.
 5. Run `npx @csszyx/cli check`. It lists the keys `--keys-only` could not reach,
    [values in brackets](#a-value-in-brackets),
+   [an `_` in a value](#the-build-names-an-_-your-tailwind-reads-as-a-space),
+   [classes that produce no CSS](#the-build-names-sz-classes-that-produce-no-css),
+   an `sz` object that spreads a value the build cannot read,
    class names cut off by a spread, and Tailwind entries that set different
    prefixes, and it exits 1 while any remain. It no longer fails on
    `class-precedence` or `duplicate-sz`; if your CI relied on that,
@@ -115,6 +118,7 @@ pass the same globs, as in `--ignore '**/*.stories.tsx'`.
 | [A value in brackets](#a-value-in-brackets) | `[csszyx] bracketed-value:` on `{ animate: '(--spin)' }`, `[csszyx] redundant-bracket:` on `{ w: '[100px]' }` | the build, the runtime (production too), `csszyx check` | you |
 | [A number as Tailwind writes it](#a-number-is-written-as-tailwind-writes-it) | `scale: '1'` is 1%; `opacity: '.5'` is 0.5%; `weight: 700` emits `font-700` | `dead-class`; nothing for `scale: '1'`, `leading: '1.5'`: [search](#a-number-is-written-as-tailwind-writes-it) | you: write `'[…]'` |
 | [A value with a space](#a-value-with-a-space-in-it-is-one-class) | `brightness-[calc(1px_+_2px)]` where 0.17 wrote two classes | your snapshots | nothing |
+| [An `_` Tailwind reads as a space](#the-build-names-an-_-your-tailwind-reads-as-a-space) | `[csszyx] underscore-space:` on `{ gridCols: 'auto_1fr' }` | the build, `csszyx check` | you |
 | [One spelling on both lanes](#the-build-and-the-runtime-write-one-spelling) | `text-fade` where the runtime wrote `text-[fade]` | your snapshots | nothing |
 | [`classNameToSzObject` options](#classnametoszobject-takes-an-options-object) | `options-object-required` thrown | `tsc`, runtime throw | you |
 | [`serializeManifest` options](#serializemanifest-takes-an-options-object) | `options-object-required` thrown | `tsc`, runtime throw | you |
@@ -1881,7 +1885,9 @@ the help says what to write instead:
 - a sign or `!` before the brackets: `top: '-[1px]'` → `top: '-1px'`;
 - a variable, in brackets or in Tailwind's parentheses: `w: '[--x]'` and
   `animate: '(--spin)'` → `w: '--x'`, `animate: '--spin'`. On 19 keys 0.17
-  wrote `animate-[(--spin)]`, a class Tailwind does not serve;
+  wrote `animate-[(--spin)]`, a class Tailwind does not serve. On most others,
+  such as `h`, it wrote a class that works, `h-(--x)`, so the element loses that
+  style until you make the edit.
 - a fraction: `w: '[1/2]'` → `w: '1/2'`;
 - a type hint: `text: '[length:13px]'` → `text: '13px'`, which writes the same
   size. Where the value without its hint is another type for the key, the
@@ -1983,6 +1989,33 @@ as `{ display: 'flex hidden' }`, writes `flex_hidden` and is reported as a
 **The edit.** None for a value that holds a space on purpose, such as a
 `calc()`. Update a snapshot that holds the split classes. A value that holds two
 values by mistake takes one: `{ display: 'flex' }`.
+
+## The build names an `_` your Tailwind reads as a space
+
+In an `sz` value, write a space as a space: csszyx turns it into the `_` a
+class name needs. 0.17 also passed on an `_` you wrote yourself, and Tailwind
+read it as a space: `{ gridCols: 'auto_1fr' }` sets
+`grid-template-columns: auto 1fr`. 0.18.1 writes the same class, and the build
+and `csszyx check` name the value:
+
+```text
+[csszyx] underscore-space: src/Card.tsx:3:22
+  `gridCols: 'auto_1fr'` emits `grid-cols-[auto_1fr]`, and this project's Tailwind reads its `_` as a space.
+  help: write `gridCols: 'auto 1fr'` for a space; for an underscore, write `gridCols: 'auto\\_1fr'`.
+  note: the class is still emitted.
+```
+
+**This concerns you** when an `sz` value copied from a Tailwind class kept its
+`_`. The finding is a kind of `dead-class`, at `error` under both presets, so
+`csszyx check` exits 1 although the page looks right.
+
+**The edit.** Write the space: `{ gridCols: 'auto 1fr' }` writes the same
+class. For text that holds an underscore, write `'\\_'`. The `help:` line gives
+both spellings. `rules['underscore-space']` in `csszyx.config` sets the level
+of this finding alone.
+
+**Tooling.** `csszyx check --rule underscore-space`. `csszyx migrate` does not
+rewrite it.
 
 ## The build and the runtime write one spelling
 
