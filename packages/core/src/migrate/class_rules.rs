@@ -745,6 +745,32 @@ pub fn takes_unknown_values(prop: &str) -> bool {
     })
 }
 
+/// Whether the value after `prefix` is a word no table knows, so the class is
+/// a utility only if the project added that word to it (`rounded-card` from a
+/// theme) and a class of its own stylesheet otherwise (`tab-label`).
+///
+/// A number, a bracket, a reference, a palette colour and a theme step such as
+/// `md` are never guesses. A CSS keyword no table lists (`items-center`) is
+/// one, and the project's Tailwind says it serves it.
+///
+/// O(r + v) over the prefix's rules and the value's bytes; no allocation.
+pub fn is_guess(prefix: &str, value: &str) -> bool {
+    let word = value.split_once('/').map_or(value, |(word, _)| word);
+    if value.contains(['[', '(']) || !word.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return false;
+    }
+    let palette = word.rsplit_once('-').map_or_else(
+        || tables::color_names(word),
+        |(name, shade)| tables::color_scale_names(name) && all_digits(shade),
+    );
+    !palette
+        && !SPACING_KEYWORDS.contains(&word)
+        && matches!(
+            select(rules_for(prefix), &Shape::read(value)),
+            Some((_, Rule { when: Always, .. }))
+        )
+}
+
 /// Keywords spacing and sizing props accept besides numbers and fractions.
 const SPACING_KEYWORDS: &[&str] = &[
     "auto",
@@ -927,6 +953,14 @@ mod tests {
         assert!(takes_unknown_values("borderTColor"));
         assert!(!takes_unknown_values("divideColor"));
         assert!(!takes_unknown_values("p"));
+    }
+
+    /// A project class may start like a palette colour or end in a number.
+    #[test]
+    fn a_word_is_a_palette_colour_by_its_name_and_its_shade() {
+        assert!(!is_guess("bg", "red-500"));
+        assert!(is_guess("bg", "red-card"));
+        assert!(is_guess("bg", "card-500"));
     }
 
     #[test]

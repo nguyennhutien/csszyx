@@ -2266,6 +2266,14 @@ the stylesheets of your project with the Tailwind it installs, as
 about. Without a Tailwind v4 stylesheet to ask, the tables decide, and the log
 says why.
 
+Since 0.18.1, migrate also asks about a word csszyx does not know after a
+utility's prefix. `rounded-card` becomes `{ rounded: 'card' }` when your theme
+defines it, and a class of your own stylesheet that starts like a utility, such
+as `tab-label`, stays in `className`. Before, `tab-label tab-label--on` became
+`{ tabSize: 'label--on' }`, which styles nothing, and the page lost `tab-label`.
+For a folder that holds no Tailwind stylesheet, as in `migrate ../packages/ui`,
+it asks the project you run it from.
+
 Two classes migrate now reads by their type hint: `bg-[length:auto_100px]`
 becomes `{ bgSize: 'auto 100px' }` and `bg-[position:10px_20px]` becomes
 `{ bgPos: '10px 20px' }`, also in the `bg-(length:--x)` form. 0.17 read both as

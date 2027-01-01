@@ -319,6 +319,7 @@ cli.command('migrate [dir]', 'Convert Tailwind className to sz prop')
             // From `--cwd`, as `check [dir]` reads it: the command writes files, so
             // it never falls back to the folder the shell is in.
             cwd: dir ? resolve(options.cwd ?? '.', dir) : options.cwd,
+            projectDir: options.cwd ?? '.',
             braces: options.braces,
             injectFouc: options.fouc !== false,
             injectRuntime: runtimeInjection(options.injectRuntime),

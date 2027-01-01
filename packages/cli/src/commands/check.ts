@@ -51,8 +51,10 @@ import {
     STYLESHEET_COMPILE_CONCURRENCY,
     type SzValuePair,
     skippedDirGlobs,
+    stripCssBlockComments,
     szValuePairs,
     walkProject,
+    walkProjectStylesheets,
 } from '@csszyx/tailwind-oracle';
 import type { SzDiagnosticLevel } from '@csszyx/types';
 import {
@@ -507,6 +509,35 @@ export async function openOracles(cwd: string): Promise<OpenedOracles> {
         prefixes,
         stylesheets: [...stylesheets].map(([file, text]) => ({ path: file, text })),
     };
+}
+
+/** What a stylesheet adds to Tailwind without importing it. */
+const ADDS_TO_TAILWIND = /@(?:theme|utility|custom-variant)\b/;
+
+/**
+ * A folder no stylesheet of which imports Tailwind, answered by Tailwind's
+ * defaults and by what the folder's own stylesheets add to them: a package of
+ * components keeps its `@theme` and leaves the import to the app. A class
+ * only the app serves reads as dead here, so this is for `migrate`, which
+ * then leaves the class as written, and never for a report.
+ *
+ * @param cwd - The folder, absolute.
+ * @returns The one design system, or none when Tailwind v4 does not resolve
+ *   from there or the stylesheets do not compile.
+ */
+export async function openPackageOracle(cwd: string): Promise<OpenedOracles['oracles']> {
+    const stylesheets = await readTextFiles(walkProjectStylesheets([cwd]).files);
+    const imports = stylesheets
+        .filter(({ text }) => ADDS_TO_TAILWIND.test(stripCssBlockComments(text)))
+        .map(({ path: file }) => JSON.stringify(`./${relativePosix(cwd, file)}`))
+        .map(from => `@import ${from};`);
+    const oracle = await createEmittedClassOracle({
+        resolveFrom: cwd,
+        css: ['@import "tailwindcss";', ...imports].join('\n'),
+        cssBase: cwd,
+        importCandidates: siblingFirst,
+    });
+    return oracle.ok ? [oracle] : [];
 }
 
 /**

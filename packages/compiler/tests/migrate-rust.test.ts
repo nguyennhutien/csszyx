@@ -198,6 +198,20 @@ describe('the project answering where a migrate table would', () => {
         expect(migrateRustHtml(html).stats.tableVerdicts).toHaveLength(2);
     });
 
+    it('says which classes it guessed, and keeps one the project does not serve', () => {
+        const own = [
+            {
+                filename: 'a.tsx',
+                source: 'export const A = () => <div className="tab-label p-4" />;',
+            },
+        ];
+        expect(migrateRustBatch(own)[0]?.stats.tableVerdicts).toEqual([
+            { class: 'tab-label', served: true, guessed: true },
+        ]);
+        const served = new Map([['tab-label', false]]);
+        expect(migrateRustBatch(own, { served })[0]?.code).toContain('className="tab-label"');
+    });
+
     it('carries the answers across, both ways, and asks nothing it was answered', () => {
         const served = new Map([
             ['-z-auto', true],

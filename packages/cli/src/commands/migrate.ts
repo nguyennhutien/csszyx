@@ -27,6 +27,7 @@ import {
     createMigrateVerdicts,
     type MigrateVerdicts,
     openCheckOracles,
+    withTailwindDefaults,
 } from '../scanner/migrate-verdicts.js';
 import { projectPrefix } from '../scanner/project-answers.js';
 import {
@@ -45,6 +46,8 @@ export interface MigrateOptions {
     dryRun?: boolean;
     ignore?: string[];
     cwd?: string;
+    /** The project `cwd` belongs to, whose stylesheets answer when `cwd` holds none. */
+    projectDir?: string;
     pattern?: string;
     /** Wrap HTML sz attribute values in outer { } braces (default: false). */
     braces?: boolean;
@@ -227,6 +230,8 @@ interface MigrationContext {
     customMapJson?: string;
     /** The project's Tailwind, answering where a migrate table would decide. */
     verdicts: MigrateVerdicts;
+    /** No stylesheet imports Tailwind, so its defaults answer in `verdicts`. */
+    defaults: boolean;
     /** The project's Tailwind prefix, read off each class; null for none. */
     prefix: string | null;
 }
@@ -253,7 +258,8 @@ interface MigrationSummary {
 
 /** Prepares mode flags, prompts, and an optional resolution map. */
 async function prepareMigration(options: MigrateOptions): Promise<MigrationContext | null> {
-    const cwd = options.cwd || process.cwd();
+    // Absolute, as `check` takes it: Tailwind resolves from no other.
+    const cwd = path.resolve(options.cwd || '.');
     // Writing the log would create the folder, and an empty scan reads as done.
     if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) {
         printError(
@@ -276,13 +282,8 @@ async function prepareMigration(options: MigrateOptions): Promise<MigrationConte
     if (resolveTodosPath && !customMap) return null;
     if (audit) reportAuditMode();
     else if (dryRun) reportDryRunMode();
-    // One compile of the project's stylesheets serves both questions: the
-    // prefix, needed before the first class is read, and the answers the
-    // tables leave open.
-    let opened: ReturnType<typeof openCheckOracles> | undefined;
-    const open = (root: string): ReturnType<typeof openCheckOracles> =>
-        (opened ??= openCheckOracles(root));
-    const { prefix, unread } = await projectPrefix(cwd, open);
+    const { root, open, defaults } = await answeringStylesheets(cwd, options.projectDir);
+    const { prefix, unread } = await projectPrefix(root, open);
     if (unread !== null) printWarn(`Reading classes without a Tailwind prefix: ${unread}.`);
     return {
         options,
@@ -293,9 +294,42 @@ async function prepareMigration(options: MigrateOptions): Promise<MigrationConte
         injectTodos,
         customMap,
         customMapJson: customMap ? JSON.stringify(customMap) : undefined,
-        verdicts: createMigrateVerdicts(cwd, open),
+        verdicts: createMigrateVerdicts(root, open),
+        defaults,
         prefix,
     };
+}
+
+/**
+ * The stylesheets that answer for the classes of `cwd`: its own, or those of
+ * the project the command runs in when `cwd` holds no Tailwind entry.
+ * `migrate ../ui` reads a package of components, whose classes the app's
+ * Tailwind serves. With no entry in either, Tailwind's defaults and the
+ * folder's own `@theme` answer.
+ *
+ * One compile serves both questions: the prefix, needed before the first class
+ * is read, and the answers the tables leave open.
+ *
+ * @param cwd - The folder to migrate, absolute.
+ * @param projectDir - The project, when `cwd` was named from it.
+ * @returns The folder that answers, its compiled stylesheets, and whether
+ *   Tailwind's defaults stand in for an entry.
+ */
+async function answeringStylesheets(
+    cwd: string,
+    projectDir = cwd,
+): Promise<{ root: string; open: typeof openCheckOracles; defaults: boolean }> {
+    const own = await openCheckOracles(cwd);
+    const root = path.resolve(projectDir);
+    if (!own.hadEntries && cwd !== root) {
+        const project = await openCheckOracles(root);
+        if (project.hadEntries) {
+            return { root, open: () => Promise.resolve(project), defaults: false };
+        }
+    }
+    const defaults = !own.hadEntries;
+    const opened = defaults ? await withTailwindDefaults(cwd, own) : own;
+    return { root: cwd, open: () => Promise.resolve(opened), defaults };
 }
 
 /** Loads a user-edited migration-resolution map. */
@@ -929,6 +963,11 @@ function reportTailwindVerdicts(context: MigrationContext, log: MigrationLog): v
     const asked = context.verdicts.answers.size;
     if (asked > 0) {
         log.writeLine(`Asked the project's Tailwind about ${asked} classes a table would decide.`);
+    }
+    if (context.defaults && [...context.verdicts.answers.values()].includes(false)) {
+        printWarn(
+            "No stylesheet in this folder imports Tailwind, so its classes were read with Tailwind's defaults and the folder's own `@theme`. When an app holds the import, run `csszyx migrate <dir>` from the app, and the names its theme adds are read too.",
+        );
     }
     const skipped = context.verdicts.skipped();
     if (skipped !== null) {

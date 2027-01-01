@@ -711,6 +711,10 @@ pub struct NativeTableVerdict {
     pub class: String,
     /// Whether the table took the class as served.
     pub served: bool,
+    /// `true` when no table knows the value and migrate read it as one the
+    /// project added to the utility; absent otherwise.
+    #[napi(ts_type = "true")]
+    pub guessed: Option<bool>,
 }
 
 /// The project's answers about `_`, from the two lists JavaScript sends;
@@ -793,6 +797,7 @@ impl From<migrate::TransformResult> for NativeMigrateResult {
                     .map(|verdict| NativeTableVerdict {
                         class: verdict.class,
                         served: verdict.served,
+                        guessed: verdict.guessed.then_some(true),
                     })
                     .collect(),
                 underscore_questions: result

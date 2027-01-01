@@ -20,6 +20,18 @@ npx @csszyx/cli migrate --ignore "**/*.test.tsx,**/{fixtures,mocks}/**"
 npx @csszyx/cli migrate --pattern "src/components/**/*.tsx"
 ```
 
+Migrate asks your project's Tailwind which classes are utilities, through the
+stylesheet that imports `tailwindcss`. For a package whose stylesheet is in an
+app, run it from the app, so it reads the names your theme adds too:
+
+```bash
+cd apps/web
+npx @csszyx/cli migrate ../../packages/ui
+```
+
+Run inside the package, it reads Tailwind's defaults and the package's own
+`@theme`. A class neither serves stays in `className`.
+
 Migration logs are written to `.csszyx/logs/`. Add `.csszyx/` to `.gitignore`.
 
 :::tip[Upgrading a project that already uses `sz`?]

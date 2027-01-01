@@ -1414,6 +1414,11 @@
       {
        "class": "border",
        "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
       }
      ]
     },
@@ -5305,7 +5310,14 @@
      "classesUnrecognized": [
       "mystery"
      ],
-     "szKeysNormalized": 0
+     "szKeysNormalized": 0,
+     "tableVerdicts": [
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
+      }
+     ]
     },
     "warnings": []
    }
@@ -5326,7 +5338,14 @@
      "classesUnrecognized": [
       "mystery"
      ],
-     "szKeysNormalized": 0
+     "szKeysNormalized": 0,
+     "tableVerdicts": [
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
+      }
+     ]
     },
     "warnings": []
    }
@@ -5347,6 +5366,11 @@
      "tableVerdicts": [
       {
        "class": "border",
+       "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
        "served": true
       }
      ]
@@ -5454,6 +5478,21 @@
       {
        "class": "border",
        "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "justify-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "overflow-hidden",
+       "guessed": true,
+       "served": true
       }
      ]
     },
@@ -5478,6 +5517,21 @@
      "tableVerdicts": [
       {
        "class": "border",
+       "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "justify-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "overflow-hidden",
+       "guessed": true,
        "served": true
       }
      ]
@@ -5504,6 +5558,21 @@
       {
        "class": "border",
        "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "justify-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "overflow-hidden",
+       "guessed": true,
+       "served": true
       }
      ]
     },
@@ -5530,6 +5599,21 @@
      "tableVerdicts": [
       {
        "class": "border",
+       "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "justify-center",
+       "guessed": true,
+       "served": true
+      },
+      {
+       "class": "overflow-hidden",
+       "guessed": true,
        "served": true
       }
      ]
@@ -7677,6 +7761,11 @@
       {
        "class": "border",
        "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
       }
      ]
     },
@@ -7704,6 +7793,11 @@
       {
        "class": "border",
        "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
+       "served": true
       }
      ]
     },
@@ -7726,6 +7820,11 @@
      "tableVerdicts": [
       {
        "class": "border",
+       "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
        "served": true
       }
      ]
@@ -7751,6 +7850,11 @@
      "tableVerdicts": [
       {
        "class": "border",
+       "served": true
+      },
+      {
+       "class": "items-center",
+       "guessed": true,
        "served": true
       }
      ]

@@ -390,6 +390,7 @@ fn parse_valued_prefix(
         source.to_string()
     };
     let reading = read_value(prefix, raw_value, negative, judge);
+    let guessed = reading.table.is_none() && class_rules::is_guess(prefix, raw_value);
     let parsed = match reading.table {
         Some(table) if !judge.served(&class, table) => None,
         None | Some(true) => reading.parsed,
@@ -404,6 +405,7 @@ fn parse_valued_prefix(
         return None;
     }
     written_back(parsed, prefix, raw_value, negative)
+        .filter(|_| !guessed || judge.serves_guess(&class))
 }
 
 /// Whether the reading kept a type hint in its value that names another type
@@ -1972,6 +1974,53 @@ mod tests {
             .map(|verdict| format!("{}:{}", verdict.class, verdict.served))
             .collect();
         (read, asked)
+    }
+
+    /// Whether migrate guesses `class`: reads it, and leaves it to the
+    /// project's Tailwind to say that it is one.
+    fn guessed(class: &str) -> bool {
+        use crate::migrate::verdict::TableVerdicts;
+        let asked = TableVerdicts::default();
+        let read = parse_class_judged(class, Judge::new(None, Some(&asked)));
+        let guessed = asked.into_sorted().iter().any(|verdict| verdict.guessed);
+        assert!(!guessed || read.is_some(), "{class}: a guess was not read");
+        guessed
+    }
+
+    #[test]
+    fn a_word_no_table_knows_is_a_guess_the_project_settles() {
+        for class in [
+            "tab-label",
+            "tab-label--on",
+            "col-text",
+            "rounded-card",
+            "bg-brand",
+            "bg-brand/50",
+            "items-center",
+        ] {
+            assert!(guessed(class), "{class}");
+            assert_eq!(
+                judged(class, &[(class, false)]),
+                ("null".to_string(), vec![])
+            );
+            assert_ne!(judged(class, &[(class, true)]).0, "null", "{class}");
+        }
+        for class in [
+            "tab-4",
+            "tab-[3px]",
+            "tab-(--size)",
+            "p-4",
+            "w-full",
+            "w-1/2",
+            "rounded-md",
+            "bg-red-500",
+            "bg-red-500/50",
+            "bg-white",
+            "text-center",
+            "flex",
+        ] {
+            assert!(!guessed(class), "{class}");
+        }
     }
 
     #[test]

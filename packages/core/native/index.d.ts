@@ -396,6 +396,8 @@ export interface NativeTableVerdict {
     class: string;
     /** Whether the table took the class as served. */
     served: boolean;
+    /** Present when no table knows the value and migrate read it as one the project added to the utility. */
+    guessed?: true;
 }
 
 /** What migrate did to one file. */

@@ -1795,7 +1795,9 @@ export const SIZE_BUDGETS = [
         // Raised to 18,350 the same day, measured 18,348: the preview names each cause of the lowering, a `szr` left on the full entry included, and the example has its prop types.
         // Raised to 18,450 on 2026-12-27, measured 18,437: the preview says where a factory or a wrapper called in `sz` goes, and names a config that does not compile.
         // Raised to 18,500 on 2026-12-30, measured 18,477: the instructions say which spelling one changing value takes.
-        maxGzipBytes: 18_500,
+        // Raised to 18,550 on 2027-01-01, measured 18,525: the note leaves out a
+        // class `migrate` only guessed is a utility.
+        maxGzipBytes: 18_550,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

@@ -4,7 +4,10 @@
 //! repository pins: whether a sign applies to a keyword (`-z-auto`), whether
 //! a key has a fraction utility (`m-1/2`), whether a sign applies to that
 //! fraction (`-inset-1/2`), whether a value that is not a colour takes a
-//! modifier (`m-2/50`). Whether a class is served is the project's Tailwind's
+//! modifier (`m-2/50`). Where no table knows the value at all, migrate guesses
+//! that the word after a prefix is one the project added to it: `tab-label`
+//! may be a theme's tab size or a class of the project's own stylesheet.
+//! Whether a class is served is the project's Tailwind's
 //! answer (PROJECT-RULES §4, ADR 0012), and migrate runs in Node, where that
 //! Tailwind loads: `csszyx migrate` asks the oracle `csszyx check` asks and
 //! hands the answers in. The table answers only a class nobody asked about,
@@ -102,11 +105,21 @@ pub struct TableVerdict {
     pub class: String,
     /// What the table said: whether migrate took the class as served.
     pub served: bool,
+    /// No table knows the value, and migrate read it as one the project added
+    /// to the utility (`tab-label`, `rounded-card`); left out when `false`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub guessed: bool,
 }
 
 /// The classes a table decided during one conversion, each once.
 #[derive(Debug, Default)]
-pub struct TableVerdicts(RefCell<BTreeMap<String, bool>>);
+pub struct TableVerdicts(RefCell<BTreeMap<String, Verdict>>);
+
+#[derive(Clone, Copy, Debug)]
+struct Verdict {
+    served: bool,
+    guessed: bool,
+}
 
 impl TableVerdicts {
     /// The verdicts, sorted by class.
@@ -115,7 +128,11 @@ impl TableVerdicts {
         self.0
             .into_inner()
             .into_iter()
-            .map(|(class, served)| TableVerdict { class, served })
+            .map(|(class, Verdict { served, guessed })| TableVerdict {
+                class,
+                served,
+                guessed,
+            })
             .collect()
     }
 }
@@ -194,13 +211,37 @@ impl<'a> Judge<'a> {
     /// `table` otherwise, written down for the caller to ask about.
     #[must_use]
     pub fn served(self, class: &str, table: bool) -> bool {
+        self.answered(
+            class,
+            Verdict {
+                served: table,
+                guessed: false,
+            },
+        )
+    }
+
+    /// Whether `class`, whose value no table knows, is a utility: the
+    /// project's answer when there is one, yes otherwise, written down as a
+    /// guess for the caller to ask about.
+    #[must_use]
+    pub fn serves_guess(self, class: &str) -> bool {
+        self.answered(
+            class,
+            Verdict {
+                served: true,
+                guessed: true,
+            },
+        )
+    }
+
+    fn answered(self, class: &str, unasked: Verdict) -> bool {
         if let Some(answer) = self.answers.and_then(|answers| answers.get(class)) {
             return *answer;
         }
         if let Some(asked) = self.asked {
-            asked.0.borrow_mut().insert(class.to_string(), table);
+            asked.0.borrow_mut().insert(class.to_string(), unasked);
         }
-        table
+        unasked.served
     }
 }
 
@@ -310,11 +351,13 @@ mod tests {
             [
                 TableVerdict {
                     class: "-inset-1/2".to_string(),
-                    served: true
+                    served: true,
+                    guessed: false
                 },
                 TableVerdict {
                     class: "-z-auto".to_string(),
-                    served: false
+                    served: false,
+                    guessed: false
                 },
             ]
         );
