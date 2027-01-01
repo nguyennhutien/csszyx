@@ -975,23 +975,38 @@ export async function injectNextPlugin(cwd: string): Promise<boolean> {
 async function setupTsconfig(cwd: string, entries: readonly string[]): Promise<void> {
     const marker = entries.at(-1)?.slice('./'.length);
     if (marker === undefined) return;
-    const primary = path.join(cwd, 'tsconfig.json');
-    const viteTsConfig = path.join(cwd, 'tsconfig.app.json');
-    let tsconfigPath = primary;
-    let content = await readFileOrNull(tsconfigPath);
-    if (content === null) {
-        tsconfigPath = viteTsConfig;
-        content = await readFileOrNull(tsconfigPath);
-    }
-    if (content === null) {
-        return;
-    }
-    if (content.includes(marker)) {
-        return;
-    }
+    const found = await readAppTsconfig(cwd);
+    if (found === null || found.content.includes(marker)) return;
 
-    const edited = appendToInclude(content, entries);
-    if (edited !== null) await fs.writeFile(tsconfigPath, edited);
+    const edited = appendToInclude(found.content, entries);
+    if (edited !== null) await fs.writeFile(found.path, edited);
+}
+
+/**
+ * The tsconfig that includes the app's source: `tsconfig.json`, or the
+ * `tsconfig.app.json` beside it when the first is missing or only references
+ * others, as Vite's templates write it.
+ *
+ * @param cwd - Project root directory.
+ * @returns Its path and text, or null without one.
+ */
+async function readAppTsconfig(cwd: string): Promise<{ path: string; content: string } | null> {
+    const [root, app] = ['tsconfig.json', 'tsconfig.app.json'].map(name => path.join(cwd, name));
+    const found = await readFirstExisting([root, app]);
+    const code = found === null ? '' : maskJsComments(found.content);
+    if (!/"references"\s*:/.test(code) || /"include"\s*:/.test(code)) return found;
+    return (await readFirstExisting([app])) ?? found;
+}
+
+/**
+ * Where a tsconfig's `include` array opens, one inside a comment left out.
+ *
+ * @param content - The tsconfig's text.
+ * @returns The index after its bracket, or null without such an array.
+ */
+function includeStart(content: string): number | null {
+    const include = /"include"\s*:\s*\[/.exec(maskJsComments(content));
+    return include === null ? null : include.index + include[0].length;
 }
 
 /**
@@ -1008,9 +1023,8 @@ async function setupTsconfig(cwd: string, entries: readonly string[]): Promise<v
  * @returns The edited text, or null when there is no `include` array to edit.
  */
 function appendToInclude(content: string, entries: readonly string[]): string | null {
-    const include = /"include"\s*:\s*\[/.exec(content);
-    if (include === null) return null;
-    const open = include.index + include[0].length;
+    const open = includeStart(content);
+    if (open === null) return null;
     // A glob may hold a bracket (`src/[id]`), and so may a comment.
     const brackets = [...content.matchAll(/\]/g)].map(({ index }) => index);
     const close = startsInCode(content, brackets).find(index => index >= open);
@@ -1054,16 +1068,13 @@ export async function setupSzTypes(cwd: string): Promise<void> {
  * @param entry - The include path to add.
  */
 async function ensureTsconfigInclude(cwd: string, entry: string): Promise<void> {
-    const found = await readFirstExisting(
-        ['tsconfig.json', 'tsconfig.app.json'].map(name => path.join(cwd, name)),
-    );
+    const found = await readAppTsconfig(cwd);
     if (found === null || found.content.includes(entry)) {
         return;
     }
     const { path: tsconfigPath, content } = found;
-    const includeMatch = /"include"\s*:\s*\[/.exec(content);
-    if (includeMatch?.index !== undefined) {
-        const insertPos = includeMatch.index + includeMatch[0].length;
+    const insertPos = includeStart(content);
+    if (insertPos !== null) {
         await fs.writeFile(
             tsconfigPath,
             `${content.slice(0, insertPos)}\n    "${entry}",${content.slice(insertPos)}`,

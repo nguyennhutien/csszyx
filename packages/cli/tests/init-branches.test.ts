@@ -534,6 +534,88 @@ describe('init tsconfig and sz-types edge paths', () => {
         ]);
     });
 
+    it.each([
+        ['with a `src` folder', true, ['csszyx-env.d.ts', 'src']],
+        ['without one', false, ['csszyx-env.d.ts', 'src', './csszyx-theme.d.ts']],
+    ])('types `sz` in the config a template from Vite reads, %s', async (_name, src, include) => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        // The root includes nothing itself: TypeScript reads what it references.
+        const root = '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }';
+        write(cwd, 'tsconfig.json', root);
+        write(cwd, 'tsconfig.app.json', '{ /* app */ "include": ["src"] }');
+        write(
+            cwd,
+            'vite.config.ts',
+            "import { defineConfig } from 'vite';\nexport default defineConfig({ plugins: [] });\n",
+        );
+        if (src) write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toBe(root);
+        const app = readFileSync(join(cwd, 'tsconfig.app.json'), 'utf8');
+        expect(ts.parseConfigFileTextToJson('tsconfig.app.json', app).config.include).toEqual(
+            include,
+        );
+    });
+
+    it('edits the include array, not one in a comment', async () => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        const commented = '{\n  // "include": ["old"],\n  "compilerOptions": {}';
+        write(cwd, 'tsconfig.json', `${commented},\n  "include": ["src"]\n}\n`);
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        const edited = readFileSync(join(cwd, 'tsconfig.json'), 'utf8');
+        expect(edited.startsWith(`${commented},`)).toBe(true);
+        expect(ts.parseConfigFileTextToJson('tsconfig.json', edited)).toMatchObject({
+            config: {
+                include: ['csszyx-env.d.ts', 'src', './.csszyx/theme.d.ts', './.csszyx'],
+            },
+        });
+
+        // With the comment alone there is nothing to edit.
+        write(cwd, 'tsconfig.json', `${commented}\n}\n`);
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toBe(`${commented}\n}\n`);
+    });
+
+    it('keeps to a root that references others when there is no tsconfig.app.json', async () => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        const root = '{ "files": [], "references": [{ "path": "./apps/web" }] }';
+        write(cwd, 'tsconfig.json', root);
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toBe(root);
+        expect(existsSync(join(cwd, 'tsconfig.app.json'))).toBe(false);
+    });
+
     it('leaves an include array that never closes alone', async () => {
         mute();
         const cwd = tempRoot();
