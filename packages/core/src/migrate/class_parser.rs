@@ -7,8 +7,8 @@
 //! the caller keeps it in `className`.
 
 use super::class_rules::{
-    self, is_fraction, is_valid_spacing_value, prefix_takes_fractions, signed_string, wrapped,
-    Shape,
+    self, is_fraction, is_valid_spacing_value, prefix_takes_fractions, signed_string,
+    var_call_argument, wrapped, Shape,
 };
 use super::value::{js_number, js_number_to_string, Extra, ParsedClass, SzObject, SzValue};
 use super::verdict::{lowered_class, lowers_back_to, Judge};
@@ -452,7 +452,7 @@ fn read_without_type_hint(
     if hint != "color" {
         return None;
     }
-    let name = value.strip_prefix("var(")?.strip_suffix(')')?;
+    let name = var_call_argument(value)?;
     let reference = format!("(color:{name})");
     let parsed = read_value(prefix, &reference, negative, judge).parsed?;
     written_back(parsed, prefix, &reference, negative)
@@ -534,7 +534,7 @@ fn main_lane_spelling(parsed: &ParsedClass) -> Option<ParsedClass> {
     let SzValue::String(value) = &parsed.value else {
         return None;
     };
-    let name = value.strip_prefix("var(")?.strip_suffix(')')?;
+    let name = var_call_argument(value)?;
     Some(ParsedClass {
         value: SzValue::from(name),
         ..parsed.clone()
@@ -668,13 +668,12 @@ fn same_op(left: Option<ModifierOp<'_>>, right: Option<ModifierOp<'_>>) -> bool 
 fn var_as_reference(class: &str) -> String {
     let (base, modifier) =
         find_top_level_slash(class).map_or((class, ""), |at| (&class[..at], &class[at..]));
-    let Some(open) = base.find("-[var(--") else {
-        return class.to_string();
-    };
-    base[open + 6..].strip_suffix(")]").map_or_else(
-        || class.to_string(),
-        |reference| format!("{}-({reference}){modifier}", &base[..open]),
-    )
+    bracket_parts(base)
+        .and_then(|(prefix, value)| Some((prefix, var_call_argument(value)?)))
+        .map_or_else(
+            || class.to_string(),
+            |(prefix, reference)| format!("{prefix}-({reference}){modifier}"),
+        )
 }
 
 /// The lowering's class on the class's own prefix, when that prefix names
@@ -1305,9 +1304,16 @@ mod tests {
             ("leading-[1.5]", r#"leading="[1.5]""#),
             ("scale-[1.5]", r#"scale="[1.5]""#),
             ("brightness-[2]", r#"brightness="[2]""#),
-            // `var(--v)` alone is the main lane's `--v`.
+            // `var(--v)` alone is the main lane's `--v`, and one of several
+            // values is not alone.
             ("bg-[var(--v)]", r#"bg="--v""#),
             ("shadow-[var(--v)]", r#"shadow="--v""#),
+            (
+                "grid-cols-[var(--a)_minmax(0,1fr)]",
+                r#"gridCols="var(--a) minmax(0,1fr)""#,
+            ),
+            ("m-[var(--a)_var(--b)]", r#"m="var(--a) var(--b)""#),
+            ("shadow-[color:var(--a)_var(--b)]", "null"),
             // No value without brackets writes the class: the bracket lane.
             ("text-[color:red]", r#"color="[red]""#),
             ("origin-[0]", r#"origin="[0]""#),
@@ -1370,6 +1376,7 @@ mod tests {
             ("text-[var(--x)]", "text-[length:var(--x)]", "text", "color"),
             ("text-length:13px", "text-[length:13px]", "text", "color"),
             ("origin-0", "origin-[0]", "origin", "origin"),
+            ("m-(--a)_var(--b)", "m-[var(--a)_var(--b)]", "m", "m"),
             ("opacity-[0.33em]", "opacity-[.33]", "opacity", "opacity"),
             ("w-[px]", "w-[em]", "w", "w"),
             ("bg-black/50", "bg-black/[0.4]", "bg", "bg"),

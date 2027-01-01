@@ -891,7 +891,7 @@ const fn is_unit_char(c: char) -> bool {
 }
 
 /// The argument of a value that is one whole `var(--…)` call.
-fn var_call_argument(value: &str) -> Option<&str> {
+pub fn var_call_argument(value: &str) -> Option<&str> {
     let argument = value.strip_prefix("var(")?.strip_suffix(')')?;
     if !argument.starts_with("--") {
         return None;
