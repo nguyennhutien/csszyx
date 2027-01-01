@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { afterEach, expect, it, vi } from 'vitest';
 
 const command = vi.hoisted(() => ({
@@ -56,6 +58,13 @@ it.each(['local', 'none'])(
         );
     },
 );
+
+it('reads the folder of `migrate [dir]` from the current one without --cwd', async () => {
+    process.argv = ['node', 'csszyx', 'migrate', 'src'];
+    await import('../src/bin.js');
+    await vi.waitFor(() => expect(command.migrate).toHaveBeenCalled());
+    expect(command.migrate).toHaveBeenCalledWith(expect.objectContaining({ cwd: resolve('src') }));
+});
 
 it('preserves repeated file arguments and exits with a failed prebuild status', async () => {
     process.argv = ['node', 'csszyx', 'check', '--files', 'a.tsx', '--files', 'b.tsx'];

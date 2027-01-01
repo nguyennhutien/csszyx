@@ -20,6 +20,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import cac, { type Command } from 'cac';
 import { splitGlobList } from './glob-list.js';
@@ -315,7 +316,9 @@ cli.command('migrate [dir]', 'Convert Tailwind className to sz prop')
             dryRun: options.dryRun,
             ignore: splitGlobList(options.ignore),
             pattern: options.pattern,
-            cwd: dir || options.cwd,
+            // From `--cwd`, as `check [dir]` reads it: the command writes files, so
+            // it never falls back to the folder the shell is in.
+            cwd: dir ? resolve(options.cwd ?? '.', dir) : options.cwd,
             braces: options.braces,
             injectFouc: options.fouc !== false,
             injectRuntime: runtimeInjection(options.injectRuntime),

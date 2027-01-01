@@ -254,6 +254,14 @@ interface MigrationSummary {
 /** Prepares mode flags, prompts, and an optional resolution map. */
 async function prepareMigration(options: MigrateOptions): Promise<MigrationContext | null> {
     const cwd = options.cwd || process.cwd();
+    // Writing the log would create the folder, and an empty scan reads as done.
+    if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) {
+        printError(
+            `\`${withPosixSeparators(cwd)}\` is not a directory, so there is nothing to migrate: pass a directory that exists. A relative \`[dir]\` is read from \`--cwd\`, or from the current directory without it.`,
+        );
+        process.exitCode = 1;
+        return null;
+    }
     const audit = options.audit || false;
     const dryRun = audit || options.dryRun || false;
     const resolveTodosPath = options.resolveTodos;
