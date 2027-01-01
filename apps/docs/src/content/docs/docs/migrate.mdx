@@ -267,6 +267,12 @@ custom number by hand: `font-[700]` becomes `{ weight: '[700]' }`. A class that 
 is listed as unrecognized: `text-[length:var(--x)]` is a font size, and
 `text: '--x'` would compile to the colour `text-(--x)`.
 
+The variants in front of a class follow the same rule. `data-open:p-4` becomes
+`{ data: { open: { p: 4 } } }`, which compiles to `data-[open]:p-4`, the same
+selector. No `sz` key writes the variant of `has-data-[slot=card]:p-4` back, so
+migrate leaves that class in `className` and lists it. To move it into `sz`,
+write the selector: `{ has: { '[data-slot=card]': { p: 4 } } }`.
+
 Migrate keeps a math value as the class wrote it: `max-w-[calc(100%-2rem)]` becomes
 `{ maxW: 'calc(100%-2rem)' }`. The build compiles it as before. Add a space on each side of
 `+` and `-` before the value reaches `dynamic()` or a runtime `sz` value, which write it as CSS

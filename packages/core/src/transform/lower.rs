@@ -122,9 +122,9 @@ fn ternary_classes(ternary: &super::StaticTernaryIr) -> impl Iterator<Item = &St
 /// Lowers a probe leaf through the chain rather than joining the keys, so a
 /// runtime value takes the joins `group`, `peer`, `has`, `aria`, `data`, `not`
 /// and `supports` write with the key under them, from the one place that
-/// writes them.
-#[cfg(feature = "native-engine")]
-pub(super) fn variant_chain_prefix(
+/// writes them. `csszyx migrate` asks it whether a class's variants read back.
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
+pub(crate) fn variant_chain_prefix(
     wrap: impl FnOnce(StaticSzObject) -> StaticSzObject,
 ) -> Option<String> {
     const PROBE_CLASS: &str = "p-0";

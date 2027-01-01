@@ -15,11 +15,13 @@ use super::property_keys::keys_covering;
 use super::stylesheet_order::{one_property_key, put_wide_keys_first, COVERED_KEYS};
 use super::value::{is_class_space, SzObject, SzValue};
 use super::verdict::Judge;
+use crate::transform::generated::diagnostic_codes::MAX_SOURCE_NESTING_DEPTH;
 use crate::transform::generated::migrate_tables::reverse_variant;
 use crate::transform::generated::tables::{
     global_keyword_for_group, global_keyword_groups, property_prefix,
 };
-use crate::transform::lower::{has_segment, SzLevel};
+use crate::transform::lower::{has_segment, variant_chain_prefix, SzLevel};
+use crate::transform::{StaticSzObject, StaticSzProperty, StaticSzValue, TextSpan};
 
 /// What a `className` converts to.
 ///
@@ -95,7 +97,7 @@ pub fn extract_variants(token: &str) -> (Vec<&str>, &str) {
 /// The sz keys a variant nests under.
 ///
 /// `hover` is `[hover]`; `group-hover/sidebar` is `[group, sidebar, hover]`;
-/// `has-[:checked]` is `[has, checked]`; `@min-[475px]` is `[@min, 475px]`.
+/// `has-[:checked]` is `[has, :checked]`; `@min-[475px]` is `[@min, 475px]`.
 pub fn map_variant(variant: &str) -> Vec<String> {
     if variant.starts_with('@') {
         return map_container_variant(variant);
@@ -146,18 +148,12 @@ fn map_container_variant(variant: &str) -> Vec<String> {
     vec![normalize_variant_key(variant)]
 }
 
-/// `has-[img]`, `has-[:checked]`, `has-checked`: brackets and a leading
-/// pseudo-selector colon are dropped, and a compound's variant takes its sz
-/// spelling (`has-focus-visible` is `[has, focusVisible]`), as at the top
-/// level.
+/// `has-[img]`, `has-[:checked]`, `has-checked`: a selector comes out of its
+/// brackets as written, and a state takes its sz spelling (`has-focus-visible`
+/// is `[has, focusVisible]`), as at the top level.
 fn map_has_variant(rest: &str) -> Vec<String> {
-    let Some(selector) = wrapped(rest, '[', ']') else {
-        return vec!["has".to_string(), normalize_variant_key(rest)];
-    };
-    vec![
-        "has".to_string(),
-        selector.strip_prefix(':').unwrap_or(selector).to_string(),
-    ]
+    let key = wrapped(rest, '[', ']').map_or_else(|| normalize_variant_key(rest), str::to_string);
+    vec!["has".to_string(), key]
 }
 
 /// `not-hover`, `not-supports-[display:grid]`, `not-has-checked`.
@@ -185,10 +181,10 @@ fn map_not_variant(rest: &str) -> Vec<String> {
 
 /// Whether a `has-*` argument under `not-` reads back through `has`: the sz
 /// key `map_has_variant` gives it lowers to the same `has-<argument>`
-/// (`checked`, `focus-visible`, `[img]`). Anything else (a pseudo-class
-/// `[:hover]`, an `aria-*` / `data-*` / `nth-*` / `in-*` compound, a
-/// bracketed variant name `[checked]`, a capital) stays one `not` key, which
-/// lowers back to the class as written (TASK-13.110 reads them all).
+/// (`checked`, `focus-visible`, `[img]`, `[:hover]`). Anything else (an
+/// `aria-*` / `data-*` / `nth-*` / `in-*` compound, a bracketed variant name
+/// `[checked]`, a capital) stays one `not` key, which lowers back to the class
+/// as written.
 fn reads_as_has_argument(argument: &str) -> bool {
     map_has_variant(argument)
         .get(1)
@@ -312,11 +308,71 @@ fn push_mask_parts(path: String, value: &SzValue, names: &mut Vec<String>) {
     }
 }
 
+/// Whether the sz keys of a class's variants write those variants back.
+///
+/// `has-data-open` has no sz key of its own: as `has: { 'data-open': … }` it
+/// writes `has-[data-open]`, which tests for an element of that name. Nor do
+/// keys nested deeper than the build reads a file.
+///
+/// Cost: one lowering of an object as deep as the key path, which that limit
+/// bounds.
+fn variants_come_back(variants: &[&str], key_path: &[String]) -> bool {
+    if variants.is_empty() {
+        return true;
+    }
+    if key_path.len() > MAX_SOURCE_NESTING_DEPTH {
+        return false;
+    }
+    let written = variant_chain_prefix(|leaf| {
+        key_path
+            .iter()
+            .rev()
+            .fold(leaf, |inner, key| StaticSzObject {
+                properties: vec![StaticSzProperty {
+                    key: key.clone(),
+                    span: TextSpan { start: 0, end: 0 },
+                    value: StaticSzValue::Object(inner),
+                }],
+            })
+    });
+    let variants: Vec<String> = variants
+        .iter()
+        .map(|variant| with_bracketed_name(variant))
+        .collect();
+    written == Some(variants.join(":"))
+}
+
+/// A variant with the name under `data-` or `supports-` in brackets, as the
+/// lowering writes it: `data-open` and `data-[open]` are one selector.
+///
+/// Only for letters, digits and `-`. In brackets `_` is a space, and Tailwind
+/// 4.1 on reads `data-side=left` as no class.
+fn with_bracketed_name(variant: &str) -> String {
+    let (state, scope_name) =
+        find_top_level_slash(variant).map_or((variant, ""), |slash| variant.split_at(slash));
+    for attribute in ["data-", "group-data-", "peer-data-", "supports-"] {
+        let name = state.strip_prefix(attribute).filter(|name| {
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        });
+        if let Some(name) = name {
+            return format!("{attribute}[{name}]{scope_name}");
+        }
+    }
+    variant.to_string()
+}
+
 fn parse_class_token(token: &str, judge: Judge<'_>) -> Option<ParsedToken> {
     let (variants, base_class) = extract_variants(token);
+    let key_path: Vec<String> = variants.iter().copied().flat_map(map_variant).collect();
+    if !variants_come_back(&variants, &key_path) {
+        return None;
+    }
     let parsed = parse_class_judged(base_class, judge)?;
     Some(ParsedToken {
-        key_path: variants.into_iter().flat_map(map_variant).collect(),
+        key_path,
         prop: parsed.prop,
         value: parsed.value,
         extra: parsed.extra.map(|extra| (extra.prop, extra.value)),
@@ -805,7 +861,10 @@ fn merge_layer(earlier: &mut SzObject, later: &SzObject, names: SzLevel) {
 
 #[cfg(test)]
 mod tests {
-    use super::{class_name_to_sz_object_with, extract_variants, map_variant, tokenize, Lookup};
+    use super::{
+        class_name_to_sz_object_with, extract_variants, map_variant, tokenize, Lookup,
+        MAX_SOURCE_NESTING_DEPTH,
+    };
 
     /// A class string read under the project's Tailwind prefix: the sz
     /// object as JSON, and the tokens left in `className`.
@@ -1079,7 +1138,10 @@ mod tests {
     fn map_variant_unwraps_has_not_supports_and_the_breakpoint_forms() {
         for (variant, keys) in [
             ("has-[img]", vec!["has", "img"]),
-            ("has-[:checked]", vec!["has", "checked"]),
+            // A selector keeps its colon: `has-hover` also asks for a pointer
+            // that hovers, and Tailwind 4.0 has no `has-user-valid`.
+            ("has-[:checked]", vec!["has", ":checked"]),
+            ("has-[:nth-child(2)]", vec!["has", ":nth-child(2)"]),
             ("has-checked", vec!["has", "checked"]),
             ("has-focus-visible", vec!["has", "focusVisible"]),
             (
@@ -1091,7 +1153,7 @@ mod tests {
             ("not-has-checked", vec!["not", "has", "checked"]),
             ("not-has-focus-visible", vec!["not", "has", "focusVisible"]),
             ("not-has-[img]", vec!["not", "has", "img"]),
-            ("not-has-[:hover]", vec!["not", "has-[:hover]"]),
+            ("not-has-[:hover]", vec!["not", "has", ":hover"]),
             ("not-has-aria-checked", vec!["not", "has-aria-checked"]),
             ("not-has-data-[x]", vec!["not", "has-data-[x]"]),
             ("not-has-[checked]", vec!["not", "has-[checked]"]),
@@ -1353,6 +1415,74 @@ mod tests {
                 (converted.as_str(), unrecognized.as_str(), kept.as_str()),
                 (object, "", keeps)
             );
+        }
+    }
+
+    /// A class whose variants the sz keys do not write back stays as written:
+    /// `has: { 'data-open': … }` tests for an element of that name, and a key
+    /// such as `not-first` under `group` writes no class at all.
+    #[test]
+    fn a_class_whose_variants_do_not_come_back_stays_in_class_name() {
+        for class in [
+            "has-data-[slot=card-action]:p-4",
+            "has-data-open:p-4",
+            "has-aria-invalid:p-4",
+            "has-not-checked:p-4",
+            "group-has-data-[collapsible=icon]/sidebar:p-4",
+            "peer-has-aria-checked:p-4",
+            "group-not-first:p-4",
+            "group-in-focus:p-4",
+            "group-not-has-[a]:p-4",
+            // A name the lowering reads as a state.
+            "group-hover/checked:p-4",
+            "group-data-[variant=separator]/marker:p-4",
+            // `aria-current` tests for the value "true".
+            "aria-[current]:p-4",
+            "peer-[*]:p-4",
+            "md:has-data-open:hover:p-4",
+            // In brackets `_` is a space.
+            "data-my_id:p-4",
+            // No class of Tailwind 4.1 on, which reads `=` in brackets only.
+            "data-side=left:p-4",
+            "data-:p-4",
+        ] {
+            let (object, stays, _) = converted(class);
+            assert_eq!((object.as_str(), stays.as_str()), ("{}", class));
+        }
+        for (class, object) in [
+            // The brackets of a name change nothing.
+            ("data-open:p-4", r#"{"data":{"open":{"p":4}}}"#),
+            ("data-[open]:p-4", r#"{"data":{"open":{"p":4}}}"#),
+            (
+                "group-data-open/tabs:p-4",
+                r#"{"group":{"tabs":{"data":{"open":{"p":4}}}}}"#,
+            ),
+            ("supports-grid:p-4", r#"{"supports":{"grid":{"p":4}}}"#),
+            ("has-[:checked]:p-4", r#"{"has":{":checked":{"p":4}}}"#),
+            ("aria-busy:p-4", r#"{"aria":{"busy":{"p":4}}}"#),
+            (
+                "dark:group-data-[state=open]/menu:data-active:p-4",
+                r#"{"dark":{"group":{"menu":{"data":{"state=open":{"data":{"active":{"p":4}}}}}}}}"#,
+            ),
+            // A variant of the project, which no table knows.
+            ("hocus:p-4", r#"{"hocus":{"p":4}}"#),
+        ] {
+            let (written, stays, _) = converted(class);
+            assert_eq!((written.as_str(), stays.as_str()), (object, ""), "{class}");
+        }
+    }
+
+    /// The build reads no file that nests deeper, so the class stays. It also
+    /// bounds the work: each variant nests the object by a level.
+    #[test]
+    fn a_class_with_more_variants_than_a_file_may_nest_stays_in_class_name() {
+        let class = |count: usize| format!("{}p-4", "hover:".repeat(count));
+        let deepest = class(MAX_SOURCE_NESTING_DEPTH);
+        assert_eq!(converted(&deepest).1, "");
+        for count in [MAX_SOURCE_NESTING_DEPTH + 1, 100_000] {
+            let class = class(count);
+            let (object, stays, _) = converted(&class);
+            assert!(object == "{}" && stays == class, "{count} variants");
         }
     }
 

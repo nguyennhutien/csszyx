@@ -53795,23 +53795,14 @@
    "c": "dark:has-aria-invalid:ring-destructive/40",
    "p": null,
    "o": {
-    "sz": {
-     "dark": {
-      "has": {
-       "aria-invalid": {
-        "ringColor": {
-         "color": "destructive",
-         "op": 40
-        }
-       }
-      }
-     }
-    },
-    "szText": "{\"dark\":{\"has\":{\"aria-invalid\":{\"ringColor\":{\"color\":\"destructive\",\"op\":40}}}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "dark:has-aria-invalid:ring-destructive/40"
+    ],
     "k": [],
-    "g": "{\n  dark: {\n    has: {\n      'aria-invalid': { ringColor: { color: 'destructive', op: 40 } },\n    },\n  },\n}",
-    "h": "dark: {\n    has: {\n      'aria-invalid': { ringColor: { color: 'destructive', op: 40 } },\n    },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -55408,57 +55399,42 @@
    "c": "has-aria-invalid:border-destructive",
    "p": null,
    "o": {
-    "sz": {
-     "has": {
-      "aria-invalid": {
-       "borderColor": "destructive"
-      }
-     }
-    },
-    "szText": "{\"has\":{\"aria-invalid\":{\"borderColor\":\"destructive\"}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "has-aria-invalid:border-destructive"
+    ],
     "k": [],
-    "g": "{\n  has: {\n    'aria-invalid': { borderColor: 'destructive' },\n  },\n}",
-    "h": "has: {\n    'aria-invalid': { borderColor: 'destructive' },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
    "c": "has-aria-invalid:ring-3",
    "p": null,
    "o": {
-    "sz": {
-     "has": {
-      "aria-invalid": {
-       "ring": 3
-      }
-     }
-    },
-    "szText": "{\"has\":{\"aria-invalid\":{\"ring\":3}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "has-aria-invalid:ring-3"
+    ],
     "k": [],
-    "g": "{\n  has: {\n    'aria-invalid': { ring: 3 },\n  },\n}",
-    "h": "has: {\n    'aria-invalid': { ring: 3 },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
    "c": "has-aria-invalid:ring-destructive/20",
    "p": null,
    "o": {
-    "sz": {
-     "has": {
-      "aria-invalid": {
-       "ringColor": {
-        "color": "destructive",
-        "op": 20
-       }
-      }
-     }
-    },
-    "szText": "{\"has\":{\"aria-invalid\":{\"ringColor\":{\"color\":\"destructive\",\"op\":20}}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "has-aria-invalid:ring-destructive/20"
+    ],
     "k": [],
-    "g": "{\n  has: {\n    'aria-invalid': { ringColor: { color: 'destructive', op: 20 } },\n  },\n}",
-    "h": "has: {\n    'aria-invalid': { ringColor: { color: 'destructive', op: 20 } },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -66061,16 +66037,16 @@
    "o": {
     "sz": {
      "has": {
-      "checked": {
+      ":checked": {
        "p": 4
       }
      }
     },
-    "szText": "{\"has\":{\"checked\":{\"p\":4}}}",
+    "szText": "{\"has\":{\":checked\":{\"p\":4}}}",
     "u": [],
     "k": [],
-    "g": "{\n  has: {\n    checked: { p: 4 },\n  },\n}",
-    "h": "has: {\n    checked: { p: 4 },\n  },"
+    "g": "{\n  has: {\n    ':checked': { p: 4 },\n  },\n}",
+    "h": "has: {\n    ':checked': { p: 4 },\n  },"
    }
   },
   {
@@ -66590,20 +66566,14 @@
    "c": "group-has-z:p-4",
    "p": null,
    "o": {
-    "sz": {
-     "group": {
-      "has": {
-       "z": {
-        "p": 4
-       }
-      }
-     }
-    },
-    "szText": "{\"group\":{\"has\":{\"z\":{\"p\":4}}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "group-has-z:p-4"
+    ],
     "k": [],
-    "g": "{\n  group: {\n    has: {\n      z: { p: 4 },\n    },\n  },\n}",
-    "h": "group: {\n    has: {\n      z: { p: 4 },\n    },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -66630,54 +66600,42 @@
    "c": "group-(--x):p-4",
    "p": null,
    "o": {
-    "sz": {
-     "group": {
-      "--x": {
-       "p": 4
-      }
-     }
-    },
-    "szText": "{\"group\":{\"--x\":{\"p\":4}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "group-(--x):p-4"
+    ],
     "k": [],
-    "g": "{\n  group: {\n    '--x': { p: 4 },\n  },\n}",
-    "h": "group: {\n    '--x': { p: 4 },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
    "c": "group-[/x]:p-4",
    "p": null,
    "o": {
-    "sz": {
-     "group": {
-      "/x": {
-       "p": 4
-      }
-     }
-    },
-    "szText": "{\"group\":{\"/x\":{\"p\":4}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "group-[/x]:p-4"
+    ],
     "k": [],
-    "g": "{\n  group: {\n    '/x': { p: 4 },\n  },\n}",
-    "h": "group: {\n    '/x': { p: 4 },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
    "c": "group-hover/:p-4",
    "p": null,
    "o": {
-    "sz": {
-     "group": {
-      "hover": {
-       "p": 4
-      }
-     }
-    },
-    "szText": "{\"group\":{\"hover\":{\"p\":4}}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "group-hover/:p-4"
+    ],
     "k": [],
-    "g": "{\n  group: {\n    hover: { p: 4 },\n  },\n}",
-    "h": "group: {\n    hover: { p: 4 },\n  },"
+    "g": "{}",
+    "h": ""
    }
   },
   {

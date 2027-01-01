@@ -1,8 +1,7 @@
 /**
  * Every `sz` object csszyx itself hands a person is one `SzProps` takes: the
  * objects in the tables of `docs/specs/snippets`, and what `csszyx migrate`
- * writes for each class of its corpus that the pinned Tailwind serves, when
- * the build gives it a class.
+ * writes for each class of its corpus that the pinned Tailwind serves.
  *
  * `spec-snippet-rows.test.ts` holds the same rows to the class they give. This
  * one holds them to the type, which nothing else compares with the lowering: a
@@ -22,7 +21,6 @@ import {
     snippetFiles,
     snippetRows,
 } from '../../../scripts/gen-key-tests.mjs';
-import { type SzObject, transform } from '../../compiler/src/transform-core.js';
 import { readSzType } from '../../tooling-metadata/scripts/sz-type.mjs';
 import { createEmittedClassOracle } from '../src/index.js';
 import { refusedBySzProps, type Taught } from './sz-props-check.js';
@@ -34,7 +32,7 @@ interface MigrateRecord {
     /** The class. */
     c: string;
     /** What migrate writes for it. */
-    o: { sz: SzObject };
+    o: { sz: object };
 }
 
 /** @returns Every object of the snippet tables, in reading order. */
@@ -49,11 +47,7 @@ function snippetObjects(): Taught[] {
     );
 }
 
-/**
- * @returns What migrate writes for each class of its corpus that has CSS. An
- * object the build gives no class for is left out: a type that takes it hides
- * the lost style (`group-[/x]:p-4` is `{ group: { '/x': … } }`).
- */
+/** @returns What migrate writes for each class of its corpus that has CSS. */
 async function migratedObjects(): Promise<Taught[]> {
     const { entries } = JSON.parse(readFileSync(MIGRATE_CORPUS, 'utf8')) as {
         entries: MigrateRecord[];
@@ -66,7 +60,7 @@ async function migratedObjects(): Promise<Taught[]> {
     if (!oracle.ok) throw new Error(`expected a ready oracle, got: ${oracle.reason}`);
     const dead = new Set(oracle.findDead([...new Set(entries.map(({ c }) => c))]));
     return entries
-        .filter(({ c, o }) => !dead.has(c) && transform(o.sz).className !== '')
+        .filter(({ c }) => !dead.has(c))
         .map(({ c, o }) => ({ at: `migrate ${c}`, sz: o.sz }));
 }
 
