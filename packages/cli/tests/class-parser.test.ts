@@ -1408,6 +1408,15 @@ describe('class-parser', () => {
                 prop: 'shadowColor',
                 value: '--c',
             });
+            // the bracket form names the type the same way
+            for (const [prefix, prop] of [
+                ['shadow', 'shadowColor'],
+                ['inset-shadow', 'insetShadowColor'],
+                ['text-shadow', 'textShadowColor'],
+                ['drop-shadow', 'dropShadowColor'],
+            ]) {
+                expect(parseClass(`${prefix}-[color:var(--c)]`)).toEqual({ prop, value: '--c' });
+            }
             // same split across the shadow family prefixes
             expect(parseClass('text-shadow-(color:--c)')).toEqual({
                 prop: 'textShadowColor',

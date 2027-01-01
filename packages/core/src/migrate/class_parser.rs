@@ -429,8 +429,10 @@ fn keeps_a_foreign_hint(parsed: &ParsedClass, raw_value: &str) -> bool {
 ///
 /// A hint naming another type than the unhinted class's key
 /// (`text-[length:var(--x)]`, where `text-[var(--x)]` is a colour) is no
-/// reading here; the general one then decides. The value is re-read once,
-/// with no hint left to drop.
+/// reading here; the general one then decides. A `color` variable is read as
+/// its reference, which carries the hint: `shadow-[color:var(--c)]` is
+/// `shadow-(color:--c)`, the colour, where `shadow-[var(--c)]` is the shadow.
+/// The value is re-read once.
 fn read_without_type_hint(
     prefix: &'static str,
     raw_value: &str,
@@ -444,10 +446,16 @@ fn read_without_type_hint(
     }
     let unhinted = format!("[{value}]");
     let parsed = read_value(prefix, &unhinted, negative, judge).parsed?;
-    if !hint_names_key(hint, &parsed.prop) {
+    if hint_names_key(hint, &parsed.prop) {
+        return written_back(parsed, prefix, &unhinted, negative);
+    }
+    if hint != "color" {
         return None;
     }
-    written_back(parsed, prefix, &unhinted, negative)
+    let name = value.strip_prefix("var(")?.strip_suffix(')')?;
+    let reference = format!("(color:{name})");
+    let parsed = read_value(prefix, &reference, negative, judge).parsed?;
+    written_back(parsed, prefix, &reference, negative)
 }
 
 /// The data types Tailwind reads in front of an arbitrary value.
@@ -476,9 +484,15 @@ fn is_type_hint(hint: &str) -> bool {
 
 /// Whether `hint` is the type the sz key `prop` holds: the hint the lowering
 /// writes for the key's variables, or `color` for a colour key.
+///
+/// A key whose colour sibling needs the hint is no colour key: `shadow` holds
+/// the shadow, and `shadow-[color:var(--c)]` is `shadowColor`.
 fn hint_names_key(hint: &str, prop: &str) -> bool {
     use crate::transform::generated::tables::css_var_type_hint;
-    css_var_type_hint(prop) == Some(hint) || (hint == "color" && takes_colour(prop))
+    css_var_type_hint(prop) == Some(hint)
+        || (hint == "color"
+            && takes_colour(prop)
+            && css_var_type_hint(&format!("{prop}Color")).is_none())
 }
 
 /// The first spelling of `parsed` whose lowering writes the class back, or
@@ -1283,6 +1297,10 @@ mod tests {
             ("text-[length:13px]", r#"text="13px""#),
             // The hint names another type than the unhinted class is read as.
             ("text-[length:var(--x)]", "null"),
+            // `color` beside a shadow: the colour, which the reference names.
+            ("shadow-[color:var(--x)]", r#"shadowColor="--x""#),
+            // A colour that is no variable stays in `className`.
+            ("drop-shadow-[color:red]", "null"),
             ("font-[family-name:x]", r#"fontFamily="[x]""#),
             // A number alone in brackets keeps them: no sz number lowers to
             // a bracket (ADR 0042), so the bare reading writes another class
