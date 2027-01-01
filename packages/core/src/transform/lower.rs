@@ -1691,8 +1691,7 @@ fn text_size_class_parts(class_name: &str) -> Option<(&str, &str)> {
     ) || size
         .strip_prefix('[')
         .and_then(|inner| inner.strip_suffix(']'))
-        .is_some_and(is_font_size_value)
-        || (size.starts_with('(') && size.ends_with(')'));
+        .is_some_and(is_font_size_value);
     known_size.then_some((prefix, size))
 }
 
@@ -1700,7 +1699,8 @@ fn text_size_class_parts(class_name: &str) -> Option<(&str, &str)> {
 /// leading class can fold into it: a digit or a point first, or a length
 /// function. A `length:` hint never reaches here, since the variant prefix is
 /// cut at the last `:`. `text-[#f00]` is a colour to Tailwind, and
-/// `text-[#f00]/6` would be that colour at 6% opacity with no line-height.
+/// `text-[#f00]/6` would be that colour at 6% opacity with no line-height. So
+/// is `text-(--brand)`, which is why no value in parentheses folds.
 /// Mirrors `TEXT_SIZE_BASE_RE` in `transform-core.ts`.
 fn is_font_size_value(inner: &str) -> bool {
     inner.starts_with(|c: char| c.is_ascii_digit() || c == '.')

@@ -2,7 +2,8 @@
  * `text` and `leading` fold into Tailwind's `text-<size>/<leading>` only when
  * the `text` class is a font size. A colour in brackets is a colour to
  * Tailwind, and `text-[#f00]/6` is that colour at 6% opacity with no
- * line-height at all, so a colour keeps both classes.
+ * line-height at all, so a colour keeps both classes. A custom property in
+ * parentheses is the same: `text-(--brand)` is a colour.
  *
  * A bracket value folds when it is a length for certain: it starts with a digit
  * or a point, or it is a length function (`calc`, `clamp`, `min`, `max`).
@@ -23,6 +24,14 @@ const CASES: ReadonlyArray<readonly [Record<string, unknown>, string]> = [
     // A custom property is read as a size (the `length:` hint) and kept apart.
     [{ text: 'var(--brand)', leading: 6 }, 'text-[length:var(--brand)] leading-6'],
     [{ text: 'red-500', leading: 6 }, 'text-red-500 leading-6'],
+    [{ text: '--size', leading: 6 }, 'text-(length:--size) leading-6'],
+    // So is a colour written on `color`, where the line-height belongs to the
+    // size beside it, whichever of the two is written first.
+    [{ color: '--brand', leading: 6 }, 'text-(--brand) leading-6'],
+    [{ leading: 'tight', color: '--brand' }, 'leading-tight text-(--brand)'],
+    [{ color: '--brand', text: 'sm', leading: 6 }, 'text-(--brand) text-sm/6'],
+    [{ text: 'sm', color: '--brand', leading: 6 }, 'text-sm/6 text-(--brand)'],
+    [{ hover: { color: '--brand', leading: 6 } }, 'hover:text-(--brand) hover:leading-6'],
     // A font size folds the line-height in.
     [{ text: 'sm', leading: 6 }, 'text-sm/6'],
     [{ text: '14px', leading: 6 }, 'text-[14px]/6'],

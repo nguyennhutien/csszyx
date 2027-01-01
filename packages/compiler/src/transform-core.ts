@@ -4545,7 +4545,7 @@ interface LeadingEntry {
     value: string;
 }
 
-const TEXT_SIZE_BASE_RE = /^text-(xs|sm|base|lg|[2-9]?xl|\[[^\]]+\]|\([^)]+\))$/;
+const TEXT_SIZE_BASE_RE = /^text-(xs|sm|base|lg|[2-9]?xl|\[[^\]]+\])$/;
 
 /** How a bracket value that is certainly a length starts. */
 const FONT_SIZE_VALUE_START = /^(?:[\d.]|(?:calc|clamp|min|max)\()/;
@@ -4556,7 +4556,8 @@ const FONT_SIZE_VALUE_START = /^(?:[\d.]|(?:calc|clamp|min|max)\()/;
  * length for certain: a digit or a point first, or a length function. A
  * `length:` hint never reaches here: the variant prefix is cut at the last
  * `:`, so `text-[length:var(--s)]` stays apart from its leading class. `text-[#f00]` is a colour to Tailwind, and `text-[#f00]/6`
- * would be that colour at 6% opacity with no line-height. Mirrors
+ * would be that colour at 6% opacity with no line-height. So is
+ * `text-(--brand)`, which is why no value in parentheses folds. Mirrors
  * `is_font_size_value` in `lower.rs`.
  *
  * @param size - What follows `text-`.

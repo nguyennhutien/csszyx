@@ -124,19 +124,21 @@ Controlling the leading (line height).
 
 ### Text/Leading Shorthand
 
-When `text` is a font size and `leading` (line-height) is set beside it, they are merged into a single Tailwind class using the `/` shorthand syntax. A bracket value merges only when it is a length for certain (a digit or a point first, or `calc`/`clamp`/`min`/`max`); a colour keeps both classes, because `text-[#f00]/6` would be the colour at 6% opacity with no line-height.
+A font size in `text` and the `leading` (line-height) beside it become one Tailwind class, in the `/` shorthand syntax. A bracket value merges only when it is a length for certain (a digit or a point first, or `calc`/`clamp`/`min`/`max`). A colour keeps both classes, because `text-[#f00]/6` would be the colour at 6% opacity with no line-height. A custom property never merges.
 
-| Input                               | Output                  | Note                                                                                      |
-| :---------------------------------- | :---------------------- | :---------------------------------------------------------------------------------------- |
-| `{ text: 'lg', leading: 7 }`        | `text-lg/7`             | Numeric leading merged with text size.                                                    |
-| `{ text: 'sm', leading: 'tight' }`  | `text-sm/tight`         | Keyword leading merged with text size.                                                    |
-| `{ text: 'sm', leading: '[1.5]' }`  | `text-sm/[1.5]`         | The unitless ratio in brackets (1.5 × font-size).                                         |
-| `{ text: 'sm', leading: 1.5 }`      | `text-sm/1.5`           | Number = spacing scale (`calc(var(--spacing) * 1.5)` = 0.375rem — a length, not a ratio). |
-| `{ text: 'xl', leading: '1.5rem' }` | `text-xl/[1.5rem]`      | Arbitrary leading merged with text size.                                                  |
-| `{ text: 'lg' }`                    | `text-lg`               | No merge — `leading` not present.                                                         |
-| `{ leading: 7 }`                    | `leading-7`             | No merge — `text` not present.                                                            |
-| `{ text: '14px', leading: 6 }`      | `text-[14px]/6`         | A length in brackets is a font size and merges.                                           |
-| `{ text: '#f00', leading: 6 }`      | `text-[#f00] leading-6` | No merge — a colour, not a font size.                                                     |
+| Input                               | Output                        | Note                                                                                      |
+| :---------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------- |
+| `{ text: 'lg', leading: 7 }`        | `text-lg/7`                   | Numeric leading merged with text size.                                                    |
+| `{ text: 'sm', leading: 'tight' }`  | `text-sm/tight`               | Keyword leading merged with text size.                                                    |
+| `{ text: 'sm', leading: '[1.5]' }`  | `text-sm/[1.5]`               | The unitless ratio in brackets (1.5 × font-size).                                         |
+| `{ text: 'sm', leading: 1.5 }`      | `text-sm/1.5`                 | Number = spacing scale (`calc(var(--spacing) * 1.5)` = 0.375rem — a length, not a ratio). |
+| `{ text: 'xl', leading: '1.5rem' }` | `text-xl/[1.5rem]`            | Arbitrary leading merged with text size.                                                  |
+| `{ text: 'lg' }`                    | `text-lg`                     | No merge — `leading` not present.                                                         |
+| `{ leading: 7 }`                    | `leading-7`                   | No merge — `text` not present.                                                            |
+| `{ text: '14px', leading: 6 }`      | `text-[14px]/6`               | A length in brackets is a font size and merges.                                           |
+| `{ text: '#f00', leading: 6 }`      | `text-[#f00] leading-6`       | No merge — a colour, not a font size.                                                     |
+| `{ color: '--c', leading: 6 }`      | `text-(--c) leading-6`        | No merge — a colour, not a font size.                                                     |
+| `{ text: '--s', leading: 6 }`       | `text-(length:--s) leading-6` | No merge — a custom property.                                                             |
 
 ## Text Align
 
