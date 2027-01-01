@@ -49,9 +49,24 @@ export function inertKeywordOf(className: string, css: string | null): string | 
     const named = namedCustomProperty(className);
     const taken = declarations.some(
         ({ property, value }) =>
-            value === keyword && (!property.startsWith('--') || property === named),
+            value === keyword && (property === named || !property.startsWith('--')),
     );
-    return taken ? null : keyword;
+    return taken || declarations.every(({ value }) => isOwnValue(value, keyword)) ? null : keyword;
+}
+
+/**
+ * Whether a property's value neither holds the keyword nor reads a custom
+ * property that could: the class is then a utility whose own name ends in the
+ * keyword (`flex-initial` sets `flex: 0 auto`), not one that carries it. It
+ * holds only when every declaration does: `mask-l-from-inherit` sets
+ * `mask-composite: intersect` beside the custom property the keyword goes to.
+ *
+ * @param value - The declared value.
+ * @param keyword - The keyword the class ends in.
+ * @returns True when the value stands on its own.
+ */
+function isOwnValue(value: string, keyword: string): boolean {
+    return !value.includes('var(') && !value.includes(keyword);
 }
 
 /**

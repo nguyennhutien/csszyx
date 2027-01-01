@@ -1495,7 +1495,9 @@ export const SIZE_BUDGETS = [
         // Raised to 27,100 on 2026-12-17, measured 26,890: the dead-class report says who writes a
         // class and what to write instead (`number-fix.ts`), and `csszyx check`
         // reads the same functions in place of its own copy.
-        maxGzipBytes: 27_100,
+        // Raised to 27,150 on 2027-01-01, measured 27,108: a utility whose own
+        // name ends in a CSS keyword (`flex-initial`) is not reported.
+        maxGzipBytes: 27_150,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
@@ -1522,7 +1524,9 @@ export const SIZE_BUDGETS = [
         // 91,247 on 2026-12-22, measured 91,247 (91,069 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
         // Raised to 91,260 on 2027-01-01, measured 91,249: the same code, compressed
         // with the chunks `build.themeTypes` changed. Node-side only.
-        maxGzipBytes: 91_260,
+        // Raised to 91,340 the same day, measured 91,293: `flex-initial` (see
+        // `./diagnostics`). Node-side only.
+        maxGzipBytes: 91_340,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1553,7 +1557,9 @@ export const SIZE_BUDGETS = [
         // 80,725 on 2026-12-22, measured 80,725 (80,549 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
         // Raised to 80,740 on 2027-01-01, measured 80,728: the same code, compressed
         // with the chunks `build.themeTypes` changed. Node-side only.
-        maxGzipBytes: 80_740,
+        // Raised to 80,820 the same day, measured 80,771: `flex-initial` (see
+        // `./diagnostics`). Node-side only.
+        maxGzipBytes: 80_820,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1594,7 +1600,9 @@ export const SIZE_BUDGETS = [
         // 70,585 on 2026-12-22, measured 70,585 (70,573 on main): `sleepSync` is exported from the chunk this lane shares, for the safelist lock's wait (see `./next-turbo-loader`).
         // Raised to 70,600 on 2027-01-01, measured 70,588: the same code, compressed
         // with the chunks `build.themeTypes` changed. Node-side only.
-        maxGzipBytes: 70_600,
+        // Raised to 70,680 the same day, measured 70,631: `flex-initial` (see
+        // `./diagnostics`). Node-side only.
+        maxGzipBytes: 70_680,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',

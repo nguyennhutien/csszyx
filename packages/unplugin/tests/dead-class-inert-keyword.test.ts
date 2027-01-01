@@ -101,6 +101,28 @@ describe('inertKeywordOf', () => {
         expect(inertKeywordOf(className, CSS[className] as string)).toBeNull();
     });
 
+    // `flex-initial` is a utility of that name, not `flex` with a keyword.
+    it('says nothing for a utility whose name ends in a keyword', () => {
+        expect(inertKeywordOf('flex-initial', '.flex-initial {\n  flex: 0 auto;\n}\n')).toBeNull();
+        expect(
+            inertKeywordOf(
+                'col-span-[inherit]',
+                '.col-span-\\[inherit\\] {\n  grid-column: span inherit / span inherit;\n}\n',
+            ),
+        ).toBe('inherit');
+    });
+
+    // Every mask gradient sets `mask-composite` beside the custom property that
+    // takes the keyword, so one value of its own says nothing about the class.
+    it('names a keyword a custom property takes beside a value of its own', () => {
+        expect(
+            inertKeywordOf(
+                'mask-l-from-inherit',
+                '.mask-l-from-inherit {\n  mask-composite: intersect;\n  --tw-mask-left-from-color: inherit;\n}\n',
+            ),
+        ).toBe('inherit');
+    });
+
     it('says nothing for a class that carries no keyword', () => {
         expect(inertKeywordOf('p-4', '.p-4 {\n  padding: 1rem;\n}\n')).toBeNull();
     });
