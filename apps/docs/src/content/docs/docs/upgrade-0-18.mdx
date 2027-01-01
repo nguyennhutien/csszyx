@@ -61,6 +61,12 @@ which you search for.
    ([the commands](#a-number-is-written-as-tailwind-writes-it)); nothing reports
    that one now means Tailwind's scale.
 
+`migrate` and `check` read the folder you run them in. Run steps 3, 5 and 6
+again for each [`compileSources`](/docs/reference/config/#extra-sources-compilesources)
+package outside it, for example `npx @csszyx/cli check ../packages/ui`, and the
+searches of step 8 in that folder. `check` does not read the plugin's `exclude`:
+pass the same globs, as in `--ignore '**/*.stories.tsx'`.
+
 | Change | What you see | Found by | Fixed by |
 | --- | --- | --- | --- |
 | [Tailwind prefix](#classes-carry-your-tailwind-prefix) | Classes gain `tw:`; the build can stop on your stylesheets | the build, `csszyx check` | you |
@@ -1953,7 +1959,7 @@ grep -rnE "\b(scale|brightness|contrast|saturate|backdrop(Brightness|Contrast|Sa
 and the runtime values with
 
 ```bash
-grep -rnE "\b(opacity|scale[XYZ]?|zoom|brightness|contrast|saturate|grayscale|invert|sepia|leading|backdrop(Opacity|Brightness|Contrast|Saturate|Grayscale|Invert|Sepia))['\"]? *: *[A-Za-z_$(]" --include='*.[jt]sx' --exclude-dir=node_modules .
+grep -rnE "\b(opacity|scale[XYZ]?|zoom|brightness|contrast|saturate|grayscale|invert|sepia|leading|backdrop(Opacity|Brightness|Contrast|Saturate|Grayscale|Invert|Sepia))['\"]? *: *[A-Za-z_\$(]" --include='*.[jt]sx' --exclude-dir=node_modules .
 ```
 
 **The edit.** Bracket each literal whose 0.18.0 meaning you want
