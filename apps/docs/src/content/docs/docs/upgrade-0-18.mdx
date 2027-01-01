@@ -532,6 +532,11 @@ const o: SzProps = badgeSz({ shape: "pill" });
 
 A row table built at runtime as `Record<string, SzProps>` still compiles.
 
+A cast of the result to a record of records, such as
+`badgeSz({ … }) as Record<string, Record<string, unknown>>` in a test, stops with
+TS2352. Cast through `unknown` first:
+`badgeSz({ … }) as unknown as Record<string, Record<string, unknown>>`.
+
 A breakpoint declared in your CSS (`--breakpoint-tablet`) is an sz key only
 once the build writes its type. Since 0.18.1, set
 [`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) to
