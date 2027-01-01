@@ -205,6 +205,67 @@ describe('csszyx check — classes that style nothing', () => {
     });
 });
 
+describe('csszyx check — the line that says a run is clean', () => {
+    const CLEAN = 'No sz issues found across 1 files';
+
+    // A hook that greps the clean line to stay quiet hid every finding below.
+    it.each([
+        ['a class Tailwind does not serve', "bg: 'nope-999'", 'bg-nope-999'],
+        ['an `_` Tailwind reads as a space', "gridCols: 'auto_1fr'", 'grid-cols-[auto_1fr]'],
+    ])('is not printed beside %s', async (_name, sz, emitted) => {
+        const cwd = tailwindProject({
+            'src/app.css': '@import "tailwindcss";',
+            'src/Bad.tsx': `export const Bad = () => <div sz={{ ${sz} }} />;`,
+        });
+
+        const report = await reportFor(cwd);
+
+        expect(report).toContain(emitted);
+        expect(report).not.toContain(CLEAN);
+        expect(process.exitCode).toBe(1);
+    });
+
+    it('is not printed beside a finding too low to fail the run', async () => {
+        const cwd = tailwindProject({
+            'src/app.css': '@import "tailwindcss";',
+            'src/Low.tsx':
+                'export const A = (props) => <div className={props.className} sz={{ p: 4 }} />;',
+        });
+
+        const report = await reportFor(cwd);
+
+        expect(report).toContain('class-precedence');
+        expect(report).not.toContain(CLEAN);
+        expect(process.exitCode).not.toBe(1);
+    });
+
+    it('is not printed when csszyx.config fails the run', async () => {
+        const cwd = tailwindProject({
+            'src/app.css': '@import "tailwindcss";',
+            'src/Good.tsx': 'export const Good = () => <div sz={{ p: 4 }} />;',
+            'csszyx.config.mjs': "export default { rules: { 'no-such-rule': 'off' } };",
+        });
+
+        const report = await reportFor(cwd);
+
+        expect(process.exitCode).toBe(1);
+        expect(report).not.toContain(CLEAN);
+    });
+
+    it('closes a run where every pass is clean', async () => {
+        const cwd = tailwindProject({
+            'src/app.css': '@import "tailwindcss";',
+            'src/Good.tsx': 'export const Good = () => <div sz={{ p: 4 }} />;',
+        });
+
+        const report = await reportFor(cwd);
+
+        expect(report).toContain(CLEAN);
+        expect(report).toContain('Scope: static `sz` props');
+        expect(process.exitCode).not.toBe(1);
+    });
+});
+
 describe('projects with more than one Tailwind entry', () => {
     it('accepts a token declared in the entry that is not the shallowest one', async () => {
         // Two stylesheets each import Tailwind — a design system plus a page

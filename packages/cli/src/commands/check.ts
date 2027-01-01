@@ -1940,25 +1940,20 @@ function ruleSelection(options: CheckOptions, out: Reporter): RuleSelection | nu
 }
 
 /**
- * Report the sz diagnostics a run selected, and how many the selection left out.
- *
- * An issue left out by `--rule` or `--ignore-rule` is not an issue that was not
- * found, and a report that said so would read as clean to anyone skimming a CI
- * log.
+ * Report the sz diagnostics a run selected.
  *
  * @param out - Where this pass sends its prose and its findings.
  * @param issues - Every captured diagnostic, before selection.
- * @param fileCount - How many files the run scanned.
  * @param wants - The run's rule selection.
  * @param failOn - The quietest level that fails the run.
+ * @returns How many issues `--rule` or `--ignore-rule` left out.
  */
 function reportSelectedIssues(
     out: Reporter,
     issues: SzIssue[],
-    fileCount: number,
     wants: RuleSelection,
     failOn: SzDiagnosticLevel,
-): void {
+): number {
     const selected: ClassifiedIssue[] = [];
     let silenced = 0;
     for (const issue of issues) {
@@ -1971,9 +1966,24 @@ function reportSelectedIssues(
         }
         selected.push({ ...issue, kind });
     }
-    const leftOut = issues.length - selected.length - silenced;
-    if (selected.length > 0) {
-        reportIssues(out, selected, failOn);
+    if (selected.length > 0) reportIssues(out, selected, failOn);
+    return issues.length - selected.length - silenced;
+}
+
+/**
+ * Say the run is clean, once every pass has answered.
+ *
+ * A hook reads the clean line to decide whether to show the report, so it is
+ * never printed beside a finding of any pass or in a run that fails. An issue
+ * left out by `--rule` or `--ignore-rule` is not an issue that was not found,
+ * so either ending counts them.
+ *
+ * @param out - The run's reporter, holding every finding.
+ * @param fileCount - How many files the run scanned.
+ * @param leftOut - How many sz issues the rule selection left out.
+ */
+function reportCleanRun(out: Reporter, fileCount: number, leftOut: number): void {
+    if (out.findings.length > 0 || process.exitCode === 1) {
         if (leftOut > 0) {
             out.info(`${leftOut} more sz issue(s) left out by --rule or --ignore-rule.`);
         }
@@ -2404,7 +2414,7 @@ export async function check(options: CheckOptions = {}): Promise<void> {
     const { issues, classOrigins, pairsByFile, unchecked, underscoreSites, unfollowed } =
         scanned.lowered;
 
-    reportSelectedIssues(out, issues, files.length, wants, failOn);
+    const leftOut = reportSelectedIssues(out, issues, wants, failOn);
     reportUnfollowedImports(out, unfollowed);
     reportUncheckedFiles(out, unchecked);
 
@@ -2443,6 +2453,7 @@ export async function check(options: CheckOptions = {}): Promise<void> {
     if (mergeAuditFailed || out.findings.some(finding => isAtLeastLevel(finding.level, failOn))) {
         process.exitCode = 1;
     }
+    reportCleanRun(out, files.length, leftOut);
     // Last, so a run whose passes all came back clean does not end on a tick
     // while it exits 1; in --json, on stderr beside the problems it counts.
     if (configFailure !== null) {

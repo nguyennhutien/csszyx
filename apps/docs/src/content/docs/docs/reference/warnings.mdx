@@ -1742,7 +1742,7 @@ from the project root, and `--pattern` is read relative to that directory.
 
 | Line | Meaning |
 | --- | --- |
-| `No sz issues found across {n} files.` | Clean. |
+| `No sz issues found across {n} files.` | Clean. The line never appears beside a finding or in a run that fails, so a script can read it. |
 | `No selected sz issues across {n} files; {m} left out by --rule or --ignore-rule.` | Every issue found was left out by the rule selection. The run passes, and the line says it was not clean. |
 | `{m} more sz issue(s) left out by --rule or --ignore-rule.` | Printed under the report when the selection left some issues out. |
 | `✖ {n} sz issue(s) in {m} file(s).` | The grouped report follows. |
