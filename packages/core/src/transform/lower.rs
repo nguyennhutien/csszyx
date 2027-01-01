@@ -770,12 +770,13 @@ pub(crate) fn collect_globals_before_groups(
 /// collector reports it there, and the array merge replaces its value whole
 /// there. Every other level holds names an author or the CSS grammar chose,
 /// whatever they are spelled like. One description for the collectors
-/// ([`for_each_sz_object_in`]) and for the merge of `sz` layers
-/// (`parser.rs`), so the two cannot read one object differently. Mirrors
+/// ([`for_each_sz_object_in`]) and for the merges of `sz` layers
+/// (`parser.rs`, and `migrate` with a resolution map), so no two of them can
+/// read one object differently. Mirrors
 /// `lower_object_into`'s dispatch to `lower_group_peer_variant`,
 /// `lower_not_variant`, `lower_has_variant`, `lower_aria_variant`,
 /// `lower_bracket_param_variant` and `lower_breakpoint_variant`.
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SzLevel {
     /// sz keys: properties and variants.
@@ -797,7 +798,7 @@ pub(crate) enum SzLevel {
     Fields,
 }
 
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 impl SzLevel {
     /// The level the object under `key` is, `key` being a name of this level.
     pub(crate) fn under(self, key: &str) -> Self {
@@ -854,7 +855,7 @@ fn for_each_sz_object_at(
 /// Whether a key directly under `group` / `peer` names a scope
 /// (`group: { card: { hover: … } }`), as `lower_group_peer_variant` reads it:
 /// not `has`/`data`/`aria`, not a selector, not a known variant.
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 fn is_group_peer_name(key: &str) -> bool {
     !matches!(key, "has" | "data" | "aria")
         && !key.starts_with(['.', '#', '[', ':'])

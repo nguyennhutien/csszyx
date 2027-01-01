@@ -16,8 +16,10 @@ use super::stylesheet_order::{one_property_key, put_wide_keys_first, COVERED_KEY
 use super::value::{is_class_space, SzObject, SzValue};
 use super::verdict::Judge;
 use crate::transform::generated::migrate_tables::reverse_variant;
-use crate::transform::generated::tables::{global_keyword_for_group, global_keyword_groups};
-use crate::transform::lower::has_segment;
+use crate::transform::generated::tables::{
+    global_keyword_for_group, global_keyword_groups, property_prefix,
+};
+use crate::transform::lower::{has_segment, SzLevel};
 
 /// What a `className` converts to.
 ///
@@ -392,11 +394,11 @@ pub fn class_name_to_sz_object_with(class_name: &str, lookup: Lookup<'_>) -> Con
             Reading::Class(class) if !contested => class.place(&mut conversion.sz_object),
             Reading::Class(_) | Reading::Unread => conversion.leave(token.to_string()),
             Reading::Mapped(mapped) => {
-                // `Object.assign`: the map's keys in JavaScript's order, each
-                // replacing what the sz object already had under it.
-                for (key, value) in mapped.sz_object.js_ordered() {
-                    conversion.sz_object.insert(key.clone(), value.clone());
-                }
+                merge_layer(
+                    &mut conversion.sz_object,
+                    &mapped.sz_object,
+                    SzLevel::SzKeys,
+                );
                 conversion.unrecognized.extend(mapped.unrecognized);
                 conversion
                     .keep_in_class_name
@@ -769,7 +771,7 @@ fn set_nested(object: &mut SzObject, key_path: &[String], prop: &str, value: SzV
         (Some(SzValue::Object(existing)), SzValue::Object(incoming))
             if MASK_SLOTS.contains(&prop) =>
         {
-            merge_objects(existing, incoming);
+            merge_layer(existing, &incoming, SzLevel::Fields);
         }
         (_, value) => {
             current.insert(prop.to_string(), value);
@@ -782,14 +784,20 @@ fn set_nested(object: &mut SzObject, key_path: &[String], prop: &str, value: SzV
 /// later object replacing an earlier one.
 const MASK_SLOTS: [&str; 3] = ["maskLinear", "maskRadial", "maskConic"];
 
-/// Merge `incoming` into `existing`, member by member; a member both hold as
-/// an object merges too, anything else is replaced by the later value.
-fn merge_objects(existing: &mut SzObject, incoming: SzObject) {
-    for (key, value) in incoming.0 {
-        match (existing.get_mut(&key), value) {
-            (Some(SzValue::Object(inner)), SzValue::Object(next)) => merge_objects(inner, next),
-            (_, value) => {
-                existing.insert(key, value);
+/// Merge a later sz object into an earlier one, as two elements of an `sz`
+/// array merge: a property takes the later value whole, while a variant and a
+/// mask layer hold names of their own and merge inside.
+///
+/// Cost: linear in `later`.
+fn merge_layer(earlier: &mut SzObject, later: &SzObject, names: SzLevel) {
+    for (key, value) in later.js_ordered() {
+        let property = names == SzLevel::SzKeys && property_prefix(key).is_some();
+        match (earlier.get_mut(key), value) {
+            (Some(SzValue::Object(inner)), SzValue::Object(next)) if !property => {
+                merge_layer(inner, next, names.under(key));
+            }
+            _ => {
+                earlier.insert(key.clone(), value.clone());
             }
         }
     }
@@ -1345,6 +1353,51 @@ mod tests {
                 (converted.as_str(), unrecognized.as_str(), kept.as_str()),
                 (object, "", keeps)
             );
+        }
+    }
+
+    /// What an element has under a variant and what the map's entry has under
+    /// it are one object, in either order. A property takes the later value
+    /// whole, and a name under `data` is no property, whatever it is spelled.
+    #[test]
+    fn a_map_entry_merges_into_the_variants_beside_it() {
+        for (class_name, entry, expected) in [
+            (
+                "hover:m-2 btn",
+                r#""hover:underline""#,
+                r#"{"hover":{"m":2,"decoration":"underline"}}"#,
+            ),
+            (
+                "btn hover:m-2",
+                r#""hover:underline""#,
+                r#"{"hover":{"decoration":"underline","m":2}}"#,
+            ),
+            (
+                "dark:hover:m-2 btn",
+                r#"{"dark":{"hover":{"p":1},"display":"flex"}}"#,
+                r#"{"dark":{"hover":{"m":2,"p":1},"display":"flex"}}"#,
+            ),
+            (
+                "data-size:m-2 btn",
+                r#""data-size:p-4""#,
+                r#"{"data":{"size":{"m":2,"p":4}}}"#,
+            ),
+            (
+                "mask-b-from-20% btn",
+                r#""mask-b-to-80%""#,
+                r#"{"maskLinear":{"b":{"from":"20%","to":"80%"}}}"#,
+            ),
+            (
+                "hover:bg-red-500/50 btn",
+                r#"{"hover":{"bg":{"color":"blue-500"}}}"#,
+                r#"{"hover":{"bg":{"color":"blue-500"}}}"#,
+            ),
+        ] {
+            let map = serde_json::from_str(&format!(r#"{{"btn":{entry}}}"#)).expect("a map");
+            let conversion = super::class_name_to_sz_object(class_name, Some(&map));
+            let object = serde_json::to_string(&conversion.sz_object).expect("JSON");
+            assert_eq!(object, expected, "{class_name}");
+            assert_eq!(conversion.class_name, [] as [&str; 0], "{class_name}");
         }
     }
 

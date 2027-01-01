@@ -543,20 +543,48 @@ impl<'a> Migration<'_, '_> {
     }
 
     fn apply_static_class_migration(&mut self, value: &str, range: (usize, usize)) {
-        let (replacement, unrecognized) = process_static_string(value, self.lookup);
-        let Some(replacement) = replacement else {
+        let class_name = value.trim_matches(is_class_space);
+        let converted = class_name_to_sz_object_with(class_name, self.lookup);
+        let remaining = converted.class_name.join(" ");
+        let as_written =
+            converted.sz_object.is_empty() && remaining == tokenize(class_name).join(" ");
+        if as_written || !fits_jsx_attribute_string(&remaining) {
             // Static text is no dynamic pattern: every class of it is listed.
-            self.stats.class_names_skipped += u32::from(unrecognized.is_empty());
-            self.classes_unrecognized.extend(unrecognized);
+            self.stats.class_names_skipped += u32::from(converted.unrecognized.is_empty());
+            self.classes_unrecognized.extend(converted.unrecognized);
             return;
-        };
-        self.replacements.push(Replacement {
-            start: range.0,
-            end: range.1,
-            text: replacement,
-        });
+        }
+        if converted.sz_object.is_empty() {
+            self.write_class_name(&remaining, range);
+        } else {
+            let kept = if remaining.is_empty() {
+                String::new()
+            } else {
+                format!("className=\"{remaining}\" ")
+            };
+            self.replacements.push(Replacement {
+                start: range.0,
+                end: range.1,
+                text: format!("{kept}sz={}", sz_expression(&converted.sz_object)),
+            });
+        }
         self.stats.class_names_transformed += 1;
-        self.list_unrecognized(unrecognized);
+        self.list_unrecognized(converted.unrecognized);
+    }
+
+    /// Write the classes that stay into a `className` attribute, or take the
+    /// attribute out when none do.
+    fn write_class_name(&mut self, remaining: &str, (start, end): (usize, usize)) {
+        let (start, text) = if remaining.is_empty() {
+            // The space before the attribute goes with it, or two attributes
+            // end up separated by two.
+            let before = &self.source[..start];
+            let kept = before.strip_suffix(' ').unwrap_or(before);
+            (kept.len(), String::new())
+        } else {
+            (start, format!("className=\"{remaining}\""))
+        };
+        self.replacements.push(Replacement { start, end, text });
     }
 
     fn migrate_class_expression(&mut self, expression: &JSXExpression<'a>, range: (usize, usize)) {
@@ -681,32 +709,9 @@ impl<'a> Migration<'_, '_> {
         }
 
         self.add_keys(&converted.sz_object, &sz);
-        if remaining.is_empty() {
-            // Take the space before the attribute with it, or two attributes
-            // end up separated by two.
-            // Asking for the previous offset rather than testing for one. An
-            // attribute always sits after its element's name, so there is
-            // always a character before it, and a comparison against zero
-            // states a bound the shape of the source already gives.
-            let start = match range.0.checked_sub(1) {
-                Some(previous) if self.source.as_bytes()[previous] == b' ' => previous,
-                _ => range.0,
-            };
-            self.replacements.push(Replacement {
-                start,
-                end: range.1,
-                text: String::new(),
-            });
-        } else {
-            // Reaching here at all means the map decided something, and a
-            // class it resolved is a class that left `remaining` — so the
-            // attribute has changed and there is no unchanged case to guard.
-            self.replacements.push(Replacement {
-                start: range.0,
-                end: range.1,
-                text: format!("className=\"{remaining}\""),
-            });
-        }
+        // Reaching here at all means the map decided something, and a class it
+        // resolved is a class that left `remaining`, so the attribute changed.
+        self.write_class_name(&remaining, range);
         self.stats.class_names_transformed += 1;
         self.list_unrecognized(unrecognized);
         true
@@ -758,29 +763,6 @@ impl<'a> Migration<'_, '_> {
             });
         }
     }
-}
-
-/// A static className as the attribute text that replaces it: `sz={{ … }}`,
-/// preceded by the classes that stay in className when there are any. `None`
-/// leaves the attribute as written, as does a class that stays and that JSX
-/// would read differently in an attribute string (`a"b`, `a&b`). The classes
-/// the parser does not know come with either answer.
-fn process_static_string(class_name: &str, lookup: Lookup<'_>) -> (Option<String>, Vec<String>) {
-    let converted = class_name_to_sz_object_with(class_name.trim_matches(is_class_space), lookup);
-    let remaining = converted.class_name.join(" ");
-    if converted.sz_object.is_empty() || !fits_jsx_attribute_string(&remaining) {
-        return (None, converted.unrecognized);
-    }
-    let expression = sz_expression(&converted.sz_object);
-    let kept = if remaining.is_empty() {
-        String::new()
-    } else {
-        format!("className=\"{remaining}\" ")
-    };
-    (
-        Some(format!("{kept}sz={expression}")),
-        converted.unrecognized,
-    )
 }
 
 #[cfg(test)]
@@ -1012,10 +994,16 @@ mod tests {
 
     #[test]
     fn a_blank_class_string_is_nothing_to_migrate() {
-        let answer = |class_name| process_static_string(class_name, Lookup::default());
-        assert_eq!(answer(""), (None, Vec::new()));
-        assert_eq!(answer(" \u{00A0} "), (None, vec!["\u{00A0}".to_string()]));
-        assert_eq!(answer("mystery"), (None, vec!["mystery".to_string()]));
+        for (class_name, unrecognized) in [
+            ("", vec![]),
+            (" \u{00A0} ", vec!["\u{00A0}"]),
+            ("mystery", vec!["mystery"]),
+        ] {
+            let jsx = format!("export const A = () => <div className=\"{class_name}\" />;");
+            let result = transform_source(&jsx, "A.tsx", &TransformOptions::default());
+            assert!(!result.changed, "{jsx:?} became {:?}", result.code);
+            assert_eq!(result.stats.classes_unrecognized, unrecognized, "{jsx:?}");
+        }
     }
 
     /// A static `className` is a `class` attribute: a NEL joins two names into
@@ -1080,6 +1068,53 @@ mod tests {
             "{:?}",
             plain.code
         );
+    }
+
+    /// A class the map removes goes, whether or not another one converts.
+    #[test]
+    fn removes_a_class_from_an_element_that_converts_nothing() {
+        let mut map = SzObject::new();
+        map.insert("gone".to_string(), SzValue::from("sz:remove"));
+        map.insert("keepme".to_string(), SzValue::from("sz:keep"));
+        let options = TransformOptions {
+            custom_map: Some(&map),
+            ..TransformOptions::default()
+        };
+        for (source, expected, unrecognized) in [
+            (
+                "<i className=\"gone other\" />",
+                "<i className=\"other\" />",
+                vec!["other"],
+            ),
+            ("<i className=\"gone\" />", "<i />", vec![]),
+            (
+                "<i sz={{}} className=\"gone other\" />",
+                "<i sz={{}} className=\"other\" />",
+                vec!["other"],
+            ),
+            (
+                "<i sz={{ p: 4 }} className=\"gone\" />",
+                "<i sz={{ p: 4 }} />",
+                vec![],
+            ),
+            (
+                "<i id=\"a\" className={'gone'} lang=\"b\" />",
+                "<i id=\"a\" lang=\"b\" />",
+                vec![],
+            ),
+        ] {
+            let result = transform_source(source, "A.tsx", &options);
+            assert_eq!(result.code, expected);
+            assert!(result.changed);
+            assert_eq!(result.stats.classes_unrecognized, unrecognized);
+            assert_eq!(result.stats.class_names_transformed, 1);
+            assert_eq!(result.stats.class_names_skipped, 0);
+        }
+        let kept = "<i className=\"keepme\" />";
+        let result = transform_source(kept, "A.tsx", &options);
+        assert_eq!(result.code, kept);
+        assert!(!result.changed);
+        assert_eq!(result.stats.class_names_skipped, 1);
     }
 
     /// What one pass with a map writes for `<i className=…>`.
