@@ -1,5 +1,6 @@
 import {
     THEME_AUGMENT_MODULES,
+    THEME_TYPES_MARK,
     THEME_VALUE_PROPERTIES,
     type ThemeValueCategory,
 } from '@csszyx/tooling-metadata';
@@ -9,6 +10,8 @@ const MAX_THEME_SOURCE_BYTES = 128 * 1024;
 const MAX_THEME_TOKENS = 2_000;
 const MAX_THEME_TOKEN_LENGTH = 128;
 const THEME_FILE_SUFFIX = '/.csszyx/theme.d.ts';
+/** How far into a file its first line is looked for, past blank ones. */
+const THEME_MARK_WINDOW = 256;
 const THEME_TOKEN = /^[a-z][a-z0-9-]*$/;
 const BREAKPOINT_TOKEN = /^[a-z0-9][a-z0-9-]*$/;
 const THEME_CATEGORIES = Object.freeze(Object.keys(THEME_VALUE_PROPERTIES) as ThemeValueCategory[]);
@@ -39,6 +42,38 @@ export const EMPTY_THEME_SNAPSHOT: ThemeSnapshot = Object.freeze(
 );
 
 const snapshotCache = new WeakMap<object, WeakMap<object, ThemeSnapshot>>();
+/** The file `build.themeTypes` wrote, or null, for each Program already searched. */
+const namedThemeCache = new WeakMap<ts.Program, ts.SourceFile | null>();
+
+/**
+ * The generated declaration a project keeps under a name of its own, as
+ * `build.themeTypes` sets. One pass over the Program's files, once per
+ * Program, reading the first line of the project's own declaration files.
+ *
+ * It counts when the Program holds it: TypeScript types the theme from it
+ * then, wherever the file sits. One in a `.csszyx` folder is another
+ * project's.
+ *
+ * @param program - Current immutable Program.
+ * @returns The file, or undefined when the Program holds none.
+ */
+function namedThemeSource(program: ts.Program): ts.SourceFile | undefined {
+    const cached = namedThemeCache.get(program);
+    if (cached !== undefined) return cached ?? undefined;
+    const found = program
+        .getSourceFiles()
+        .find(
+            file =>
+                file.isDeclarationFile &&
+                !/\/(?:node_modules|\.csszyx)\//.test(file.fileName) &&
+                file.text
+                    .slice(0, THEME_MARK_WINDOW)
+                    .trimStart()
+                    .startsWith(`// ${THEME_TYPES_MARK}`),
+        );
+    namedThemeCache.set(program, found ?? null);
+    return found;
+}
 
 /** Normalize a TypeScript path for generated-file matching.
  * @param tsMod - Host TypeScript instance.
@@ -50,8 +85,8 @@ function normalizedPath(tsMod: typeof ts, fileName: string): string {
     return tsMod.sys.useCaseSensitiveFileNames ? slashed : slashed.toLowerCase();
 }
 
-/** Look up the generated declaration at the owning project root without
- * scanning Program source files or touching the filesystem.
+/** Look up the generated declaration at the owning project root, then under
+ * the name `build.themeTypes` gave it, without touching the filesystem.
  * @param tsMod - Host TypeScript instance.
  * @param program - Current immutable Program.
  * @param projectRoot - Host-reported project root fallback.
@@ -68,7 +103,7 @@ function projectThemeSource(
             ? normalizedPath(tsMod, configFilePath).replace(/\/[^/]*$/, '')
             : normalizedPath(tsMod, projectRoot);
     const root = configuredRoot.replace(/\/$/, '');
-    return program.getSourceFile(`${root}${THEME_FILE_SUFFIX}`);
+    return program.getSourceFile(`${root}${THEME_FILE_SUFFIX}`) ?? namedThemeSource(program);
 }
 
 /** Read a static interface member name.

@@ -241,11 +241,33 @@ const CSS_ENTRY_CANDIDATES = [
     'styles/globals.css',
 ];
 
+/** The name of the theme types init has the Vite plugin write. */
+const THEME_TYPES_NAME = 'csszyx-theme.d.ts';
+
+/** What a tsconfig includes for the theme types `build.scanCss` writes. */
+const SCANNED_THEME_TYPES: readonly string[] = ['./.csszyx/theme.d.ts', './.csszyx'];
+
+/**
+ * The file init has the Vite plugin write the theme's types to: under `src`,
+ * which an app's tsconfig reads, or beside the configs without one.
+ *
+ * @param cwd - Project directory.
+ * @param projectInfo - Detected project metadata.
+ * @returns The file, or null for a project without TypeScript and a
+ *   framework whose Vite config init does not edit.
+ */
+function themeTypesFile(cwd: string, projectInfo: ProjectInfo): string | null {
+    if (!projectInfo.hasTypeScript || !VITE_FRAMEWORKS.has(projectInfo.framework)) return null;
+    return fs.existsSync(path.join(cwd, 'src')) ? `src/${THEME_TYPES_NAME}` : THEME_TYPES_NAME;
+}
+
 /** Setup choices gathered from defaults or prompts. */
 interface InitConfig {
     installTailwind: boolean;
     setupGitignore: boolean;
     setupTsconfig: boolean;
+    /** From {@link themeTypesFile}, read before init creates any folder. */
+    themeTypes: string | null;
 }
 
 /**
@@ -283,7 +305,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
         printInfo(`Package Manager: ${projectInfo.packageManager}`);
     }
 
-    const config = await resolveInitConfig(projectInfo, options.yes);
+    const config = await resolveInitConfig(cwd, projectInfo, options.yes);
     if (!(await installInitPackages(cwd, projectInfo, config))) return;
     if (!(await createInitFiles(cwd, projectInfo, config))) return;
 
@@ -307,11 +329,13 @@ export async function init(options: InitOptions = {}): Promise<void> {
 
 /**
  * Resolve setup defaults and optional interactive overrides.
+ * @param cwd - Project directory.
  * @param projectInfo - Detected project metadata.
  * @param acceptDefaults - Whether to skip prompts.
  * @returns Final setup configuration.
  */
 async function resolveInitConfig(
+    cwd: string,
     projectInfo: ProjectInfo,
     acceptDefaults = false,
 ): Promise<InitConfig> {
@@ -319,6 +343,7 @@ async function resolveInitConfig(
         installTailwind: !projectInfo.hasTailwind,
         setupGitignore: true,
         setupTsconfig: projectInfo.hasTypeScript,
+        themeTypes: themeTypesFile(cwd, projectInfo),
     };
     if (acceptDefaults) return defaults;
     const answers = await prompts([
@@ -337,7 +362,9 @@ async function resolveInitConfig(
         {
             type: projectInfo.hasTypeScript ? 'confirm' : null,
             name: 'setupTsconfig',
-            message: 'Add .csszyx/theme.d.ts to tsconfig.json (Theme Auto-Scan)?',
+            message: defaults.themeTypes
+                ? `Have the build write TypeScript types for your theme to ${defaults.themeTypes}?`
+                : 'Add .csszyx/theme.d.ts to tsconfig.json (Theme Auto-Scan)?',
             initial: true,
         },
     ]);
@@ -409,12 +436,13 @@ async function createInitFiles(
         if (NEXTJS_FRAMEWORKS.has(projectInfo.framework)) {
             await setupNextPostcss(cwd, projectInfo, config.installTailwind);
         }
-        await injectPlugin(cwd, projectInfo, {
+        const includes = await injectPlugin(cwd, projectInfo, {
             stylesheet,
             tailwindJustInstalled: config.installTailwind,
+            themeTypes: config.setupTsconfig ? config.themeTypes : null,
         });
         if (config.setupGitignore) await setupGitignore(cwd);
-        if (config.setupTsconfig) await setupTsconfig(cwd);
+        if (config.setupTsconfig) await setupTsconfig(cwd, includes);
         if (projectInfo.hasTypeScript) await setupSzTypes(cwd);
         spinner.succeed(spin, 'Created configuration files');
         return true;
@@ -679,16 +707,20 @@ async function printPostcssSetup(
  * @param setup.tailwindJustInstalled - Whether this run installed Tailwind
  *   and the integration the framework gets: `@tailwindcss/vite`, or
  *   `@tailwindcss/postcss` for Next.js and a framework init does not know.
+ * @param setup.themeTypes - The file the Vite plugin should write the theme's
+ *   types to, or `null` to leave them out.
+ * @returns What the tsconfig has to include for the theme's types.
  */
 async function injectPlugin(
     cwd: string,
     projectInfo: ProjectInfo,
-    setup: { stylesheet: string | null; tailwindJustInstalled: boolean },
-): Promise<void> {
+    setup: { stylesheet: string | null; tailwindJustInstalled: boolean; themeTypes: string | null },
+): Promise<readonly string[]> {
     const { framework } = projectInfo;
     if (VITE_FRAMEWORKS.has(framework)) {
-        await setupViteConfig(cwd, projectInfo, setup.tailwindJustInstalled);
-    } else if (NEXTJS_FRAMEWORKS.has(framework)) {
+        return setupViteConfig(cwd, projectInfo, setup);
+    }
+    if (NEXTJS_FRAMEWORKS.has(framework)) {
         const injected = await injectNextPlugin(cwd);
         if (!injected) {
             printWarn('Could not auto-inject csszyx plugin. Add manually to next.config.js:');
@@ -699,6 +731,7 @@ async function injectPlugin(
     } else {
         await printPostcssSetup(cwd, projectInfo, setup);
     }
+    return SCANNED_THEME_TYPES;
 }
 
 /**
@@ -708,30 +741,79 @@ async function injectPlugin(
  *
  * @param cwd - Project root directory.
  * @param projectInfo - Detected project metadata, for the package manager.
- * @param tailwindJustInstalled - Whether this run installed Tailwind and
+ * @param setup - What the earlier steps did, as {@link injectPlugin} takes it.
+ * @param setup.tailwindJustInstalled - Whether this run installed Tailwind and
  *   `@tailwindcss/vite`.
+ * @param setup.themeTypes - The file the plugin should write the theme's
+ *   types to, or `null` to leave them out.
+ * @returns What the tsconfig has to include for the theme's types.
  */
 async function setupViteConfig(
     cwd: string,
     projectInfo: ProjectInfo,
-    tailwindJustInstalled: boolean,
-): Promise<void> {
-    const injected = await injectVitePlugin(cwd);
+    setup: { tailwindJustInstalled: boolean; themeTypes: string | null },
+): Promise<readonly string[]> {
+    const { themeTypes } = setup;
+    const injected = await injectVitePlugin(cwd, themeTypes);
+    if (injected?.configured !== undefined) {
+        return configuredThemeTypes(injected.file, injected.configured, themeTypes);
+    }
     if (injected === null) {
         printWarn('Could not auto-inject csszyx plugin. Add manually to vite.config.ts:');
-        console.log(viteConfigLines());
+        console.log(viteConfigLines({ options: pluginOptions(themeTypes) }));
         await printTailwindAdapterStep(cwd, projectInfo, {
             subject: 'The lines above import',
             adapter: '@tailwindcss/vite',
-            installed: tailwindJustInstalled,
+            installed: setup.tailwindJustInstalled,
         });
     } else if (injected.addedTailwindImport) {
         await printTailwindAdapterStep(cwd, projectInfo, {
             subject: `\`${injected.file}\` now imports`,
             adapter: '@tailwindcss/vite',
-            installed: tailwindJustInstalled,
+            installed: setup.tailwindJustInstalled,
         });
     }
+    if (themeTypes === null) return [];
+    printInfo(
+        `The build writes the types of your \`@theme\` tokens to \`${themeTypes}\`, from the Vite \`root\`. Commit that file once a build has written it: a fresh clone is then typed before it builds.`,
+    );
+    return themeTypes.includes('/') ? [] : [`./${themeTypes}`];
+}
+
+/**
+ * What the theme's types need in a project whose Vite config already has
+ * csszyx, which init leaves as it is.
+ *
+ * @param file - The config's file name.
+ * @param content - Its text.
+ * @param themeTypes - The file init would name, or `null` to leave them out.
+ * @returns What the tsconfig has to include for the theme's types.
+ */
+function configuredThemeTypes(
+    file: string,
+    content: string,
+    themeTypes: string | null,
+): readonly string[] {
+    if (content.includes('themeTypes')) return [];
+    const scanned = content.includes('scanCss');
+    if (themeTypes !== null) {
+        printInfo(
+            scanned
+                ? `\`${file}\` sets \`build.scanCss\`, so the build already writes your theme's types to \`.csszyx/theme.d.ts\`, a file git ignores. To keep them in a file you commit, add \`themeTypes: '${themeTypes}'\` beside \`scanCss\`.`
+                : `To have the build write TypeScript types for your theme's tokens and breakpoints, add \`build: { themeTypes: '${themeTypes}' }\` to the csszyx options in \`${file}\`.`,
+        );
+    }
+    return scanned ? SCANNED_THEME_TYPES : [];
+}
+
+/**
+ * The options init passes to the Vite plugin, as source text.
+ *
+ * @param themeTypes - The file for the theme's types, or `null` for none.
+ * @returns The argument, empty without one.
+ */
+function pluginOptions(themeTypes: string | null): string {
+    return themeTypes === null ? '' : `{ build: { themeTypes: '${themeTypes}' } }`;
 }
 
 /**
@@ -792,12 +874,16 @@ async function printFrameworkViteLines(
 /**
  * Inject csszyx + tailwindcss into vite.config.ts / vite.config.js.
  * @param cwd - Project root directory.
- * @returns The config's file name and whether init added the
- *   `@tailwindcss/vite` import to it, or null when injection failed.
+ * @param themeTypes - The file the plugin should write the theme's types to,
+ *   or `null` to leave them out.
+ * @returns The config's file name, whether init added the
+ *   `@tailwindcss/vite` import to it, and the text of a config that already
+ *   has csszyx, or null when injection failed.
  */
 async function injectVitePlugin(
     cwd: string,
-): Promise<{ file: string; addedTailwindImport: boolean } | null> {
+    themeTypes: string | null,
+): Promise<{ file: string; addedTailwindImport: boolean; configured?: string } | null> {
     const candidates = [
         path.join(cwd, 'vite.config.ts'),
         path.join(cwd, 'vite.config.js'),
@@ -816,7 +902,7 @@ async function injectVitePlugin(
 
     // Skip if already has csszyx import
     if (content.includes('csszyx')) {
-        return { file, addedTailwindImport: false };
+        return { file, addedTailwindImport: false, configured: content };
     }
 
     // Inject import statements after the last existing import line
@@ -846,7 +932,7 @@ async function injectVitePlugin(
     const twEntry = content.includes('tailwindcss()') ? '' : '\n    tailwindcss(),';
     content =
         content.slice(0, pluginsInsertAt) +
-        `\n    ...csszyx(),      // csszyx MUST come before tailwindcss${twEntry}` +
+        `\n    ...csszyx(${pluginOptions(themeTypes)}),      // csszyx MUST come before tailwindcss${twEntry}` +
         content.slice(pluginsInsertAt);
 
     await fs.writeFile(configPath, content);
@@ -881,10 +967,14 @@ export async function injectNextPlugin(cwd: string): Promise<boolean> {
 }
 
 /**
- * Inject .csszyx/theme.d.ts into tsconfig.json include array.
+ * Add the theme's types to the `include` array of the project's tsconfig.
  * @param cwd - Project root directory.
+ * @param entries - The paths to add, the shortest last: a config that holds
+ *   that one is left alone.
  */
-async function setupTsconfig(cwd: string): Promise<void> {
+async function setupTsconfig(cwd: string, entries: readonly string[]): Promise<void> {
+    const marker = entries.at(-1)?.slice('./'.length);
+    if (marker === undefined) return;
     const primary = path.join(cwd, 'tsconfig.json');
     const viteTsConfig = path.join(cwd, 'tsconfig.app.json');
     let tsconfigPath = primary;
@@ -896,11 +986,11 @@ async function setupTsconfig(cwd: string): Promise<void> {
     if (content === null) {
         return;
     }
-    if (content.includes('.csszyx')) {
+    if (content.includes(marker)) {
         return;
     }
 
-    const edited = appendToInclude(content, ['./.csszyx/theme.d.ts', './.csszyx']);
+    const edited = appendToInclude(content, entries);
     if (edited !== null) await fs.writeFile(tsconfigPath, edited);
 }
 
@@ -1043,13 +1133,21 @@ module.exports = nextConfig;
  * The lines for a `vite.config.ts` that loads as pasted: `defineConfig` is
  * imported, and csszyx comes before Tailwind.
  *
- * @param framework - The framework's own plugin, which goes after both; a
+ * @param lines - What the lines hold.
+ * @param lines.framework - The framework's own plugin, which goes after both; a
  *   placeholder for the project's other plugins when there is none.
- * @param framework.importLine - The line that imports it.
- * @param framework.plugin - The call that adds it.
+ * @param lines.framework.importLine - The line that imports it.
+ * @param lines.framework.plugin - The call that adds it.
+ * @param lines.options - The csszyx options, as source text.
  * @returns Instruction snippet for vite.config.ts.
  */
-function viteConfigLines(framework?: { importLine: string; plugin: string }): string {
+function viteConfigLines({
+    framework,
+    options = '',
+}: {
+    framework?: { importLine: string; plugin: string };
+    options?: string;
+} = {}): string {
     const frameworkImport = framework === undefined ? '' : `  ${framework.importLine}\n`;
     const lastPlugin =
         framework === undefined ? '// ...your other plugins' : `${framework.plugin},`;
@@ -1060,7 +1158,7 @@ ${frameworkImport}  import { defineConfig } from 'vite';
 
   export default defineConfig({
     plugins: [
-      ...csszyx(),      // csszyx MUST come before tailwindcss
+      ...csszyx(${options}),      // csszyx MUST come before tailwindcss
       tailwindcss(),
       ${lastPlugin}
     ],
@@ -1122,8 +1220,10 @@ ${NESTED_VITE_PLUGINS}`;
  */
 function svelteKitConfigLines(): string {
     return viteConfigLines({
-        importLine: "import { sveltekit } from '@sveltejs/kit/vite';",
-        plugin: 'sveltekit()',
+        framework: {
+            importLine: "import { sveltekit } from '@sveltejs/kit/vite';",
+            plugin: 'sveltekit()',
+        },
     });
 }
 

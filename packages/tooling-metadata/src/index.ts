@@ -23,7 +23,12 @@ export {
 } from './relations';
 export { objectKeyText, singleQuoted } from './source-text';
 export { negativeValueSuggestions, valueSuggestionsFor } from './suggestions';
-export { THEME_AUGMENT_MODULES, type ThemeAugmentModule } from './theme-modules';
+export {
+    THEME_AUGMENT_MODULES,
+    THEME_TYPES_MARK,
+    type ThemeAugmentModule,
+    type ThemeTypesMark,
+} from './theme-modules';
 export {
     BOOLEAN_SHORTHANDS,
     KNOWN_SPECIAL_PROPERTIES,

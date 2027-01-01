@@ -260,8 +260,9 @@ merely named `szv` or `szr`.
 
 Value suggestions are curated, not a validity allowlist. Tailwind 4 numeric
 values remain open-ended (`{ p: 13, w: 137 }` is valid even when not listed).
-Theme-token completion is an opt-in preview: add `.csszyx/theme.d.ts` to the
-leaf TypeScript project and set plugin option `themeValues: true` (or VS Code
+Theme-token completion is an opt-in preview: have the build write the theme's
+types into the leaf TypeScript project (`build.themeTypes`, or
+`.csszyx/theme.d.ts` in `include`) and set plugin option `themeValues: true` (or VS Code
 setting `csszyx.themeValues: true`). It consumes only that bounded declaration
 from the current TypeScript Program—no CSS scan, direct file I/O, watcher,
 network, or Tailwind/config execution. Missing or malformed declarations leave

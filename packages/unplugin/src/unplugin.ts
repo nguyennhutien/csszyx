@@ -245,7 +245,7 @@ import {
     unresolvedImportWarning,
 } from './project-style-model.js';
 import { MARKUP_EXTENSIONS, SourceHookRegistry, type SourceText } from './source-hooks.js';
-import { collectSpecifierAliases, type SpecifierAlias } from './specifier-aliases.js';
+import { collectSpecifierAliases, parseJsonc, type SpecifierAlias } from './specifier-aliases.js';
 import { readStableTextFileSnapshotSync } from './stable-file-snapshot.js';
 import { loadCurrentDiagnosticPolicy } from './sync-lane-policy.js';
 import { discoverProjectTheme } from './theme-discovery.js';
@@ -255,12 +255,19 @@ import {
     THEME_GROUPS_FILE_MARKER,
 } from './theme-groups-file.js';
 import {
+    hasTokens,
     mergeThemes,
     type ParsedTheme,
     parseThemeBlocks,
     parseUtilityBlocks,
 } from './theme-scanner.js';
-import { themeModuleFor, writeThemeDts } from './theme-type-writer.js';
+import {
+    DEFAULT_THEME_TYPES,
+    holdsGeneratedThemeTypes,
+    saveThemeTypes,
+    type ThemeTypesInput,
+    type ThemeTypesProblem,
+} from './theme-type-writer.js';
 import {
     createTransformCacheKey,
     evictMemoryCacheToBudget,
@@ -691,6 +698,8 @@ const _warnedClassNameAuthors = new Set<string>();
 // hears about each one.
 const _warnedSafelistWriteFailures = new Set<string>();
 let _hasWarnedTsConfig = false;
+/** The `build.themeTypes` files already reported, so an edit of the theme does not repeat it. */
+const _warnedThemeTypes = new Set<string>();
 let _hasWarnedTransformCacheVersion = false;
 let _hasWarnedNativeFallback = false;
 // Keyed by resolved parser mode, not a single boolean: one process can hold
@@ -2418,15 +2427,23 @@ function traceBenchTiming(label: string, filename: string, elapsedMs: number): v
     );
 }
 
+/** A tsconfig as read, its references and `extends` not followed. */
+interface TsconfigText {
+    /** Its absolute path. */
+    file: string;
+    /** Its text, without a byte order mark. */
+    text: string;
+}
+
 /**
- * A tsconfig's text, or null when it is not there or cannot be read.
+ * Read a tsconfig.
  *
  * @param file - Its path.
- * @returns The text.
+ * @returns The config, or null when it is not there or cannot be read.
  */
-function readTsconfig(file: string): string | null {
+function readTsconfig(file: string): TsconfigText | null {
     try {
-        return fs.readFileSync(file, 'utf-8');
+        return { file, text: fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '') };
     } catch {
         return null;
     }
@@ -2436,12 +2453,11 @@ function readTsconfig(file: string): string | null {
 export interface ThemeTypesTsconfigGap {
     /** The config's path, relative to the root. */
     tsconfig: string;
-    /** `.csszyx/theme.d.ts` as that config's `include` reads it: from its own directory. */
+    /** The file the types go to, relative to the root. */
+    path: string;
+    /** That file as the config's `include` reads it: from its own directory. */
     includePath: string;
 }
-
-/** The theme types' `include` entry for a config in the project root. */
-const ROOT_THEME_TYPES_INCLUDE = './.csszyx/theme.d.ts';
 
 /**
  * Directories a framework writes its tsconfig into and rewrites on every
@@ -2449,65 +2465,219 @@ const ROOT_THEME_TYPES_INCLUDE = './.csszyx/theme.d.ts';
  */
 const GENERATED_TSCONFIG_DIRS: ReadonlySet<string> = new Set(['.nuxt', '.svelte-kit', '.astro']);
 
+/** TypeScript's name for the directory of the config it was started with. */
+const CONFIG_DIR_VARIABLE = '$' + '{configDir}';
+
 /**
- * The tsconfig that should include `.csszyx/theme.d.ts` and does not: the
- * root `tsconfig.json` (or a Vite/Vue `tsconfig.app.json` without one). A
- * solution-style root, as Vite's template writes it (`files: []` and
- * `references`), includes nothing itself, so the configs it references are
- * read, and the first of them is named when none mentions it, unless a
- * framework generates that one: then the root is named.
+ * Whether one `include` or `files` entry takes in a file, as far as the text
+ * before its first wildcard says. What follows a wildcard is not matched, so
+ * the answer errs towards yes: a report about a file TypeScript does read
+ * would be worse than none. A wildcard never stands for a folder whose name
+ * starts with a dot, as in TypeScript.
  *
- * Text, not a parsed config: a tsconfig may carry comments, and the question
- * is only whether `.csszyx` appears in it.
- *
- * @param rootDir - The project root.
- * @returns The config and the `include` entry it needs, or null when one
- *          mentions `.csszyx` or the project has no tsconfig.
+ * @param configDir - The config's directory.
+ * @param entry - The entry, as the config writes it.
+ * @param file - Absolute path of the file.
+ * @returns Whether the entry may take it in.
  */
-export function themeTypesTsconfigGap(rootDir: string): ThemeTypesTsconfigGap | null {
-    const name = ['tsconfig.json', 'tsconfig.app.json'].find(
-        file => readTsconfig(path.join(rootDir, file)) !== null,
-    );
-    if (name === undefined) return null;
-    const content = readTsconfig(path.join(rootDir, name)) as string;
-    if (content.includes('.csszyx')) return null;
-    const atRoot = { tsconfig: name, includePath: ROOT_THEME_TYPES_INCLUDE };
-    if (!/"references"\s*:/.test(content)) return atRoot;
-    const references = [...content.matchAll(/"path"\s*:\s*"([^"]+)"/g)].map(match => {
-        const target = path.resolve(rootDir, match[1] as string);
-        return target.endsWith('.json') ? target : path.join(target, 'tsconfig.json');
-    });
-    const read = references.filter(file => readTsconfig(file) !== null);
-    if (read.some(file => (readTsconfig(file) as string).includes('.csszyx'))) return null;
-    const first = read[0];
-    if (first === undefined) return atRoot;
-    // Named from the root by the file system's own rule: on one that folds
-    // case, a reference in another spelling of the root is still under it.
-    const tsconfig = relativeToRoot(rootDir, first);
-    if (tsconfig.split('/').some(segment => GENERATED_TSCONFIG_DIRS.has(segment))) return atRoot;
-    // Back up from the config's directory to the root: `include` resolves
-    // from the config that holds it. A config outside the root is walked
-    // from where it is.
-    const outside = tsconfig.startsWith('../') || path.isAbsolute(tsconfig);
-    const up = outside
-        ? withPosixSeparators(path.relative(path.dirname(first), rootDir))
-        : path.posix.relative(path.posix.dirname(tsconfig), '.');
-    return {
-        tsconfig,
-        includePath: up === '' ? ROOT_THEME_TYPES_INCLUDE : `${up}/.csszyx/theme.d.ts`,
-    };
+function tsconfigEntryTakesIn(configDir: string, entry: string, file: string): boolean {
+    // `${configDir}` in an `extends`ed config is the directory of the one read.
+    const spelled = entry.replace(CONFIG_DIR_VARIABLE, '.');
+    const wildcard = spelled.search(/[*?]/);
+    const fixed =
+        wildcard === -1 ? spelled : spelled.slice(0, spelled.lastIndexOf('/', wildcard) + 1);
+    const inside = withPosixSeparators(path.relative(path.resolve(configDir, fixed), file));
+    // `..` starts with a dot too, so a file outside is refused by the same test.
+    return !path.isAbsolute(inside) && !/(?:^|\/)\./.test(inside);
 }
 
 /**
- * Scans CSS files for Tailwind v4 @theme blocks and writes .csszyx/theme.d.ts.
+ * Whether a config takes in the theme types: an `include` or `files` entry
+ * reaches the file, or `compilerOptions.types` names it. One that cannot be
+ * parsed does, and so does one that only extends another, unless the file sits
+ * in a folder such as `.csszyx`, which an `include` has to spell.
+ *
+ * @param tsconfig - The config, as read.
+ * @param file - Absolute path of the theme types.
+ * @returns Whether TypeScript may read the file through it.
+ */
+function tsconfigTakesIn(tsconfig: TsconfigText, file: string): boolean {
+    let config: Record<string, unknown>;
+    try {
+        config = parseJsonc(tsconfig.text);
+    } catch {
+        return true;
+    }
+    const { include, files } = config;
+    const configDir = path.dirname(tsconfig.file);
+    const { types } = (config.compilerOptions ?? {}) as { types?: unknown };
+    const spellings = new Set([file, file.slice(0, -'.d.ts'.length)]);
+    if ([types].flat().some(name => spellings.has(path.resolve(configDir, String(name))))) {
+        return true;
+    }
+    // A root that references others includes nothing of its own.
+    const solution = Array.isArray(files) && Array.isArray(config.references);
+    if (config.extends !== undefined && include === undefined && !solution) {
+        return !/(?:^|\/)\.(?!\.\/)/.test(withPosixSeparators(path.relative(configDir, file)));
+    }
+    const entries = [include, files].flat().filter(entry => typeof entry === 'string');
+    // With neither list TypeScript reads every file under the config.
+    const all = include === undefined && files === undefined ? ['**/*'] : entries;
+    // A dot folder spelled behind a wildcard, as in `**/.csszyx/*.d.ts`.
+    const folder = path.basename(path.dirname(file));
+    return all.some(
+        entry =>
+            tsconfigEntryTakesIn(configDir, entry, file) ||
+            (folder.startsWith('.') && entry.split('/').includes(folder)),
+    );
+}
+
+/**
+ * The tsconfig a project's files belong to: the nearest `tsconfig.json` (or a
+ * Vite/Vue `tsconfig.app.json` without one) in the root or a folder above it,
+ * up to the one with the `package.json`. A Vite `root` of `client` often has
+ * its config in the package, one folder up.
+ *
+ * @param rootDir - The project root.
+ * @returns The config, or null when the package has none.
+ */
+function nearestTsconfig(rootDir: string): TsconfigText | null {
+    for (let dir = rootDir; ; dir = path.dirname(dir)) {
+        const found =
+            readTsconfig(path.join(dir, 'tsconfig.json')) ??
+            readTsconfig(path.join(dir, 'tsconfig.app.json'));
+        if (found !== null) return found;
+        if (fs.existsSync(path.join(dir, 'package.json')) || path.dirname(dir) === dir) return null;
+    }
+}
+
+/**
+ * The tsconfig that should include the theme types and does not: the one
+ * {@link nearestTsconfig} finds. A
+ * solution-style root, as Vite's template writes it (`files: []` and
+ * `references`), includes nothing itself, so the configs it references are
+ * read, and the first of them is named when none takes the file in, unless a
+ * framework generates that one: then the root is named.
+ *
+ * O(e) over the entries of those configs; each is read once.
+ *
+ * @param rootDir - The project root.
+ * @param themeTypes - The file the types go to, relative to the root.
+ * @returns The config and the `include` entry it needs, or null when one
+ *          takes the file in or the project has no tsconfig.
+ */
+export function themeTypesTsconfigGap(
+    rootDir: string,
+    themeTypes: string = DEFAULT_THEME_TYPES,
+): ThemeTypesTsconfigGap | null {
+    const root = nearestTsconfig(rootDir);
+    if (root === null) return null;
+    const file = path.resolve(rootDir, themeTypes);
+    if (tsconfigTakesIn(root, file)) return null;
+    // The gap of one config, `include` being read from its own directory.
+    const gapOf = (config: TsconfigText): ThemeTypesTsconfigGap => {
+        // Named from the root by the file system's own rule: on one that folds
+        // case, a reference in another spelling of the root is still under it.
+        const tsconfig = relativeToRoot(rootDir, config.file);
+        const configDir = path.dirname(path.resolve(rootDir, tsconfig));
+        const includePath = withPosixSeparators(path.relative(configDir, file));
+        return {
+            tsconfig,
+            path: path.posix.normalize(withPosixSeparators(themeTypes)),
+            includePath: includePath.startsWith('../') ? includePath : `./${includePath}`,
+        };
+    };
+    const atRoot = gapOf(root);
+    const { references } = parseJsonc(root.text);
+    if (!Array.isArray(references)) return atRoot;
+    const read = references
+        .map((reference: { path?: unknown } | null) => {
+            const target = path.resolve(path.dirname(root.file), String(reference?.path));
+            return readTsconfig(
+                target.endsWith('.json') ? target : path.join(target, 'tsconfig.json'),
+            );
+        })
+        .filter(config => config !== null);
+    if (read.some(config => tsconfigTakesIn(config, file))) return null;
+    const first = read[0];
+    if (first === undefined) return atRoot;
+    const gap = gapOf(first);
+    const generated = gap.tsconfig.split('/').some(segment => GENERATED_TSCONFIG_DIRS.has(segment));
+    return generated ? atRoot : gap;
+}
+
+/**
+ * Write the theme's types, and say what keeps TypeScript from reading them:
+ * a file that was not written, once per file, or a tsconfig that does not
+ * include it, once per process.
+ *
+ * A theme with no token writes nothing to the file a project named while a
+ * server or a watch runs: an edit passes through such states, and the file is
+ * committed. A build that runs once reads what the project is, so it empties
+ * the types an earlier build wrote.
+ *
+ * @param input - The tokens and where they go.
+ * @param input.runsOnce - Whether no later edit reaches this process.
+ * @param warn - Prints a report, unless `quiet` is set.
+ */
+function publishThemeTypes(
+    input: ThemeTypesInput & { runsOnce: boolean },
+    warn: (message: string) => void,
+): void {
+    const { rootDir, theme, themeTypes, runsOnce } = input;
+    if (themeTypes !== undefined && !hasTokens(theme)) {
+        if (!runsOnce || !holdsGeneratedThemeTypes(rootDir, themeTypes)) return;
+    }
+    const problem = saveThemeTypes(input);
+    if (problem !== null) {
+        reportThemeTypesProblem(input.rootDir, problem, warn);
+        return;
+    }
+    if (_hasWarnedTsConfig) return;
+    _hasWarnedTsConfig = true;
+    const gap = themeTypesTsconfigGap(input.rootDir, input.themeTypes);
+    if (gap !== null) warn(diagnosticMessage('theme-scan-without-typescript', { ...gap }));
+}
+
+/**
+ * Say why the theme's types were not written, once per file and case.
+ *
+ * @param rootDir - The project root.
+ * @param problem - The case.
+ * @param warn - Prints a report, unless `quiet` is set.
+ */
+function reportThemeTypesProblem(
+    rootDir: string,
+    problem: ThemeTypesProblem,
+    warn: (message: string) => void,
+): void {
+    const key = `${rootDir}\u0000${problem.path}\u0000${problem.form}`;
+    if (_warnedThemeTypes.has(key)) return;
+    _warnedThemeTypes.add(key);
+    warn(diagnosticMessage('theme-types-not-written', { ...problem }));
+}
+
+/**
+ * Scans CSS files for Tailwind v4 @theme blocks and writes .csszyx/theme.d.ts,
+ * or the file `build.themeTypes` names.
  * Called once at startup and again on HMR when a watched CSS file changes.
- * No-ops silently if scanCss is not configured or if files can't be read.
+ * No-ops silently if scanCss is not configured or if files can't be read, and
+ * reports a `scanCss` that matches no stylesheet.
  * @param rootDir - project root directory (used to resolve relative paths and output dir)
  * @param scanCss - path or glob patterns to CSS files (from BuildConfig.scanCss)
+ * @param output - where the types go
+ * @param output.themeTypes - the file to write (from BuildConfig.themeTypes)
+ * @param output.runsOnce - whether no later edit reaches this process
+ * @param warn - prints a report about that file, unless `quiet` is set
  * @returns the merged parsed theme (feeds the szcn theme-groups virtual
  *   module), or null when nothing was scanned.
  */
-function runThemeScan(rootDir: string, scanCss: string | string[] | undefined): ParsedTheme | null {
+function runThemeScan(
+    rootDir: string,
+    scanCss: string | string[] | undefined,
+    { themeTypes, runsOnce }: { themeTypes: string | undefined; runsOnce: boolean },
+    warn: (message: string) => void,
+): ParsedTheme | null {
     if (!scanCss) {
         return null;
     }
@@ -2553,6 +2723,11 @@ function runThemeScan(rootDir: string, scanCss: string | string[] | undefined): 
 
     const sourceFiles = expandFilePatterns(rootDir, scanCss).filter(file => file.endsWith('.css'));
     if (sourceFiles.length === 0) {
+        reportThemeTypesProblem(
+            rootDir,
+            { form: 'no-stylesheet', path: themeTypes ?? DEFAULT_THEME_TYPES },
+            warn,
+        );
         return null;
     }
     const themes = sourceFiles
@@ -2566,17 +2741,11 @@ function runThemeScan(rootDir: string, scanCss: string | string[] | undefined): 
         .filter((t): t is NonNullable<typeof t> => t !== null);
     const merged = mergeThemes(themes);
     reportClassNameAuthorConflicts(rootDir, sourceFiles, merged);
-    const outputPath = path.join(rootDir, '.csszyx', 'theme.d.ts');
-    writeThemeDts({ outputPath, theme: merged, sourceFiles, augments: themeModuleFor(rootDir) });
-
-    // TypeScript types the theme only when a config it reads includes the file.
-    if (!_hasWarnedTsConfig) {
-        _hasWarnedTsConfig = true;
-        const gap = themeTypesTsconfigGap(rootDir);
-        if (gap !== null) {
-            console.warn(diagnosticMessage('theme-scan-without-typescript', { ...gap }));
-        }
+    // Without `themeTypes` the file is the build's own, written even when empty.
+    if (themeTypes !== undefined && !hasTokens(merged)) {
+        reportThemeTypesProblem(rootDir, { form: 'no-token', path: themeTypes }, warn);
     }
+    publishThemeTypes({ rootDir, theme: merged, sourceFiles, themeTypes, runsOnce }, warn);
     return merged;
 }
 
@@ -3436,6 +3605,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     // advisory list from being suppressed with nothing said in its place.
     // Set by each resolution, like `manglingEnabled`.
     let serving = false;
+    // Whether this process builds once and ends, so what it reads is the
+    // project as it is and no edit follows. Set by each resolution too.
+    let runsOnce = false;
     // Marked class calls the bundle pass could not read, so they run at
     // runtime instead; reported once the build has rendered every chunk.
     let classMarksMissed = 0;
@@ -3678,6 +3850,11 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
             console.warn(message);
         }
     }
+    /** What the latest project-wide `@theme` walk found, for `build.themeTypes`. */
+    let discoveredTheme: { theme: ParsedTheme | null; files: readonly string[] } = {
+        theme: null,
+        files: [],
+    };
     /**
      * The policy of the project last loaded, by root, so every hook shares one
      * read, and the files it was read from, taken before the load.
@@ -4253,9 +4430,9 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
      * groups work without wiring.
      *
      * Runs whether or not `build.scanCss` is set. That option says which CSS
-     * drives `.csszyx/theme.d.ts` — a TYPING scope, and this scan writes no
-     * .d.ts. Letting it also narrow the merge groups meant a project that
-     * listed one stylesheet silently lost last-wins for every token declared in
+     * drives the theme's types, and this scan writes none of them. Letting it
+     * also narrow the merge groups meant a project that listed one stylesheet
+     * silently lost last-wins for every token declared in
      * another: both classes survive and the STYLESHEET order picks the winner
      * instead of the author's. A missing type is an autocomplete gap; a missing
      * merge group is wrong output.
@@ -4276,12 +4453,34 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         // Recomputed from both sources every time rather than merged into the
         // previous value: a token deleted from a stylesheet must disappear, and
         // accumulating into `state.parsedTheme` would keep it registered.
+        discoveredTheme = { theme: discovered.theme, files: discovered.files };
         const sources = [state.scanCssTheme, discovered.theme].filter(
             (theme): theme is ParsedTheme => theme !== null,
         );
         if (sources.length > 0) {
             state.parsedTheme = mergeThemes(sources);
         }
+    }
+
+    /**
+     * Write the file `build.themeTypes` names from the stylesheets the walk
+     * found, unless `build.scanCss` lists the ones that count: that scan wrote
+     * it. Called once the walk is settled, so a theme behind an aliased
+     * `@import` is never written by halves.
+     *
+     * A project with no `@theme` at all keeps its file while a server or a
+     * watch runs: a rename reaches them as a delete first.
+     *
+     * @param rootDir - project root directory.
+     */
+    function writeDiscoveredThemeTypes(rootDir: string): void {
+        const themeTypes = options.build?.themeTypes;
+        const { theme, files } = discoveredTheme;
+        if (!themeTypes || options.build?.scanCss) return;
+        publishThemeTypes(
+            { rootDir, theme: theme ?? mergeThemes([]), sourceFiles: files, themeTypes, runsOnce },
+            emitWarning,
+        );
     }
 
     /**
@@ -7325,13 +7524,38 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
     }
 
     /**
-     * Re-run the theme scan after a CSS file changed on a dev server, and
-     * reload the page when the theme tokens changed.
+     * Re-run the theme scan after a CSS file changed, and write the theme's
+     * types again.
      *
      * ANY css edit may add or remove @theme tokens, including in a file
      * `scanCss` does not list and one the scan has not seen yet — so the scan
      * re-discovers project-wide either way. A file that IS listed additionally
      * refreshes the typing scan, which is what rewrites `.csszyx/theme.d.ts`.
+     *
+     * @param file - Absolute path of the changed stylesheet.
+     * @returns Nothing once the theme is settled.
+     */
+    async function rereadTheme(file: string): Promise<void> {
+        const scanCss = options.build?.scanCss;
+        // The root `configResolved` settled; the dev server's is the same
+        // value, resolved once.
+        const root = state.rootDir;
+        if (scanCss && matchesAnyPattern(file, scanCss, root)) {
+            state.scanCssTheme =
+                runThemeScan(
+                    root,
+                    scanCss,
+                    { themeTypes: options.build?.themeTypes, runsOnce },
+                    emitWarning,
+                ) ?? state.scanCssTheme;
+        }
+        await settledRead(stylesheetImportResolver, () => runAutoThemeScan(root));
+        writeDiscoveredThemeTypes(root);
+    }
+
+    /**
+     * Read the theme again after a CSS file changed on a dev server, and
+     * reload the page when its tokens changed.
      *
      * The walk is settled with Vite's answers before the tokens are compared:
      * an edit that adds an aliased `@import` meets a target Vite has not
@@ -7347,15 +7571,8 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
         file: string;
         server: ViteDevServer;
     }): Promise<void> {
-        const scanCss = options.build?.scanCss;
-        // The root `configResolved` settled; the dev server's is the same
-        // value, resolved once.
-        const root = state.rootDir;
         const before = createThemeGroupsModule(themeGroupTokens());
-        if (scanCss && matchesAnyPattern(ctx.file, scanCss, root)) {
-            state.scanCssTheme = runThemeScan(root, scanCss) ?? state.scanCssTheme;
-        }
-        await settledRead(stylesheetImportResolver, () => runAutoThemeScan(root));
+        await rereadTheme(ctx.file);
         // Adding or removing theme tokens changes the szcn merge groups, so
         // the generated registration module is read again.
         const themeGroupsModule = ctx.server.moduleGraph.getModuleById(
@@ -8582,7 +8799,10 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                 }
             },
 
-            watchChange(id, change) {
+            async watchChange(id, change) {
+                // `vite build --watch`: a dev server follows the edit in
+                // `hotUpdate`, which a build never calls.
+                if (!serving && id.endsWith('.css')) await rereadTheme(id);
                 if (change.event === 'delete') {
                     deleteRSCModuleRecord(state.rscModules, id);
                     recordGlobalVarSourceFile(state, id, null);
@@ -8649,6 +8869,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     announceActiveParser();
                     const root = compiler.context || process.cwd();
                     state.rootDir = root;
+                    runsOnce = !compiler.watchMode;
                     const output = compiler.options?.output?.path;
                     buildOutputDirs = output ? [path.resolve(root, output)] : [];
                     // A rebuild an edit to the config, or to a module it
@@ -8667,11 +8888,17 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     evictTransformCacheOnce();
                     // Generate theme type augmentation from @theme CSS blocks
                     state.scanCssTheme =
-                        runThemeScan(root, options.build?.scanCss) ?? state.scanCssTheme;
+                        runThemeScan(
+                            root,
+                            options.build?.scanCss,
+                            { themeTypes: options.build?.themeTypes, runsOnce },
+                            emitWarning,
+                        ) ?? state.scanCssTheme;
                     // Always: project-wide @theme discovery feeds merge groups.
                     // Before the prescan: its stylesheet list is what the style
                     // model reads the prefix from.
                     runAutoThemeScan(root);
+                    writeDiscoveredThemeTypes(root);
                     const changedStylesheets = [
                         ...(compiler.modifiedFiles ?? []),
                         ...(compiler.removedFiles ?? []),
@@ -8775,7 +9002,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
 
                 /**
                  * Vite hook: pre-scans source files when config is resolved.
-                 * Also runs theme scan to generate .csszyx/theme.d.ts if scanCss is configured.
+                 * Also writes the theme's types, when `build.scanCss` or `build.themeTypes` asks for them.
                  * @param config - the resolved Vite configuration object
                  * @returns Nothing once the prescan has lowered every source.
                  */
@@ -8804,6 +9031,7 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     // not match the un-mangled dev CSS. Decided from this
                     // resolution alone; see `manglingEnabled` above.
                     serving = config.command === 'serve';
+                    runsOnce = !serving && !config.build?.watch;
                     manglingEnabled = mangleRequested && !serving;
                     // `vite build --watch` is out of scope for mangling: the map
                     // is settled from a prescan that runs once per process, and a
@@ -8817,12 +9045,18 @@ function createCsszyxPlugins(options: PartialCsszyxConfig = {}): {
                     evictTransformCacheOnce();
                     // Generate theme type augmentation from @theme CSS blocks
                     state.scanCssTheme =
-                        runThemeScan(root, options.build?.scanCss) ?? state.scanCssTheme;
+                        runThemeScan(
+                            root,
+                            options.build?.scanCss,
+                            { themeTypes: options.build?.themeTypes, runsOnce },
+                            emitWarning,
+                        ) ?? state.scanCssTheme;
                     // Always: project-wide @theme discovery feeds merge groups.
                     // Before the prescan: its stylesheet list is what the style
                     // model reads the prefix from. Walked until Vite has
                     // answered every aliased `@import` it meets.
                     await settledRead(stylesheetImportResolver, () => runAutoThemeScan(root));
+                    writeDiscoveredThemeTypes(root);
                     // Pre-scan source files so Tailwind can discover classes
                     await prescanAndWriteClasses();
                     reportMergeRemovals(config.command !== 'serve');

@@ -182,7 +182,8 @@ export interface SzDiagnosticArgs {
     'safelist-unwritable': { readonly reason: string };
     'safelist-capped': { readonly max: number };
     'utility-collision': { readonly form: 'declared-twice' | 'theme-token'; readonly name: string };
-    'theme-scan-without-typescript': { readonly tsconfig: string; readonly includePath: string };
+    'theme-scan-without-typescript': { readonly tsconfig: string; readonly path: string; readonly includePath: string };
+    'theme-types-not-written': { readonly form: 'not-a-declaration' | 'not-generated' | 'not-written' | 'no-stylesheet' | 'no-token'; readonly path: string; readonly error?: string };
     'esbuild-mangle-unsupported': Readonly<Record<string, never>>;
     'mangle-selector-unparsable': { readonly selector: string; readonly error: string };
     'mangle-preserve-invalid': { readonly form: 'entry' | 'lone-star'; readonly index?: number; readonly got?: string };
@@ -526,6 +527,7 @@ export type SzDiagnosticId =
     | 'safelist-capped'
     | 'utility-collision'
     | 'theme-scan-without-typescript'
+    | 'theme-types-not-written'
     | 'esbuild-mangle-unsupported'
     | 'mangle-selector-unparsable'
     | 'mangle-preserve-invalid'

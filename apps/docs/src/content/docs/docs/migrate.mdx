@@ -144,9 +144,10 @@ class):
 <div sz={{ someNewUtility: 'x' }} />
 ```
 
-Arbitrary variants (`@container`, `min-[320px]`, `[&>span]`) and custom
-breakpoints declared in `@theme { --breakpoint-tablet: … }` still type-check —
-see [Sz Props Basics](/docs/sz-props/#type-safety--unknown-keys-are-caught-by-typescript).
+Arbitrary variants (`@container`, `min-[320px]`, `[&>span]`) still type-check, as
+[Sz Props Basics](/docs/sz-props/#type-safety--unknown-keys-are-caught-by-typescript)
+shows. So does a breakpoint declared in `@theme { --breakpoint-tablet: … }`, once
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) writes its type.
 
 ### 4. `_szIf` and `_szSwitch` were removed — use plain JS
 

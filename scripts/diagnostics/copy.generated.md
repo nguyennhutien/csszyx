@@ -1730,11 +1730,37 @@ note: every use of `{name}` gets both, including a class an `sz` prop emits, and
 
 ## theme-scan-without-typescript
 
-summary: Theme auto-scan turned on in a project without TypeScript configured.
+summary: Theme types in a file the project tsconfig does not include.
 
-text: `{tsconfig}` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.
+text: `{tsconfig}` does not include `{path}`, so TypeScript does not see the theme types the build wrote there.
 
 help: add `"{includePath}"` to its `include` array.
+
+## theme-types-not-written
+
+summary: Theme types csszyx does not write, or could not.
+
+text (not-a-declaration): `build.themeTypes` is `{path}`, which is not a `.d.ts` file, so the theme has no generated types.
+
+text (not-generated): `build.themeTypes` is `{path}`, a file csszyx did not write, so the build does not replace it and the theme has no generated types.
+
+text (not-written): The build could not write the theme types to `{path}`: {error}.
+
+text (no-stylesheet): `build.scanCss` matches no stylesheet, so the build wrote no theme types to `{path}`.
+
+text (no-token): No stylesheet that `build.scanCss` lists declares a token in `@theme`, so the build wrote no theme types to `{path}`.
+
+help (not-a-declaration): name a `.d.ts` file, such as `src/csszyx-theme.d.ts`.
+
+help (not-generated): name a file that does not exist yet, such as `src/csszyx-theme.d.ts`.
+
+help (not-written): let the build write there, or commit the file from a machine where it can.
+
+help (no-stylesheet): name the stylesheet that holds `@theme` by its path from the project root, such as `src/index.css`.
+
+help (no-token): list the stylesheet that holds `@theme`, since `build.scanCss` does not follow `@import`; or remove `build.scanCss`, and the build reads every stylesheet.
+
+note: the CSS of this build is complete; only the types are missing.
 
 ## esbuild-mangle-unsupported
 

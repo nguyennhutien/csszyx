@@ -3939,7 +3939,7 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
     },
     {
         "id": "theme-scan-without-typescript",
-        "summary": "Theme auto-scan turned on in a project without TypeScript configured.",
+        "summary": "Theme types in a file the project tsconfig does not include.",
         "surfaces": {
             "runtime": {
                 "production": false,
@@ -3951,8 +3951,48 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             "tsconfig": {
                 "type": "string"
             },
+            "path": {
+                "type": "string"
+            },
             "includePath": {
                 "type": "string"
+            }
+        }
+    },
+    {
+        "id": "theme-types-not-written",
+        "summary": "Theme types csszyx does not write, or could not.",
+        "surfaces": {
+            "runtime": {
+                "production": false,
+                "host": "node"
+            }
+        },
+        "position": "none",
+        "forms": [
+            "not-a-declaration",
+            "not-generated",
+            "not-written",
+            "no-stylesheet",
+            "no-token"
+        ],
+        "args": {
+            "form": {
+                "type": [
+                    "enum",
+                    "not-a-declaration",
+                    "not-generated",
+                    "not-written",
+                    "no-stylesheet",
+                    "no-token"
+                ]
+            },
+            "path": {
+                "type": "string"
+            },
+            "error": {
+                "type": "string",
+                "optional": true
             }
         }
     },

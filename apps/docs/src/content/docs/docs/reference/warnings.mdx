@@ -905,28 +905,58 @@ not cover `text-wrap`.
 | `[csszyx] compile-sources-unresolved:`, then ``The `compileSources` path(s) `{paths}` do not resolve to a directory from `{root}`, so the build compiles nothing from them and adds none of their classes to the safelist.`` — help: ``point each path at a directory, relative to the project root or absolute, such as `compileSources: ['../../packages/vui']`.`` | Warning, once per root |
 | `[csszyx] transform-cache-disabled:`, then ``The build could not read the installed version of `@csszyx/unplugin` or `@csszyx/compiler`, so the transform cache is off and every build transforms each file again.`` — help: ``reinstall `@csszyx/unplugin` and `@csszyx/compiler`, or set `build.cache: false` to hide this line.`` — note: ``the build output is the same; only rebuilds are slower.`` | Ungated, once |
 | `[csszyx] esbuild-mangle-unsupported:`, then ``The esbuild adapter does not support `production.mangle`, so class mangling is off for this build.`` — help: ``use the Vite, Rollup or webpack plugin when the build needs mangled class names.`` — note: ``emitted JS and CSS keep the original class names, so they still match.`` | Ungated |
-| `[csszyx] theme-scan-without-typescript:`, then `` `{tsconfig}` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.`` — help: ``add `"{includePath}"` to its `include` array.`` | Ungated, once per process. `{includePath}` is `.csszyx/theme.d.ts` as that config reads it, from its own directory: `./.csszyx/theme.d.ts` for a config in the project root. A config a framework writes into `.nuxt/`, `.svelte-kit/` or `.astro/` is not named; the root `tsconfig.json` is. |
+| `[csszyx] theme-scan-without-typescript:`, then `` `{tsconfig}` does not include `{path}`, so TypeScript does not see the theme types the build wrote there.`` — help: ``add `"{includePath}"` to its `include` array.`` | Ungated, once per process. `{path}` is the file `build.themeTypes` names, or `.csszyx/theme.d.ts`, and `{includePath}` is that file as the config reads it, from its own directory: `./.csszyx/theme.d.ts` for a config in the project root. For a config a framework writes into `.nuxt/`, `.svelte-kit/` or `.astro/`, the message names the root `tsconfig.json` instead. |
+| `[csszyx] theme-types-not-written:`, then one line naming the file and why it was not written | Ungated, once per file. See [below](#theme-types-not-written). |
 
 The unrecognized-option check is worth its own note: csszyx does not silently
 accept a key it does not read, and it suggests the nearest real key for a typo.
 
-### Theme auto-scan without the TypeScript wiring
+### Theme types TypeScript does not read
 
 ```text
 [csszyx] theme-scan-without-typescript:
-  `tsconfig.app.json` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.
+  `tsconfig.app.json` does not include `.csszyx/theme.d.ts`, so TypeScript does not see the theme types the build wrote there.
   help: add `"./.csszyx/theme.d.ts"` to its `include` array.
   docs: https://csszyx.com/e/theme-scan-without-typescript
 ```
 
-Printed once per process. Nothing is wrong with your CSS: the scan works, but
-no tsconfig TypeScript reads includes the generated `.csszyx` types, so the
-theme tokens it finds never reach editor completion or type-checking. The line
-names `tsconfig.json`, or `tsconfig.app.json` when the project has only that.
-A root `tsconfig.json` that includes nothing itself and lists `references`, as
+Printed once per process. Nothing is wrong with your CSS: the build wrote the
+types, to `.csszyx/theme.d.ts` or to the file
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) names, but no
+tsconfig TypeScript reads includes that file, so your theme's tokens and
+breakpoints never reach editor completion or type-checking. The line
+names `tsconfig.json`, or `tsconfig.app.json` when the project has only that. When the
+project root has neither, as with a Vite `root` of `client`, the build takes the
+nearest one above it, up to the folder with the `package.json`. A root
+`tsconfig.json` that includes nothing itself and lists `references`, as
 Vite's template writes it, is read through its references: the line stays
-silent when one of them mentions `.csszyx`, and names the first of them
-otherwise. Styling is unaffected either way.
+silent when one of them includes the file, and names the first of them
+otherwise. A config that only `extends` another counts as including a file
+outside `.csszyx`, since the check does not read the other one. Styling works either way.
+
+### Theme types not written
+
+```text
+[csszyx] theme-types-not-written:
+  `build.themeTypes` is `src/env.d.ts`, a file csszyx did not write, so the build does not replace it and the theme has no generated types.
+  help: name a file that does not exist yet, such as `src/csszyx-theme.d.ts`.
+  note: the CSS of this build is complete; only the types are missing.
+  docs: https://csszyx.com/e/theme-types-not-written
+```
+
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) names the
+file the build writes your theme's types to. Four more lines share the id:
+
+- `` `build.themeTypes` is `{path}`, which is not a `.d.ts` file, so the theme has no generated types. ``
+- `` The build could not write the theme types to `{path}`: {error}. ``, as in a
+  read-only checkout. Commit the file, and a build there finds the same types and
+  writes nothing.
+- `` `build.scanCss` matches no stylesheet, so the build wrote no theme types to `{path}`. ``
+  Name the stylesheet by its path from the project root.
+- `` No stylesheet that `build.scanCss` lists declares a token in `@theme`, so the build wrote no theme types to `{path}`. ``
+  `scanCss` reads the files it lists and not the ones they `@import`. List the
+  stylesheet that holds `@theme`, or remove `scanCss`, and the build reads every
+  stylesheet.
 
 ### A class name with more than one author
 

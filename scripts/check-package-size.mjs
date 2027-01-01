@@ -1433,7 +1433,10 @@ export const SIZE_BUDGETS = [
         // Measured 132,346 on 2026-12-07, after the review fixes on the same branch: the plugin shares the state-file writer with the Next commands. Node-side only.
         // 133,320 on 2026-12-08, measured 133,020: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
         // 134,030 on 2026-12-12, measured 133,729 (133,020 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
-        maxGzipBytes: 134_030,
+        // Raised to 134,850 on 2027-01-01, measured 134,825: the build writes
+        // the theme types to the file `build.themeTypes` names, and says when
+        // the project's tsconfig leaves that file out. Node-side only.
+        maxGzipBytes: 134_850,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1514,7 +1517,9 @@ export const SIZE_BUDGETS = [
         // `./diagnostics`).
         // 91,069 on 2026-12-20, measured 91,069 (90,947 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
         // 91,247 on 2026-12-22, measured 91,247 (91,069 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
-        maxGzipBytes: 91_247,
+        // Raised to 91,260 on 2027-01-01, measured 91,249: the same code, compressed
+        // with the chunks `build.themeTypes` changed. Node-side only.
+        maxGzipBytes: 91_260,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1543,7 +1548,9 @@ export const SIZE_BUDGETS = [
         // `./diagnostics`).
         // 80,549 on 2026-12-20, measured 80,549 (80,429 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
         // 80,725 on 2026-12-22, measured 80,725 (80,549 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
-        maxGzipBytes: 80_725,
+        // Raised to 80,740 on 2027-01-01, measured 80,728: the same code, compressed
+        // with the chunks `build.themeTypes` changed. Node-side only.
+        maxGzipBytes: 80_740,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1582,7 +1589,9 @@ export const SIZE_BUDGETS = [
         // `./diagnostics`).
         // 70,573 on 2026-12-20, measured 70,573 (70,454 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
         // 70,585 on 2026-12-22, measured 70,585 (70,573 on main): `sleepSync` is exported from the chunk this lane shares, for the safelist lock's wait (see `./next-turbo-loader`).
-        maxGzipBytes: 70_585,
+        // Raised to 70,600 on 2027-01-01, measured 70,588: the same code, compressed
+        // with the chunks `build.themeTypes` changed. Node-side only.
+        maxGzipBytes: 70_600,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
@@ -1688,7 +1697,10 @@ export const SIZE_BUDGETS = [
         // `fallback-nudge`, which say when a class has CSS.
         // Raised to 68,400 on 2027-01-01, measured 68,265 (67,453 on `main`):
         // the words and selectors of `has-nested-state`, as `./engine`.
-        maxGzipBytes: 68_400,
+        // Raised to 69,250 the same day, measured 69,082: the words of
+        // `theme-types-not-written`, and the `has-nested-state` help splits a
+        // selector list.
+        maxGzipBytes: 69_250,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1753,7 +1765,10 @@ export const SIZE_BUDGETS = [
         // Raised to 35,250 on 2026-12-22, measured 34,944 (34,772 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
         // Raised to 35,950 on 2027-01-01, measured 35,812 (35,234 on `main`):
         // the words and selectors of `has-nested-state`, as `./engine`.
-        maxGzipBytes: 35_950,
+        // Raised to 36,650 the same day, measured 36,471: the words of
+        // `theme-types-not-written`, and the `has-nested-state` help splits a
+        // selector list.
+        maxGzipBytes: 36_650,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.

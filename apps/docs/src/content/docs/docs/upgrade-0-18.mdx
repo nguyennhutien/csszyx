@@ -523,16 +523,18 @@ const o: SzProps = badgeSz({ shape: "pill" });
 A row table built at runtime as `Record<string, SzProps>` still compiles.
 
 A breakpoint declared in your CSS (`--breakpoint-tablet`) is an sz key only
-once its types are generated: set
-[`build.scanCss`](/docs/reference/config/#theme-auto-scan-scancss) and add
-`.csszyx/theme.d.ts` to `include` in `tsconfig.json`, after your own files.
-Without it, `tablet:` in a row reads `NotAnSzKey<"tablet">`. Build once before
-you run `tsc`: the build writes the file.
+once the build writes its type. Since 0.18.1, set
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) to
+`'src/csszyx-theme.d.ts'`, build once with Vite or webpack, and commit the file it
+writes. Without it, `tablet:` in a row reads `NotAnSzKey<"tablet">`. If your
+`tsconfig.json` includes `.csszyx/theme.d.ts`, take that entry out: the build
+removes the file once the option names another.
 
 If the error stays, look for a breakpoint declared by hand in
 `declare module '@csszyx/compiler'`. Delete it when your CSS declares the
 breakpoint, or move it to `declare module 'csszyx'`, the module the generated
-file adds to.
+file adds to. Turbopack writes no such file, so a project on it
+[keeps its own declaration](/docs/reference/config/#theme-types-themetypes).
 
 **Tooling.** `tsc --noEmit`. Neither `csszyx check` nor `csszyx migrate` changes
 types.

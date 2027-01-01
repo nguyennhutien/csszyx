@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import ts from 'typescript';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { parseThemeBlocks, THEME_CATEGORIES } from '../src/theme-scanner.js';
 import { generateThemeDts, themeModuleFor } from '../src/theme-type-writer.js';
@@ -230,5 +231,87 @@ describe('themeModuleFor', () => {
 
     it('keeps `@csszyx/compiler` when no `csszyx` is reachable', () => {
         expect(themeModuleFor(project())).toBe('@csszyx/compiler');
+    });
+});
+
+describe('a theme change under `tsc --incremental`', () => {
+    let root: string;
+    beforeEach(() => {
+        root = mkdtempSync(path.join(os.tmpdir(), 'csszyx-theme-incremental-'));
+        const write = (file: string, text: string) => {
+            mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+            writeFileSync(path.join(root, file), text);
+        };
+        write('node_modules/csszyx/package.json', '{ "name": "csszyx", "types": "index.d.ts" }');
+        write(
+            'node_modules/csszyx/index.d.ts',
+            "export type { SzProps, VariantModifiers } from '@csszyx/compiler';\n",
+        );
+        write(
+            'node_modules/@csszyx/compiler/package.json',
+            '{ "name": "@csszyx/compiler", "types": "index.d.ts" }',
+        );
+        write(
+            'node_modules/@csszyx/compiler/index.d.ts',
+            'export interface VariantModifiers { md?: SzProps }\n' +
+                'export interface SzProps extends VariantModifiers { p?: number }\n',
+        );
+        write(
+            'src/card.ts',
+            "import type { SzProps } from '@csszyx/compiler';\n" +
+                'export const card: SzProps = { tablet: { p: 4 } };\n',
+        );
+    });
+    afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+    /**
+     * Type-check the project as `tsc` does with a `.tsbuildinfo` on disk.
+     *
+     * @param breakpoints - What the theme declares, or null before the first build.
+     * @returns Whether `card.ts` has an error.
+     */
+    function cardFails(breakpoints: string[] | null): boolean {
+        const declaration = path.join(root, 'src/theme.d.ts');
+        if (breakpoints !== null) {
+            const theme = { ...EMPTY_THEME, breakpoints };
+            writeFileSync(
+                declaration,
+                generateThemeDts({
+                    outputPath: declaration,
+                    theme,
+                    sourceFiles: [],
+                    augments: 'csszyx',
+                }),
+            );
+        }
+        const program = ts.createIncrementalProgram({
+            rootNames: [
+                path.join(root, 'src/card.ts'),
+                ...(breakpoints === null ? [] : [declaration]),
+            ],
+            options: {
+                strict: true,
+                noEmit: true,
+                incremental: true,
+                noLib: true,
+                types: [],
+                tsBuildInfoFile: path.join(root, 'tsbuildinfo'),
+                module: ts.ModuleKind.ESNext,
+                moduleResolution: ts.ModuleResolutionKind.Bundler,
+            },
+        });
+        const errors = program.getSemanticDiagnostics();
+        program.emit();
+        return errors.some(error => error.file?.fileName.endsWith('/card.ts'));
+    }
+
+    // TypeScript rechecks a file when a module it imports changed. This one
+    // takes the type from another package than the declaration adds to, as a
+    // file that calls `szv` from `@csszyx/runtime` does.
+    it('rechecks the files that use a breakpoint', () => {
+        expect(cardFails(null)).toBe(true);
+        expect(cardFails(['tablet'])).toBe(false);
+        expect(cardFails(['phone'])).toBe(true);
+        expect(cardFails(['tablet'])).toBe(false);
     });
 });

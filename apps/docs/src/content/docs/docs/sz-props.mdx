@@ -370,8 +370,9 @@ one import site keeps that deterministic.
 :::
 
 :::tip[Custom breakpoints are typed from your CSS]
-Define a breakpoint once in Tailwind `@theme` and csszyx auto-generates the type — no
-manual declaration:
+Define a breakpoint once in Tailwind `@theme`, set
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes), and the build
+writes its type:
 
 ```css
 @theme {

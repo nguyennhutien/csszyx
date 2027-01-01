@@ -309,7 +309,7 @@ compile error, so typos and legacy CSS-property names are caught by `tsc` (run
 The types take arbitrary variants by pattern: `{ '@md': {…} }`, `{ 'min-[320px]': {…} }`,
 `{ '[&>span]': {…} }`. The value under a variant key is an object of sz keys:
 `{ 'data-[open]': { srOnly: true } }` → `data-[open]:sr-only`. **csszyx types custom breakpoints from your CSS** — define one once in
-Tailwind `@theme` and csszyx auto-generates the type:
+Tailwind `@theme`, set `build.themeTypes`, and the build writes the type:
 
 ```css
 @theme {
@@ -1010,13 +1010,16 @@ too; a skip affecting only one file's own classes stays development-only.
 
 ## Theme Auto-Scan (Custom Tokens → TypeScript Types)
 
-When using Tailwind v4 `@theme` blocks for custom design tokens, enable `build.scanCss`
-to generate `.csszyx/theme.d.ts` — surfaces custom tokens in `sz` prop IntelliSense.
-Literal paths and simple globs are supported:
+Declare custom tokens and breakpoints once, in a Tailwind v4 `@theme` block. Set
+`build.themeTypes` and the Vite or webpack plugin writes their TypeScript types to
+that file. On those two, never declare a breakpoint of your own CSS by hand. Turbopack
+writes no types, and no lane types a theme your CSS `@import`s from a package outside
+`compileSources`: for those, put `interface VariantModifiers { tablet?: SzProps }` in
+`declare module 'csszyx'`.
 
 ```ts
 // vite.config.ts
-...csszyx({ build: { scanCss: 'src/index.css' } })
+...csszyx({ build: { themeTypes: 'src/csszyx-theme.d.ts' } })
 ```
 
 ```css
@@ -1024,11 +1027,17 @@ Literal paths and simple globs are supported:
 @theme {
   --color-brand-500: #6d28d9;
   --spacing-prose: 65ch;
+  --breakpoint-tablet: 40rem;
 }
 ```
 
-After the build, add `.csszyx/theme.d.ts` to your `tsconfig.json` `"include"` array.
-Result: `{ bg: 'brand-500' }` gets autocomplete and type-checking.
+Commit the file: it is under `src`, so `tsconfig.json` already includes it, and it
+changes only when the theme does. Result: `{ bg: 'brand-500' }` and
+`{ tablet: { p: 4 } }` get autocomplete and type-checking, before the first build too.
+
+`build.scanCss` (a path, glob or array) limits the types to the stylesheets it
+lists. Without `themeTypes` it writes `.csszyx/theme.d.ts`, which `tsconfig.json`
+must list in `"include"`.
 
 ## Tailwind v4 Compatibility
 

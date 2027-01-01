@@ -79,7 +79,7 @@
         "csszyx.themeValues": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Preview custom `@theme` token and breakpoint completions from the generated `.csszyx/theme.d.ts`. The file must belong to the leaf TypeScript project. No CSS scan or file watcher runs in the TypeScript service."
+          "markdownDescription": "Preview custom `@theme` token and breakpoint completions from the generated theme types: the file `build.themeTypes` names, or `.csszyx/theme.d.ts`. The file must belong to the leaf TypeScript project. No CSS scan or file watcher runs in the TypeScript service."
         },
         "csszyx.enableDiagnostics": {
           "type": "boolean",

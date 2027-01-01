@@ -1042,7 +1042,12 @@ export const SZ_DIAGNOSTIC_RENDER_SPECS: readonly SzDiagnosticRenderSpec[] = [
     {
         "id": "theme-scan-without-typescript",
         "position": "none",
-        "args": "tsconfig includePath"
+        "args": "tsconfig path includePath"
+    },
+    {
+        "id": "theme-types-not-written",
+        "position": "none",
+        "args": "form path error?"
     },
     {
         "id": "esbuild-mangle-unsupported",

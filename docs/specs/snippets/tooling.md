@@ -49,8 +49,9 @@ Defaults: `enabled: true`, `values: true`, `themeValues: false`,
 
 **Theme preview:** `themeValues: true` adds custom colors, spacings, fonts,
 text sizes, font weights, radii, shadows, and breakpoint keys from the leaf
-project's generated `.csszyx/theme.d.ts`. The declaration must already belong
-to the TypeScript Program. Parsing is AST-based and bounded (128 KiB source,
+project's generated theme types: the file `build.themeTypes` names, or
+`.csszyx/theme.d.ts`. The declaration must already belong to the TypeScript
+Program. Parsing is AST-based and bounded (128 KiB source,
 2,000 tokens, 128 characters per token); missing/malformed input fails open.
 The plugin performs no CSS/filesystem scan, direct I/O, watcher, network, or
 Tailwind/config execution. VS Code extension users set
