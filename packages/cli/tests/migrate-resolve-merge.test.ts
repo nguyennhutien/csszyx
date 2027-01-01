@@ -130,6 +130,27 @@ describe('resolve-todos merges into an existing sz prop', () => {
         expect(out.code).toBe('<div sz={{ m: 1, p: 4 }} />');
     });
 
+    it('leaves a marker of a key the sz object has in className', () => {
+        // The first pass left `group` there, beside the variant it wrote.
+        const out = run(
+            '<div className="group btn" sz={{ group: { hover: { p: 4 } } }} />',
+            { btn: 'm-2' },
+            true,
+        );
+        expect(out.code).toContain('className="group"');
+        expect(out.code).toContain('m: 2');
+        expect(out.code).not.toContain('@sz-todo');
+        expect(out.warnings).toEqual([]);
+    });
+
+    it('does not rewrite a className the map decides nothing of', () => {
+        const source = '<div className="btn group" sz={{ group: { hover: { p: 4 } } }} />';
+        const out = run(source, { other: 'm-2' });
+        expect(out.code).toBe(source);
+        expect(out.changed).toBe(false);
+        expect(out.warnings).toEqual([]);
+    });
+
     it('describes an element whose name is not a plain identifier', () => {
         // A namespaced tag is not a component — migration applies — but it has
         // no bare name to put in the message.

@@ -134,9 +134,8 @@ export const REVERSE_BOOLEAN_MAP: Record<string, string> = {
     'appearance-auto': 'appearance',
 };
 
-// Values that mean "use the prop name as-is with value true". `cssProperty`
-// marks single-property utilities so the variant parser fails closed on a
-// scope conflict (e.g. `block flex` → two display values).
+// Values that mean "use the prop name as-is with value true". `cssProperty` is
+// the CSS property of a single-property utility, which `parseClass` answers.
 export const BOOLEAN_VALUE_MAP: Record<
     string,
     { prop: string; value: unknown; cssProperty?: string }
@@ -162,9 +161,8 @@ export const BOOLEAN_VALUE_MAP: Record<
     'divide-double': { prop: 'divideStyle', value: 'double' },
     'divide-none': { prop: 'divideStyle', value: 'none' },
 
-    // Font numeric: one key per group. The group's Tailwind variable is its
-    // `cssProperty`, so two keywords of one group fail closed while different
-    // groups — which all set `font-variant-numeric` — still combine.
+    // Font numeric: one key per group, the group's Tailwind variable as its
+    // `cssProperty`. The groups all set `font-variant-numeric` and combine.
     'normal-nums': { prop: 'nums', value: 'normal', cssProperty: 'font-variant-numeric' },
     'lining-nums': { prop: 'numFigure', value: 'lining', cssProperty: '--tw-numeric-figure' },
     'oldstyle-nums': { prop: 'numFigure', value: 'oldstyle', cssProperty: '--tw-numeric-figure' },
@@ -218,7 +216,7 @@ export const BOOLEAN_VALUE_MAP: Record<
     'transform-none': { prop: 'transform', value: 'none' },
     'transform-gpu': { prop: 'transform', value: 'gpu' },
     'transform-cpu': { prop: 'transform', value: 'cpu' },
-    // transform-style (3d / flat) — single CSS property, so fail-closed on conflict.
+    // transform-style (3d / flat)
     'transform-3d': { prop: 'transformStyle', value: '3d', cssProperty: 'transform-style' },
     'transform-flat': { prop: 'transformStyle', value: 'flat', cssProperty: 'transform-style' },
     // 3D scale/translate keyword shorthands carry the literal '3d' value.

@@ -989,17 +989,10 @@ fn disambiguate(
         return None;
     }
     let (_, rule) = class_rules::select(class_rules::rules_for(prefix), &shape)?;
-    let mut parsed = ParsedClass::new(
+    let parsed = ParsedClass::new(
         &class_rules::prop_name(rule, prefix),
         class_rules::emit(rule, prefix, &shape, negative, judge)?,
     );
-    // One key writes two properties: `break-words` sets `overflow-wrap` and the
-    // other values `word-break`, and `mask` is an image or a position. Naming
-    // the key as the property keeps two of them in `className`, where both
-    // apply.
-    if matches!(prefix, "break" | "mask") && parsed.prop == prefix {
-        parsed.css_property = Some(prefix.to_string());
-    }
     (lowers_as_reference(&parsed) && lowers_without_spaces(&parsed)).then_some(parsed)
 }
 
@@ -2238,14 +2231,8 @@ mod tests {
             r#"{"prop":"maskLinear","value":{"to":{"color":"%"}}}"#
         );
         // Not a layer or keyword: left to the prefix path.
-        assert_eq!(
-            mask_json("mask-b-20"),
-            r#"{"prop":"mask","value":"b-20","cssProperty":"mask"}"#
-        );
-        assert_eq!(
-            mask_json("mask-none"),
-            r#"{"prop":"mask","value":"none","cssProperty":"mask"}"#
-        );
+        assert_eq!(mask_json("mask-b-20"), r#"{"prop":"mask","value":"b-20"}"#);
+        assert_eq!(mask_json("mask-none"), r#"{"prop":"mask","value":"none"}"#);
     }
 
     /// A number alone in a `leading` modifier's brackets keeps them, since

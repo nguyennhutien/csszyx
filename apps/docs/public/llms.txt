@@ -1400,9 +1400,11 @@ of classes the developer has explicitly flagged as "not yet decided."
 
 Boolean sugar like `{ flex: true }` was removed — use `{ display: 'flex' }`.
 The migrate command uses `display` so duplicate display utilities are visible as
-one semantic CSS property. Conflicting display utilities in the same variant
-scope, such as `block flex` or `md:block md:flex`, are left unresolved instead
-of guessed. `flex flex-1` is safe and migrates to
+one semantic CSS property. Two classes that set the same thing in one variant
+scope, such as `block flex` or `md:p-4 md:p-2`, stay in `className`, and migrate
+lists them: an `sz` key holds one value. A `group` or `peer` marker beside its own
+variants (`group group-hover:p-4`) stays there for the same reason. Migrate does
+not list it, since that is its final form. `flex flex-1` is safe and migrates to
 `{ display: 'flex', flex: '1' }` (the `flex` shorthand stays — only the
 `flex: true` display alias was removed).
 

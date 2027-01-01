@@ -19,6 +19,7 @@ mod html;
 mod json;
 mod line_endings;
 mod normalize;
+mod property_keys;
 mod source;
 mod stylesheet_order;
 mod sz_codegen;

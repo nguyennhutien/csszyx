@@ -357,8 +357,8 @@ pub struct ParsedClass {
     pub prop: String,
     /// The sz value.
     pub value: SzValue,
-    /// The single CSS property the utility sets, when the variant parser
-    /// needs to refuse two classes that fight over it.
+    /// The single CSS property a keyword utility sets, for a caller that asks
+    /// about one class. The conversion compares sz keys.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub css_property: Option<String>,
     /// A companion prop emitted alongside `prop`: `text-sm/6` is `text` plus

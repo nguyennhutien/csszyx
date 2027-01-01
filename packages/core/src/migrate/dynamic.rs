@@ -42,11 +42,40 @@ pub struct PatternResult {
     pub migrated: bool,
 }
 
-fn skip(unrecognized: Vec<String>, warnings: Vec<String>) -> PatternResult {
-    PatternResult {
-        unrecognized,
-        warnings,
-        ..PatternResult::default()
+/// The classes of an expression that its sz object cannot carry.
+#[derive(Default)]
+struct Uncarried {
+    /// Classes the class parser did not know.
+    unrecognized: Vec<String>,
+    /// Classes that have to stay in className: one a custom map keeps, and a
+    /// `group` or `peer` marker beside the variants of its key.
+    kept: Vec<String>,
+}
+
+impl Uncarried {
+    /// The expression as it was, with no reason to give.
+    fn skip(self) -> PatternResult {
+        PatternResult {
+            unrecognized: self.unrecognized,
+            ..PatternResult::default()
+        }
+    }
+
+    /// The expression as it was. A class that has to stay in className is the
+    /// reason when `part` holds one, and `warning` is otherwise.
+    fn skip_with(self, warning: String, part: &str) -> PatternResult {
+        let warning = if self.kept.is_empty() {
+            warning
+        } else {
+            format!(
+                "`{}` has to stay in className, so the expression is left as written: {part}",
+                self.kept.join(" ")
+            )
+        };
+        PatternResult {
+            warnings: vec![warning],
+            ..self.skip()
+        }
     }
 }
 
@@ -72,23 +101,24 @@ pub fn handle_clsx_call(
     source: &str,
     lookup: Lookup<'_>,
 ) -> PatternResult {
-    let mut warnings = Vec::new();
-    let mut unrecognized = Vec::new();
+    let mut uncarried = Uncarried::default();
     let mut elements = Vec::new();
     let mut converted = 0;
 
     for argument in &call.arguments {
-        let Some(expression) = convert_clsx_argument(argument, source, lookup, &mut unrecognized)
+        let Some(expression) = convert_clsx_argument(argument, source, lookup, &mut uncarried)
         else {
-            warnings.push(cannot_migrate_clsx_argument(argument, source));
-            return skip(unrecognized, warnings);
+            return uncarried.skip_with(
+                cannot_migrate_clsx_argument(argument, source),
+                slice(source, argument.span()),
+            );
         };
         elements.push(expression);
         converted += 1;
     }
 
     if elements.is_empty() {
-        return skip(unrecognized, warnings);
+        return uncarried.skip();
     }
     if elements.len() == 1 && !elements[0].contains("&&") && !elements[0].contains('?') {
         return migrated(format!("sz={{{}}}", elements[0]), converted);
@@ -100,17 +130,17 @@ fn convert_clsx_argument(
     argument: &Argument<'_>,
     source: &str,
     lookup: Lookup<'_>,
-    unrecognized: &mut Vec<String>,
+    uncarried: &mut Uncarried,
 ) -> Option<String> {
     match argument {
         Argument::StringLiteral(literal) => {
-            migrate_string(literal.value.as_str()?, lookup, unrecognized)
+            migrate_string(literal.value.as_str()?, lookup, uncarried)
         }
         Argument::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
-            logical_and_inner(logical, source, lookup, unrecognized)
+            logical_and_inner(logical, source, lookup, uncarried)
         }
         Argument::ConditionalExpression(conditional) => {
-            ternary_inner(conditional, source, lookup, unrecognized)
+            ternary_inner(conditional, source, lookup, uncarried)
         }
         _ => None,
     }
@@ -133,11 +163,11 @@ pub fn handle_ternary(
     source: &str,
     lookup: Lookup<'_>,
 ) -> PatternResult {
-    let mut unrecognized = Vec::new();
-    let Some(expression) = ternary_inner(conditional, source, lookup, &mut unrecognized) else {
-        return skip(
-            unrecognized,
-            vec!["Ternary branches must be string literals".to_string()],
+    let mut uncarried = Uncarried::default();
+    let Some(expression) = ternary_inner(conditional, source, lookup, &mut uncarried) else {
+        return uncarried.skip_with(
+            "Ternary branches must be string literals".to_string(),
+            slice(source, conditional.span),
         );
     };
     migrated(format!("sz={{{expression}}}"), 1)
@@ -150,11 +180,11 @@ pub fn handle_logical_and(
     source: &str,
     lookup: Lookup<'_>,
 ) -> PatternResult {
-    let mut unrecognized = Vec::new();
-    let Some(expression) = logical_and_inner(logical, source, lookup, &mut unrecognized) else {
-        return skip(
-            unrecognized,
-            vec!["Right side of && must be a string literal".to_string()],
+    let mut uncarried = Uncarried::default();
+    let Some(expression) = logical_and_inner(logical, source, lookup, &mut uncarried) else {
+        return uncarried.skip_with(
+            "Right side of && must be a string literal".to_string(),
+            slice(source, logical.span),
         );
     };
     migrated(format!("sz={{{expression}}}"), 1)
@@ -170,7 +200,7 @@ pub fn handle_template_literal(
     source: &str,
     lookup: Lookup<'_>,
 ) -> PatternResult {
-    let mut unrecognized = Vec::new();
+    let mut uncarried = Uncarried::default();
     let mut static_text = String::new();
     let mut expressions = template.expressions.iter();
     let mut dynamic_expressions = Vec::new();
@@ -184,14 +214,14 @@ pub fn handle_template_literal(
             .cooked
             .map_or(Some(quasi.value.raw.as_str()), oxc_str::JSStr::as_str)
         else {
-            return skip(unrecognized, Vec::new());
+            return uncarried.skip();
         };
         static_text.push_str(text);
         static_text.push(' ');
         match expressions.next() {
             Some(Expression::StringLiteral(literal)) => {
                 let Some(text) = literal.value.as_str() else {
-                    return skip(unrecognized, Vec::new());
+                    return uncarried.skip();
                 };
                 static_text.push_str(text);
                 static_text.push(' ');
@@ -206,14 +236,9 @@ pub fn handle_template_literal(
     let words = static_text.trim_matches(is_class_space);
     let has_base = !words.is_empty();
     if has_base {
-        let Some(base) = migrate_string(words, lookup, &mut unrecognized) else {
-            return skip(
-                unrecognized,
-                vec![format!(
-                    "Cannot migrate template text: {}",
-                    slice(source, template.span)
-                )],
-            );
+        let Some(base) = migrate_string(words, lookup, &mut uncarried) else {
+            let text = slice(source, template.span);
+            return uncarried.skip_with(format!("Cannot migrate template text: {text}"), text);
         };
         parts.push(base);
         converted += 1;
@@ -221,10 +246,10 @@ pub fn handle_template_literal(
     for expression in dynamic_expressions {
         let migrated = match expression {
             Expression::ConditionalExpression(conditional) => {
-                ternary_inner(conditional, source, lookup, &mut unrecognized)
+                ternary_inner(conditional, source, lookup, &mut uncarried)
             }
             Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
-                logical_and_inner(logical, source, lookup, &mut unrecognized)
+                logical_and_inner(logical, source, lookup, &mut uncarried)
             }
             _ => None,
         };
@@ -235,14 +260,14 @@ pub fn handle_template_literal(
                 _ => "template expression",
             };
             let text = slice(source, expression.span());
-            return skip(unrecognized, vec![format!("Cannot migrate {kind}: {text}")]);
+            return uncarried.skip_with(format!("Cannot migrate {kind}: {text}"), text);
         };
         parts.push(element);
         converted += 1;
     }
 
     match parts.as_slice() {
-        [] => skip(unrecognized, Vec::new()),
+        [] => uncarried.skip(),
         [only] if has_base => migrated(format!("sz={{{only}}}"), converted),
         _ => migrated(format!("sz={{[{}]}}", parts.join(", ")), converted),
     }
@@ -255,7 +280,7 @@ fn ternary_inner(
     conditional: &ConditionalExpression<'_>,
     source: &str,
     lookup: Lookup<'_>,
-    unrecognized: &mut Vec<String>,
+    uncarried: &mut Uncarried,
 ) -> Option<String> {
     let (Expression::StringLiteral(consequent), Expression::StringLiteral(alternate)) =
         (&conditional.consequent, &conditional.alternate)
@@ -267,17 +292,17 @@ fn ternary_inner(
     let alternate = alternate.value.as_str()?.trim_matches(is_class_space);
 
     if alternate.is_empty() {
-        let object = migrate_string(consequent, lookup, unrecognized)?;
+        let object = migrate_string(consequent, lookup, uncarried)?;
         return Some(format!("{} && {object}", operand_of_and(test, source)));
     }
     if consequent.is_empty() {
-        let object = migrate_string(alternate, lookup, unrecognized)?;
+        let object = migrate_string(alternate, lookup, uncarried)?;
         return Some(format!("!{} && {object}", operand_of_not(test, source)));
     }
 
     // Both, before either answers: each reports the classes it cannot write.
-    let consequent = migrate_string(consequent, lookup, unrecognized);
-    let alternate = migrate_string(alternate, lookup, unrecognized);
+    let consequent = migrate_string(consequent, lookup, uncarried);
+    let alternate = migrate_string(alternate, lookup, uncarried);
     Some(format!(
         "{} ? {} : {}",
         parenthesized_if(binds_looser_than_or(test), test, source),
@@ -292,12 +317,12 @@ fn logical_and_inner(
     logical: &LogicalExpression<'_>,
     source: &str,
     lookup: Lookup<'_>,
-    unrecognized: &mut Vec<String>,
+    uncarried: &mut Uncarried,
 ) -> Option<String> {
     let Expression::StringLiteral(right) = &logical.right else {
         return None;
     };
-    let object = migrate_string(right.value.as_str()?, lookup, unrecognized)?;
+    let object = migrate_string(right.value.as_str()?, lookup, uncarried)?;
     Some(format!(
         "{} && {object}",
         operand_of_and(&logical.left, source)
@@ -305,17 +330,17 @@ fn logical_and_inner(
 }
 
 /// A class string as an object literal, or `None` when it is empty or holds a
-/// class the object cannot carry: one the class parser does not know, which is
-/// added to `unrecognized`, or one a custom map keeps in className.
+/// class the object cannot carry, which is added to `uncarried`.
 fn migrate_string(
     class_name: &str,
     lookup: Lookup<'_>,
-    unrecognized: &mut Vec<String>,
+    uncarried: &mut Uncarried,
 ) -> Option<String> {
     let converted = class_name_to_sz_object_with(class_name.trim_matches(is_class_space), lookup);
-    let whole = converted.unrecognized.is_empty() && converted.keep_in_class_name.is_empty();
-    unrecognized.extend(converted.unrecognized);
-    (whole && !converted.sz_object.is_empty()).then(|| sz_object_literal(&converted.sz_object))
+    uncarried.unrecognized.extend(converted.unrecognized);
+    uncarried.kept.extend(converted.keep_in_class_name);
+    (converted.class_name.is_empty() && !converted.sz_object.is_empty())
+        .then(|| sz_object_literal(&converted.sz_object))
 }
 
 /// The source text of a condition, in parentheses when `wrap` says so. The

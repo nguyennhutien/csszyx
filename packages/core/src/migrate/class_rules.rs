@@ -731,22 +731,6 @@ pub fn is_arbitrary_dimension(value: &str) -> bool {
     })
 }
 
-/// Whether a key takes every value its prefix's table does not know.
-///
-/// Such a key holds guesses: `border-t-hair` reads as a colour, and a theme may
-/// declare it as a width. Two classes on one of them may set two properties.
-///
-/// O(r) over the rule tables, a constant; no allocation.
-pub fn takes_unknown_values(prop: &str) -> bool {
-    RULE_TABLES.iter().any(|(_, rules)| {
-        rules.len() > 1
-            && matches!(
-                rules.last(),
-                Some(Rule { when: Always, prop: Key(key), .. }) if *key == prop
-            )
-    })
-}
-
 /// Whether the value after `prefix` is a word no table knows, so the class is
 /// a utility only if the project added that word to it (`rounded-card` from a
 /// theme) and a class of its own stylesheet otherwise (`tab-label`).
@@ -946,15 +930,6 @@ mod tests {
         assert!(!is_hinted("length:v"));
         assert!(!is_hinted("Length:--v"));
         assert!(!is_hinted("--v"));
-    }
-
-    /// `border-t-hair` may be a width or a colour. `divide-hair` can only be a
-    /// colour, since a width names its axis (`divide-x-hair`).
-    #[test]
-    fn only_a_prefix_with_several_kinds_of_value_takes_unknown_ones() {
-        assert!(takes_unknown_values("borderTColor"));
-        assert!(!takes_unknown_values("divideColor"));
-        assert!(!takes_unknown_values("p"));
     }
 
     /// A project class may start like a palette colour or end in a number.

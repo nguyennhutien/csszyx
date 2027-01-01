@@ -303,6 +303,37 @@ pub(super) const COVERED_KEYS: &[(&str, &str)] = &[
     ),
 ];
 
+/// The key `key` is compared by: one name for the keys that set one CSS
+/// property where neither sets a part of the other. `pb` and `pbe` are one
+/// padding on a horizontal page, and `col` and `colSpan` are both
+/// `grid-column`. An sz object keeps the one written later, and between their
+/// classes only Tailwind's sort decides.
+pub(super) fn one_property_key(key: &str) -> &str {
+    match key {
+        "blockSize" => "h",
+        "borderBe" => "borderB",
+        "borderBs" => "borderT",
+        "colSpan" => "col",
+        "inlineSize" => "w",
+        "insetBe" => "bottom",
+        "insetBs" => "top",
+        "maxBlockSize" => "maxH",
+        "maxInlineSize" => "maxW",
+        "mbe" => "mb",
+        "mbs" => "mt",
+        "minBlockSize" => "minH",
+        "minInlineSize" => "minW",
+        "pbe" => "pb",
+        "pbs" => "pt",
+        "rowSpan" => "row",
+        "scrollMbe" => "scrollMb",
+        "scrollMbs" => "scrollMt",
+        "scrollPbe" => "scrollPb",
+        "scrollPbs" => "scrollPt",
+        _ => key,
+    }
+}
+
 /// Put each key before the ones it covers, in the object and in every object
 /// it holds, so the sz object renders what the class list did. The other keys
 /// keep the order of the classes.

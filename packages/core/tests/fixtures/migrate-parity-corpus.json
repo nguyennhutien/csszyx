@@ -2210,7 +2210,6 @@
   {
    "c": "break-2",
    "p": {
-    "cssProperty": "break",
     "prop": "break",
     "value": "2"
    },
@@ -2228,7 +2227,6 @@
   {
    "c": "break-red-500",
    "p": {
-    "cssProperty": "break",
     "prop": "break",
     "value": "red-500"
    },
@@ -2246,7 +2244,6 @@
   {
    "c": "break-[3px]",
    "p": {
-    "cssProperty": "break",
     "prop": "break",
     "value": "[3px]"
    },
@@ -5801,7 +5798,6 @@
   {
    "c": "mask-2",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": 2
    },
@@ -5819,7 +5815,6 @@
   {
    "c": "mask-red-500",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "red-500"
    },
@@ -5837,7 +5832,6 @@
   {
    "c": "mask-[3px]",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "3px"
    },
@@ -6005,7 +5999,6 @@
   {
    "c": "mask-repeat-2",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "repeat-2"
    },
@@ -6023,7 +6016,6 @@
   {
    "c": "mask-repeat-red-500",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "repeat-red-500"
    },
@@ -6041,7 +6033,6 @@
   {
    "c": "mask-repeat-[3px]",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "repeat-[3px]"
    },
@@ -18099,7 +18090,6 @@
   {
    "c": "break-all",
    "p": {
-    "cssProperty": "break",
     "prop": "break",
     "value": "all"
    },
@@ -18117,7 +18107,6 @@
   {
    "c": "break-keep",
    "p": {
-    "cssProperty": "break",
     "prop": "break",
     "value": "keep"
    },
@@ -18135,7 +18124,6 @@
   {
    "c": "break-normal",
    "p": {
-    "cssProperty": "break",
     "prop": "break",
     "value": "normal"
    },
@@ -25429,7 +25417,6 @@
   {
    "c": "mask-(--my-mask)",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "--my-mask"
    },
@@ -25447,7 +25434,6 @@
   {
    "c": "mask-[url(/img.png)]",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "url(/img.png)"
    },
@@ -25550,7 +25536,6 @@
   {
    "c": "mask-none",
    "p": {
-    "cssProperty": "mask",
     "prop": "mask",
     "value": "none"
    },
@@ -64698,7 +64683,6 @@
   {
    "c": "break-words",
    "p": {
-    "cssProperty": "break",
     "prop": "break",
     "value": "words"
    },
@@ -65857,7 +65841,9 @@
     },
     "szText": "{\"group\":{\"hover\":{\"p\":4}}}",
     "u": [],
-    "k": [],
+    "k": [
+     "group/item"
+    ],
     "g": "{\n  group: {\n    hover: { p: 4 },\n  },\n}",
     "h": "group: {\n    hover: { p: 4 },\n  },"
    }
@@ -65867,16 +65853,18 @@
    "p": null,
    "o": {
     "sz": {
-     "p": 8,
      "hover": {
       "p": 6
      }
     },
-    "szText": "{\"p\":8,\"hover\":{\"p\":6}}",
-    "u": [],
+    "szText": "{\"hover\":{\"p\":6}}",
+    "u": [
+     "p-4",
+     "p-8"
+    ],
     "k": [],
-    "g": "{\n  p: 8,\n  hover: { p: 6 },\n}",
-    "h": "p: 8,\n  hover: { p: 6 },"
+    "g": "{\n  hover: { p: 6 },\n}",
+    "h": "hover: { p: 6 },"
    }
   },
   {
@@ -67040,13 +67028,20 @@
    },
    "o": {
     "sz": {
-     "group": "x"
+     "group": {
+      "hover": {
+       "p": 4
+      }
+     }
     },
-    "szText": "{\"group\":\"x\"}",
+    "szText": "{\"group\":{\"hover\":{\"p\":4}}}",
     "u": [],
-    "k": [],
-    "g": "{ group: 'x' }",
-    "h": "group: 'x'"
+    "k": [
+     "group/item",
+     "group/x"
+    ],
+    "g": "{\n  group: {\n    hover: { p: 4 },\n  },\n}",
+    "h": "group: {\n    hover: { p: 4 },\n  },"
    }
   },
   {
@@ -67102,32 +67097,30 @@
    "c": "text-sm/6 text-lg",
    "p": null,
    "o": {
-    "sz": {
-     "text": "lg",
-     "leading": 6
-    },
-    "szText": "{\"text\":\"lg\",\"leading\":6}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "text-sm/6",
+     "text-lg"
+    ],
     "k": [],
-    "g": "{ text: 'lg', leading: 6 }",
-    "h": "text: 'lg', leading: 6"
+    "g": "{}",
+    "h": ""
    }
   },
   {
    "c": "md:text-sm/6 md:leading-8",
    "p": null,
    "o": {
-    "sz": {
-     "md": {
-      "text": "sm",
-      "leading": 8
-     }
-    },
-    "szText": "{\"md\":{\"text\":\"sm\",\"leading\":8}}",
-    "u": [],
+    "sz": {},
+    "szText": "{}",
+    "u": [
+     "md:text-sm/6",
+     "md:leading-8"
+    ],
     "k": [],
-    "g": "{\n  md: { text: 'sm', leading: 8 },\n}",
-    "h": "md: { text: 'sm', leading: 8 },"
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -67154,17 +67147,17 @@
    "c": "group-hover:block group/item group-hover:flex",
    "p": null,
    "o": {
-    "sz": {
-     "group": "item"
-    },
-    "szText": "{\"group\":\"item\"}",
+    "sz": {},
+    "szText": "{}",
     "u": [
      "group-hover:block",
      "group-hover:flex"
     ],
-    "k": [],
-    "g": "{ group: 'item' }",
-    "h": "group: 'item'"
+    "k": [
+     "group/item"
+    ],
+    "g": "{}",
+    "h": ""
    }
   },
   {
@@ -67174,8 +67167,8 @@
     "sz": {},
     "szText": "{}",
     "u": [
-     "hover",
      "hover:block",
+     "hover",
      "hover:flex"
     ],
     "k": [],
@@ -67190,15 +67183,18 @@
     "sz": {
      "group": {
       "hover": {
+       "display": "block",
        "p": 4
       }
      }
     },
-    "szText": "{\"group\":{\"hover\":{\"p\":4}}}",
+    "szText": "{\"group\":{\"hover\":{\"display\":\"block\",\"p\":4}}}",
     "u": [],
-    "k": [],
-    "g": "{\n  group: {\n    hover: { p: 4 },\n  },\n}",
-    "h": "group: {\n    hover: { p: 4 },\n  },"
+    "k": [
+     "group/item"
+    ],
+    "g": "{\n  group: {\n    hover: { display: 'block', p: 4 },\n  },\n}",
+    "h": "group: {\n    hover: { display: 'block', p: 4 },\n  },"
    }
   },
   {

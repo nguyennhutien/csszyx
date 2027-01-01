@@ -159,6 +159,7 @@ pub fn transform_source(
             judge: Judge::new(options.served, Some(&asked))
                 .with_underscores(options.underscores, Some(&asked_underscores)),
             prefix: options.prefix,
+            ..Lookup::default()
         },
         replacements: Vec::new(),
         warnings: Vec::new(),
@@ -523,6 +524,13 @@ impl<'a> Migration<'_, '_> {
         });
     }
 
+    /// List the classes an element keeps for want of a reading, and mark the
+    /// element when asked to.
+    fn list_unrecognized(&mut self, unrecognized: Vec<String>) {
+        self.inject_todo_comment(&unrecognized);
+        self.classes_unrecognized.extend(unrecognized);
+    }
+
     fn apply_static_class_migration(&mut self, value: &str, range: (usize, usize)) {
         let (replacement, unrecognized) = process_static_string(value, self.lookup);
         let Some(replacement) = replacement else {
@@ -537,9 +545,7 @@ impl<'a> Migration<'_, '_> {
             text: replacement,
         });
         self.stats.class_names_transformed += 1;
-        self.classes_unrecognized
-            .extend(unrecognized.iter().cloned());
-        self.inject_todo_comment(&unrecognized);
+        self.list_unrecognized(unrecognized);
     }
 
     fn migrate_class_expression(&mut self, expression: &JSXExpression<'a>, range: (usize, usize)) {
@@ -570,9 +576,7 @@ impl<'a> Migration<'_, '_> {
                     .map(|warning| format!("[{file_path}] {warning}")),
             );
         }
-        self.classes_unrecognized
-            .extend(result.unrecognized.iter().cloned());
-        self.inject_todo_comment(&result.unrecognized);
+        self.list_unrecognized(result.unrecognized);
     }
 
     fn dynamic_pattern_result(&self, expression: &JSXExpression<'a>) -> Option<PatternResult> {
@@ -633,22 +637,23 @@ impl<'a> Migration<'_, '_> {
         // text and never holds a lone surrogate; it decodes its references.
         let text = decode_jsx_attribute_text(literal.value.as_str().unwrap_or_default());
         let trimmed = text.trim_matches(is_class_space);
-        let converted = class_name_to_sz_object_with(trimmed, self.lookup);
-        let mut remaining = converted.keep_in_class_name.clone();
-        remaining.extend(converted.unrecognized.iter().cloned());
-        let class_name_changed = remaining.join(" ") != tokenize(trimmed).join(" ");
-        let unrecognized = converted.unrecognized.clone();
-        if !writes_back(&remaining) {
-            self.classes_unrecognized
-                .extend(unrecognized.iter().cloned());
-            self.inject_todo_comment(&unrecognized);
+        let converted = class_name_to_sz_object_with(
+            trimmed,
+            Lookup {
+                sz_keys: &existing_keys,
+                ..self.lookup
+            },
+        );
+        let remaining = converted.class_name.join(" ");
+        let class_name_changed = remaining != tokenize(trimmed).join(" ");
+        let unrecognized = converted.unrecognized;
+        if !fits_jsx_attribute_string(&remaining) {
+            self.list_unrecognized(unrecognized);
             return false;
         }
 
         if converted.sz_object.is_empty() && !class_name_changed {
-            self.classes_unrecognized
-                .extend(unrecognized.iter().cloned());
-            self.inject_todo_comment(&unrecognized);
+            self.list_unrecognized(unrecognized);
             return false;
         }
         let clashes: Vec<&String> = converted
@@ -663,9 +668,7 @@ impl<'a> Migration<'_, '_> {
                 self.file_path,
                 clashes.iter().map(|key| key.as_str()).collect::<Vec<_>>().join(", ")
             ));
-            self.classes_unrecognized
-                .extend(unrecognized.iter().cloned());
-            self.inject_todo_comment(&unrecognized);
+            self.list_unrecognized(unrecognized);
             return false;
         }
 
@@ -706,13 +709,11 @@ impl<'a> Migration<'_, '_> {
             self.replacements.push(Replacement {
                 start: range.0,
                 end: range.1,
-                text: format!("className=\"{}\"", remaining.join(" ")),
+                text: format!("className=\"{remaining}\""),
             });
         }
         self.stats.class_names_transformed += 1;
-        self.classes_unrecognized
-            .extend(unrecognized.iter().cloned());
-        self.inject_todo_comment(&unrecognized);
+        self.list_unrecognized(unrecognized);
         true
     }
 }
@@ -741,29 +742,22 @@ fn static_sz(object: &ObjectExpression<'_>) -> SiblingSz {
     }
 }
 
-/// Whether the classes that stay in className can go back into an attribute
-/// string: one JSX would read differently (`a"b`, `a&b`) leaves the element
-/// as it was.
-fn writes_back(remaining: &[String]) -> bool {
-    fits_jsx_attribute_string(&remaining.join(" "))
-}
-
 /// A static className as the attribute text that replaces it: `sz={{ … }}`,
 /// preceded by the classes that stay in className when there are any. `None`
-/// leaves the attribute as written. The classes the parser does not know come
-/// with either answer.
+/// leaves the attribute as written, as does a class that stays and that JSX
+/// would read differently in an attribute string (`a"b`, `a&b`). The classes
+/// the parser does not know come with either answer.
 fn process_static_string(class_name: &str, lookup: Lookup<'_>) -> (Option<String>, Vec<String>) {
     let converted = class_name_to_sz_object_with(class_name.trim_matches(is_class_space), lookup);
-    let mut remaining = converted.keep_in_class_name;
-    remaining.extend(converted.unrecognized.iter().cloned());
-    if converted.sz_object.is_empty() || !writes_back(&remaining) {
+    let remaining = converted.class_name.join(" ");
+    if converted.sz_object.is_empty() || !fits_jsx_attribute_string(&remaining) {
         return (None, converted.unrecognized);
     }
     let expression = sz_expression(&converted.sz_object);
     let kept = if remaining.is_empty() {
         String::new()
     } else {
-        format!("className=\"{}\" ", remaining.join(" "))
+        format!("className=\"{remaining}\" ")
     };
     (
         Some(format!("{kept}sz={expression}")),
@@ -773,6 +767,7 @@ fn process_static_string(class_name: &str, lookup: Lookup<'_>) -> (Option<String
 
 #[cfg(test)]
 mod tests {
+    use super::super::value::SzValue;
     use super::*;
 
     /// What replaces the attribute holds `sz` alone, so an expression with a
@@ -815,6 +810,84 @@ mod tests {
         }
     }
 
+    /// The reason such an expression stays is the class that has to stay in
+    /// className, so the warning names it.
+    #[test]
+    fn names_the_class_that_keeps_an_expression_as_written() {
+        let mut map = SzObject::new();
+        map.insert("keepme".to_string(), SzValue::from("sz:keep"));
+        let options = TransformOptions {
+            custom_map: Some(&map),
+            ..TransformOptions::default()
+        };
+        for (class_name, named, part) in [
+            (
+                "cn('group group-hover:p-4', on && 'm-2')",
+                "group",
+                "'group group-hover:p-4'",
+            ),
+            (
+                "on ? 'm-2' : 'group/a group-hover:p-4 peer peer-checked:m-1'",
+                "group/a peer",
+                "on ? 'm-2' : 'group/a group-hover:p-4 peer peer-checked:m-1'",
+            ),
+            ("on && 'p-4 keepme'", "keepme", "on && 'p-4 keepme'"),
+            (
+                "`p-4 keepme ${on && 'm-2'}`",
+                "keepme",
+                "`p-4 keepme ${on && 'm-2'}`",
+            ),
+            (
+                "`p-4 ${on && 'keepme m-2'}`",
+                "keepme",
+                "on && 'keepme m-2'",
+            ),
+        ] {
+            let source = format!("const A = () => <div className={{{class_name}}} />;");
+            let result = transform_source(&source, "A.tsx", &options);
+            assert_eq!(result.code, source);
+            assert_eq!(result.stats.classes_unrecognized, [] as [&str; 0]);
+            assert_eq!(
+                result.warnings,
+                [format!(
+                    "[A.tsx] `{named}` has to stay in className, so the expression is left as written: {part}"
+                )]
+            );
+        }
+    }
+
+    /// A marker that stays is in its place, so there is nothing to do.
+    #[test]
+    fn a_marker_that_stays_in_class_name_gets_no_todo() {
+        let options = TransformOptions {
+            inject_todos: true,
+            ..TransformOptions::default()
+        };
+        let source =
+            "const A = () => <i className=\"group/list flex group-data-open/tabs:h-9\" />;";
+        let result = transform_source(source, "A.tsx", &options);
+        assert!(
+            result
+                .code
+                .starts_with("const A = () => <i className=\"group/list\" sz={{"),
+            "{}",
+            result.code
+        );
+        assert!(result.code.contains("open: { h: 9 }"), "{}", result.code);
+    }
+
+    /// The classes that stay keep the order they were written in.
+    #[test]
+    fn the_classes_that_stay_keep_their_order() {
+        let source = "const A = () => <i className=\"foo group m-1 group-hover:p-4 bar\" />;";
+        let result = transform_source(source, "A.tsx", &TransformOptions::default());
+        assert!(
+            result.code.contains("className=\"foo group bar\" sz="),
+            "{}",
+            result.code
+        );
+    }
+
     /// The parser drops the author's parentheses, and each place a condition
     /// goes to needs its own.
     #[test]
@@ -851,10 +924,10 @@ mod tests {
 
     #[test]
     fn lists_the_classes_of_a_static_class_name_it_leaves() {
-        let source = "const A = () => <div className=\"foo\" />;";
+        let source = "const A = () => <div className=\"foo p-4 p-2\" />;";
         let result = transform_source(source, "A.tsx", &TransformOptions::default());
         assert_eq!(result.code, source);
-        assert_eq!(result.stats.classes_unrecognized, ["foo"]);
+        assert_eq!(result.stats.classes_unrecognized, ["foo", "p-4", "p-2"]);
         assert_eq!(result.stats.class_names_skipped, 0);
     }
 
@@ -995,10 +1068,7 @@ mod tests {
     #[test]
     fn merges_a_class_name_into_a_sibling_sz_as_jsx_decodes_it() {
         let mut map = SzObject::new();
-        map.insert(
-            "mystery".to_string(),
-            super::super::value::SzValue::from("p-4"),
-        );
+        map.insert("mystery".to_string(), SzValue::from("p-4"));
         let options = TransformOptions {
             custom_map: Some(&map),
             ..TransformOptions::default()
@@ -1038,5 +1108,62 @@ mod tests {
         }
         assert!(fast_path_result("const isz = 1; a == b;", true).is_some());
         assert!(fast_path_result("if (sz == null) {}", true).is_some());
+    }
+
+    /// What a file becomes in one pass.
+    fn one_pass(source: &str) -> String {
+        transform_source(source, "A.tsx", &TransformOptions::default()).code
+    }
+
+    /// The build takes a class out of `className` when an sz class covers it,
+    /// and a colour on a logical side has no sz key to move to.
+    #[test]
+    fn a_key_that_covers_a_logical_side_colour_stays_with_it() {
+        for (class_name, left, sz) in [
+            (
+                "border border-blue-500 border-s-red-500",
+                "border-blue-500 border-s-red-500",
+                "{ border: true }",
+            ),
+            (
+                "p-4 border-x-blue-500 border-e-red-500",
+                "border-x-blue-500 border-e-red-500",
+                "{ p: 4 }",
+            ),
+            (
+                "p-4 border-y-blue-500 border-bs-red-500/50",
+                "border-y-blue-500 border-bs-red-500/50",
+                "{ p: 4 }",
+            ),
+            (
+                "p-4 md:border-blue-500 md:border-be-red-500",
+                "md:border-blue-500 md:border-be-red-500",
+                "{ p: 4 }",
+            ),
+            // Another side, and another scope, are not covered.
+            (
+                "border-y-blue-500 border-s-red-500",
+                "border-s-red-500",
+                "{ borderYColor: 'blue-500' }",
+            ),
+            (
+                "border-blue-500 md:border-s-red-500",
+                "md:border-s-red-500",
+                "{ borderColor: 'blue-500' }",
+            ),
+            // A class that is no border colour covers nothing.
+            (
+                "card border-y-blue-500",
+                "card",
+                "{ borderYColor: 'blue-500' }",
+            ),
+        ] {
+            assert_eq!(
+                one_pass(&format!(
+                    "const A = () => <b className=\"{class_name}\" />;"
+                )),
+                format!("const A = () => <b className=\"{left}\" sz={{{sz}}} />;")
+            );
+        }
     }
 }

@@ -142,20 +142,6 @@ function carries(expected: string, output: ReadonlySet<string>): boolean {
 }
 
 /**
- * Elements where two classes land on one sz key and migrate keeps the later.
- *
- * Each needs a decision about the key, not a table fix, so they are listed
- * rather than skipped: the gate fails when one of them stops losing a class,
- * and the entry has to go.
- */
-const KNOWN_CLASS_LOSS: ReadonlyMap<string, string> = new Map([
-    [
-        'outline outline-offset-2 outline-0 focus-visible:outline-2',
-        'bare `outline` and `outline-0` both write `outline`',
-    ],
-]);
-
-/**
  * Assert that migrating one corpus element loses none of its classes.
  *
  * The round-trip above proves nothing was invented; this is the other
@@ -180,12 +166,6 @@ function assertNoClassLost(classString: string): void {
                 expected => !carries(expected, output),
             ),
         );
-    if (KNOWN_CLASS_LOSS.has(classString)) {
-        expect(lost, 'a known loss no longer loses a class; remove it from the list').not.toEqual(
-            [],
-        );
-        return;
-    }
     expect(lost, `migrate dropped a class from "${classString}"`).toEqual([]);
 }
 

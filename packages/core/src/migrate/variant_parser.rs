@@ -2,18 +2,17 @@
 //!
 //! Each token splits into its variant chain and base class; the base class
 //! goes through the class parser, the variants become the keys the value
-//! nests under. Two classes that set the same CSS property in the same
-//! variant scope — `block flex` — cannot both be right, so the conversion
-//! refuses both and leaves them in `className` rather than picking one. A
-//! migration-resolution map, when given, answers for a token before the
-//! parser is asked.
+//! nests under. An sz key holds one value, so two classes that set the same
+//! thing in the same variant scope — `block flex`, `p-4 p-2` — both stay in
+//! `className` rather than migrate picking one. A migration-resolution map,
+//! when given, answers for a token before the parser is asked.
 
 use std::collections::{HashMap, HashSet};
 
 use super::class_parser::{find_top_level_slash, parse_class_judged};
-use super::class_rules::takes_unknown_values;
 use super::class_rules::wrapped;
-use super::stylesheet_order::put_wide_keys_first;
+use super::property_keys::keys_covering;
+use super::stylesheet_order::{one_property_key, put_wide_keys_first, COVERED_KEYS};
 use super::value::{is_class_space, SzObject, SzValue};
 use super::verdict::Judge;
 use crate::transform::generated::migrate_tables::reverse_variant;
@@ -32,8 +31,27 @@ pub struct Conversion {
     pub sz_object: SzObject,
     /// Tokens migrate could not convert, to stay in `className`.
     pub unrecognized: Vec<String>,
-    /// Tokens the resolution map said to keep in `className`.
+    /// Tokens that stay in `className` on purpose: the ones the resolution
+    /// map keeps, and a marker beside the variants of its key.
     pub keep_in_class_name: Vec<String>,
+    /// What `className` holds afterwards: the tokens of both lists above, in
+    /// the order they were written.
+    #[serde(skip)]
+    pub class_name: Vec<String>,
+}
+
+impl Conversion {
+    /// Leave a token in `className`, to be dealt with.
+    fn leave(&mut self, token: String) {
+        self.class_name.push(token.clone());
+        self.unrecognized.push(token);
+    }
+
+    /// Keep a token in `className`, where it belongs.
+    fn keep(&mut self, token: String) {
+        self.class_name.push(token.clone());
+        self.keep_in_class_name.push(token);
+    }
 }
 
 /// Keep the token in `className`, acknowledged.
@@ -241,55 +259,81 @@ struct ParsedToken {
     key_path: Vec<String>,
     prop: String,
     value: SzValue,
-    css_property: Option<String>,
     extra: Option<(String, SzValue)>,
 }
 
 impl ParsedToken {
-    /// The variant scope a CSS-property conflict is judged in.
-    fn scope(&self) -> String {
-        self.key_path.join("\0")
+    /// Whether two tokens of one scope write the same sz entries.
+    fn writes_as(&self, other: &Self) -> bool {
+        self.prop == other.prop && self.value == other.value && self.extra == other.extra
+    }
+
+    /// What the class sets, one name each: two classes of a scope that share
+    /// one and are not the same class cannot both be in its sz object.
+    fn names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        if MASK_SLOTS.contains(&self.prop.as_str()) {
+            push_mask_parts(self.prop.clone(), &self.value, &mut names);
+        } else {
+            names.push(one_property_key(&self.prop).to_string());
+        }
+        names.extend(self.extra.iter().map(|(prop, _)| prop.clone()));
+        names
+    }
+
+    /// Write the class into the sz object, under its variants.
+    fn place(self, object: &mut SzObject) {
+        set_nested(object, &self.key_path, &self.prop, self.value);
+        if let Some((prop, value)) = self.extra {
+            set_nested(object, &self.key_path, &prop, value);
+        }
+    }
+}
+
+/// Name the parts of a mask layer that `value` sets at `path`. A side names
+/// each edge it covers, and a stop written as a plain value takes the place
+/// of its position and its colour.
+fn push_mask_parts(path: String, value: &SzValue, names: &mut Vec<String>) {
+    let SzValue::Object(members) = value else {
+        names.extend([format!("{path} at"), format!("{path} color"), path]);
+        return;
+    };
+    for (member, inner) in members.iter() {
+        let edges = match member.as_str() {
+            "x" => vec!["l", "r"],
+            "y" => vec!["t", "b"],
+            other => vec![other],
+        };
+        for edge in edges {
+            push_mask_parts(format!("{path} {edge}"), inner, names);
+        }
     }
 }
 
 fn parse_class_token(token: &str, judge: Judge<'_>) -> Option<ParsedToken> {
     let (variants, base_class) = extract_variants(token);
     let parsed = parse_class_judged(base_class, judge)?;
-    // A key that takes every unknown value names itself as the property, so
-    // two classes on it both stay in `className`, where both apply.
-    let css_property = parsed
-        .css_property
-        .or_else(|| takes_unknown_values(&parsed.prop).then(|| parsed.prop.clone()));
     Some(ParsedToken {
         key_path: variants.into_iter().flat_map(map_variant).collect(),
         prop: parsed.prop,
         value: parsed.value,
-        css_property,
         extra: parsed.extra.map(|extra| (extra.prop, extra.value)),
     })
 }
 
-/// The conversion in progress.
-#[derive(Default)]
-struct State {
-    conversion: Conversion,
-    /// Per variant scope, the token that set each CSS property.
-    seen: HashMap<String, HashMap<String, String>>,
-    /// Per variant scope, the CSS properties two tokens fought over.
-    conflicted: HashMap<String, HashSet<String>>,
-    /// Tokens that set a stand-alone keyword key or one of its groups, with
-    /// the scope, the family (the stand-alone key) and where they were placed.
-    grouped: Vec<Grouped>,
-}
-
-/// A token placed on a stand-alone keyword key or one of its group keys.
-struct Grouped {
-    scope: String,
-    family: String,
-    standalone: bool,
-    key_path: Vec<String>,
-    prop: String,
-    token: String,
+/// Where a token goes.
+enum Reading {
+    /// Into the sz object, unless another class of its scope sets the same.
+    Class(ParsedToken),
+    /// What the resolution map has for it, in its place: an sz object, and the
+    /// classes of a Tailwind entry that stay in `className`.
+    Mapped(Conversion),
+    /// Stays in `className`, acknowledged.
+    Keep,
+    /// Nowhere: the resolution map drops it.
+    Remove,
+    /// Stays in `className`, for want of a reading.
+    Unread,
 }
 
 /// What a conversion consults besides the classes: the resolution map, and
@@ -305,6 +349,8 @@ pub struct Lookup<'a> {
     /// is read with `<prefix>:` taken off its front, and one without it stays
     /// in `className`, since that Tailwind serves no unprefixed utility.
     pub prefix: Option<&'a str>,
+    /// The top-level keys of the sz object the element already has.
+    pub sz_keys: &'a [String],
 }
 
 impl<'a> Lookup<'a> {
@@ -332,62 +378,257 @@ pub fn class_name_to_sz_object(class_name: &str, custom_map: Option<&SzObject>) 
 /// per token.
 #[must_use]
 pub fn class_name_to_sz_object_with(class_name: &str, lookup: Lookup<'_>) -> Conversion {
-    let mut state = State::default();
-    for token in tokenize(class_name) {
-        // The resolution map names the project's own classes, which carry no
-        // Tailwind prefix, so it reads the token as written.
-        if apply_custom_map_token(token, lookup, &mut state) {
+    let tokens = tokenize(class_name);
+    let mut readings: Vec<Reading> = tokens
+        .iter()
+        .map(|token| read_token(token, lookup))
+        .collect();
+    keep_markers(&mut readings, lookup);
+    let contested = contested(&tokens, &readings, lookup);
+
+    let mut conversion = Conversion::default();
+    for ((token, reading), contested) in tokens.into_iter().zip(readings).zip(contested) {
+        match reading {
+            Reading::Class(class) if !contested => class.place(&mut conversion.sz_object),
+            Reading::Class(_) | Reading::Unread => conversion.leave(token.to_string()),
+            Reading::Mapped(mapped) => {
+                // `Object.assign`: the map's keys in JavaScript's order, each
+                // replacing what the sz object already had under it.
+                for (key, value) in mapped.sz_object.js_ordered() {
+                    conversion.sz_object.insert(key.clone(), value.clone());
+                }
+                conversion.unrecognized.extend(mapped.unrecognized);
+                conversion
+                    .keep_in_class_name
+                    .extend(mapped.keep_in_class_name);
+                conversion.class_name.extend(mapped.class_name);
+            }
+            Reading::Keep => conversion.keep(token.to_string()),
+            Reading::Remove => {}
+        }
+    }
+    put_wide_keys_first(&mut conversion.sz_object);
+    conversion
+}
+
+/// Read one token: by the resolution map, which names the project's own
+/// classes and so reads it as written, then as a class under the project's
+/// prefix.
+fn read_token(token: &str, lookup: Lookup<'_>) -> Reading {
+    lookup
+        .custom_map
+        .and_then(|map| resolve_custom_map_entry(token, map, lookup))
+        .or_else(|| {
+            let utility = unprefixed(token, lookup.prefix)?;
+            parse_class_token(utility, lookup.judge).map(Reading::Class)
+        })
+        .unwrap_or(Reading::Unread)
+}
+
+/// Keep the `group` and `peer/<name>` markers in `className` when something
+/// else has their key: a variant of it (`group group-hover:p-4`), another name
+/// (`group/row group/item`), or the sz object the element already has. An sz
+/// key cannot say both, and a marker has no CSS that could override the sz
+/// object from there.
+///
+/// Cost: linear in the classes.
+fn keep_markers(readings: &mut [Reading], lookup: Lookup<'_>) {
+    for kind in ["group", "peer"] {
+        let mut taken = lookup.sz_keys.iter().any(|key| key == kind);
+        let mut markers: Vec<(usize, SzValue)> = Vec::new();
+        for (index, reading) in readings.iter().enumerate() {
+            let value = match reading {
+                Reading::Class(class) => match class.key_path.first() {
+                    Some(variant) => {
+                        taken |= variant == kind;
+                        continue;
+                    }
+                    None if class.prop == kind => &class.value,
+                    None => continue,
+                },
+                Reading::Mapped(mapped) => match mapped.sz_object.get(kind) {
+                    Some(SzValue::Object(_)) => {
+                        taken = true;
+                        continue;
+                    }
+                    Some(value @ (SzValue::Bool(true) | SzValue::String(_))) => value,
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            taken |= markers.first().is_some_and(|(_, first)| first != value);
+            markers.push((index, value.clone()));
+        }
+        if !taken {
             continue;
         }
-        match unprefixed(token, lookup.prefix) {
-            Some(utility) => apply_parsed_token(token, utility, lookup.judge, &mut state),
-            None => state.conversion.unrecognized.push(token.to_string()),
+        for (index, name) in markers {
+            if let Reading::Mapped(mapped) = &mut readings[index] {
+                mapped.sz_object.shift_remove(kind);
+                mapped.keep(marker_class(kind, &name, lookup.prefix));
+            } else {
+                readings[index] = Reading::Keep;
+            }
         }
     }
-    keep_standalone_conflicts_as_written(&mut state);
-    put_wide_keys_first(&mut state.conversion.sz_object);
-    state.conversion
 }
 
-/// Move a stand-alone keyword and its groups back to `className` when one
-/// scope has both.
+/// The class of a marker, as the project writes it.
+fn marker_class(kind: &str, name: &SzValue, prefix: Option<&str>) -> String {
+    let mut class = prefix
+        .filter(|prefix| !prefix.is_empty())
+        .map_or_else(String::new, |prefix| format!("{prefix}:"));
+    class.push_str(kind);
+    if let SzValue::String(name) = name {
+        class.push('/');
+        class.push_str(name);
+    }
+    class
+}
+
+/// Which classes stay in `className` because the sz object could not show
+/// what they show together; one answer per reading.
 ///
-/// Between the classes, Tailwind's sort decides, not the order written: it puts
-/// the stand-alone class after its groups, so `touch-pan-x touch-none` and
-/// `touch-none touch-pan-x` both render `none`. An sz object decides by the
-/// order written instead. Both stay as written, as two classes fighting over
-/// one property do, so the page keeps rendering exactly as it did without
-/// the migration depending on how Tailwind sorts its utilities.
-fn keep_standalone_conflicts_as_written(state: &mut State) {
-    let clashes = |entry: &Grouped| {
-        state.grouped.iter().any(|other| {
-            other.scope == entry.scope
-                && other.family == entry.family
-                && other.standalone != entry.standalone
-        })
-    };
-    let moved: Vec<usize> = (0..state.grouped.len())
-        .filter(|index| clashes(&state.grouped[*index]))
-        .collect();
-    for index in moved {
-        let entry = &state.grouped[index];
-        remove_nested(
-            &mut state.conversion.sz_object,
-            &entry.key_path,
-            &entry.prop,
-        );
-        state.conversion.unrecognized.push(entry.token.clone());
+/// An sz object decides by the order it is written and a key holds one value,
+/// while between classes Tailwind's sort decides: `p-4 p-2` and `p-2 p-4` both
+/// show `p-4`. Classes that set the same thing in one scope stay as written,
+/// so the page keeps rendering as it did without the migration depending on
+/// how Tailwind sorts its utilities. So does a stand-alone keyword beside the
+/// groups it replaces (`touch-pan-x touch-none`), and a key that covers a class
+/// left in `className`, since the build lets an sz class override it there.
+///
+/// Cost: linear in what the classes set, plus one pass over `COVERED_KEYS`
+/// per scope that has such a class.
+fn contested(tokens: &[&str], readings: &[Reading], lookup: Lookup<'_>) -> Vec<bool> {
+    let mut scopes: HashMap<&[String], Vec<(usize, &ParsedToken)>> = HashMap::new();
+    for (index, reading) in readings.iter().enumerate() {
+        if let Reading::Class(class) = reading {
+            scopes
+                .entry(&class.key_path)
+                .or_default()
+                .push((index, class));
+        }
+    }
+    let mut contested = vec![false; readings.len()];
+    let covering = keys_covering_what_stays(tokens, readings, lookup.prefix);
+    for (path, classes) in &scopes {
+        contest_rivals(classes, &mut contested);
+        if let Some(keys) = covering.get(*path) {
+            for (index, class) in classes {
+                let second = class.extra.as_ref().map(|(key, _)| key.as_str());
+                contested[*index] |= keys.contains(class.prop.as_str())
+                    || second.is_some_and(|key| keys.contains(key));
+            }
+        }
+        contest_covering_classes(classes, &mut contested);
+    }
+    contested
+}
+
+/// The keys whose class the build would put in place of one that stays in
+/// `className`, by the scope it stands in.
+///
+/// Cost: linear in the classes, with one binary search for each that names a
+/// property.
+fn keys_covering_what_stays(
+    tokens: &[&str],
+    readings: &[Reading],
+    prefix: Option<&str>,
+) -> HashMap<Vec<String>, HashSet<&'static str>> {
+    let mut staying: HashMap<Vec<String>, HashSet<&'static str>> = HashMap::new();
+    for (token, reading) in tokens.iter().zip(readings) {
+        let (Reading::Unread | Reading::Keep, Some(utility)) = (reading, unprefixed(token, prefix))
+        else {
+            continue;
+        };
+        let (variants, base) = extract_variants(utility);
+        let Some(property) = property_without_a_key(base.trim_matches('!')) else {
+            continue;
+        };
+        let path = variants.into_iter().flat_map(map_variant).collect();
+        staying
+            .entry(path)
+            .or_default()
+            .extend(keys_covering(property));
+    }
+    staying
+}
+
+/// The CSS property of a class no sz key can hold: an arbitrary property
+/// (`[padding-left:4px]`), or a colour on a logical side (`border-s-red-500`).
+fn property_without_a_key(base: &str) -> Option<&str> {
+    if let Some(declaration) = base.strip_prefix('[') {
+        return declaration.split_once(':').map(|(property, _)| property);
+    }
+    [
+        ("border-s-", "border-inline-start-color"),
+        ("border-e-", "border-inline-end-color"),
+        ("border-bs-", "border-block-start-color"),
+        ("border-be-", "border-block-end-color"),
+    ]
+    .iter()
+    .find_map(|(utility, property)| base.starts_with(utility).then_some(*property))
+}
+
+/// Contest the classes of one scope that set the same thing, and a
+/// stand-alone keyword with the groups beside it.
+fn contest_rivals(classes: &[(usize, &ParsedToken)], contested: &mut [bool]) {
+    let mut by_name: HashMap<String, Vec<(usize, &ParsedToken)>> = HashMap::new();
+    let mut families: HashMap<&str, [Vec<usize>; 2]> = HashMap::new();
+    for (index, class) in classes {
+        for name in class.names() {
+            by_name.entry(name).or_default().push((*index, class));
+        }
+        if let Some((family, standalone)) = keyword_family(&class.prop, &class.value) {
+            families.entry(family).or_default()[usize::from(standalone)].push(*index);
+        }
+    }
+    for sharing in by_name.values() {
+        if sharing
+            .iter()
+            .any(|(_, class)| !class.writes_as(sharing[0].1))
+        {
+            for (index, _) in sharing {
+                contested[*index] = true;
+            }
+        }
+    }
+    for [groups, keywords] in families.values() {
+        if !groups.is_empty() && !keywords.is_empty() {
+            for index in groups.iter().chain(keywords) {
+                contested[*index] = true;
+            }
+        }
     }
 }
 
-/// What a resolution-map entry asks for a token.
-enum Action {
-    /// Merge this object; the cascade is what a Tailwind entry could not
-    /// convert and goes back to the caller as unrecognised.
-    Sz(SzObject, Vec<String>),
-    Keep,
-    Remove,
-    Unresolved,
+/// Contest every class whose key covers one of a contested class.
+///
+/// A wide key stands after every wide key it covers, so one pass over
+/// `COVERED_KEYS` settles a chain (`pl`, `px`, `p`).
+fn contest_covering_classes(classes: &[(usize, &ParsedToken)], contested: &mut [bool]) {
+    let mut staying: HashSet<&str> = HashSet::new();
+    let mut by_key: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (index, class) in classes {
+        if contested[*index] {
+            staying.insert(&class.prop);
+        }
+        by_key.entry(&class.prop).or_default().push(*index);
+    }
+    if staying.is_empty() {
+        return;
+    }
+    for (wide, covered) in COVERED_KEYS {
+        let Some(indexes) = by_key.get(wide) else {
+            continue;
+        };
+        if covered.split(' ').any(|key| staying.contains(key)) {
+            staying.insert(wide);
+            for index in indexes {
+                contested[*index] = true;
+            }
+        }
+    }
 }
 
 /// Property names every JavaScript object answers `in` for, through its
@@ -407,31 +648,34 @@ const OBJECT_PROTOTYPE_KEYS: &[&str] = &[
     "__lookupSetter__",
 ];
 
-/// The action a map holds for a token, if it holds one.
+/// Where a map sends a token, if it holds it.
 fn resolve_custom_map_entry(
     token: &str,
     custom_map: &SzObject,
     lookup: Lookup<'_>,
-) -> Option<Action> {
+) -> Option<Reading> {
     let Some(value) = custom_map.get(token) else {
         // `__proto__` is an object — `Object.prototype` — with nothing
         // enumerable to merge; the other inherited names are functions.
         if token == "__proto__" {
-            return Some(Action::Sz(SzObject::new(), Vec::new()));
+            return Some(Reading::Mapped(Conversion::default()));
         }
         return OBJECT_PROTOTYPE_KEYS
             .contains(&token)
-            .then_some(Action::Unresolved);
+            .then_some(Reading::Unread);
     };
     Some(match value {
-        SzValue::Object(object) => Action::Sz(object.clone(), Vec::new()),
+        SzValue::Object(object) => Reading::Mapped(Conversion {
+            sz_object: object.clone(),
+            ..Conversion::default()
+        }),
         SzValue::String(text) => match text.as_str() {
-            TODO_KEEP => Action::Keep,
-            TODO_REMOVE => Action::Remove,
-            TODO_PENDING => Action::Unresolved,
+            TODO_KEEP => Reading::Keep,
+            TODO_REMOVE => Reading::Remove,
+            TODO_PENDING => Reading::Unread,
             tailwind => resolve_custom_map_string(tailwind, lookup),
         },
-        _ => Action::Unresolved,
+        _ => Reading::Unread,
     })
 }
 
@@ -439,7 +683,7 @@ fn resolve_custom_map_entry(
 /// and counts only if something in it converted. It is read under the
 /// project's prefix, as the classes in the source are: it names classes that
 /// Tailwind serves.
-fn resolve_custom_map_string(tailwind: &str, lookup: Lookup<'_>) -> Action {
+fn resolve_custom_map_string(tailwind: &str, lookup: Lookup<'_>) -> Reading {
     let inner = class_name_to_sz_object_with(
         tailwind,
         Lookup {
@@ -448,36 +692,9 @@ fn resolve_custom_map_string(tailwind: &str, lookup: Lookup<'_>) -> Action {
         },
     );
     if inner.sz_object.is_empty() {
-        return Action::Unresolved;
+        return Reading::Unread;
     }
-    Action::Sz(inner.sz_object, inner.unrecognized)
-}
-
-/// Apply the map's answer for a token; `false` when the map has none.
-fn apply_custom_map_token(token: &str, lookup: Lookup<'_>, state: &mut State) -> bool {
-    let Some(action) = lookup
-        .custom_map
-        .and_then(|map| resolve_custom_map_entry(token, map, lookup))
-    else {
-        return false;
-    };
-    match action {
-        Action::Sz(object, cascade) => {
-            // `Object.assign`: the map's keys in JavaScript's order, each
-            // replacing what the sz object already had under it.
-            for (key, value) in object.js_ordered() {
-                state
-                    .conversion
-                    .sz_object
-                    .insert(key.clone(), value.clone());
-            }
-            state.conversion.unrecognized.extend(cascade);
-        }
-        Action::Keep => state.conversion.keep_in_class_name.push(token.to_string()),
-        Action::Remove => {}
-        Action::Unresolved => state.conversion.unrecognized.push(token.to_string()),
-    }
-    true
+    Reading::Mapped(inner)
 }
 
 /// The class a token names under the project's prefix: the token without
@@ -493,99 +710,39 @@ fn unprefixed<'t>(token: &'t str, prefix: Option<&str>) -> Option<&'t str> {
         })
 }
 
-/// Place one class, unless it fights an earlier class over a CSS property in
-/// the same scope, in which case both stay in `className`: `utility` is what
-/// is read, `token` what the element keeps there.
-fn apply_parsed_token(token: &str, utility: &str, judge: Judge<'_>, state: &mut State) {
-    let Some(parsed) = parse_class_token(utility, judge) else {
-        state.conversion.unrecognized.push(token.to_string());
-        return;
-    };
-    let scope = parsed.scope();
-
-    if let Some(css_property) = &parsed.css_property {
-        if state
-            .conflicted
-            .get(&scope)
-            .is_some_and(|properties| properties.contains(css_property))
-        {
-            state.conversion.unrecognized.push(token.to_string());
-            return;
-        }
-        let previous = state
-            .seen
-            .get(&scope)
-            .and_then(|properties| properties.get(css_property))
-            .filter(|previous| previous.as_str() != token)
-            .cloned();
-        if let Some(previous) = previous {
-            state
-                .conflicted
-                .entry(scope)
-                .or_default()
-                .insert(css_property.clone());
-            state.conversion.unrecognized.push(previous);
-            state.conversion.unrecognized.push(token.to_string());
-            remove_nested(
-                &mut state.conversion.sz_object,
-                &parsed.key_path,
-                &parsed.prop,
-            );
-            return;
-        }
-        state
-            .seen
-            .entry(scope.clone())
-            .or_default()
-            .insert(css_property.clone(), token.to_string());
-    }
-
-    if let Some((family, standalone)) = keyword_family(&parsed.prop, &parsed.value) {
-        state.grouped.push(Grouped {
-            scope,
-            family: family.to_string(),
-            standalone,
-            key_path: parsed.key_path.clone(),
-            prop: parsed.prop.clone(),
-            token: token.to_string(),
-        });
-    }
-    set_nested(
-        &mut state.conversion.sz_object,
-        &parsed.key_path,
-        &parsed.prop,
-        parsed.value,
-    );
-    if let Some((prop, value)) = parsed.extra {
-        set_nested(
-            &mut state.conversion.sz_object,
-            &parsed.key_path,
-            &prop,
-            value,
-        );
-    }
-}
-
 /// The keyword family a class belongs to, named by the key that holds its
 /// stand-alone keyword, and whether the class is that keyword: one that
 /// replaces the whole property the other keys of the family build up.
 ///
-/// `scale`, `translate` and `transform` hold theirs beside other values. The
-/// keywords replace what an axis sets, and so does an arbitrary `scale` or
-/// `transform`, which Tailwind writes to the property itself. `scale-50` sets
-/// each axis instead, and `COVERED_KEYS` orders that.
+/// The transforms and filters hold theirs beside other values. A keyword
+/// replaces what an axis or a filter function sets, and so does an arbitrary
+/// value, which Tailwind writes to the property itself. `scale-50` and every
+/// other `translate` set each axis instead, and `COVERED_KEYS` orders that.
 fn keyword_family<'p>(prop: &'p str, value: &SzValue) -> Option<(&'p str, bool)> {
     if global_keyword_groups(prop).is_some() {
         return Some((prop, true));
     }
     match (prop, value) {
-        ("scale" | "transform", SzValue::String(_)) => Some((prop, true)),
+        ("scale" | "transform" | "filter" | "backdropFilter", SzValue::String(_)) => {
+            Some((prop, true))
+        }
         ("translate", SzValue::String(text)) => {
             matches!(text.trim_end_matches('!'), "none" | "3d").then_some((prop, true))
         }
         ("scaleX" | "scaleY" | "scaleZ", _) => Some(("scale", false)),
         ("translateX" | "translateY" | "translateZ", _) => Some(("translate", false)),
         ("rotateX" | "rotateY" | "rotateZ" | "skewX" | "skewY", _) => Some(("transform", false)),
+        (
+            "blur" | "brightness" | "contrast" | "dropShadow" | "grayscale" | "hueRotate"
+            | "invert" | "saturate" | "sepia",
+            _,
+        ) => Some(("filter", false)),
+        (
+            "backdropBlur" | "backdropBrightness" | "backdropContrast" | "backdropGrayscale"
+            | "backdropHueRotate" | "backdropInvert" | "backdropOpacity" | "backdropSaturate"
+            | "backdropSepia",
+            _,
+        ) => Some(("backdropFilter", false)),
         _ => global_keyword_for_group(prop).map(|global| (global, false)),
     }
 }
@@ -635,22 +792,6 @@ fn merge_objects(existing: &mut SzObject, incoming: SzObject) {
                 existing.insert(key, value);
             }
         }
-    }
-}
-
-/// Remove `prop` under the variant path, then every object the removal
-/// left empty. A path that does not lead through objects removes nothing.
-fn remove_nested(object: &mut SzObject, key_path: &[String], prop: &str) {
-    let Some((key, rest)) = key_path.split_first() else {
-        object.shift_remove(prop);
-        return;
-    };
-    let Some(SzValue::Object(child)) = object.get_mut(key) else {
-        return;
-    };
-    remove_nested(child, rest, prop);
-    if child.is_empty() {
-        object.shift_remove(key);
     }
 }
 
@@ -984,27 +1125,310 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_utilities_of_one_mask_layer_merge_and_other_objects_are_replaced() {
-        let object = |classes: &str| {
-            let converted = super::class_name_to_sz_object(classes, None);
+    /// The sz object of `classes` as JSON, and what stays in `className`:
+    /// the classes left to do, then the markers.
+    fn converted(classes: &str) -> (String, String, String) {
+        let converted = super::class_name_to_sz_object(classes, None);
+        (
             serde_json::to_string(&super::SzValue::Object(converted.sz_object))
-                .expect("an sz object serialises")
+                .expect("an sz object serialises"),
+            converted.unrecognized.join(" "),
+            converted.keep_in_class_name.join(" "),
+        )
+    }
+
+    #[test]
+    fn the_utilities_of_one_mask_layer_merge() {
+        for (classes, object, stays) in [
+            (
+                "mask-b-from-20% mask-b-to-80% mask-linear-45 mask-x-from-10%",
+                r#"{"maskLinear":{"b":{"from":"20%","to":"80%"},"angle":45,"x":{"from":"10%"}}}"#,
+                "",
+            ),
+            // A stop's position and its colour are two members of it.
+            (
+                "mask-b-from-(--p) mask-b-from-(color:--c)",
+                r#"{"maskLinear":{"b":{"from":{"at":"--p","color":"--c"}}}}"#,
+                "",
+            ),
+            // A plain value leaves no room for the colour beside it.
+            (
+                "mask-b-from-20% mask-b-to-80% mask-b-from-red-500",
+                r#"{"maskLinear":{"b":{"to":"80%"}}}"#,
+                "mask-b-from-20% mask-b-from-red-500",
+            ),
+            // `x` is the left edge and the right one.
+            (
+                "mask-l-from-10% mask-x-from-20% mask-y-from-30%",
+                r#"{"maskLinear":{"y":{"from":"30%"}}}"#,
+                "mask-l-from-10% mask-x-from-20%",
+            ),
+        ] {
+            let (converted, unrecognized, _) = converted(classes);
+            assert_eq!((converted.as_str(), unrecognized.as_str()), (object, stays));
+        }
+    }
+
+    #[test]
+    fn two_classes_that_set_one_thing_stay_in_class_name() {
+        for (classes, object, stays) in [
+            // Tailwind's stylesheet shows `p-4` for both orders.
+            ("p-4 m-1 p-2", r#"{"m":1}"#, "p-4 p-2"),
+            ("p-2 p-4 p-2", "{}", "p-2 p-4 p-2"),
+            ("bg-linear-45 bg-radial", "{}", "bg-linear-45 bg-radial"),
+            // The same class twice is one class, in either spelling.
+            ("p-4 p-4", r#"{"p":4}"#, ""),
+            ("p-4! !p-4", r#"{"p":"4!"}"#, ""),
+            // `text-sm/6` is a size and a line height, and leaves whole.
+            ("text-sm/6 text-lg", "{}", "text-sm/6 text-lg"),
+            ("leading-8 text-sm/6", "{}", "leading-8 text-sm/6"),
+            ("text-sm leading-6", r#"{"text":"sm","leading":6}"#, ""),
+            // Two keys of one CSS property.
+            ("pb-2 pbe-4", "{}", "pb-2 pbe-4"),
+            ("col-span-2 col-auto", "{}", "col-span-2 col-auto"),
+            // Each variant is a scope of its own.
+            (
+                "p-4 hover:p-2 md:p-1 md:p-3",
+                r#"{"p":4,"hover":{"p":2}}"#,
+                "md:p-1 md:p-3",
+            ),
+        ] {
+            let (converted, unrecognized, _) = converted(classes);
+            assert_eq!((converted.as_str(), unrecognized.as_str()), (object, stays));
+        }
+    }
+
+    /// On a horizontal page a logical side and a physical one are one CSS
+    /// property under two keys, and Tailwind's stylesheet decides between them.
+    #[test]
+    fn two_keys_of_one_property_stay_in_class_name() {
+        for classes in [
+            "block-4 h-2",
+            "border-be-2 border-b-4",
+            "border-bs-2 border-t-4",
+            "col-span-2 col-auto",
+            "inline-4 w-2",
+            "inset-be-4 bottom-2",
+            "inset-bs-4 top-2",
+            "max-block-4 max-h-2",
+            "max-inline-4 max-w-2",
+            "mbe-4 mb-2",
+            "mbs-4 mt-2",
+            "min-block-4 min-h-2",
+            "min-inline-4 min-w-2",
+            "pbe-4 pb-2",
+            "pbs-4 pt-2",
+            "row-span-2 row-auto",
+            "scroll-mbe-4 scroll-mb-2",
+            "scroll-mbs-4 scroll-mt-2",
+            "scroll-pbe-4 scroll-pb-2",
+            "scroll-pbs-4 scroll-pt-2",
+        ] {
+            let (object, stays, _) = converted(classes);
+            assert_eq!((object.as_str(), stays.as_str()), ("{}", classes));
+            for class in classes.split(' ') {
+                let (object, stays, _) = converted(class);
+                assert_ne!(object, "{}", "{class}");
+                assert_eq!(stays, "", "{class}");
+            }
+        }
+    }
+
+    /// The build lets an sz class override `className`, so `{ p: 4 }` beside
+    /// `px-2 px-6` would hide both.
+    #[test]
+    fn a_key_that_covers_a_class_left_in_class_name_stays_with_it() {
+        for (classes, object, stays) in [
+            ("px-2 p-4 px-6 m-1", r#"{"m":1}"#, "px-2 p-4 px-6"),
+            ("pl-1 pl-2 px-4 p-3", "{}", "pl-1 pl-2 px-4 p-3"),
+            ("block flex line-clamp-2", "{}", "block flex line-clamp-2"),
+            // A narrower key beside them still applies.
+            ("p-4 p-2 px-3", r#"{"px":3}"#, "p-4 p-2"),
+            (
+                "hover:px-2 hover:px-6 p-4",
+                r#"{"p":4}"#,
+                "hover:px-2 hover:px-6",
+            ),
+        ] {
+            let (converted, unrecognized, _) = converted(classes);
+            assert_eq!((converted.as_str(), unrecognized.as_str()), (object, stays));
+        }
+    }
+
+    /// An arbitrary property has no sz key, so a class that sets all of it
+    /// stays beside it, whether the file or a resolution map keeps it there.
+    #[test]
+    fn a_key_that_covers_an_arbitrary_property_stays_with_it() {
+        let map: super::SzObject = serde_json::from_str(
+            r#"{ "[animation-iteration-count:1]": "sz:keep", "border-s-red-500": "sz:keep" }"#,
+        )
+        .expect("a map reads");
+        for (classes, object, stays) in [
+            (
+                "flex animate-ping [animation-iteration-count:1] motion-reduce:animate-none",
+                r#"{"display":"flex","motionReduce":{"animate":"none"}}"#,
+                "animate-ping [animation-iteration-count:1]",
+            ),
+            (
+                "m-1 border-blue-500 border-s-red-500",
+                r#"{"m":1}"#,
+                "border-blue-500 border-s-red-500",
+            ),
+            ("p-2 [padding-left:4px]", "{}", "p-2 [padding-left:4px]"),
+            (
+                "md:p-2 md:[padding-left:4px]! p-2",
+                r#"{"p":2}"#,
+                "md:p-2 md:[padding-left:4px]!",
+            ),
+            // `leading` of `text-sm/6` is one of its keys too.
+            (
+                "text-sm/6 [line-height:2]",
+                "{}",
+                "text-sm/6 [line-height:2]",
+            ),
+            (
+                "mask-linear-45 [mask-image:none]",
+                "{}",
+                "mask-linear-45 [mask-image:none]",
+            ),
+            // A part of the property, another property, and another scope.
+            ("px-2 [padding:4px]", r#"{"px":2}"#, "[padding:4px]"),
+            ("p-2 [margin-left:4px]", r#"{"p":2}"#, "[margin-left:4px]"),
+            (
+                "p-2 md:[padding-left:4px]",
+                r#"{"p":2}"#,
+                "md:[padding-left:4px]",
+            ),
+            ("p-2 [&>svg]", r#"{"p":2}"#, "[&>svg]"),
+        ] {
+            let converted = class_name_to_sz_object_with(classes, Lookup::map(Some(&map)));
+            let left: Vec<&str> = tokenize(classes)
+                .into_iter()
+                .filter(|class| converted.class_name.iter().any(|left| left == class))
+                .collect();
+            assert_eq!(
+                (
+                    serde_json::to_string(&converted.sz_object)
+                        .expect("an sz object serialises")
+                        .as_str(),
+                    left.join(" ").as_str()
+                ),
+                (object, stays),
+                "{classes}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_marker_beside_a_variant_of_its_key_stays_in_class_name() {
+        for (classes, object, keeps) in [
+            (
+                "group group-hover:p-4",
+                r#"{"group":{"hover":{"p":4}}}"#,
+                "group",
+            ),
+            (
+                "group-data-open/tabs:p-4 group/list peer",
+                r#"{"group":{"tabs":{"data":{"open":{"p":4}}}},"peer":true}"#,
+                "group/list",
+            ),
+            ("peer/a p-4 peer/b", r#"{"p":4}"#, "peer/a peer/b"),
+            ("group/a group/a", r#"{"group":"a"}"#, ""),
+            (
+                "group peer-checked:p-4",
+                r#"{"group":true,"peer":{"checked":{"p":4}}}"#,
+                "",
+            ),
+        ] {
+            let (converted, unrecognized, kept) = converted(classes);
+            assert_eq!(
+                (converted.as_str(), unrecognized.as_str(), kept.as_str()),
+                (object, "", keeps)
+            );
+        }
+    }
+
+    /// A marker the resolution map supplies meets the variants of the element
+    /// too, whichever of the two the map holds.
+    #[test]
+    fn a_marker_of_the_resolution_map_stays_in_class_name_beside_a_variant() {
+        let map: super::SzObject = serde_json::from_str(
+            r#"{
+                "card": "group p-4",
+                "row": "group-hover:p-4",
+                "item": "group group-hover:m-1",
+                "list": { "group": "list", "peer": "list" },
+                "off": { "group": false }
+            }"#,
+        )
+        .expect("a map reads");
+        let converted = |classes: &str, prefix: Option<&str>| {
+            let converted = class_name_to_sz_object_with(
+                classes,
+                Lookup {
+                    prefix,
+                    ..Lookup::map(Some(&map))
+                },
+            );
+            assert_eq!(converted.unrecognized, [] as [&str; 0], "{classes}");
+            assert_eq!(converted.class_name, converted.keep_in_class_name);
+            (
+                serde_json::to_string(&converted.sz_object).expect("an sz object serialises"),
+                converted.class_name.join(" "),
+            )
         };
+        for (classes, object, keeps) in [
+            ("card", r#"{"group":true,"p":4}"#, ""),
+            ("item", r#"{"group":{"hover":{"m":1}}}"#, "group"),
+            ("group row", r#"{"group":{"hover":{"p":4}}}"#, "group"),
+            ("row card", r#"{"group":{"hover":{"p":4}},"p":4}"#, "group"),
+            (
+                "list m-2 group-hover:p-1",
+                r#"{"peer":"list","m":2,"group":{"hover":{"p":1}}}"#,
+                "group/list",
+            ),
+            ("group/a list", r#"{"peer":"list"}"#, "group/a group/list"),
+            ("off group", r#"{"group":true}"#, ""),
+        ] {
+            assert_eq!(
+                converted(classes, None),
+                (object.to_string(), keeps.to_string()),
+                "{classes}"
+            );
+        }
         assert_eq!(
-            object("mask-b-from-20% mask-b-to-80% mask-linear-45 mask-b-from-30%"),
-            r#"{"maskLinear":{"b":{"from":"30%","to":"80%"},"angle":45}}"#
+            converted("list tw:group-hover:p-1", Some("tw")).1,
+            "tw:group/list"
         );
-        // A member one class sets as a value and another as an object is the later.
-        assert_eq!(
-            object("mask-x-from-(--p) mask-x-from-20%"),
-            r#"{"maskLinear":{"x":{"from":"20%"}}}"#
+    }
+
+    /// An element that already has an sz object gives its keys away.
+    #[test]
+    fn a_marker_of_a_key_the_element_has_in_sz_stays_in_class_name() {
+        let keys = ["group".to_string(), "m".to_string()];
+        let converted = class_name_to_sz_object_with(
+            "group/a peer p-4",
+            Lookup {
+                sz_keys: &keys,
+                ..Lookup::default()
+            },
         );
-        // Outside the mask layers the later object replaces the earlier.
-        assert_eq!(
-            object("bg-linear-45 bg-radial"),
-            r#"{"bgImg":{"gradient":"radial"}}"#
-        );
+        assert_eq!(converted.keep_in_class_name, ["group/a"]);
+        assert_eq!(converted.sz_object.len(), 2);
+    }
+
+    /// The grouping walks hash maps, whose order differs from one to the next;
+    /// the answer does not.
+    #[test]
+    fn the_same_classes_convert_the_same_way_every_time() {
+        let classes = "p-4 m-1 p-2 touch-none md:m-2 touch-pan-x md:m-4 px-3 group/a hover:flex \
+                       group/b hover:grid pb-2 col-auto pbe-4 col-span-2 peer mask-b-from-20% \
+                       peer-checked:p-1 mask-b-from-red-500 filter-none blur-sm foo md:p-1";
+        let first = super::class_name_to_sz_object(classes, None);
+        assert!(first.unrecognized.len() > 10 && first.sz_object.len() > 2);
+        for _ in 0..50 {
+            assert_eq!(super::class_name_to_sz_object(classes, None), first);
+        }
     }
 
     #[test]
@@ -1038,6 +1462,8 @@ mod tests {
             "-translate-z-1 translate-3d",
             "skew-y-3 transform-gpu",
             "rotate-x-45 transform-none",
+            "filter-none blur-sm",
+            "backdrop-invert backdrop-filter-none",
         ] {
             let converted = super::class_name_to_sz_object(classes, None);
             assert!(converted.sz_object.is_empty(), "{classes}");

@@ -163,7 +163,10 @@ export interface MigrateRustConversion {
     szObject: Record<string, unknown>;
     /** Tokens migrate could not convert, which stay in `className`. */
     unrecognized: string[];
-    /** Tokens the resolution map said to keep in `className`. */
+    /**
+     * Tokens that stay in `className` on purpose: the ones the resolution map
+     * keeps, and a `group` or `peer` marker beside the variants of its key.
+     */
     keepInClassName: string[];
     /**
      * Classes a migrate table decided because the project's Tailwind was not

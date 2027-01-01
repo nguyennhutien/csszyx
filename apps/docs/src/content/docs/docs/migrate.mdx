@@ -11,6 +11,17 @@ In a `className` the stylesheet decides between `px-4` and `p-2`, and in an `sz`
 object the order you write decides. So `className="px-4 p-2"` becomes
 `sz={{ p: 2, px: 4 }}`, with the wider key first, and the page looks the same.
 
+Two classes that set the same thing, such as `p-4 p-2` or `block flex`, have no
+such order, because an `sz` key holds one value. Migrate leaves both in
+`className` and lists them, so you can delete the one you do not need. A `group`
+class beside `group-hover:` on the same element stays in `className` too: both
+would need the key `group`. You do not have to change that one.
+
+An arbitrary property such as `[padding-left:4px]` has no `sz` key. It stays in
+`className`, and so does a class that sets the same property, such as `p-2`
+beside it: an `sz` class overrides the `className`, and the page would lose the
+`4px`.
+
 The CLI ships as a separate package, `@csszyx/cli`. Run it one-off with
 `npx @csszyx/cli` (or `pnpm dlx @csszyx/cli`), or install it as a dev dependency
 (`pnpm add -D @csszyx/cli`) and then call `csszyx` directly.

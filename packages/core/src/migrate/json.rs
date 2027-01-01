@@ -95,6 +95,7 @@ pub fn migrate_class_name(
             judge: Judge::new(options.served, Some(&asked))
                 .with_underscores(options.underscores, Some(&asked_underscores)),
             prefix: options.prefix,
+            ..Lookup::default()
         },
     );
     encode(&JudgedConversion {

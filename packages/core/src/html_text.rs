@@ -34,6 +34,8 @@ pub struct HtmlClassAttribute {
     /// The element has another `class` attribute after this one, which the
     /// tokenizer drops.
     pub repeated: bool,
+    /// The element has an `sz` attribute too.
+    pub beside_sz: bool,
 }
 
 /// Start tags that end SVG or MathML content: the tree builder pops back to
@@ -285,6 +287,7 @@ fn read_tag(bytes: &[u8], from: usize) -> Tag<'_> {
     let mut class: Option<HtmlClassAttribute> = None;
     let mut classes = 0;
     let mut font_attribute = false;
+    let mut beside_sz = false;
     loop {
         let gap = at;
         while at < bytes.len() && (is_html_space(bytes[at]) || bytes[at] == b'/') {
@@ -295,6 +298,7 @@ fn read_tag(bytes: &[u8], from: usize) -> Tag<'_> {
             Some(b'>') => {
                 if let Some(class) = &mut class {
                     class.repeated = classes > 1;
+                    class.beside_sz = beside_sz;
                 }
                 return Tag {
                     name,
@@ -320,6 +324,7 @@ fn read_tag(bytes: &[u8], from: usize) -> Tag<'_> {
         let is_class = attribute.eq_ignore_ascii_case(b"class");
         classes += usize::from(is_class);
         let first_class = is_class && classes == 1;
+        beside_sz |= attribute.eq_ignore_ascii_case(b"sz");
         font_attribute |= [&b"color"[..], b"face", b"size"]
             .iter()
             .any(|name| attribute.eq_ignore_ascii_case(name));
@@ -361,6 +366,7 @@ fn read_tag(bytes: &[u8], from: usize) -> Tag<'_> {
                 end,
                 quote,
                 repeated: false,
+                beside_sz: false,
             });
         }
         at = end;

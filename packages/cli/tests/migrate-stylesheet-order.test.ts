@@ -4,10 +4,12 @@ import { dirname, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { LONGHANDS } from '../../unplugin/src/longhand-table.generated.js';
 import {
     type MergeSignature,
     mergeSignatureFromCss,
     removedByMerge,
+    removedByOverride,
 } from '../../unplugin/src/merge-signature.js';
 import { classNameToSzObject } from '../src/migrate.js';
 
@@ -124,6 +126,18 @@ describe('the codemod reads the stylesheet order Tailwind prints', () => {
 });
 
 /**
+ * The design system of the repository's Tailwind, with its default theme.
+ *
+ * @returns The design system.
+ */
+async function loadDesign() {
+    const require = createRequire(resolve(REPO, 'package.json'));
+    return require('tailwindcss').__unstable__loadDesignSystem(
+        readFileSync(require.resolve('tailwindcss/index.css'), 'utf8'),
+    );
+}
+
+/**
  * Which sz keys a build removes when a wider key is written after them, read
  * off every utility Tailwind lists: `p-2` after `px-4` covers it, and the
  * stylesheet puts `p-2` first, so a `className` holding both shows `px-4`.
@@ -134,10 +148,7 @@ describe('the codemod reads the stylesheet order Tailwind prints', () => {
  * @returns `wide narrow` per pair, sorted.
  */
 async function coveredPairs(): Promise<string[]> {
-    const require = createRequire(resolve(REPO, 'package.json'));
-    const design = await require('tailwindcss').__unstable__loadDesignSystem(
-        readFileSync(require.resolve('tailwindcss/index.css'), 'utf8'),
-    );
+    const design = await loadDesign();
     const names: string[] = design.getClassList().map((entry: [string]) => entry[0]);
     const css: Array<string | null> = design.candidatesToCss(names);
     const signatures = new Map<string, MergeSignature>();
@@ -169,6 +180,61 @@ async function coveredPairs(): Promise<string[]> {
     return [...pairs].sort();
 }
 
+/**
+ * Which sz keys take the place of each CSS property in a `className`: the
+ * build's own rule, asked about `[<property>:inherit]` beside one class of
+ * every key and set of declarations.
+ *
+ * @returns `property: key key` per property some key replaces, sorted.
+ */
+async function coveredProperties(): Promise<string[]> {
+    const design = await loadDesign();
+    const values = ['[var(--v)]', '(--v)', '[length:var(--v)]', '[color:var(--v)]'];
+    const names = [
+        ...new Set<string>([
+            ...design.getClassList().map((entry: [string]) => entry[0]),
+            ...design.utilities.keys('static'),
+            ...[...design.utilities.keys('functional')].flatMap(root =>
+                values.map(value => `${root}-${value}`),
+            ),
+        ]),
+    ];
+    const css: Array<string | null> = design.candidatesToCss(names);
+    const signatures = new Map<string, MergeSignature | null>();
+    const samples = new Map<string, { key: string; name: string }>();
+    names.forEach((name, index) => {
+        const signature = mergeSignatureFromCss(name, css[index] ?? null);
+        const { szObject, unrecognized } = classNameToSzObject(name);
+        const [key] = Object.keys(szObject);
+        if (!key || unrecognized.length > 0 || !signature) return;
+        signatures.set(name, signature);
+        const shape = `${key} ${JSON.stringify(signature.rules).replaceAll(name, '&')}`;
+        if (!samples.has(shape)) samples.set(shape, { key, name });
+    });
+    const properties = new Set([...LONGHANDS].flatMap(([name, parts]) => [name, ...parts]));
+    for (const signature of signatures.values()) {
+        for (const property of signature?.rules.flatMap(rule => rule.properties) ?? []) {
+            properties.add(property);
+        }
+    }
+    const rows: string[] = [];
+    for (const property of [...properties].filter(name => !name.startsWith('--')).sort()) {
+        const arbitrary = `[${property}:inherit]`;
+        signatures.set(
+            arbitrary,
+            mergeSignatureFromCss(arbitrary, design.candidatesToCss([arbitrary])[0] ?? null),
+        );
+        const keys = new Set<string>();
+        for (const { key, name } of samples.values()) {
+            if (removedByOverride([arbitrary], [name], of => signatures.get(of) ?? null).length) {
+                keys.add(key);
+            }
+        }
+        if (keys.size > 0) rows.push(`${property}: ${[...keys].sort().join(' ')}`);
+    }
+    return rows;
+}
+
 describe('a class name keeps its render as an sz object', () => {
     /**
      * Narrow keys with nothing to order: an axis covers them through a
@@ -188,6 +254,17 @@ describe('a class name keeps its render as an sz object', () => {
         );
         expect(tailwind.length).toBeGreaterThan(150);
         expect(table.sort()).toEqual(tailwind);
+    });
+
+    it('knows every key that takes the place of a property', async () => {
+        const table = [
+            ...rustItem('packages/core/src/migrate/property_keys.rs', 'KEYS_BY_PROPERTY').matchAll(
+                /\(\s*"([a-z-]+)",\s*"([^"]+)",?\s*\)/g,
+            ),
+        ].map(([, property, keys]) => `${property}: ${keys}`);
+        const tailwind = await coveredProperties();
+        expect(tailwind.length).toBeGreaterThan(250);
+        expect(table).toEqual(tailwind);
     });
 
     it.each([
