@@ -53,28 +53,25 @@ struct Uncarried {
 }
 
 impl Uncarried {
-    /// The expression as it was, with no reason to give.
-    fn skip(self) -> PatternResult {
-        PatternResult {
-            unrecognized: self.unrecognized,
-            ..PatternResult::default()
+    /// Why the expression stays, asked at the first part that cannot be
+    /// written: a class that has to stay in className when `part` holds one,
+    /// and `otherwise` when it holds none.
+    fn reason(&self, otherwise: String, part: &str) -> String {
+        if self.kept.is_empty() {
+            return otherwise;
         }
+        format!(
+            "`{}` has to stay in className, so the expression is left as written: {part}",
+            self.kept.join(" ")
+        )
     }
 
-    /// The expression as it was. A class that has to stay in className is the
-    /// reason when `part` holds one, and `warning` is otherwise.
-    fn skip_with(self, warning: String, part: &str) -> PatternResult {
-        let warning = if self.kept.is_empty() {
-            warning
-        } else {
-            format!(
-                "`{}` has to stay in className, so the expression is left as written: {part}",
-                self.kept.join(" ")
-            )
-        };
+    /// The expression as it was, and the reason when there is one to give.
+    fn skip(self, reason: Option<String>) -> PatternResult {
         PatternResult {
-            warnings: vec![warning],
-            ..self.skip()
+            unrecognized: self.unrecognized,
+            warnings: reason.into_iter().collect(),
+            ..PatternResult::default()
         }
     }
 }
@@ -102,23 +99,29 @@ pub fn handle_clsx_call(
     lookup: Lookup<'_>,
 ) -> PatternResult {
     let mut uncarried = Uncarried::default();
+    let mut reason = None;
     let mut elements = Vec::new();
     let mut converted = 0;
 
+    // Every argument is read, also past one that cannot be written: each
+    // class csszyx does not know is for the user to decide.
     for argument in &call.arguments {
         let Some(expression) = convert_clsx_argument(argument, source, lookup, &mut uncarried)
         else {
-            return uncarried.skip_with(
-                cannot_migrate_clsx_argument(argument, source),
-                slice(source, argument.span()),
-            );
+            reason.get_or_insert_with(|| {
+                uncarried.reason(
+                    cannot_migrate_clsx_argument(argument, source),
+                    slice(source, argument.span()),
+                )
+            });
+            continue;
         };
         elements.push(expression);
         converted += 1;
     }
 
-    if elements.is_empty() {
-        return uncarried.skip();
+    if reason.is_some() || elements.is_empty() {
+        return uncarried.skip(reason);
     }
     if elements.len() == 1 && !elements[0].contains("&&") && !elements[0].contains('?') {
         return migrated(format!("sz={{{}}}", elements[0]), converted);
@@ -165,10 +168,11 @@ pub fn handle_ternary(
 ) -> PatternResult {
     let mut uncarried = Uncarried::default();
     let Some(expression) = ternary_inner(conditional, source, lookup, &mut uncarried) else {
-        return uncarried.skip_with(
+        let reason = uncarried.reason(
             "Ternary branches must be string literals".to_string(),
             slice(source, conditional.span),
         );
+        return uncarried.skip(Some(reason));
     };
     migrated(format!("sz={{{expression}}}"), 1)
 }
@@ -182,10 +186,11 @@ pub fn handle_logical_and(
 ) -> PatternResult {
     let mut uncarried = Uncarried::default();
     let Some(expression) = logical_and_inner(logical, source, lookup, &mut uncarried) else {
-        return uncarried.skip_with(
+        let reason = uncarried.reason(
             "Right side of && must be a string literal".to_string(),
             slice(source, logical.span),
         );
+        return uncarried.skip(Some(reason));
     };
     migrated(format!("sz={{{expression}}}"), 1)
 }
@@ -194,56 +199,61 @@ pub fn handle_logical_and(
 /// migrated on its own; any part that cannot be stops the whole literal.
 ///
 /// A string literal in `${…}` is static text too, in its place, so two classes
-/// that read as one key meet as they do in a plain className.
+/// that read as one key meet as they do in a plain className. A piece of a
+/// class that touches an expression (`item-${kind}`) is no class of its own:
+/// the literal stays as written, and the piece is not listed as one.
+///
+/// Cost: linear in the literal.
 pub fn handle_template_literal(
     template: &TemplateLiteral<'_>,
     source: &str,
     lookup: Lookup<'_>,
 ) -> PatternResult {
     let mut uncarried = Uncarried::default();
-    let mut static_text = String::new();
-    let mut expressions = template.expressions.iter();
-    let mut dynamic_expressions = Vec::new();
-    let mut converted = 0;
-
-    for quasi in &template.quasis {
-        // An untagged template has no invalid escapes, so every quasi cooks. A
-        // quasi with a lone surrogate has no class text, so the literal stays.
-        let Some(text) = quasi
-            .value
-            .cooked
-            .map_or(Some(quasi.value.raw.as_str()), oxc_str::JSStr::as_str)
-        else {
-            return uncarried.skip();
-        };
-        static_text.push_str(text);
-        static_text.push(' ');
-        match expressions.next() {
-            Some(Expression::StringLiteral(literal)) => {
-                let Some(text) = literal.value.as_str() else {
-                    return uncarried.skip();
-                };
-                static_text.push_str(text);
-                static_text.push(' ');
-                converted += 1;
-            }
-            Some(expression) => dynamic_expressions.push(expression),
-            None => {}
+    let Some((mut texts, dynamic_expressions, mut converted)) = template_parts(template) else {
+        return uncarried.skip(None);
+    };
+    let touching: Vec<Touching> = dynamic_expressions
+        .iter()
+        .enumerate()
+        .map(|(index, expression)| Touching::of(expression, &texts[index], &texts[index + 1]))
+        .collect();
+    for (index, touching) in touching.iter().enumerate() {
+        if touching.before {
+            let kept = texts[index].trim_end_matches(|c| !is_class_space(c)).len();
+            texts[index].truncate(kept);
+        }
+        if touching.after {
+            let after = &mut texts[index + 1];
+            *after = after.trim_start_matches(|c| !is_class_space(c)).to_string();
         }
     }
+    let static_text = texts.join(" ");
 
+    let mut reason = None;
     let mut parts = Vec::new();
     let words = static_text.trim_matches(is_class_space);
     let has_base = !words.is_empty();
     if has_base {
-        let Some(base) = migrate_string(words, lookup, &mut uncarried) else {
+        if let Some(base) = migrate_string(words, lookup, &mut uncarried) {
+            parts.push(base);
+            converted += 1;
+        } else {
             let text = slice(source, template.span);
-            return uncarried.skip_with(format!("Cannot migrate template text: {text}"), text);
-        };
-        parts.push(base);
-        converted += 1;
+            reason = Some(uncarried.reason(format!("Cannot migrate template text: {text}"), text));
+        }
     }
-    for expression in dynamic_expressions {
+    for (expression, touching) in dynamic_expressions.into_iter().zip(touching) {
+        if touching.before || touching.after {
+            for text in branch_texts(expression).into_iter().flatten() {
+                let whole = touching.without_pieces(text);
+                let converted = class_name_to_sz_object_with(whole, lookup);
+                uncarried.unrecognized.extend(converted.unrecognized);
+            }
+            let text = slice(source, template.span);
+            reason.get_or_insert_with(|| format!("Cannot migrate template text: {text}"));
+            continue;
+        }
         let migrated = match expression {
             Expression::ConditionalExpression(conditional) => {
                 ternary_inner(conditional, source, lookup, &mut uncarried)
@@ -260,16 +270,116 @@ pub fn handle_template_literal(
                 _ => "template expression",
             };
             let text = slice(source, expression.span());
-            return uncarried.skip_with(format!("Cannot migrate {kind}: {text}"), text);
+            reason.get_or_insert_with(|| {
+                uncarried.reason(format!("Cannot migrate {kind}: {text}"), text)
+            });
+            continue;
         };
         parts.push(element);
         converted += 1;
     }
+    if reason.is_some() {
+        return uncarried.skip(reason);
+    }
 
     match parts.as_slice() {
-        [] => uncarried.skip(),
+        [] => uncarried.skip(None),
         [only] if has_base => migrated(format!("sz={{{only}}}"), converted),
         _ => migrated(format!("sz={{[{}]}}", parts.join(", ")), converted),
+    }
+}
+
+/// The static text of a template before each dynamic expression and after the
+/// last, the dynamic expressions, and how many string literals the text took
+/// in. `None` when a part has no class text to read.
+///
+/// An untagged template has no invalid escapes, so every quasi cooks; one with
+/// a lone surrogate has no text, and the literal stays.
+fn template_parts<'t, 'a>(
+    template: &'t TemplateLiteral<'a>,
+) -> Option<(Vec<String>, Vec<&'t Expression<'a>>, u32)> {
+    let mut texts = Vec::new();
+    let mut text = String::new();
+    let mut dynamic_expressions = Vec::new();
+    let mut literals = 0;
+    let mut expressions = template.expressions.iter();
+    for quasi in &template.quasis {
+        text.push_str(
+            quasi
+                .value
+                .cooked
+                .map_or(Some(quasi.value.raw.as_str()), oxc_str::JSStr::as_str)?,
+        );
+        match expressions.next() {
+            Some(Expression::StringLiteral(literal)) => {
+                text.push_str(literal.value.as_str()?);
+                literals += 1;
+            }
+            Some(expression) => {
+                dynamic_expressions.push(expression);
+                texts.push(std::mem::take(&mut text));
+            }
+            None => {}
+        }
+    }
+    texts.push(text);
+    Some((texts, dynamic_expressions, literals))
+}
+
+/// The text each branch of an expression in a template may write; `None` for
+/// one only the run knows.
+fn branch_texts<'a>(expression: &'a Expression<'_>) -> Vec<Option<&'a str>> {
+    let text = |branch: &'a Expression<'_>| match branch {
+        Expression::StringLiteral(literal) => literal.value.as_str(),
+        _ => None,
+    };
+    match expression {
+        Expression::ConditionalExpression(conditional) => {
+            vec![text(&conditional.consequent), text(&conditional.alternate)]
+        }
+        Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
+            vec![text(&logical.right)]
+        }
+        _ => vec![None],
+    }
+}
+
+/// Which side of an expression in a template writes onto the class beside it,
+/// with no blank between: `item-${kind}`.
+#[derive(Clone, Copy)]
+struct Touching {
+    before: bool,
+    after: bool,
+}
+
+impl Touching {
+    fn of(expression: &Expression<'_>, before: &str, after: &str) -> Self {
+        let branches = branch_texts(expression);
+        let touches = |blank: fn(&str) -> bool| {
+            branches
+                .iter()
+                .any(|text| text.is_none_or(|text| !text.is_empty() && !blank(text)))
+        };
+        Self {
+            before: !before.is_empty()
+                && !before.ends_with(is_class_space)
+                && touches(|text| text.starts_with(is_class_space)),
+            after: !after.is_empty()
+                && !after.starts_with(is_class_space)
+                && touches(|text| text.ends_with(is_class_space)),
+        }
+    }
+
+    /// The whole classes of a branch: without the piece at a side that touches.
+    fn without_pieces(self, text: &str) -> &str {
+        let mut whole = text;
+        if self.before {
+            whole = whole.trim_start_matches(|c| !is_class_space(c));
+        }
+        if self.after {
+            whole = whole.trim_end_matches(|c| !is_class_space(c));
+        }
+        whole.trim_matches(is_class_space)
     }
 }
 
@@ -282,14 +392,23 @@ fn ternary_inner(
     lookup: Lookup<'_>,
     uncarried: &mut Uncarried,
 ) -> Option<String> {
-    let (Expression::StringLiteral(consequent), Expression::StringLiteral(alternate)) =
-        (&conditional.consequent, &conditional.alternate)
-    else {
+    let [consequent, alternate] =
+        [&conditional.consequent, &conditional.alternate].map(|branch| match branch {
+            Expression::StringLiteral(literal) => literal
+                .value
+                .as_str()
+                .map(|text| text.trim_matches(is_class_space)),
+            _ => None,
+        });
+    let (Some(consequent), Some(alternate)) = (consequent, alternate) else {
+        // The branch that is a string has classes to name all the same.
+        for text in [consequent, alternate].into_iter().flatten() {
+            let converted = class_name_to_sz_object_with(text, lookup);
+            uncarried.unrecognized.extend(converted.unrecognized);
+        }
         return None;
     };
     let test = &conditional.test;
-    let consequent = consequent.value.as_str()?.trim_matches(is_class_space);
-    let alternate = alternate.value.as_str()?.trim_matches(is_class_space);
 
     if alternate.is_empty() {
         let object = migrate_string(consequent, lookup, uncarried)?;

@@ -1360,7 +1360,8 @@ npx @csszyx/cli migrate --audit        # scan + write .csszyx-todo.json (no file
 ```
 
 `.csszyx-todo.json` is a snapshot map of every class csszyx couldn't recognize.
-Each entry starts as `"sz:todo"` (not yet decided):
+Each entry starts as `"sz:todo"` (not yet decided). A later audit keeps the entries you
+have decided, and lists each other class it finds as `"sz:todo"`:
 
 ```json
 {

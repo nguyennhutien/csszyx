@@ -358,6 +358,88 @@ describe('migrate on a file an earlier run wrote', () => {
     });
 });
 
+describe('migrate audit map', () => {
+    /**
+     * Runs an audit over some files of a project.
+     *
+     * @param files - Each file's element, by file name.
+     * @param map - The `.csszyx-todo.json` the project holds, if any.
+     * @returns The map the audit leaves, and what it printed.
+     */
+    async function audited(files: Record<string, string>, map?: string) {
+        const logs = mute();
+        vi.spyOn(console, 'info').mockImplementation(() => {});
+        const cwd = fixture();
+        const file = join(cwd, '.csszyx-todo.json');
+        for (const [name, element] of Object.entries(files)) {
+            const source = name.endsWith('.html') ? element : `export const A = () => ${element};`;
+            writeFileSync(join(cwd, 'src', name), source);
+        }
+        if (map !== undefined) writeFileSync(file, map);
+        await migrate({ cwd, audit: true });
+        return { map: readFileSync(file, 'utf8'), printed: logs.join('\n') };
+    }
+
+    it('lists the classes of each element it leaves as written', async () => {
+        const { map, printed } = await audited({
+            'Mixed.tsx': '<div className="p-4 card" />',
+            'Static.tsx': '<div className="banner" />',
+            'Dynamic.tsx': '<div className={on && "p-4 badge"} />',
+            'Migrated.tsx': '<div sz={{ p: 4 }} className="hero" />',
+            'Both.tsx': '<div sz={styles} className={cn("one", on && "two")} />',
+            'page.html': '<p class="intro">x</p>',
+        });
+        const classes = ['badge', 'banner', 'card', 'hero', 'intro', 'one', 'two'];
+        expect(Object.keys(JSON.parse(map)).sort()).toEqual(classes);
+        expect(printed).toContain('Exported 7 unrecognized classes');
+        // Of these files a run writes `Mixed.tsx` alone, beside the fixture's own.
+        expect(printed).toContain('Files modified: 2');
+    });
+
+    it('keeps the entries a map decides, and asks about the rest', async () => {
+        const { map, printed } = await audited(
+            {
+                'Card.tsx': '<div className="card" />',
+                'Banner.tsx': '<div className="banner badge" />',
+            },
+            JSON.stringify({
+                card: 'sz:keep',
+                resolved: { p: 4 },
+                gone: 'sz:todo',
+                banner: null,
+            }),
+        );
+        expect(JSON.parse(map)).toEqual({
+            card: 'sz:keep',
+            resolved: { p: 4 },
+            banner: 'sz:todo',
+            badge: 'sz:todo',
+        });
+        expect(printed).toContain('Exported 2 unrecognized classes');
+    });
+
+    it('says so when the map decides every class', async () => {
+        const { map, printed } = await audited(
+            { 'Card.tsx': '<div className="card" />' },
+            JSON.stringify({ card: 'sz:keep' }),
+        );
+        expect(JSON.parse(map)).toEqual({ card: 'sz:keep' });
+        expect(printed).toContain(
+            'Audit complete. .csszyx-todo.json decides every class csszyx does not recognize.',
+        );
+    });
+
+    it('leaves a map it cannot read as it is', async () => {
+        const broken = '{ "card": "sz:keep", }';
+        const { map, printed } = await audited(
+            { 'Card.tsx': '<div className="card badge" />' },
+            broken,
+        );
+        expect(map).toBe(broken);
+        expect(printed).toContain('Could not read .csszyx-todo.json');
+    });
+});
+
 describe('migrate reporting overflow paths', () => {
     it('reports still-unresolved todos and overflows past five warnings', async () => {
         const logs = mute();

@@ -446,7 +446,7 @@ function sourceOptions(context: MigrationContext) {
     };
 }
 
-/** Aggregates, writes and reports one transformed file. */
+/** Counts, writes and reports one transformed file. */
 function finishMigrationFile(
     { filePath }: MigrationInput,
     result: MigrateRustResult,
@@ -455,8 +455,15 @@ function finishMigrationFile(
     log: MigrationLog,
 ): void {
     summary.warnings.push(...result.warnings);
+    countClassNames(result.stats, summary);
     if (!result.changed) return;
-    aggregateMigrationResult(filePath, result, context, summary);
+    summary.files++;
+    if (result.potentiallyUnusedImports.length > 0) {
+        summary.unusedImports.push({
+            file: path.relative(context.cwd, filePath),
+            imports: result.potentiallyUnusedImports,
+        });
+    }
     if (!writeMigratedFile(filePath, result.code, context, log)) return;
     reportMigratedFile(filePath, result.stats, context, log);
 }
@@ -744,25 +751,13 @@ function hasMigrationAttributes(source: string, isHtml: boolean, keysOnly: boole
     );
 }
 
-/** Aggregates one changed transformation result. */
-function aggregateMigrationResult(
-    filePath: string,
-    result: MigrateRustResult,
-    context: MigrationContext,
-    summary: MigrationSummary,
-): void {
-    summary.files++;
-    summary.transformed += result.stats.classNamesTransformed;
-    summary.skipped += result.stats.classNamesSkipped;
-    summary.skippedComponent += result.stats.classNamesSkippedComponent;
-    summary.normalized += result.stats.szKeysNormalized ?? 0;
-    for (const className of result.stats.classesUnrecognized) summary.unrecognized.add(className);
-    if (result.potentiallyUnusedImports.length > 0) {
-        summary.unusedImports.push({
-            file: path.relative(context.cwd, filePath),
-            imports: result.potentiallyUnusedImports,
-        });
-    }
+/** Adds what one file holds to the run's counts, whether or not the run changes it. */
+function countClassNames(stats: MigrateRustResult['stats'], summary: MigrationSummary): void {
+    summary.transformed += stats.classNamesTransformed;
+    summary.skipped += stats.classNamesSkipped;
+    summary.skippedComponent += stats.classNamesSkippedComponent;
+    summary.normalized += stats.szKeysNormalized ?? 0;
+    for (const className of stats.classesUnrecognized) summary.unrecognized.add(className);
 }
 
 /** Writes one transformed source file unless the run is dry. */
@@ -854,7 +849,24 @@ function reportMigrationWarnings(warnings: string[], log: MigrationLog): void {
     for (const warning of warnings) log.writeLine(`  ${warning}`);
 }
 
-/** Writes the audit resolution map when audit mode is active. */
+/**
+ * The entries of an earlier audit's map that say what to do with a class.
+ *
+ * @returns The decided entries, or null for a file that does not read as a map.
+ */
+function decidedEntries(todoPath: string): CsszyxTodoMap | null {
+    if (!fs.existsSync(todoPath)) return {};
+    try {
+        const map = JSON.parse(fs.readFileSync(todoPath, 'utf-8')) as CsszyxTodoMap;
+        return Object.fromEntries(
+            Object.entries(map).filter(([, entry]) => entry && entry !== 'sz:todo'),
+        );
+    } catch {
+        return null;
+    }
+}
+
+/** Writes the audit resolution map when audit mode is active, and keeps its decisions. */
 function writeAuditMap(
     context: MigrationContext,
     summary: MigrationSummary,
@@ -869,28 +881,40 @@ function writeAuditMap(
         log.writeLine('Audit: 100% recognized.');
         return true;
     }
-    const todoObject = Object.fromEntries(unique.map(value => [value, 'sz:todo']));
-    try {
-        fs.writeFileSync(todoPath, JSON.stringify(todoObject, null, 2));
-    } catch (error) {
+    const relative = path.relative(context.cwd, todoPath);
+    const decided = decidedEntries(todoPath);
+    if (decided === null) {
         printWarn(
-            `Could not write ${path.relative(context.cwd, todoPath)}: ${error instanceof Error ? error.message : String(error)}`,
+            `Could not read ${relative}, so the audit left it as it is. Fix its JSON or delete the file, then run the audit again.`,
         );
         log.flush();
         return false;
     }
-    reportAuditMapWritten(context.cwd, todoPath, unique.length, log);
+    const undecided = unique.filter(value => !Object.hasOwn(decided, value));
+    const todoObject = {
+        ...decided,
+        ...Object.fromEntries(undecided.map(value => [value, 'sz:todo'])),
+    };
+    try {
+        fs.writeFileSync(todoPath, JSON.stringify(todoObject, null, 2));
+    } catch (error) {
+        printWarn(
+            `Could not write ${relative}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        log.flush();
+        return false;
+    }
+    reportAuditMapWritten(relative, undecided.length, log);
     return true;
 }
 
-/** Reports a successfully written audit map. */
-function reportAuditMapWritten(
-    cwd: string,
-    todoPath: string,
-    count: number,
-    log: MigrationLog,
-): void {
-    const relative = path.relative(cwd, todoPath);
+/** Reports a successfully written audit map, and how many classes it leaves to decide. */
+function reportAuditMapWritten(relative: string, count: number, log: MigrationLog): void {
+    if (count === 0) {
+        printSuccess(`Audit complete. ${relative} decides every class csszyx does not recognize.`);
+        log.writeLine(`Audit: ${relative} decides every unrecognized class`);
+        return;
+    }
     printSuccess(`Audit complete. Exported ${count} unrecognized classes to ${relative}.`);
     printInfo(
         'Edit this file to map custom classes, then run: npx @csszyx/cli migrate --resolve-todos .csszyx-todo.json',

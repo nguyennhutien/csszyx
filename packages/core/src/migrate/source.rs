@@ -624,6 +624,25 @@ impl<'a> Migration<'_, '_> {
         self.classes_unrecognized.extend(unrecognized);
     }
 
+    /// The classes csszyx does not know in a `className` that stays as written.
+    fn unrecognized_in(&self, value: Option<&JSXAttributeValue<'a>>) -> Vec<String> {
+        let text = match value {
+            Some(JSXAttributeValue::StringLiteral(literal)) => {
+                decode_jsx_attribute_text(literal.value.as_str().unwrap_or_default())
+            }
+            Some(JSXAttributeValue::ExpressionContainer(container)) => {
+                let JSXExpression::StringLiteral(literal) = &container.expression else {
+                    return self
+                        .dynamic_pattern_result(&container.expression)
+                        .map_or_else(Vec::new, |result| result.unrecognized);
+                };
+                literal.value.as_str().unwrap_or_default().into()
+            }
+            _ => return Vec::new(),
+        };
+        class_name_to_sz_object_with(text.trim_matches(is_class_space), self.lookup).unrecognized
+    }
+
     fn apply_static_class_migration(&mut self, value: &str, range: (usize, usize)) {
         let class_name = value.trim_matches(is_class_space);
         let converted = class_name_to_sz_object_with(class_name, self.lookup);
@@ -729,17 +748,17 @@ impl<'a> Migration<'_, '_> {
     /// map in play, the classes the map decides join the existing sz object.
     /// See the TypeScript for the full rationale.
     fn merge_into_sibling_sz(&mut self, attribute: &JSXAttribute<'a>) -> bool {
-        if self.lookup.custom_map.is_none() {
-            return false;
-        }
-        let Some(JSXAttributeValue::StringLiteral(literal)) = &attribute.value else {
-            return false;
-        };
         let element = self
             .elements
             .last()
             .expect("an attribute is always inside an opening element");
-        let SiblingSz::Static(sz) = &element.sibling_sz else {
+        let (Some(_), Some(JSXAttributeValue::StringLiteral(literal)), SiblingSz::Static(sz)) = (
+            self.lookup.custom_map,
+            &attribute.value,
+            &element.sibling_sz,
+        ) else {
+            let unrecognized = self.unrecognized_in(attribute.value.as_ref());
+            self.list_unrecognized(unrecognized);
             return false;
         };
         let sz = sz.clone();
@@ -882,8 +901,36 @@ mod tests {
             ),
             ("on ? 'p-4 my-a' : 'm-2 my-b'", "my-a my-b"),
             ("on && 'p-4 my-class'", "my-class"),
+            // Each part names its classes, also past the one that stopped it.
+            (
+                "cn('my-a', on && 'my-b', name, on ? 'm-2' : 'my-c')",
+                "my-a my-b my-c",
+            ),
+            (
+                "`my-a ${on && 'my-b'} ${name} ${on ? 'my-c' : 'm-2'}`",
+                "my-a my-b my-c",
+            ),
+            ("on ? name : 'p-4 my-class'", "my-class"),
+            ("on ? 'my-class' : name", "my-class"),
             ("`p-4 ${'\\ud800'}`", ""),
             ("`p-4 ${size}`", ""),
+            // A piece that touches `${…}` is no class: the page joins the two.
+            ("`my-a my-a-${kind} my-b`", "my-a my-b"),
+            ("`my-a ${kind}-my-b my-c`", "my-a my-c"),
+            ("`my-a-${kind}-my-b`", ""),
+            ("`my-a-${on ? 'up' : 'down my-b'} my-c`", "my-c my-b"),
+            ("`${on ? 'my-b up' : 'down'}-my-a my-c`", "my-c my-b"),
+            ("`my-a-${on && 'up'}`", ""),
+            ("`my-a${kind || ' my-b'}`", ""),
+            ("`my-a${on && ' my-b'}`", "my-a my-b"),
+            ("`my-a-${on ? 'up' : kind}`", ""),
+            ("`w-1${on ? '2' : ''}`", ""),
+            ("`p-4 w-${on ? 'full' : 'auto'}`", ""),
+            // One that starts with a blank leaves the class before it whole.
+            ("`my-a${on ? ' my-b' : ''}`", "my-a my-b"),
+            ("`my-a\\n${on ? 'my-b' : kind}\\tmy-c`", "my-a my-c my-b"),
+            ("`${on ? 'my-b ' : ''}my-a`", "my-a my-b"),
+            ("`my-${'a'} ${on && 'm-2'}`", "my-a"),
         ] {
             assert_eq!(
                 migrate(class_name),
@@ -913,6 +960,17 @@ mod tests {
                 "on ? 'm-2' : 'group/a group-hover:p-4 peer peer-checked:m-1'",
                 "group/a peer",
                 "on ? 'm-2' : 'group/a group-hover:p-4 peer peer-checked:m-1'",
+            ),
+            // The first part that has to stay is the reason, whatever follows.
+            (
+                "cn('p-4 keepme', on && 'group group-hover:p-4')",
+                "keepme",
+                "'p-4 keepme'",
+            ),
+            (
+                "`p-4 keepme ${on && 'group group-hover:p-4'}`",
+                "keepme",
+                "`p-4 keepme ${on && 'group group-hover:p-4'}`",
             ),
             ("on && 'p-4 keepme'", "keepme", "on && 'p-4 keepme'"),
             (
@@ -1069,7 +1127,7 @@ mod tests {
     #[test]
     fn reads_a_string_in_a_template_as_its_static_text() {
         let source =
-            "const A = () => <div className={`p-4 ${'flex'} ${on && 'm-2'} ${'gap-2'}`} />;";
+            "const A = () => <div className={`p-${'4'} ${'flex'} ${on && 'm-2'} ${'gap-2'}`} />;";
         let result = transform_source(source, "A.tsx", &TransformOptions::default());
         assert!(
             result
@@ -1128,6 +1186,46 @@ mod tests {
             let result = transform_source(&jsx, "A.tsx", &TransformOptions::default());
             assert!(!result.changed, "{jsx:?} became {:?}", result.code);
             assert_eq!(result.stats.classes_unrecognized, unrecognized, "{jsx:?}");
+        }
+    }
+
+    /// An element that has an `sz` already keeps its `className` as written,
+    /// so each class of it that csszyx does not know is one to decide.
+    #[test]
+    fn lists_the_classes_an_element_beside_its_sz_keeps() {
+        let marked = TransformOptions {
+            inject_todos: true,
+            ..TransformOptions::default()
+        };
+        for (attributes, unrecognized) in [
+            ("sz={{ p: 4 }} className=\"card m-2\"", vec!["card"]),
+            ("sz={{ p: 4 }} className={'card'}", vec!["card"]),
+            ("sz={styles} className=\"card\"", vec!["card"]),
+            (
+                "sz={{ p: 4 }} className={cn('card m-2', on && 'badge')}",
+                vec!["card", "badge"],
+            ),
+            ("sz={{ p: 4 }} className={name}", vec![]),
+            ("sz={{ p: 4 }} className", vec![]),
+            ("sz={{ p: 4 }} className=\"m-2\"", vec![]),
+        ] {
+            let source = format!("<i {attributes} />");
+            let result = transform_source(&source, "A.tsx", &TransformOptions::default());
+            assert_eq!(result.code, source);
+            assert!(!result.changed);
+            assert_eq!(
+                result.stats.classes_unrecognized, unrecognized,
+                "{attributes}"
+            );
+            assert_eq!(result.stats.class_names_skipped, 1);
+
+            let comment = if unrecognized.is_empty() {
+                String::new()
+            } else {
+                format!("/* @sz-todo: {} */\n", unrecognized.join(", "))
+            };
+            let result = transform_source(&source, "A.tsx", &marked);
+            assert_eq!(result.code, format!("{comment}{source}"));
         }
     }
 
