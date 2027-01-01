@@ -17,6 +17,7 @@ vi.mock('cac', () => {
                         throw state.throwValue;
                     };
                 }
+                if (prop === 'commands') return [];
                 return () => chain();
             },
         });

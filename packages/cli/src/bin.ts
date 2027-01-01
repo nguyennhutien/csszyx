@@ -407,6 +407,7 @@ cli.version(VERSION);
 // unused/missing args (cac 6 silently fell through to help) — surface it as
 // a one-line message plus help instead of a stack trace.
 try {
+    nameFlagsAsParsed(process.argv);
     cli.parse();
 } catch (error) {
     if (error instanceof Error && error.name === 'CACError') {
@@ -446,4 +447,28 @@ function spreadCheckFiles(argv: string[]): void {
         return inFiles && rest[index - 1] !== '--files' ? ['--files', argument] : [argument];
     });
     argv.splice(3, argv.length, ...spread);
+}
+
+/**
+ * Write each `--dry-run` as the `--dryRun` the option parser knows it by.
+ *
+ * cac registers a flag under its camel-case name only and reads the arguments
+ * as typed, so `migrate --dry-run ../ui` took `../ui` for the value of the flag
+ * and ran on the current folder.
+ *
+ * O(a * f) for `a` arguments and the command's `f` options.
+ *
+ * @param argv - The process arguments, edited in place.
+ */
+function nameFlagsAsParsed(argv: string[]): void {
+    const options = cli.commands.find(({ name }) => name === argv[2])?.options ?? [];
+    const end = argv.includes('--') ? argv.indexOf('--') : argv.length;
+    for (let index = 3; index < end; index++) {
+        const known = (argv[index] as string).replace(/\b-(\w)/g, (_, letter: string) =>
+            letter.toUpperCase(),
+        );
+        if (options.some(({ name, isBoolean }) => isBoolean && `--${name}` === known)) {
+            argv[index] = known;
+        }
+    }
 }
