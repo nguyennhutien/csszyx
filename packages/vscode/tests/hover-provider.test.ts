@@ -82,8 +82,7 @@ function documentAt(source: string): { document: never; position: never } {
         lineAt: (line: number) => ({ text: lines[line] ?? '' }),
         offsetAt: offsetOf,
         positionAt: positionOf,
-        getText: (range: { start: FakePosition; end: FakePosition }) =>
-            text.slice(offsetOf(range.start), offsetOf(range.end)),
+        getText: () => text,
     };
     return { document: document as never, position: positionOf(cursor) as never };
 }
@@ -114,6 +113,23 @@ describe('SzHoverProvider — real transform output', () => {
         expect(md).toContain('**CSSzyx** → generated classes:');
         expect(md).toContain('p-4 bg-red-500');
         expect((hover?.contents as { isTrusted: boolean } | undefined)?.isTrusted).toBe(true);
+    });
+
+    it('reads the whole object, however long it is', () => {
+        const lines = Array.from(
+            { length: 30 },
+            (_, line) => `  'group-${line}': { hover: { p: 4 } },`,
+        );
+        const long = (from: number) =>
+            [
+                'const A = () => <div sz={{',
+                ...lines.map((line, index) => (index === from ? line.replace('p:', 'p|:') : line)),
+                "  bg: 'red-500',",
+                '}} />',
+            ].join('\n');
+        for (const from of [0, 15, 29]) {
+            expect(markdownOf(hoverAt(long(from))), `line ${from}`).toContain('bg-red-500');
+        }
     });
 
     it('resolves variants through the real compiler', () => {
@@ -159,11 +175,6 @@ describe('SzHoverProvider — silent fallbacks', () => {
 
     it('returns undefined for objects with dynamic values', () => {
         expect(hoverAt('const A = () => <div sz={{ p|: someVar }} />')).toBeUndefined();
-    });
-
-    it('returns undefined for pathologically long objects', () => {
-        const filler = `'${'a'.repeat(1100)}'`;
-        expect(hoverAt(`const A = () => <div sz={{ p|: 4, css: ${filler} }} />`)).toBeUndefined();
     });
 });
 

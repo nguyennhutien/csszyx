@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
  * helper; an entry whose helper is gone fails too, so the list only shrinks.
  */
 export const SHARED_SCANNER_MODULES = new Set([
-    'packages/unplugin/src/js-lexer.ts',
+    'packages/tailwind-oracle/src/js-lexer.ts',
     'packages/tailwind-oracle/src/css-comments.ts',
 ]);
 
@@ -167,7 +167,7 @@ function main() {
     const problems = [
         ...added.map(
             entry =>
-                `${entry}: read the text with packages/unplugin/src/js-lexer.ts or packages/tailwind-oracle/src/css-comments.ts, adding what is missing there`,
+                `${entry}: read the text with packages/tailwind-oracle/src/js-lexer.ts or packages/tailwind-oracle/src/css-comments.ts, adding what is missing there`,
         ),
         ...stale.map(
             entry =>

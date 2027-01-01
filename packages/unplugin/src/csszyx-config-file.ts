@@ -26,7 +26,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-
+import { maskJsComments } from '@csszyx/tailwind-oracle/js-lexer';
 import { atomicWriteFileSync } from './atomic-write.js';
 import { diagnosticMessage } from './diagnostic-message.js';
 import {
@@ -38,7 +38,6 @@ import {
     readCsszyxFileConfig,
 } from './diagnostic-policy.js';
 import type { DiagnosticPolicyInput } from './diagnostic-policy-inputs.js';
-import { maskJsComments } from './js-lexer.js';
 import { hasModuleSyntax, isModulePackage } from './module-syntax.js';
 import { samePath } from './path-case.js';
 

@@ -16,35 +16,6 @@ import * as vscode from 'vscode';
 
 import { extractSzObjectAt } from './parser.js';
 import { parseObjectLiteralSafe } from './safe-eval.js';
-import { getSzContext } from './sz-context.js';
-
-/** Max object text length we attempt to eval. Guards against pathological inputs. */
-const MAX_OBJ_LEN = 1000;
-
-/**
- * Extract the sz object text around the cursor, or null if the cursor is
- * not inside any sz expression within the scan window.
- * @param document - The document being edited
- * @param position - The current cursor position
- * @returns Raw JS object text, or null if not found.
- */
-function extractSzObjectText(
-    document: vscode.TextDocument,
-    position: vscode.Position,
-): string | null {
-    const startLine = Math.max(0, position.line - 3);
-    const endLine = Math.min(document.lineCount - 1, position.line + 8);
-    const windowStart = new vscode.Position(startLine, 0);
-    const windowEnd = new vscode.Position(endLine, document.lineAt(endLine).text.length);
-    const text = document.getText(new vscode.Range(windowStart, windowEnd));
-
-    const cursorOffset = document.offsetAt(position) - document.offsetAt(windowStart);
-    const obj = extractSzObjectAt(text, cursorOffset);
-    if (!obj) {
-        return null;
-    }
-    return obj.length <= MAX_OBJ_LEN ? obj : null;
-}
 
 /**
  * @param objText - Raw JS object literal text to evaluate
@@ -68,12 +39,9 @@ export class SzHoverProvider implements vscode.HoverProvider {
         document: vscode.TextDocument,
         position: vscode.Position,
     ): vscode.Hover | undefined {
-        const ctx = getSzContext(document, position);
-        if (ctx.type === 'none') {
-            return undefined;
-        }
-
-        const objText = extractSzObjectText(document, position);
+        // The whole document: an object can be longer than any window around
+        // the cursor, and the validator reads as much on every edit.
+        const objText = extractSzObjectAt(document.getText(), document.offsetAt(position));
         if (!objText) {
             return undefined;
         }

@@ -8,6 +8,8 @@
  *
  * @module
  */
+
+export { maskJsComments, startsInCode } from '@csszyx/tailwind-oracle/js-lexer';
 export {
     CSSZYX_CONFIG_FILE_NAMES,
     csszyxConfigFileNameFor,
@@ -68,7 +70,6 @@ export {
     isDiagnosticPolicyWatchFile,
 } from './diagnostic-policy-inputs.js';
 export { inertKeywordOf, inertUnderEveryRoot } from './inert-keyword.js';
-export { maskJsComments, startsInCode } from './js-lexer.js';
 export { keptSessionMessage } from './kept-session-message.js';
 export { loadCurrentDiagnosticPolicy } from './sync-lane-policy.js';
 export {

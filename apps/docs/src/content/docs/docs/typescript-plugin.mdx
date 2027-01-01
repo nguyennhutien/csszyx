@@ -171,7 +171,8 @@ In VS Code with the CSSzyx extension, set `"csszyx.themeValues": true`
 instead. Every custom token the declaration holds (colors, spacings, fonts,
 animations, easings, container sizes and the rest) and the breakpoint keys
 become additive suggestions; built-in values are retained and duplicates are
-removed.
+removed. The list VS Code opens by itself after `{`, `,`, `:` or a space holds
+the built-in names only: type a letter, or press Ctrl+Space, to see yours.
 
 The TypeScript service performs no CSS scan and creates no watcher. It only
 parses the bounded declaration already in the current TypeScript Program: the

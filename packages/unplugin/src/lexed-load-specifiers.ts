@@ -4,7 +4,7 @@
  *
  * @module
  */
-import { maskJsComments, walkJsLiterals } from './js-lexer.js';
+import { maskJsComments, walkJsLiterals } from '@csszyx/tailwind-oracle/js-lexer';
 
 /** A `require` or `import` call's callee, at the end of the text before its `(`. */
 const LOADING_CALLEE_RE = /(?:^|[^\w$.])(?:require|import)$/;

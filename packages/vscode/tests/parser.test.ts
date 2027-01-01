@@ -441,3 +441,37 @@ describe('findSzExpressions on a long file', () => {
         expect(growth(fill(5_000), fill(40_000))).toBeLessThan(24);
     });
 });
+
+// A comment is not code: an apostrophe in one opened a string to the end of
+// the file, and a brace in one moved the object's end, so the object lost its
+// hover and its diagnostics and the code after it was offered sz keys.
+describe('a comment inside an sz object', () => {
+    it.each([
+        ['an apostrophe in a line comment', "{\n  // don't wrap\n  p: 4,\n}"],
+        ['an apostrophe in a block comment', "{ /* it's */ p: 4 }"],
+        ['a quote in a comment', '{ p: 4, // 5" wide\n m: 2 }'],
+        ['a brace in a comment', '{ p: 4, /* } */ m: 2 }'],
+        ['an opening brace in a comment', '{ p: 4, // {\n m: 2 }'],
+        ['a comment opener in a string', "{ bg: 'url(//a.b/c)', m: 2 }"],
+        ['braces in a template', '{ w: `${ { a: 1 }.a }px`, m: 2 }'],
+    ])('ends the object after %s', (_label, body) => {
+        const source = `<a sz={${body}}>it's</a>;\n<b sz={{ m: 1 }} />`;
+        expect(findSzExpressions(source).map(expr => expr.objText)).toEqual([body, '{ m: 1 }']);
+    });
+
+    it('does not end the object at a brace in a comment still being typed', () => {
+        expect(findSzExpressions('<a sz={{ p: 4 /* } />')).toEqual([]);
+    });
+
+    it.each([
+        ['after an apostrophe', "<a sz={{ // don't\n p: 4, ", { type: 'key', siblings: ['p'] }],
+        ['after a brace', '<a sz={{ /* } */ hover: { p: ', { type: 'variant-value' }],
+        ['after a key in a comment', '<a sz={{ /* m: 1, */ p: 4, ', { siblings: ['p'] }],
+        ['in the markup after it', "<a sz={{ p: 4 /* it's */ }}>{ ", { type: 'none' }],
+        ['in a line comment', '<a sz={{ p: 4, // m: ', { type: 'none' }],
+        ['in a block comment', '<a sz={{ p: 4, /* m: ', { type: 'none' }],
+        ['after a closed call', 'const a = szv({ base: { p: 4 } }); f({ ', { type: 'none' }],
+    ])('reads the cursor %s', (_label, source, expected) => {
+        expect(parseSzContext(source)).toMatchObject(expected);
+    });
+});

@@ -990,7 +990,10 @@ export const SIZE_BUDGETS = [
         // lists generated from the type, and `has-nested-state` covers a state
         // under `not`, `data`, `aria` or a breakpoint, and its help writes the
         // state as a CSS selector. No app ships this bundle.
-        maxGzipBytes: 61_750,
+        // Raised to 62,800 the same day, measured 62,699: the extension reads an
+        // `sz` object with the shared JavaScript lexer, so a comment in it is
+        // no longer read as code.
+        maxGzipBytes: 62_800,
         // Built as production, so the leak gate reads it, except for the ids
         // whose words the extension shows as its own editor diagnostics
         // (`diagnostic-provider.ts`, from `SZ_EDITOR_DIAGNOSTIC_TEMPLATES`).

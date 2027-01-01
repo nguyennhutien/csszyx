@@ -157,6 +157,20 @@ describe('validateDocument — unknown keys', () => {
         ).toEqual(codes);
     });
 
+    it.each([
+        ['{ hover: { paddingg: 1 }, paddingg: 2 }', 'paddingg', 'paddingg: 2'],
+        ["{ 'foo-bar': 4 }", "'foo-bar'", "'foo-bar'"],
+        ['{ /* paddingg: old */ paddingg: 2 }', 'paddingg', 'paddingg: 2'],
+        ['{ paddingg: 1, paddingg: 2 }', 'paddingg', 'paddingg: 2'],
+    ])('underlines the key the build reports in %s', (object, underlined, at) => {
+        const source = `const A = () => <div sz={${object}} />;`;
+        const [diagnostic] = diagnosticsFor(source);
+        expect(diagnostic).toBeDefined();
+        const { start, end } = (diagnostic as Diag).range;
+        expect(source.slice(start.character, end.character)).toBe(underlined);
+        expect(start.character).toBe(source.indexOf(at));
+    });
+
     it('takes the names projects give a breakpoint or a variant for no typo', () => {
         const names =
             'xs,2xs,3xl,4k,tablet,desktop,laptop,phone,mobile,wide,ultrawide,small,medium,large,xlarge,short,tall,hd,narrow,compact,mid,pro,hocus,fine,lap';
@@ -275,10 +289,17 @@ describe('validateDocument — unknown keys', () => {
         expect(diags[0].range.start.character).toBe(text.indexOf('foo$bar'));
     });
 
-    it('skips a key whose spelling cannot be located in the source', () => {
-        // '@foo' parses as a valid string key but `\b@foo` never matches
-        // (quote→@ is not a word boundary), so no range can be attributed.
-        expect(diagnosticsFor("const A = () => <div sz={{ '@foo': 4 }} />;")).toEqual([]);
+    it.each([
+        ['@foo', []],
+        ['foo-bar', ['unknown-key']],
+        ['&foo', ['unknown-key']],
+        ['9a', ['unknown-key']],
+        ['foo bar', ['unknown-key']],
+        ['', ['unknown-key']],
+    ])('reads the quoted key `%s` as the build does', (key, codes) => {
+        const source = `const A = () => <div sz={{ '${key}': 4 }} />;`;
+        expect(diagnosticsFor(source).map(diag => diag.code?.value)).toEqual(codes);
+        expect(buildVerdict(source).map(issue => issue.code)).toEqual(codes);
     });
 });
 

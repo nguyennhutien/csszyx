@@ -84,7 +84,7 @@ class Reader {
     /** Source being read. */
     private readonly source: string;
     /** Offset of the next unread character. */
-    private offset = 0;
+    offset = 0;
 
     /**
      * @param source - Object literal text to read.
@@ -451,18 +451,30 @@ function readKey(reader: Reader): string {
     return reader.readIdentifier();
 }
 
+/** Where a key stands in the source, quotes included. */
+export interface KeySpan {
+    /** Offset of its first character. */
+    start: number;
+    /** Offset after its last one. */
+    end: number;
+}
+
 /**
  * Read an object literal.
  * @param reader - Cursor positioned at the opening brace.
+ * @param keys - Receives where each key of this object stands: the last one
+ *   for a name written twice, the one whose value counts.
  * @returns The object.
  */
-function readObject(reader: Reader): Record<string, SafeValue> {
+function readObject(reader: Reader, keys?: Map<string, KeySpan>): Record<string, SafeValue> {
     reader.expect('{');
     const result: Record<string, SafeValue> = {};
     for (;;) {
         reader.skipTrivia();
         if (reader.eat('}')) return result;
+        const start = reader.offset;
         const key = readKey(reader);
+        keys?.set(key, { start, end: reader.offset });
         reader.skipTrivia();
         // A method, an accessor or a shorthand property never reaches a colon.
         reader.expect(':');
@@ -482,14 +494,18 @@ function readObject(reader: Reader): Record<string, SafeValue> {
 /**
  * Read a JavaScript object literal that resolves without evaluating anything.
  * @param source - Object literal source text.
+ * @param keys - Receives where each top-level key stands in `source`.
  * @returns The object, or null when any part of it is not a literal.
  */
-export function parseObjectLiteralSafe(source: string): Record<string, SafeValue> | null {
+export function parseObjectLiteralSafe(
+    source: string,
+    keys?: Map<string, KeySpan>,
+): Record<string, SafeValue> | null {
     const reader = new Reader(source);
     try {
         reader.skipTrivia();
         if (reader.peek() !== '{') return null;
-        const result = readObject(reader);
+        const result = readObject(reader, keys);
         reader.skipTrivia();
         // Text after the literal means the window handed us more than one
         // expression, and the extra one has not been checked for anything.

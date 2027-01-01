@@ -45,26 +45,9 @@ import {
     SZ_VARIANT_KEYS,
 } from './data.js';
 import { findSzExpressions } from './parser.js';
-import { parseObjectLiteralSafe } from './safe-eval.js';
+import { type KeySpan, parseObjectLiteralSafe } from './safe-eval.js';
 
 const DIAGNOSTIC_SOURCE = 'csszyx';
-const BACKSLASH = String.fromCodePoint(92);
-const REGEX_SPECIAL_CHARACTERS = new Set([
-    '.',
-    '*',
-    '+',
-    '?',
-    '^',
-    '$',
-    '{',
-    '}',
-    '(',
-    ')',
-    '|',
-    '[',
-    ']',
-    BACKSLASH,
-]);
 
 /** Set of all valid top-level sz prop keys (built once).
  *
@@ -90,7 +73,9 @@ const VALID_KEYS = new Set<string>([
  * @returns True if the key is a known sz prop, boolean shorthand, variant, or arbitrary variant
  */
 function isValidKey(key: string): boolean {
-    return VALID_KEYS.has(key) || key.startsWith('['); // [&:hover] arbitrary variants
+    // `[&:hover]` is an arbitrary variant and `@sidebar` may name a container,
+    // so the build reports neither.
+    return VALID_KEYS.has(key) || key.startsWith('[') || key.startsWith('@');
 }
 
 /** A key the build reports, as the engine names it. */
@@ -201,30 +186,18 @@ export function keyIssueMessage(issue: KeyIssue): { message: string; docs: strin
  * Build the diagnostic for one key the build reports, within an sz expression.
  *
  * @param document Document being validated.
- * @param expressionSource Original sz expression source.
- * @param startOffset Expression start offset.
- * @param key The sz key.
+ * @param start Where the key starts in the document.
+ * @param end Where it ends.
  * @param issue What the build reports for it.
- * @returns Diagnostic or null when the key location cannot be found.
+ * @returns The diagnostic.
  */
 function createKeyDiagnostic(
     document: vscode.TextDocument,
-    expressionSource: string,
-    startOffset: number,
-    key: string,
+    start: number,
+    end: number,
     issue: KeyIssue,
-): vscode.Diagnostic | null {
-    // eslint-disable-next-line security/detect-non-literal-regexp -- the key is escaped
-    const keyPattern = new RegExp(String.raw`\b${escapeRegex(key)}\s*:`);
-    const localMatch = keyPattern.exec(expressionSource);
-    if (!localMatch) {
-        return null;
-    }
-    const absOffset = startOffset + localMatch.index;
-    const range = new vscode.Range(
-        document.positionAt(absOffset),
-        document.positionAt(absOffset + key.length),
-    );
+): vscode.Diagnostic {
+    const range = new vscode.Range(document.positionAt(start), document.positionAt(end));
     const { message, docs } = keyIssueMessage(issue);
     const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Warning);
     diagnostic.source = DIAGNOSTIC_SOURCE;
@@ -251,40 +224,23 @@ export function validateDocument(
     const diagnostics: vscode.Diagnostic[] = [];
 
     for (const { objText, startOffset, needsWrap } of findSzExpressions(text)) {
-        const evalSrc = needsWrap ? `{ ${objText} }` : objText;
-        const obj = parseObjectLiteralSafe(evalSrc);
+        const opening = needsWrap ? '{ ' : '';
+        const keys = new Map<string, KeySpan>();
+        const obj = parseObjectLiteralSafe(needsWrap ? `${opening}${objText} }` : objText, keys);
         if (!obj) continue;
 
         for (const [key, value] of Object.entries(obj)) {
             const issue = buildIssue(key, value);
             if (issue === undefined) continue;
-            const diagnostic = createKeyDiagnostic(
-                document,
-                text.slice(startOffset, startOffset + objText.length),
-                startOffset,
-                key,
-                issue,
+            const span = keys.get(key) as KeySpan;
+            const base = startOffset - opening.length;
+            diagnostics.push(
+                createKeyDiagnostic(document, base + span.start, base + span.end, issue),
             );
-            if (diagnostic) {
-                diagnostics.push(diagnostic);
-            }
         }
     }
 
     collection.set(document.uri, diagnostics);
-}
-
-/**
- * Escape special regex characters in a string for use in RegExp constructor.
- * @param s - The string to escape
- * @returns Escaped string safe for use as a regex literal
- */
-function escapeRegex(s: string): string {
-    let escaped = '';
-    for (const char of s) {
-        escaped += REGEX_SPECIAL_CHARACTERS.has(char) ? `${BACKSLASH}${char}` : char;
-    }
-    return escaped;
 }
 
 /**
