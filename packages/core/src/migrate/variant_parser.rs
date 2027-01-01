@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use super::class_parser::{find_top_level_slash, parse_class_judged};
 use super::class_rules::takes_unknown_values;
 use super::class_rules::wrapped;
+use super::stylesheet_order::put_wide_keys_first;
 use super::value::{is_class_space, SzObject, SzValue};
 use super::verdict::Judge;
 use crate::transform::generated::migrate_tables::reverse_variant;
@@ -344,6 +345,7 @@ pub fn class_name_to_sz_object_with(class_name: &str, lookup: Lookup<'_>) -> Con
         }
     }
     keep_standalone_conflicts_as_written(&mut state);
+    put_wide_keys_first(&mut state.conversion.sz_object);
     state.conversion
 }
 
@@ -538,15 +540,10 @@ fn apply_parsed_token(token: &str, utility: &str, judge: Judge<'_>, state: &mut 
             .insert(css_property.clone(), token.to_string());
     }
 
-    let family = if global_keyword_groups(&parsed.prop).is_some() {
-        Some((parsed.prop.clone(), true))
-    } else {
-        global_keyword_for_group(&parsed.prop).map(|global| (global.to_string(), false))
-    };
-    if let Some((family, standalone)) = family {
+    if let Some((family, standalone)) = keyword_family(&parsed.prop, &parsed.value) {
         state.grouped.push(Grouped {
             scope,
-            family,
+            family: family.to_string(),
             standalone,
             key_path: parsed.key_path.clone(),
             prop: parsed.prop.clone(),
@@ -566,6 +563,30 @@ fn apply_parsed_token(token: &str, utility: &str, judge: Judge<'_>, state: &mut 
             &prop,
             value,
         );
+    }
+}
+
+/// The keyword family a class belongs to, named by the key that holds its
+/// stand-alone keyword, and whether the class is that keyword: one that
+/// replaces the whole property the other keys of the family build up.
+///
+/// `scale`, `translate` and `transform` hold theirs beside other values. The
+/// keywords replace what an axis sets, and so does an arbitrary `scale` or
+/// `transform`, which Tailwind writes to the property itself. `scale-50` sets
+/// each axis instead, and `COVERED_KEYS` orders that.
+fn keyword_family<'p>(prop: &'p str, value: &SzValue) -> Option<(&'p str, bool)> {
+    if global_keyword_groups(prop).is_some() {
+        return Some((prop, true));
+    }
+    match (prop, value) {
+        ("scale" | "transform", SzValue::String(_)) => Some((prop, true)),
+        ("translate", SzValue::String(text)) => {
+            matches!(text.trim_end_matches('!'), "none" | "3d").then_some((prop, true))
+        }
+        ("scaleX" | "scaleY" | "scaleZ", _) => Some(("scale", false)),
+        ("translateX" | "translateY" | "translateZ", _) => Some(("translate", false)),
+        ("rotateX" | "rotateY" | "rotateZ" | "skewX" | "skewY", _) => Some(("transform", false)),
+        _ => global_keyword_for_group(prop).map(|global| (global, false)),
     }
 }
 
@@ -1006,5 +1027,32 @@ mod tests {
         let object = serde_json::to_string(&super::SzValue::Object(converted.sz_object))
             .expect("an sz object serialises");
         assert_eq!(object, r#"{"p":4,"contain":"strict"}"#);
+    }
+
+    #[test]
+    fn a_whole_transform_value_beside_an_axis_stays_in_class_name() {
+        for classes in [
+            "scale-none -scale-x-50",
+            "scale-z-75 scale-[1.5]",
+            "translate-none! translate-x-1",
+            "-translate-z-1 translate-3d",
+            "skew-y-3 transform-gpu",
+            "rotate-x-45 transform-none",
+        ] {
+            let converted = super::class_name_to_sz_object(classes, None);
+            assert!(converted.sz_object.is_empty(), "{classes}");
+            assert_eq!(converted.unrecognized.join(" "), classes);
+        }
+        // `scale-50` and `translate-1/2` set each axis, so the sz object can
+        // hold both: the wider key goes first.
+        for classes in [
+            "scale-50 scale-x-75",
+            "translate-1/2 translate-x-4",
+            "scale-y-75 rotate-x-45",
+        ] {
+            let converted = super::class_name_to_sz_object(classes, None);
+            assert!(converted.unrecognized.is_empty(), "{classes}");
+            assert_eq!(converted.sz_object.len(), 2, "{classes}");
+        }
     }
 }

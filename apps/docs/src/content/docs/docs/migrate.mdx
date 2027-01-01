@@ -7,6 +7,10 @@ The `csszyx migrate` CLI command converts `className=` (JSX/TSX) or `class=`
 (HTML) attributes to `sz=` props automatically. It handles static strings, clsx
 calls, ternary expressions, and template literals.
 
+In a `className` the stylesheet decides between `px-4` and `p-2`, and in an `sz`
+object the order you write decides. So `className="px-4 p-2"` becomes
+`sz={{ p: 2, px: 4 }}`, with the wider key first, and the page looks the same.
+
 The CLI ships as a separate package, `@csszyx/cli`. Run it one-off with
 `npx @csszyx/cli` (or `pnpm dlx @csszyx/cli`), or install it as a dev dependency
 (`pnpm add -D @csszyx/cli`) and then call `csszyx` directly.

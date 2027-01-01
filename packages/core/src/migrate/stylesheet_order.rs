@@ -13,7 +13,13 @@
 //! classes the closed keys emit, drifts from this list. Only the order within
 //! one key or one family is read; the order across properties is whatever
 //! Tailwind printed.
+//!
+//! A `className` has the same question one key wider. `px-4 p-2` shows the
+//! `px-4`, since the stylesheet puts a utility before the ones that set a part
+//! of it, while `{ px: 4, p: 2 }` ships `p-2` alone. [`COVERED_KEYS`] names
+//! those keys, and the codemod writes the wider one first.
 
+use super::value::{SzObject, SzValue};
 use crate::transform::generated::tables::{boolean_class, closed_enum_class};
 
 /// Every class a closed key or a family's flag key emits, in stylesheet order.
@@ -80,6 +86,249 @@ pub(super) const STYLESHEET_ORDER: &[&str] = &[
     "transform-flat",
 ];
 
+/// Each key that covers others, and the keys it covers: written after one of
+/// them in an sz object it removes that one's class, and its own class sorts
+/// before theirs in the stylesheet.
+///
+/// A key stands after every other wide key it covers, so one pass over the
+/// list settles a chain (`p`, `px`, `pl`).
+pub(super) const COVERED_KEYS: &[(&str, &str)] = &[
+    (
+        "borderSpacing",
+        "borderSpacingX borderSpacingY",
+    ),
+    (
+        "borderX",
+        "borderE borderL borderR borderS",
+    ),
+    (
+        "borderXColor",
+        "borderLColor borderRColor",
+    ),
+    (
+        "borderY",
+        "borderB borderBe borderBs borderT",
+    ),
+    (
+        "border",
+        "borderB borderBe borderBs borderE borderL borderR borderS borderT borderX borderY",
+    ),
+    (
+        "borderYColor",
+        "borderBColor borderTColor",
+    ),
+    (
+        "borderColor",
+        "borderBColor borderLColor borderRColor borderTColor borderXColor borderYColor",
+    ),
+    (
+        "break",
+        "wrap",
+    ),
+    (
+        "col",
+        "colEnd colStart",
+    ),
+    (
+        "colSpan",
+        "colEnd colStart",
+    ),
+    (
+        "container",
+        "inlineSize w",
+    ),
+    (
+        "flex",
+        "basis grow shrink",
+    ),
+    (
+        "gap",
+        "gapX gapY",
+    ),
+    (
+        "insetX",
+        "insetE insetS left right",
+    ),
+    (
+        "insetY",
+        "bottom insetBe insetBs top",
+    ),
+    (
+        "inset",
+        "bottom insetBe insetBs insetE insetS insetX insetY left right top",
+    ),
+    (
+        "maskConic",
+        "mask maskComposite",
+    ),
+    (
+        "maskLinear",
+        "mask maskComposite",
+    ),
+    (
+        "maskRadial",
+        "mask maskComposite",
+    ),
+    (
+        "mx",
+        "me ml mr ms",
+    ),
+    (
+        "my",
+        "mb mbe mbs mt",
+    ),
+    (
+        "m",
+        "mb mbe mbs me ml mr ms mt mx my",
+    ),
+    (
+        "overflow",
+        "overflowX overflowY",
+    ),
+    (
+        "lineClamp",
+        "display overflow overflowX overflowY",
+    ),
+    (
+        "overscroll",
+        "overscrollX overscrollY",
+    ),
+    (
+        "placeContent",
+        "alignContent justify",
+    ),
+    (
+        "placeItems",
+        "items justifyItems",
+    ),
+    (
+        "placeSelf",
+        "justifySelf self",
+    ),
+    (
+        "px",
+        "pe pl pr ps",
+    ),
+    (
+        "py",
+        "pb pbe pbs pt",
+    ),
+    (
+        "p",
+        "pb pbe pbs pe pl pr ps pt px py",
+    ),
+    (
+        "roundedB",
+        "roundedBl roundedBr",
+    ),
+    (
+        "roundedE",
+        "roundedEe roundedSe",
+    ),
+    (
+        "roundedL",
+        "roundedBl roundedTl",
+    ),
+    (
+        "roundedR",
+        "roundedBr roundedTr",
+    ),
+    (
+        "roundedS",
+        "roundedEs roundedSs",
+    ),
+    (
+        "roundedT",
+        "roundedTl roundedTr",
+    ),
+    (
+        "rounded",
+        "roundedB roundedBl roundedBr roundedE roundedEe roundedEs roundedL roundedR roundedS roundedSe roundedSs roundedT roundedTl roundedTr",
+    ),
+    (
+        "row",
+        "rowEnd rowStart",
+    ),
+    (
+        "rowSpan",
+        "rowEnd rowStart",
+    ),
+    (
+        "scale",
+        "scaleX scaleY scaleZ",
+    ),
+    (
+        "scrollMx",
+        "scrollMe scrollMl scrollMr scrollMs",
+    ),
+    (
+        "scrollMy",
+        "scrollMb scrollMbe scrollMbs scrollMt",
+    ),
+    (
+        "scrollM",
+        "scrollMb scrollMbe scrollMbs scrollMe scrollMl scrollMr scrollMs scrollMt scrollMx scrollMy",
+    ),
+    (
+        "scrollPx",
+        "scrollPe scrollPl scrollPr scrollPs",
+    ),
+    (
+        "scrollPy",
+        "scrollPb scrollPbe scrollPbs scrollPt",
+    ),
+    (
+        "scrollP",
+        "scrollPb scrollPbe scrollPbs scrollPe scrollPl scrollPr scrollPs scrollPt scrollPx scrollPy",
+    ),
+    (
+        "size",
+        "blockSize h inlineSize w",
+    ),
+    (
+        "notSrOnly",
+        "blockSize h inlineSize m mb mbe mbs me ml mr ms mt mx my overflow overflowX overflowY p pb pbe pbs pe pl position pr ps pt px py size w whitespace",
+    ),
+    (
+        "srOnly",
+        "blockSize h inlineSize m mb mbe mbs me ml mr ms mt mx my notSrOnly overflow overflowX overflowY p pb pbe pbs pe pl position pr ps pt px py size w whitespace",
+    ),
+    (
+        "translate",
+        "translateX translateY",
+    ),
+    (
+        "truncate",
+        "overflow overflowX overflowY textOverflow whitespace",
+    ),
+];
+
+/// Put each key before the ones it covers, in the object and in every object
+/// it holds, so the sz object renders what the class list did. The other keys
+/// keep the order of the classes.
+///
+/// Cost: one lookup per row of [`COVERED_KEYS`], and for a row whose key is
+/// there, one scan of the object's keys.
+pub(super) fn put_wide_keys_first(object: &mut SzObject) {
+    for value in object.values_mut() {
+        if let SzValue::Object(inner) = value {
+            put_wide_keys_first(inner);
+        }
+    }
+    for (wide, covered) in COVERED_KEYS {
+        let Some(at) = object.get_index_of(*wide) else {
+            continue;
+        };
+        let first = object
+            .keys()
+            .take(at)
+            .position(|key| covered.split(' ').any(|narrow| narrow == key));
+        if let Some(first) = first {
+            object.move_index(at, first);
+        }
+    }
+}
+
 /// The class a key and a static value emit, when it is one of the classes
 /// above: a closed key's value, or `true` on a flag key.
 pub(super) fn static_class(key: &str, value: &str) -> Option<&'static str> {
@@ -96,7 +345,9 @@ pub(super) fn rank(class: &str) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{rank, static_class};
+    use super::{rank, static_class, COVERED_KEYS};
+    use crate::migrate::value::{SzObject, SzValue};
+    use crate::migrate::variant_parser::class_name_to_sz_object;
     use crate::transform::generated::tables::{
         closed_enum_values, global_keyword_for_group, global_keyword_groups,
     };
@@ -116,6 +367,28 @@ mod tests {
                         assert!(rank(group_class) < rank(class), "{group_class} {class}");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_wide_key_goes_before_the_keys_it_covers() {
+        let converted = class_name_to_sz_object("flex pl-1 px-4 p-2 hover:mb-4 hover:m-0", None);
+        let keys = |object: &SzObject| object.keys().cloned().collect::<Vec<_>>().join(" ");
+        assert_eq!(keys(&converted.sz_object), "display p px pl hover");
+        let hover = match &converted.sz_object["hover"] {
+            SzValue::Object(inner) => keys(inner),
+            other => format!("{other:?}"),
+        };
+        assert_eq!(hover, "m mb");
+    }
+
+    #[test]
+    fn a_wide_key_stands_after_every_wide_key_it_covers() {
+        for (at, (wide, covered)) in COVERED_KEYS.iter().enumerate() {
+            for narrow in covered.split(' ') {
+                let row = COVERED_KEYS.iter().position(|(key, _)| *key == narrow);
+                assert!(row.is_none_or(|row| row < at), "{wide} {narrow}");
             }
         }
     }
