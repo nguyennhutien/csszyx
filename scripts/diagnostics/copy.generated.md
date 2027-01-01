@@ -250,7 +250,7 @@ summary: A spread in an sz object the build cannot resolve.
 
 text: This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.
 
-help: use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.
+help: use the array form and keep the order: `sz={[x, { … }]}` for `sz={{ ...x, … }}`, `sz={[{ … }, x]}` for `sz={{ …, ...x }}`.
 
 note: the classes of the spread value were not collected, so they produce no CSS unless another source names them.
 
