@@ -505,6 +505,11 @@ export const BG_POSITION_KEYWORDS: ReadonlySet<string> = new Set([
     'bottom',
     'left',
     'right',
+    'top-left',
+    'top-right',
+    'bottom-left',
+    'bottom-right',
+    // The names v4.0 gave the corners, still served.
     'left-top',
     'left-bottom',
     'right-top',
@@ -518,8 +523,6 @@ export const BG_REPEAT_KEYWORDS: ReadonlySet<string> = new Set([
     'no-repeat',
     'repeat-x',
     'repeat-y',
-    'round',
-    'space',
 ]);
 
 export const BG_ATTACHMENT_KEYWORDS: ReadonlySet<string> = new Set(['fixed', 'local', 'scroll']);

@@ -16455,35 +16455,35 @@
   {
    "c": "bg-bottom-left",
    "p": {
-    "prop": "bg",
+    "prop": "bgPos",
     "value": "bottom-left"
    },
    "o": {
     "sz": {
-     "bg": "bottom-left"
+     "bgPos": "bottom-left"
     },
-    "szText": "{\"bg\":\"bottom-left\"}",
+    "szText": "{\"bgPos\":\"bottom-left\"}",
     "u": [],
     "k": [],
-    "g": "{ bg: 'bottom-left' }",
-    "h": "bg: 'bottom-left'"
+    "g": "{ bgPos: 'bottom-left' }",
+    "h": "bgPos: 'bottom-left'"
    }
   },
   {
    "c": "bg-bottom-right",
    "p": {
-    "prop": "bg",
+    "prop": "bgPos",
     "value": "bottom-right"
    },
    "o": {
     "sz": {
-     "bg": "bottom-right"
+     "bgPos": "bottom-right"
     },
-    "szText": "{\"bg\":\"bottom-right\"}",
+    "szText": "{\"bgPos\":\"bottom-right\"}",
     "u": [],
     "k": [],
-    "g": "{ bg: 'bottom-right' }",
-    "h": "bg: 'bottom-right'"
+    "g": "{ bgPos: 'bottom-right' }",
+    "h": "bgPos: 'bottom-right'"
    }
   },
   {
@@ -16557,35 +16557,35 @@
   {
    "c": "bg-top-left",
    "p": {
-    "prop": "bg",
+    "prop": "bgPos",
     "value": "top-left"
    },
    "o": {
     "sz": {
-     "bg": "top-left"
+     "bgPos": "top-left"
     },
-    "szText": "{\"bg\":\"top-left\"}",
+    "szText": "{\"bgPos\":\"top-left\"}",
     "u": [],
     "k": [],
-    "g": "{ bg: 'top-left' }",
-    "h": "bg: 'top-left'"
+    "g": "{ bgPos: 'top-left' }",
+    "h": "bgPos: 'top-left'"
    }
   },
   {
    "c": "bg-top-right",
    "p": {
-    "prop": "bg",
+    "prop": "bgPos",
     "value": "top-right"
    },
    "o": {
     "sz": {
-     "bg": "top-right"
+     "bgPos": "top-right"
     },
-    "szText": "{\"bg\":\"top-right\"}",
+    "szText": "{\"bgPos\":\"top-right\"}",
     "u": [],
     "k": [],
-    "g": "{ bg: 'top-right' }",
-    "h": "bg: 'top-right'"
+    "g": "{ bgPos: 'top-right' }",
+    "h": "bgPos: 'top-right'"
    }
   },
   {
@@ -16625,35 +16625,35 @@
   {
    "c": "bg-repeat-round",
    "p": {
-    "prop": "bg",
-    "value": "repeat-round"
+    "prop": "bgRepeat",
+    "value": "round"
    },
    "o": {
     "sz": {
-     "bg": "repeat-round"
+     "bgRepeat": "round"
     },
-    "szText": "{\"bg\":\"repeat-round\"}",
+    "szText": "{\"bgRepeat\":\"round\"}",
     "u": [],
     "k": [],
-    "g": "{ bg: 'repeat-round' }",
-    "h": "bg: 'repeat-round'"
+    "g": "{ bgRepeat: 'round' }",
+    "h": "bgRepeat: 'round'"
    }
   },
   {
    "c": "bg-repeat-space",
    "p": {
-    "prop": "bg",
-    "value": "repeat-space"
+    "prop": "bgRepeat",
+    "value": "space"
    },
    "o": {
     "sz": {
-     "bg": "repeat-space"
+     "bgRepeat": "space"
     },
-    "szText": "{\"bg\":\"repeat-space\"}",
+    "szText": "{\"bgRepeat\":\"space\"}",
     "u": [],
     "k": [],
-    "g": "{ bg: 'repeat-space' }",
-    "h": "bg: 'repeat-space'"
+    "g": "{ bgRepeat: 'space' }",
+    "h": "bgRepeat: 'space'"
    }
   },
   {

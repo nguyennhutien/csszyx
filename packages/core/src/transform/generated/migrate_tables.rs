@@ -97,6 +97,10 @@ pub(crate) const BG_POSITION_KEYWORDS: &[&str] = &[
     "bottom",
     "left",
     "right",
+    "top-left",
+    "top-right",
+    "bottom-left",
+    "bottom-right",
     "left-top",
     "left-bottom",
     "right-top",
@@ -112,6 +116,10 @@ pub(crate) fn bg_position_keywords(value: &str) -> bool {
             | "bottom"
             | "left"
             | "right"
+            | "top-left"
+            | "top-right"
+            | "bottom-left"
+            | "bottom-right"
             | "left-top"
             | "left-bottom"
             | "right-top"
@@ -120,21 +128,11 @@ pub(crate) fn bg_position_keywords(value: &str) -> bool {
 }
 
 /// `BG_REPEAT_KEYWORDS` from reverse-map.ts, in source order.
-pub(crate) const BG_REPEAT_KEYWORDS: &[&str] = &[
-    "repeat",
-    "no-repeat",
-    "repeat-x",
-    "repeat-y",
-    "round",
-    "space",
-];
+pub(crate) const BG_REPEAT_KEYWORDS: &[&str] = &["repeat", "no-repeat", "repeat-x", "repeat-y"];
 
 /// Whether `value` is in `BG_REPEAT_KEYWORDS`.
 pub(crate) fn bg_repeat_keywords(value: &str) -> bool {
-    matches!(
-        value,
-        "repeat" | "no-repeat" | "repeat-x" | "repeat-y" | "round" | "space"
-    )
+    matches!(value, "repeat" | "no-repeat" | "repeat-x" | "repeat-y")
 }
 
 /// `BG_SIZE_KEYWORDS` from reverse-map.ts, in source order.

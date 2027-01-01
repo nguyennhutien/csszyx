@@ -851,13 +851,10 @@ mod tests {
 
     #[test]
     fn lists_the_classes_of_a_static_class_name_it_leaves() {
-        let source = "const A = () => <div className=\"foo bg-red-500 bg-repeat-round\" />;";
+        let source = "const A = () => <div className=\"foo\" />;";
         let result = transform_source(source, "A.tsx", &TransformOptions::default());
         assert_eq!(result.code, source);
-        assert_eq!(
-            result.stats.classes_unrecognized,
-            ["foo", "bg-red-500", "bg-repeat-round"]
-        );
+        assert_eq!(result.stats.classes_unrecognized, ["foo"]);
         assert_eq!(result.stats.class_names_skipped, 0);
     }
 

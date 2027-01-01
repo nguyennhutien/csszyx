@@ -285,6 +285,8 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
                 Key("bgRepeat"),
                 Verbatim,
             ),
+            rule!(Is("repeat-round"), Key("bgRepeat"), AfterMarker("repeat-")),
+            rule!(Is("repeat-space"), Key("bgRepeat"), AfterMarker("repeat-")),
             rule!(
                 Keyword(tables::bg_attachment_keywords),
                 Key("bgAttach"),

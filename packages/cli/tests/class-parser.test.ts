@@ -435,6 +435,9 @@ describe('class-parser', () => {
             expect(parseClass('bg-center')).toEqual({ prop: 'bgPos', value: 'center' });
             expect(parseClass('bg-top')).toEqual({ prop: 'bgPos', value: 'top' });
             expect(parseClass('bg-bottom')).toEqual({ prop: 'bgPos', value: 'bottom' });
+            // Both names of a corner: `bg-left-top` is the one v4.0 had.
+            expect(parseClass('bg-top-left')).toEqual({ prop: 'bgPos', value: 'top-left' });
+            expect(parseClass('bg-left-top')).toEqual({ prop: 'bgPos', value: 'left-top' });
         });
 
         it('bg size', () => {
@@ -446,6 +449,8 @@ describe('class-parser', () => {
         it('bg repeat', () => {
             expect(parseClass('bg-repeat')).toEqual({ prop: 'bgRepeat', value: 'repeat' });
             expect(parseClass('bg-no-repeat')).toEqual({ prop: 'bgRepeat', value: 'no-repeat' });
+            expect(parseClass('bg-repeat-round')).toEqual({ prop: 'bgRepeat', value: 'round' });
+            expect(parseClass('bg-repeat-space')).toEqual({ prop: 'bgRepeat', value: 'space' });
         });
 
         it('bg attachment', () => {
