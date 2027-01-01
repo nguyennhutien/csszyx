@@ -10,15 +10,17 @@
 //! applied from the end of the file backwards, each in the file's own
 //! line-ending convention.
 
+use std::collections::BTreeMap;
+
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     CallExpression, Expression, ImportDeclaration, ImportDeclarationSpecifier, JSXAttribute,
     JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXElementName, JSXExpression,
-    JSXOpeningElement, LogicalOperator, ObjectExpression, ObjectPropertyKind,
+    JSXOpeningElement, LogicalOperator,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_parser::{ParseOptions, Parser};
-use oxc_span::{GetSpan, SourceType};
+use oxc_span::SourceType;
 use serde::Serialize;
 
 use crate::transform::generated::diagnostic_codes::MAX_SOURCE_NESTING_DEPTH;
@@ -29,7 +31,8 @@ use super::dynamic::{
     is_clsx_like_name, PatternResult,
 };
 use super::line_endings::{detect_line_ending, with_line_ending};
-use super::normalize::{normalize_sz_expression, static_key};
+use super::normalize::{normalize_sz_expression, properties_left, LeftProperty};
+use super::stylesheet_order::position_among;
 use super::sz_codegen::{sz_expression, sz_html_value, sz_object_literal};
 use super::value::{is_class_space, is_js_whitespace, SzObject};
 use super::variant_parser::{class_name_to_sz_object_with, tokenize, Lookup};
@@ -182,8 +185,10 @@ pub fn transform_source(
     let eol = detect_line_ending(source);
     let mut output = source.to_string();
     let mut sorted = visitor.replacements.clone();
-    // Stable, so two edits at one offset land in the order they were made.
-    sorted.sort_by_key(|replacement| std::cmp::Reverse(replacement.start));
+    // At one offset the replaced range goes first, or it would take in what an
+    // insertion put there. Stable, so two insertions land in the order they
+    // were made.
+    sorted.sort_by_key(|edit| (std::cmp::Reverse(edit.start), edit.start == edit.end));
     for replacement in &sorted {
         let text = with_line_ending(&replacement.text, eol);
         output.replace_range(replacement.start..replacement.end, &text);
@@ -275,14 +280,16 @@ enum SiblingSz {
     /// An sz attribute whose value is not a static object literal.
     Dynamic,
     /// A static `sz={{ … }}`.
-    Static {
-        object_start: usize,
-        object_end: usize,
-        /// Where the last property ends, or `None` for an empty object.
-        last_property_end: Option<usize>,
-        /// The keys the object sets at its top level.
-        keys: Vec<String>,
-    },
+    Static(StaticSz),
+}
+
+/// A static sz object.
+#[derive(Clone)]
+struct StaticSz {
+    start: usize,
+    end: usize,
+    /// What its top level holds once its legacy keys are renamed.
+    properties: Vec<LeftProperty>,
 }
 
 /// What the walk needs to know about the element an attribute sits on.
@@ -367,7 +374,7 @@ impl<'a> Visit<'a> for Migration<'_, '_> {
     }
 
     fn visit_jsx_opening_element(&mut self, element: &JSXOpeningElement<'a>) {
-        self.elements.push(element_context(element));
+        self.elements.push(element_context(self.source, element));
         walk::walk_jsx_opening_element(self, element);
         self.elements.pop();
     }
@@ -398,7 +405,7 @@ const fn span_range(span: oxc_span::Span) -> (usize, usize) {
 }
 
 /// What the walk needs to know about an element before its attributes.
-fn element_context(element: &JSXOpeningElement<'_>) -> ElementContext {
+fn element_context(source: &str, element: &JSXOpeningElement<'_>) -> ElementContext {
     let (name, custom_component) = match &element.name {
         JSXElementName::Identifier(identifier) => (
             identifier.name.to_string(),
@@ -432,7 +439,11 @@ fn element_context(element: &JSXOpeningElement<'_>) -> ElementContext {
         sibling_sz = match &attribute.value {
             Some(JSXAttributeValue::ExpressionContainer(container)) => {
                 match &container.expression {
-                    JSXExpression::ObjectExpression(object) => static_sz(object),
+                    JSXExpression::ObjectExpression(object) => SiblingSz::Static(StaticSz {
+                        start: object.span.start as usize,
+                        end: object.span.end as usize,
+                        properties: properties_left(source, object),
+                    }),
                     _ => SiblingSz::Dynamic,
                 }
             }
@@ -618,19 +629,16 @@ impl<'a> Migration<'_, '_> {
             .elements
             .last()
             .expect("an attribute is always inside an opening element");
-        let SiblingSz::Static {
-            object_start,
-            object_end,
-            last_property_end,
-            keys,
-        } = &element.sibling_sz
-        else {
+        let SiblingSz::Static(sz) = &element.sibling_sz else {
             return false;
         };
-        let (object_start, object_end, last_property_end) =
-            (*object_start, *object_end, *last_property_end);
+        let sz = sz.clone();
         let element_name = element.name.clone();
-        let existing_keys = keys.clone();
+        let existing_keys: Vec<String> = sz
+            .properties
+            .iter()
+            .flat_map(|property| property.keys.iter().cloned())
+            .collect();
         let range = span_range(attribute.span);
 
         // JSX reads no escape in an attribute string, so the value is source
@@ -672,20 +680,7 @@ impl<'a> Migration<'_, '_> {
             return false;
         }
 
-        if !converted.sz_object.is_empty() {
-            match last_property_end {
-                Some(end) => self.replacements.push(Replacement {
-                    start: end,
-                    end,
-                    text: format!(", {}", sz_html_value(&converted.sz_object, false)),
-                }),
-                None => self.replacements.push(Replacement {
-                    start: object_start,
-                    end: object_end,
-                    text: sz_object_literal(&converted.sz_object),
-                }),
-            }
-        }
+        self.add_keys(&converted.sz_object, &sz);
         if remaining.is_empty() {
             // Take the space before the attribute with it, or two attributes
             // end up separated by two.
@@ -716,29 +711,52 @@ impl<'a> Migration<'_, '_> {
         self.list_unrecognized(unrecognized);
         true
     }
-}
 
-/// A static sz object's span, the end of its last property, and its keys.
-fn static_sz(object: &ObjectExpression<'_>) -> SiblingSz {
-    let keys = object
-        .properties
-        .iter()
-        .filter_map(|property| match property {
-            // A computed key has no static name, so `static_key` leaves it out.
-            ObjectPropertyKind::ObjectProperty(property) => {
-                static_key(&property.key).map(str::to_string)
+    /// Write keys into the sz object an element has, each where one pass over
+    /// all the element's classes would have put it: a key before the ones it
+    /// covers, and any other at the end.
+    fn add_keys(&mut self, keys: &SzObject, sz: &StaticSz) {
+        if sz.properties.is_empty() {
+            if !keys.is_empty() {
+                self.replacements.push(Replacement {
+                    start: sz.start,
+                    end: sz.end,
+                    text: sz_object_literal(keys),
+                });
             }
-            _ => None,
-        })
-        .collect();
-    SiblingSz::Static {
-        object_start: object.span.start as usize,
-        object_end: object.span.end as usize,
-        last_property_end: object
+            return;
+        }
+        let written: Vec<&[String]> = sz
             .properties
-            .last()
-            .map(|property| property.span().end as usize),
-        keys,
+            .iter()
+            .map(|property| property.keys.as_slice())
+            .collect();
+        let mut groups: BTreeMap<usize, SzObject> = BTreeMap::new();
+        for (key, value) in keys.js_ordered() {
+            groups
+                .entry(position_among(key, &written))
+                .or_default()
+                .insert(key.clone(), value.clone());
+        }
+        for (position, group) in groups {
+            let text = sz_html_value(&group, false);
+            // Keys on lines of their own end in a comma, and the object writes
+            // the one that follows them.
+            let text = text.strip_suffix(',').unwrap_or(&text);
+            let (at, text) = if position == 0 {
+                let at = sz.start + 1;
+                let rest = &self.source[at..];
+                let space = rest.len() - rest.trim_start_matches(is_js_whitespace).len();
+                (at, format!("{}{text},", &rest[..space]))
+            } else {
+                (sz.properties[position - 1].end, format!(", {text}"))
+            };
+            self.replacements.push(Replacement {
+                start: at,
+                end: at,
+                text,
+            });
+        }
     }
 }
 
@@ -767,6 +785,7 @@ fn process_static_string(class_name: &str, lookup: Lookup<'_>) -> (Option<String
 
 #[cfg(test)]
 mod tests {
+    use super::super::stylesheet_order::COVERED_KEYS;
     use super::super::value::SzValue;
     use super::*;
 
@@ -1061,6 +1080,72 @@ mod tests {
             "{:?}",
             plain.code
         );
+    }
+
+    /// What one pass with a map writes for `<i className=…>`.
+    fn resolved(source: &str, entries: &[(&str, &str, f64)]) -> String {
+        let mut map = SzObject::new();
+        for (class, key, value) in entries {
+            let mut object = SzObject::new();
+            object.insert((*key).to_string(), SzValue::Number(*value));
+            map.insert((*class).to_string(), SzValue::Object(object));
+        }
+        let options = TransformOptions {
+            custom_map: Some(&map),
+            ..TransformOptions::default()
+        };
+        transform_source(source, "A.tsx", &options).code
+    }
+
+    /// The classes of an element give one sz object whether the map knew all
+    /// of them at once or one of them in a later pass.
+    #[test]
+    fn a_later_pass_orders_the_keys_as_one_pass_does() {
+        let source = "const A = () => <i className=\"one two\" />;";
+        for (wide, covered) in COVERED_KEYS {
+            for narrow in covered.split(' ') {
+                for (first, second) in [(*wide, narrow), (narrow, *wide)] {
+                    let (one, two) = (("one", first, 1.0), ("two", second, 2.0));
+                    let at_once = resolved(source, &[one, two]);
+                    let in_turn = resolved(&resolved(source, &[one]), &[two]);
+                    assert_eq!(in_turn, at_once);
+                    assert!(
+                        at_once.find(&format!("{wide}: ")) < at_once.find(&format!("{narrow}: "))
+                    );
+                }
+            }
+        }
+    }
+
+    /// A later pass edits the sz object where it is: a renamed key and a new
+    /// one may be two edits at one place, a first key takes the line layout of
+    /// the one it goes before, and a marker meets the variants of its key.
+    #[test]
+    fn a_later_pass_writes_into_the_sz_object_as_it_finds_it() {
+        let mut map = SzObject::new();
+        map.insert("btn".to_string(), SzValue::from("p-2"));
+        let options = TransformOptions {
+            custom_map: Some(&map),
+            ..TransformOptions::default()
+        };
+        for (source, expected) in [
+            (
+                "<i sz={{paddingX: 4}} className=\"btn\" />",
+                "<i sz={{p: 2,px: 4}} />",
+            ),
+            (
+                "<i sz={{\n    px: 4,\n    m: 1,\n}} className=\"btn\" />",
+                "<i sz={{\n    p: 2,\n    px: 4,\n    m: 1,\n}} />",
+            ),
+            (
+                "<i sz={{ group: { hover: { m: 4 } } }} className=\"group btn\" />",
+                "<i sz={{ group: { hover: { m: 4 } }, p: 2 }} className=\"group\" />",
+            ),
+        ] {
+            let result = transform_source(source, "A.tsx", &options);
+            assert_eq!(result.code, expected);
+            assert_eq!(result.warnings, [] as [&str; 0]);
+        }
     }
 
     /// The same reading when a resolve pass merges a className into the sz

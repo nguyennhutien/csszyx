@@ -353,11 +353,47 @@ pub(super) fn put_wide_keys_first(object: &mut SzObject) {
         let first = object
             .keys()
             .take(at)
-            .position(|key| covered.split(' ').any(|narrow| narrow == key));
+            .position(|key| has_word(covered, key));
         if let Some(first) = first {
             object.move_index(at, first);
         }
     }
+}
+
+/// Where `key` goes among the properties of an sz object that stay as they
+/// are, each given by the keys it sets: after the last one that covers it,
+/// then before the first one it covers. `written.len()` is the end.
+///
+/// Cost: one pass over [`COVERED_KEYS`], and for a key that covers others one
+/// more per key in `written`.
+pub(super) fn position_among(key: &str, written: &[&[String]]) -> usize {
+    let Some(covered) = covered_by(key) else {
+        return written.len();
+    };
+    let from = written
+        .iter()
+        .rposition(|keys| {
+            keys.iter()
+                .filter_map(|wide| covered_by(wide))
+                .any(|names| has_word(names, key))
+        })
+        .map_or(0, |at| at + 1);
+    written[from..]
+        .iter()
+        .position(|keys| keys.iter().any(|narrow| has_word(covered, narrow)))
+        .map_or(written.len(), |at| from + at)
+}
+
+/// The keys `wide` covers, when it covers any.
+fn covered_by(wide: &str) -> Option<&'static str> {
+    COVERED_KEYS
+        .iter()
+        .find_map(|(key, covered)| (*key == wide).then_some(*covered))
+}
+
+/// Whether a space-separated list holds `word`.
+fn has_word(list: &str, word: &str) -> bool {
+    list.split(' ').any(|other| other == word)
 }
 
 /// The class a key and a static value emit, when it is one of the classes
@@ -376,7 +412,7 @@ pub(super) fn rank(class: &str) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{rank, static_class, COVERED_KEYS};
+    use super::{position_among, rank, static_class, COVERED_KEYS};
     use crate::migrate::value::{SzObject, SzValue};
     use crate::migrate::variant_parser::class_name_to_sz_object;
     use crate::transform::generated::tables::{
@@ -422,6 +458,25 @@ mod tests {
                 assert!(row.is_none_or(|row| row < at), "{wide} {narrow}");
             }
         }
+    }
+
+    /// After the last property that covers the key, then before the first one
+    /// the key covers. One property may set two keys.
+    #[test]
+    fn a_key_goes_after_what_covers_it_and_before_what_it_covers() {
+        let position = |key: &str, written: &[&str]| {
+            let written: Vec<Vec<String>> = written
+                .iter()
+                .map(|keys| keys.split(' ').map(str::to_string).collect())
+                .collect();
+            let written: Vec<&[String]> = written.iter().map(Vec::as_slice).collect();
+            position_among(key, &written)
+        };
+        assert_eq!(position("px", &["m", "pl", "w"]), 1);
+        assert_eq!(position("px", &["p", "m", "pl"]), 2);
+        assert_eq!(position("px", &["p pl"]), 1);
+        assert_eq!(position("px", &["pl", "p"]), 2);
+        assert_eq!(position("w", &["size", "m"]), 2);
     }
 
     #[test]

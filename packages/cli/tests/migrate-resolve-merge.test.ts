@@ -23,7 +23,7 @@ const run = (source: string, customMap: Record<string, unknown>, injectTodos = f
     transformSource(source, { filename: 'Card.tsx', customMap, injectTodos });
 
 describe('resolve-todos merges into an existing sz prop', () => {
-    it('appends the resolved classes and drops an emptied className', () => {
+    it('adds the resolved classes and drops an emptied className', () => {
         const out = run('<div sz={{ m: 1 }} className="mystery" />', { mystery: { p: 4 } });
         expect(out.code).toBe('<div sz={{ m: 1, p: 4 }} />');
         expect(out.changed).toBe(true);
@@ -61,8 +61,68 @@ describe('resolve-todos merges into an existing sz prop', () => {
             legacy: 'p-4 bg-blue-500 hover:underline',
         });
         expect(out.code).toBe(
-            "<div sz={{ m: 1, p: 4,\n  bg: 'blue-500',\n  hover: { decoration: 'underline' }, }} />",
+            "<div sz={{ m: 1, p: 4,\n  bg: 'blue-500',\n  hover: { decoration: 'underline' } }} />",
         );
+    });
+
+    it('writes a resolved key before the ones it covers', () => {
+        // Between classes Tailwind puts `p-2` before `px-4`, and in an sz
+        // object the key written last wins.
+        const merged = (existing: string, resolved: string) =>
+            run(`<div sz={{ ${existing} }} className="mystery" />`, { mystery: resolved }).code;
+        expect(merged('px: 4', 'p-2')).toBe('<div sz={{ p: 2, px: 4 }} />');
+        expect(merged('m: 1, px: 4', 'p-2 flex')).toBe(
+            "<div sz={{ m: 1, p: 2, px: 4, display: 'flex' }} />",
+        );
+        expect(merged('borderT: 2', 'border')).toBe('<div sz={{ border: true, borderT: 2 }} />');
+        expect(merged('p: 4', 'px-2')).toBe('<div sz={{ p: 4, px: 2 }} />');
+        expect(merged('p: 4, pl: 1', 'px-2')).toBe('<div sz={{ p: 4, px: 2, pl: 1 }} />');
+        // `p` already replaces this `pl`, so `px` only has to follow `p`.
+        expect(merged('pl: 1, p: 2', 'px-4')).toBe('<div sz={{ pl: 1, p: 2, px: 4 }} />');
+    });
+
+    it('keeps the layout and the comments of the sz object', () => {
+        const sz = (lines: string[]) => ['<div sz={{', ...lines, '}}'].join('\n    ');
+        const written = ['// the gutter', 'px: 4, // wide', 'pl: 1,'];
+        const out = run(`${sz(written)} className="mystery" />`, { mystery: 'p-2 m-1' });
+        expect(out.code).toBe(
+            `${sz(['p: 2,', '// the gutter', 'px: 4, // wide', 'pl: 1, m: 1,'])} />`,
+        );
+    });
+
+    it('writes no second comma into an sz object that ends with one', () => {
+        // The layout migrate prints for three keys: both parts end in a comma.
+        const out = run('<div sz={{\n  m: 1,\n  w: 2,\n  h: 3,\n}} className="legacy" />', {
+            legacy: 'p-4 bg-blue-500 hover:underline',
+        });
+        expect(out.code).toBe(
+            "<div sz={{\n  m: 1,\n  w: 2,\n  h: 3, p: 4,\n  bg: 'blue-500',\n  hover: { decoration: 'underline' },\n}} />",
+        );
+    });
+
+    it('reads the legacy keys of the sz object by the names it gives them', () => {
+        const merged = (source: string, resolved: string) => run(source, { mystery: resolved });
+        // The rename and the new key are two edits at one place here.
+        expect(merged('<div className="mystery" sz={{paddingX: 4}} />', 'p-2').code).toBe(
+            '<div sz={{p: 2,px: 4}} />',
+        );
+        // `block: true` loses to `flex: true` and goes, with a key beside it.
+        expect(
+            merged('<div sz={{ flex: true, block: true, px: 4 }} className="mystery" />', 'p-2 m-1')
+                .code,
+        ).toBe("<div sz={{ display: 'flex', p: 2, px: 4, m: 1 }} />");
+        expect(
+            merged('<div sz={{ px: 4, flex: true, block: true }} className="mystery" />', 'm-1')
+                .code,
+        ).toBe("<div sz={{ px: 4, display: 'flex', m: 1 }} />");
+        expect(
+            merged('<div sz={{block: true, flex: true}} className="mystery" />', 'line-clamp-2')
+                .code,
+        ).toBe("<div sz={{lineClamp: 2,display: 'flex'}} />");
+
+        const clash = merged('<div sz={{ padding: 4 }} className="mystery" />', 'p-2');
+        expect(clash.code).toBe('<div sz={{ p: 4 }} className="mystery" />');
+        expect(clash.warnings[0]).toContain('p is already set');
     });
 
     it('fails closed when a resolved key is already set on the sz prop', () => {

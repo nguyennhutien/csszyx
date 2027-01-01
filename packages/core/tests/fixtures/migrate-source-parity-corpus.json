@@ -1781,7 +1781,7 @@
    },
    "result": {
     "changed": true,
-    "code": "<div sz={{ m: 1, p: 4,\n  bg: 'blue-500',\n  hover: { decoration: 'underline' }, }} />",
+    "code": "<div sz={{ m: 1, p: 4,\n  bg: 'blue-500',\n  hover: { decoration: 'underline' } }} />",
     "potentiallyUnusedImports": [],
     "stats": {
      "classNamesSkipped": 0,
@@ -2022,7 +2022,7 @@
    },
    "result": {
     "changed": true,
-    "code": "<div sz={{ m: 1, p: 4,\n  bg: 'blue-500',\n  hover: { decoration: 'underline' }, }} />",
+    "code": "<div sz={{ m: 1, p: 4,\n  bg: 'blue-500',\n  hover: { decoration: 'underline' } }} />",
     "potentiallyUnusedImports": [],
     "stats": {
      "classNamesSkipped": 0,
@@ -5386,7 +5386,7 @@
    },
    "result": {
     "changed": true,
-    "code": "<div sz={{ m: 1, p: 4,\r\n  bg: 'blue-500',\r\n  hover: { decoration: 'underline' }, }} />\r\n",
+    "code": "<div sz={{ m: 1, p: 4,\r\n  bg: 'blue-500',\r\n  hover: { decoration: 'underline' } }} />\r\n",
     "potentiallyUnusedImports": [],
     "stats": {
      "classNamesSkipped": 0,

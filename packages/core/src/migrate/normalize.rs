@@ -60,16 +60,7 @@ pub fn normalize_sz_object(
     object: &ObjectExpression<'_>,
     replacements: &mut Vec<Replacement>,
 ) -> u32 {
-    let plans: Vec<Option<Plan<'_>>> = object
-        .properties
-        .iter()
-        .map(|property| plan_property(source, property))
-        .collect();
-    let deleted: Vec<bool> = plans
-        .iter()
-        .enumerate()
-        .map(|(index, plan)| plan.as_ref().is_some_and(|plan| loses(index, plan, &plans)))
-        .collect();
+    let (plans, deleted) = plan_object(source, object);
     let mut count = 0;
     // Runs of deleted and kept properties, walked by a bounded iterator: a run
     // of deletions is one edit, so a comma between two deleted properties is
@@ -90,6 +81,50 @@ pub fn normalize_sz_object(
         start = end;
     }
     count
+}
+
+/// What each property of an object becomes, and whether it loses to another.
+fn plan_object<'a>(
+    source: &str,
+    object: &'a ObjectExpression<'a>,
+) -> (Vec<Option<Plan<'a>>>, Vec<bool>) {
+    let plans: Vec<Option<Plan<'_>>> = object
+        .properties
+        .iter()
+        .map(|property| plan_property(source, property))
+        .collect();
+    let deleted = plans
+        .iter()
+        .enumerate()
+        .map(|(index, plan)| plan.as_ref().is_some_and(|plan| loses(index, plan, &plans)))
+        .collect();
+    (plans, deleted)
+}
+
+/// A property of an sz object as [`normalize_sz_object`] leaves it.
+#[derive(Clone)]
+pub struct LeftProperty {
+    /// The keys it sets: none for a spread or a computed key.
+    pub keys: Vec<String>,
+    /// Where it ends in the source, before any comma.
+    pub end: usize,
+}
+
+/// The properties that stay in an sz object, each with the keys it has by
+/// then.
+pub fn properties_left(source: &str, object: &ObjectExpression<'_>) -> Vec<LeftProperty> {
+    let (plans, deleted) = plan_object(source, object);
+    object
+        .properties
+        .iter()
+        .zip(plans)
+        .zip(deleted)
+        .filter(|(_, deleted)| !deleted)
+        .map(|((property, plan), _)| LeftProperty {
+            keys: plan.map_or_else(Vec::new, |plan| plan.keys),
+            end: property.span().end as usize,
+        })
+        .collect()
 }
 
 /// Delete the properties `start..end`, all of which lose. A run with a
@@ -250,11 +285,6 @@ fn static_key_info<'a>(key: &'a PropertyKey<'a>) -> Option<(&'a str, oxc_span::S
         }
         _ => None,
     }
-}
-
-/// An identifier or string-literal key's name.
-pub fn static_key<'a>(key: &'a PropertyKey<'a>) -> Option<&'a str> {
-    static_key_info(key).map(|(name, _, _)| name)
 }
 
 /// `{ flex: true }` becomes `{ display: 'flex' }`: the whole property is
