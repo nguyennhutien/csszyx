@@ -22,6 +22,10 @@
       "import": "./src/css-comments.ts",
       "types": "./src/css-comments.ts"
     },
+    "./js-lexer": {
+      "import": "./src/js-lexer.ts",
+      "types": "./src/js-lexer.ts"
+    },
     "./sz-marker": {
       "import": "./src/sz-marker.ts",
       "types": "./src/sz-marker.ts"

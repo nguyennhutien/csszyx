@@ -300,7 +300,7 @@ export async function typedCanaryProblem(eslint) {
 async function main(base) {
     let touched;
     try {
-        touched = changedLines(base);
+        touched = changedLines(base, { movedIsNew: true });
     } catch {
         console.log(`[sonar] base ref '${base}' not available — skipping.`);
         return 0;

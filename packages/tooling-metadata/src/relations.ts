@@ -8,13 +8,14 @@
  * (Future conflict/affinity relations belong in this module too.)
  */
 
+import { positiveSuggestions } from './suggestions';
 import {
     BOOLEAN_SHORTHANDS,
+    COLOR_OBJECT_KEYS,
     MASK_SIDES,
     PROPERTY_MAP,
     SHADOW_SIZE_KEYS,
 } from './tooling.generated';
-import { COLOR_VALUE_PROPS, VALUE_SUGGESTIONS } from './value-suggestions';
 
 /**
  * Utility property keys. Their values are strings/numbers, never objects, so a
@@ -75,32 +76,43 @@ export interface ObjectValueForm {
     readonly members: readonly ObjectFormMember[];
 }
 
+const COLOR_NAMES = positiveSuggestions('color');
+const OPACITIES = positiveSuggestions('opacity');
+
 /** Props that accept the `{ color: token, op: number }` object value form —
  * the documented (and only) way to express color opacity. */
-export const COLOR_OBJECT_PROPS: ReadonlySet<string> = new Set(COLOR_VALUE_PROPS);
+export const COLOR_OBJECT_PROPS: ReadonlySet<string> = new Set(COLOR_OBJECT_KEYS);
 
 const COLOR_FORM: ObjectValueForm = {
     members: [
         {
             name: 'color',
             detail: 'color token',
-            values: VALUE_SUGGESTIONS.color as readonly string[],
+            values: COLOR_NAMES,
         },
-        { name: 'op', detail: 'opacity', values: VALUE_SUGGESTIONS.opacity as readonly string[] },
+        { name: 'op', detail: 'opacity', values: OPACITIES },
     ],
 };
 
+/** Tailwind's shadow scale; each key has its own part of it. */
+const SHADOW_SIZES: readonly string[] = ['2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'];
+
 /** `shadow: { size, op }` → `shadow-sm/50`, which sets the shadow's alpha. */
-const SHADOW_SIZE_FORM: ObjectValueForm = {
-    members: [
+const SHADOW_SIZE_FORMS: ReadonlyMap<string, ObjectValueForm> = new Map(
+    SHADOW_SIZE_KEYS.map(key => [
+        key,
         {
-            name: 'size',
-            detail: 'shadow size',
-            values: ['2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'],
+            members: [
+                {
+                    name: 'size',
+                    detail: 'shadow size',
+                    values: SHADOW_SIZES.filter(size => positiveSuggestions(key).includes(size)),
+                },
+                { name: 'op', detail: 'opacity', values: OPACITIES },
+            ],
         },
-        { name: 'op', detail: 'opacity', values: VALUE_SUGGESTIONS.opacity as readonly string[] },
-    ],
-};
+    ]),
+);
 
 /** `bgImg: { gradient, dir, in }` → `bg-linear-to-r/hsl` (spec: BgImgGradient). */
 const BG_IMG_FORM: ObjectValueForm = {
@@ -139,12 +151,12 @@ const MASK_STOP_FORM: ObjectValueForm = {
         {
             name: 'color',
             detail: 'stop colour',
-            values: VALUE_SUGGESTIONS.color as readonly string[],
+            values: COLOR_NAMES,
         },
         {
             name: 'op',
             detail: 'colour opacity',
-            values: VALUE_SUGGESTIONS.opacity as readonly string[],
+            values: OPACITIES,
         },
     ],
 };
@@ -254,8 +266,7 @@ export function objectValueForm(name: string): ObjectValueForm | null {
     if (name === 'maskRadial') return MASK_RADIAL_FORM;
     if (name === 'maskConic') return MASK_CONIC_FORM;
     if (COLOR_OBJECT_PROPS.has(name)) return COLOR_FORM;
-    if ((SHADOW_SIZE_KEYS as readonly string[]).includes(name)) return SHADOW_SIZE_FORM;
-    return null;
+    return SHADOW_SIZE_FORMS.get(name) ?? null;
 }
 
 /**

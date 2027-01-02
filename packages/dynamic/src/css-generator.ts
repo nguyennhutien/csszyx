@@ -1225,13 +1225,14 @@ function leadingValue(leading: string): string {
 }
 
 /**
- * Resolves line-height utilities.
+ * Resolves line-height utilities. `--tw-leading` is what a text size reads, so
+ * the line height stays beside a size from any other class.
  * @param utility
  */
 function resolveLeadingDeclaration(utility: string): string | null {
-    return utility.startsWith('leading-')
-        ? declare('line-height', leadingValue(utility.slice(8)))
-        : null;
+    if (!utility.startsWith('leading-')) return null;
+    const value = leadingValue(utility.slice(8));
+    return value && `--tw-leading: ${value}; line-height: ${value}`;
 }
 
 /**

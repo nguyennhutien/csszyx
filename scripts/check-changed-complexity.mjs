@@ -294,7 +294,7 @@ async function offendingIn(eslint, file, base) {
 async function main(base) {
     let touched;
     try {
-        touched = changedLines(base);
+        touched = changedLines(base, { movedIsNew: true });
     } catch {
         console.log(`[complexity] base ref '${base}' not available — skipping.`);
         return 0;

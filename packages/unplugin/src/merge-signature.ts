@@ -35,7 +35,15 @@ export const ENGINE_MERGE_TABLE_FORMAT = 1;
 /** The CSS evidence used to decide whether one class can replace another. */
 export interface MergeSignature {
     /** Leaf properties grouped by the selector and at-rule context that writes them. */
-    rules: ReadonlyArray<{ context: string; properties: readonly string[] }>;
+    rules: ReadonlyArray<{
+        context: string;
+        properties: readonly string[];
+        /**
+         * Properties it does not write but settles all the same, so it replaces
+         * an earlier class that writes them ({@link settlesLeading}).
+         */
+        settles?: readonly string[];
+    }>;
     /** Whether any emitted declaration carries `!important`. */
     important: boolean;
 }
@@ -90,6 +98,8 @@ interface ResolvedSignature {
     customOnly: boolean;
     /** Per direction: the physical properties each context declares. */
     sides: ReadonlyArray<ReadonlyMap<string, ReadonlySet<string>>>;
+    /** {@link sides}, with the properties each context settles. */
+    reach: ReadonlyArray<ReadonlyMap<string, ReadonlySet<string>>>;
 }
 
 /**
@@ -101,26 +111,34 @@ interface ResolvedSignature {
  * @returns The same rules with physical properties, for each direction.
  */
 function resolveSides(signature: MergeSignature): ResolvedSignature {
+    const perDirection = (
+        namesOf: (rule: MergeSignature['rules'][number]) => readonly string[],
+    ): ResolvedSignature['sides'] =>
+        DIRECTIONS.map(
+            direction =>
+                new Map(
+                    signature.rules.map(rule => [
+                        rule.context,
+                        new Set(namesOf(rule).map(name => horizontalProperty(name, direction))),
+                    ]),
+                ),
+        );
+    const sides = perDirection(rule => rule.properties);
     return {
         important: signature.important,
         customOnly: signature.rules.every(rule =>
             rule.properties.every(name => name.startsWith('--')),
         ),
-        sides: DIRECTIONS.map(
-            direction =>
-                new Map(
-                    signature.rules.map(rule => [
-                        rule.context,
-                        new Set(rule.properties.map(name => horizontalProperty(name, direction))),
-                    ]),
-                ),
-        ),
+        sides,
+        reach: signature.rules.some(rule => rule.settles !== undefined)
+            ? perDirection(rule => [...rule.properties, ...(rule.settles ?? [])])
+            : sides,
     };
 }
 
 /**
- * Whether every rule/property written earlier is also written later, whichever
- * way the text runs.
+ * Whether every rule/property written earlier is also written or settled later,
+ * whichever way the text runs.
  * @param later - Candidate signature that may replace the earlier one.
  * @param earlier - Existing candidate signature.
  * @returns True only for complete context-preserving coverage in both directions.
@@ -135,7 +153,7 @@ function signatureCovers(later: ResolvedSignature, earlier: ResolvedSignature): 
     // variables still replaces it: `shadow-red-500 shadow-blue-500`.
     if (earlier.customOnly && !later.customOnly) return false;
     return DIRECTIONS.every((_, direction) => {
-        const laterRules = later.sides[direction] as ReadonlyMap<string, ReadonlySet<string>>;
+        const laterRules = later.reach[direction] as ReadonlyMap<string, ReadonlySet<string>>;
         for (const [context, properties] of earlier.sides[direction] as ReadonlyMap<
             string,
             ReadonlySet<string>
@@ -188,8 +206,8 @@ export function createMergeSignatureTable(
  * Which ids each id covers, asking only the pairs that can cover.
  *
  * A signature covers another only if, in every context the other writes in,
- * it writes every property the other writes there ({@link signatureCovers}).
- * So the ids that can cover one all write its first property in its first
+ * it writes or settles every property the other writes there ({@link
+ * signatureCovers}). So the ids that can cover one all reach its first property in its first
  * context, left to right: a padding class is never asked about a colour. The
  * pairs asked drop from s² to the sum, over (context, property), of the
  * square of the ids writing it. Ids are visited in order, so every row comes
@@ -203,7 +221,8 @@ function coverageOf(resolved: readonly ResolvedSignature[]): number[][] {
         signature.sides[0] as ReadonlyMap<string, ReadonlySet<string>>;
     const writers = new Map<string, number[]>();
     resolved.forEach((signature, id) => {
-        for (const [context, properties] of ltr(signature)) {
+        const reach = signature.reach[0] as ReadonlyMap<string, ReadonlySet<string>>;
+        for (const [context, properties] of reach) {
             for (const property of properties) {
                 const key = `${context}\0${property}`;
                 const ids = writers.get(key);
@@ -395,6 +414,24 @@ function walkCandidateDeclarations(
     }
 }
 
+/** The variable a `leading-*` class sets beside `line-height`. */
+const LEADING = '--tw-leading';
+
+/**
+ * Whether a declaration settles `--tw-leading` without writing it.
+ *
+ * `leading-6` sets `line-height` and `--tw-leading`; `text-lg` reads the
+ * variable, so the two work together and both stay. `text-lg/7` sets a line
+ * height of its own and reads nothing: kept beside it, `leading-6` would win by
+ * its later place in the stylesheet, over the class the author wrote last.
+ *
+ * @param declaration - Emitted declaration.
+ * @returns True when it sets a line height no `leading-*` can change.
+ */
+function settlesLeading(declaration: Declaration): boolean {
+    return declaration.prop === 'line-height' && !declaration.value.includes(LEADING);
+}
+
 /**
  * Derive a deterministic merge signature from one candidate's emitted CSS.
  *
@@ -408,18 +445,21 @@ export function mergeSignatureFromCss(
 ): MergeSignature | null {
     if (css === null) return null;
     const propertiesByContext = new Map<string, Set<string>>();
+    const settled = new Set<string>();
     let important = false;
 
     const read = walkCandidateDeclarations(candidate, css, (declaration, context) => {
         const properties = propertiesByContext.get(context) ?? new Set<string>();
         for (const property of expandCssProperty(declaration.prop)) properties.add(property);
         propertiesByContext.set(context, properties);
+        if (settlesLeading(declaration)) settled.add(context);
         if (declaration.important) important = true;
     });
     if (!read || propertiesByContext.size === 0) return null;
     const rules = [...propertiesByContext].map(([context, properties]) => ({
         context,
         properties: [...properties].sort(compareStrings),
+        ...(settled.has(context) && !properties.has(LEADING) ? { settles: [LEADING] } : {}),
     }));
     rules.sort((left, right) => compareStrings(left.context, right.context));
     return {

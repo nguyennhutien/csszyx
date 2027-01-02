@@ -14,8 +14,11 @@
  * Nothing is compiled until a table has decided something, and a stylesheet
  * is compiled once per run. A class counts as served when any of the
  * project's stylesheets serves it, as `check` counts it. With no Tailwind v4
- * to ask — no stylesheet, Tailwind v3, a stylesheet that does not compile —
- * there are no answers and the tables decide, as they did.
+ * to ask — Tailwind v3, a stylesheet that does not compile — there are no
+ * answers and the tables decide, as they did. A folder with no entry of its
+ * own is asked through Tailwind's defaults and its own `@theme`: a table that
+ * does not know a name guesses that the project serves it, and there
+ * `tab-item` is a class of the folder's own stylesheet.
  *
  * @module
  */
@@ -74,6 +77,22 @@ export const openCheckOracles: OpenProjectOracles = async cwd => {
     const { openOracles } = await import('../commands/check.js');
     return openOracles(cwd);
 };
+
+/**
+ * The stylesheets of a folder that holds no Tailwind entry, with Tailwind's
+ * defaults in the entry's place (`openPackageOracle`).
+ *
+ * @param cwd - The folder, absolute.
+ * @param opened - What {@link openCheckOracles} found there.
+ * @returns The same, with the one design system that answers, when it compiles.
+ */
+export async function withTailwindDefaults(
+    cwd: string,
+    opened: OpenedOracles,
+): Promise<OpenedOracles> {
+    const { openPackageOracle } = await import('../commands/check.js');
+    return { ...opened, oracles: await openPackageOracle(cwd) };
+}
 
 /**
  * Answers for one migrate run over a project.

@@ -154,7 +154,7 @@ export {
 
 // Export sz prop types (for IntelliSense and type safety)
 // CustomTheme is the augmentable interface — exported so users and plugins can
-// `declare module '@csszyx/compiler' { interface CustomTheme { colors: 'brand' } }`
+// `declare module 'csszyx' { interface CustomTheme { colors: 'brand' } }`
 export type {
     BackgroundProps,
     BorderProps,
@@ -170,6 +170,7 @@ export type {
     FilterProps,
     FlexboxGridProps,
     FractionValue,
+    GroupSelector,
     InteractivityProps,
     LayoutProps,
     NegativeSpacingValue,

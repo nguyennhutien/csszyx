@@ -54,6 +54,8 @@ describe('walkJsLiterals', () => {
 
     it('ends at the text end inside an unterminated literal or line comment', () => {
         expect(literals("'a")).toEqual(["string:'a@^"]);
+        expect(literals('`a')).toEqual(['template:`a@^']);
+        expect(literals('`a${b}c')).toEqual(['template:`a${@^', 'template:}c@b']);
         expect(literals('x = /re')).toEqual(['regex:/re@=']);
         expect(literals("// 'a'")).toEqual([]);
     });

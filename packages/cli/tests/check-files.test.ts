@@ -139,6 +139,107 @@ describe('csszyx check --files', () => {
         expect(new Set(findings.map(entry => entry.file))).toEqual(new Set(['src/Bad.tsx']));
     });
 
+    it('leaves out a listed file that --ignore covers, however the path is written', async () => {
+        // A hook hands over every staged file, a story included, and the
+        // plugin's own `exclude` is passed to the command as `--ignore`.
+        const cwd = tailwindProject({
+            'src/app.css': '@import "tailwindcss";',
+            'src/Bad.tsx': BAD,
+            'src/Bad.stories.tsx': OTHER_BAD,
+            'legacy/Old.tsx': OTHER_BAD,
+        });
+
+        const findings = await findingsWith({
+            cwd,
+            files: [
+                'src/Bad.tsx',
+                'src/Bad.stories.tsx',
+                path.join(cwd, 'src/Bad.stories.tsx'),
+                'src\\Bad.stories.tsx',
+                './legacy/Old.tsx',
+            ],
+            ignore: ['**/*.stories.tsx', 'legacy'],
+        });
+
+        expect(new Set(findings.map(entry => entry.file))).toEqual(new Set(['src/Bad.tsx']));
+    });
+
+    it('reads a listed file in a folder only the default scan leaves out', async () => {
+        const cwd = tailwindProject({
+            'src/app.css': '@import "tailwindcss";',
+            'build/Bad.tsx': BAD,
+        });
+
+        const findings = await findingsWith({ cwd, files: ['build/Bad.tsx'], ignore: ['legacy'] });
+
+        expect(new Set(findings.map(entry => entry.file))).toEqual(new Set(['build/Bad.tsx']));
+    });
+
+    // A hook run from `web/` hands over the files of the packages beside it.
+    it('reads a listed file outside the project, and --ignore covers it too', async () => {
+        const root = tailwindProject({
+            'web/src/app.css': '@import "tailwindcss";',
+            'web/src/Bad.tsx': BAD,
+            'vui/src/Bad.tsx': BAD,
+            'vui/src/Bad.stories.tsx': BAD,
+            'vui/src/legacy/Bad.tsx': BAD,
+            'vui/old/Bad.tsx': BAD,
+            'vui/gen/Bad.tsx': BAD,
+            'vui/out/Bad.tsx': BAD,
+        });
+        const cwd = path.join(root, 'web');
+        const files = [
+            'src/Bad.tsx',
+            path.join(root, 'vui/src/Bad.tsx'),
+            path.join(root, 'vui/src/Bad.stories.tsx'),
+            '../vui/src/legacy/Bad.tsx',
+            '../vui/old/Bad.tsx',
+            '../vui/gen/Bad.tsx',
+            '../vui/out/Bad.tsx',
+        ];
+        const ignore = [
+            '**/*.stories.tsx',
+            '**/legacy/**',
+            '../vui/old/**',
+            './**/gen/**',
+            './../vui/out/**',
+        ];
+
+        const findings = await findingsWith({ cwd, files, ignore });
+
+        expect(new Set(findings.map(finding => finding.file))).toEqual(
+            new Set(['src/Bad.tsx', '../vui/src/Bad.tsx']),
+        );
+    });
+
+    it('reads an --ignore rooted at the project as naming nothing outside it', async () => {
+        const root = tailwindProject({
+            'web/src/app.css': '@import "tailwindcss";',
+            'vui/src/Bad.tsx': BAD,
+        });
+
+        const findings = await findingsWith({
+            cwd: path.join(root, 'web'),
+            files: ['../vui/src/Bad.tsx'],
+            ignore: ['vui', 'src/**'],
+        });
+
+        expect(new Set(findings.map(entry => entry.file))).toEqual(new Set(['../vui/src/Bad.tsx']));
+    });
+
+    it('does not fail on a listed path that is both missing and ignored', async () => {
+        const cwd = tailwindProject({ 'src/app.css': '@import "tailwindcss";' });
+
+        const findings = await findingsWith({
+            cwd,
+            files: ['src/Gone.stories.tsx'],
+            ignore: ['**/*.stories.tsx'],
+        });
+
+        expect(findings).toEqual([]);
+        expect(process.exitCode).toBeUndefined();
+    });
+
     it('reports nothing when the list holds no source files at all', async () => {
         const cwd = tailwindProject({
             'src/app.css': '@import "tailwindcss";',
@@ -268,6 +369,41 @@ describe('csszyx check [dir]', () => {
         expect(new Set(findings.map(entry => entry.file))).toEqual(
             new Set(['src/components/Bad.tsx']),
         );
+    });
+
+    it.each([[['src/Good.tsx', 'src']], [['src']], [['README.md', 'src/']]])(
+        'refuses a directory among the --files paths, which would go unread: %j',
+        async files => {
+            const cwd = tailwindProject({
+                'src/app.css': '@import "tailwindcss";',
+                'src/Good.tsx': 'export const Good = () => <div sz={{ p: 4 }} />;',
+                'src/Bad.tsx': BAD,
+            });
+
+            const printed = await printedBy({ cwd, files });
+
+            expect(process.exitCode).toBe(1);
+            expect(printed).toContain(
+                `✖ A directory and \`--files\` both choose the files to check: pass \`${files.at(-1)}\` or \`--files\`, not both.`,
+            );
+        },
+    );
+
+    it('leaves out a directory `--ignore` covers, as it does a file', async () => {
+        const cwd = tailwindProject({
+            'src/app.css': '@import "tailwindcss";',
+            'src/Good.tsx': 'export const Good = () => <div sz={{ p: 4 }} />;',
+            'src/legacy/Bad.tsx': BAD,
+        });
+
+        const printed = await printedBy({
+            cwd,
+            files: ['src/Good.tsx', 'src/legacy'],
+            ignore: ['src/legacy'],
+        });
+
+        expect(process.exitCode).not.toBe(1);
+        expect(printed).toContain('No sz issues found across 1 files');
     });
 
     it('refuses a directory together with --files, since both choose the files', async () => {

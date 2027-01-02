@@ -51,12 +51,11 @@ const shared = {
 };
 
 /**
- * The entries `@csszyx/runtime` loads. The runtime ships CommonJS, and a Jest
- * suite runs it in Jest's own module system, which cannot `require()` an ES
- * module, so these keep a CommonJS build. Everything else runs in Node, which
- * can.
+ * The entries `@csszyx/runtime` and `@csszyx/dynamic` load. A Jest suite runs
+ * both in Jest's own module system, which cannot `require()` an ES module, so
+ * these keep a CommonJS build. Everything else runs in Node, which can.
  */
-const RUNTIME_ENTRIES = {
+const APP_ENTRIES = {
     // Browser-pure transform (no oxc-parser or native deps): what @csszyx/dynamic and
     // @csszyx/runtime pull into an app bundle.
     'transform-core': 'src/transform-core.ts',
@@ -73,6 +72,10 @@ const RUNTIME_ENTRIES = {
     'bool-class': 'src/bool-class.ts',
     'color-var': 'src/color-var.ts',
     'spacing-var': 'src/spacing-var.ts',
+    // The slash-opacity reader `dynamic()` shares with the lowering's reports.
+    // `dynamic()` ships ES modules only: a suite transforms them to CommonJS,
+    // and what they then require is this package, untransformed.
+    'color-modifier': 'src/color-modifier.ts',
 };
 
 export default defineBuild([
@@ -103,7 +106,7 @@ export default defineBuild([
             },
         },
         entry: {
-            ...RUNTIME_ENTRIES,
+            ...APP_ENTRIES,
             index: 'src/index.ts',
             'migrate-rust': 'src/migrate-rust.ts',
             // Every function that calls the engine; the root never loads it.
@@ -116,9 +119,6 @@ export default defineBuild([
             // them (the CLI's bin, the plugin's PostCSS entry) does not load
             // `./internal`.
             'posix-path': 'src/posix-path.ts',
-            // The slash-opacity reader `dynamic()` shares with the lowering's
-            // reports; `dynamic()` is an ES module, so no CommonJS build.
-            'color-modifier': 'src/color-modifier.ts',
         },
         hooks: {
             // The root is an ES module, and the declarations of `@csszyx/runtime`
@@ -141,7 +141,7 @@ export default defineBuild([
         ...shared,
         clean: false,
         format: ['cjs'],
-        entry: RUNTIME_ENTRIES,
+        entry: APP_ENTRIES,
     },
     {
         ...shared,

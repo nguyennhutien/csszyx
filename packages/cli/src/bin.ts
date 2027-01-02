@@ -20,6 +20,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import cac, { type Command } from 'cac';
 import { splitGlobList } from './glob-list.js';
@@ -55,6 +56,7 @@ function runtimeInjection(value: unknown): 'local' | 'cdn' | false {
 // binary, including commands that do not use it.
 const cli = cac('csszyx');
 normalizeNextCommandAlias(process.argv);
+spreadCheckFiles(process.argv);
 
 /**
  * Reads the CLI version from the installed package manifest at runtime.
@@ -200,7 +202,7 @@ cli.command(
         '--allow-token <name>',
         'Accept a theme token that shadows a built-in utility (repeatable)',
     )
-    .option('--files <path>', 'Check exactly these files, for a git hook (repeatable)')
+    .option('--files <path>', 'Check exactly these files, one or more, for a git hook')
     .option('--json', 'Print one JSON document instead of the text report')
     .option('--rule <id>', 'Report only this diagnostic id or check pass (repeatable)')
     .option('--ignore-rule <id>', 'Leave out this diagnostic id or check pass (repeatable)')
@@ -303,7 +305,7 @@ cli.command('migrate [dir]', 'Convert Tailwind className to sz prop')
         'Local script path for --inject-runtime local (default: csszyx-runtime.js)',
     )
     .option('--audit', 'Scan without modifying files and output .csszyx-todo.json')
-    .option('--inject-todos', 'Inject {/* @sz-todo */} comments above unrecognized classes')
+    .option('--inject-todos', 'Add @sz-todo comments above elements with unrecognized classes')
     .option('--resolve-todos <file>', 'Path to a JSON file mapping custom classes to sz keys')
     .option(
         '--keys-only',
@@ -314,7 +316,10 @@ cli.command('migrate [dir]', 'Convert Tailwind className to sz prop')
             dryRun: options.dryRun,
             ignore: splitGlobList(options.ignore),
             pattern: options.pattern,
-            cwd: dir || options.cwd,
+            // From `--cwd`, as `check [dir]` reads it: the command writes files, so
+            // it never falls back to the folder the shell is in.
+            cwd: dir ? resolve(options.cwd ?? '.', dir) : options.cwd,
+            projectDir: options.cwd ?? '.',
             braces: options.braces,
             injectFouc: options.fouc !== false,
             injectRuntime: runtimeInjection(options.injectRuntime),
@@ -402,6 +407,7 @@ cli.version(VERSION);
 // unused/missing args (cac 6 silently fell through to help) — surface it as
 // a one-line message plus help instead of a stack trace.
 try {
+    nameFlagsAsParsed(process.argv);
     cli.parse();
 } catch (error) {
     if (error instanceof Error && error.name === 'CACError') {
@@ -416,5 +422,53 @@ try {
 function normalizeNextCommandAlias(argv: string[]): void {
     if (argv[2] === 'next' && (argv[3] === 'prebuild' || argv[3] === 'watch')) {
         argv.splice(2, 2, `next-${argv[3]}`);
+    }
+}
+
+/**
+ * Let `check --files` take every path up to the next option, which is how a
+ * git hook (`{staged_files}`) and a shell glob hand them over. The option
+ * parser gives a flag one value, so each path gets a flag of its own.
+ *
+ * O(n) over the arguments; a file name that starts with `-` ends the list, as
+ * it does for any option.
+ *
+ * @param argv - The process arguments, edited in place.
+ */
+function spreadCheckFiles(argv: string[]): void {
+    if (argv[2] !== 'check') return;
+    let inFiles = false;
+    const spread = argv.slice(3).flatMap((argument, index, rest) => {
+        if (argument.startsWith('-')) {
+            inFiles = /^--files(?:=|$)/.test(argument);
+            return [argument];
+        }
+        // The first path is the flag's own value.
+        return inFiles && rest[index - 1] !== '--files' ? ['--files', argument] : [argument];
+    });
+    argv.splice(3, argv.length, ...spread);
+}
+
+/**
+ * Write each `--dry-run` as the `--dryRun` the option parser knows it by.
+ *
+ * cac registers a flag under its camel-case name only and reads the arguments
+ * as typed, so `migrate --dry-run ../ui` took `../ui` for the value of the flag
+ * and ran on the current folder.
+ *
+ * O(a * f) for `a` arguments and the command's `f` options.
+ *
+ * @param argv - The process arguments, edited in place.
+ */
+function nameFlagsAsParsed(argv: string[]): void {
+    const options = cli.commands.find(({ name }) => name === argv[2])?.options ?? [];
+    const end = argv.includes('--') ? argv.indexOf('--') : argv.length;
+    for (let index = 3; index < end; index++) {
+        const known = (argv[index] as string).replace(/\b-(\w)/g, (_, letter: string) =>
+            letter.toUpperCase(),
+        );
+        if (options.some(({ name, isBoolean }) => isBoolean && `--${name}` === known)) {
+            argv[index] = known;
+        }
     }
 }

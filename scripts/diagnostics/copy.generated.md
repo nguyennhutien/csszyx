@@ -200,21 +200,15 @@ help (not): put the condition around it, `{key}: { not: { has: { … } } }`, and
 
 summary: A state nested under a `has` argument, which applies to the element carrying `sz`.
 
-text (has): `{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.
+text (has): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.
 
-text (group): `{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.
+text (group): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the group.
 
-text (peer): `{state}` under `peer: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the peer.
+text (peer): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the peer.
 
-text (not): `{state}` under `not: { has: { {argument}: … } }` tests this element, not the `{argument}` it contains.
+text (not): `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.
 
-help (has): for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.
-
-help (group): for the `{argument}`, write `group: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { group: { has: { {argument}: … } } }`.
-
-help (peer): for the `{argument}`, write `peer: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { peer: { has: { {argument}: … } } }`.
-
-help (not): for the `{argument}`, write `not: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { not: { has: { {argument}: … } } }`.
+help: for the `{argument}`, write `{innerState}`; for this element, `{outerState}`.
 
 ## non-variant-object
 
@@ -256,7 +250,7 @@ summary: A spread in an sz object the build cannot resolve.
 
 text: This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.
 
-help: use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.
+help: use the array form and keep the order: `sz={[x, { … }]}` for `sz={{ ...x, … }}`, `sz={[{ … }, x]}` for `sz={{ …, ...x }}`.
 
 note: the classes of the spread value were not collected, so they produce no CSS unless another source names them.
 
@@ -1736,11 +1730,37 @@ note: every use of `{name}` gets both, including a class an `sz` prop emits, and
 
 ## theme-scan-without-typescript
 
-summary: Theme auto-scan turned on in a project without TypeScript configured.
+summary: Theme types in a file the project tsconfig does not include.
 
-text: `{tsconfig}` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.
+text: `{tsconfig}` does not include `{path}`, so TypeScript does not see the theme types the build wrote there.
 
 help: add `"{includePath}"` to its `include` array.
+
+## theme-types-not-written
+
+summary: Theme types csszyx does not write, or could not.
+
+text (not-a-declaration): `build.themeTypes` is `{path}`, which is not a `.d.ts` file, so the theme has no generated types.
+
+text (not-generated): `build.themeTypes` is `{path}`, a file csszyx did not write, so the build does not replace it and the theme has no generated types.
+
+text (not-written): The build could not write the theme types to `{path}`: {error}.
+
+text (no-stylesheet): `build.scanCss` matches no stylesheet, so the build wrote no theme types to `{path}`.
+
+text (no-token): No stylesheet that `build.scanCss` lists declares a token in `@theme`, so the build wrote no theme types to `{path}`.
+
+help (not-a-declaration): name a `.d.ts` file, such as `src/csszyx-theme.d.ts`.
+
+help (not-generated): name a file that does not exist yet, such as `src/csszyx-theme.d.ts`.
+
+help (not-written): let the build write there, or commit the file from a machine where it can.
+
+help (no-stylesheet): name the stylesheet that holds `@theme` by its path from the project root, such as `src/index.css`.
+
+help (no-token): list the stylesheet that holds `@theme`, since `build.scanCss` does not follow `@import`; or remove `build.scanCss`, and the build reads every stylesheet.
+
+note: the CSS of this build is complete; only the types are missing.
 
 ## esbuild-mangle-unsupported
 
@@ -2227,6 +2247,22 @@ summary: `groupValue` as a JS literal: `true` bare, otherwise quoted.
 ## computed writtenBy
 
 summary: The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.
+
+## computed nestedState
+
+summary: The nested condition as written: `disabled`, or `not: { checked: … }` when `under` names the variant that holds it.
+
+## computed hasPath
+
+summary: The `has` around it, inside its `group`, `peer` or `not`.
+
+## computed innerState
+
+summary: The same `has` with the condition in its selector, in brackets (`[input:not(:checked)]`), which tests the element inside (ARIA_STATES).
+
+## computed outerState
+
+summary: The condition around the `has`, which tests this element.
 
 ## computed valueLiteral
 

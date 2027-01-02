@@ -4,9 +4,9 @@ import { ensureRustTransformAvailable } from '@csszyx/compiler/engine';
 import { transformRustUnrendered, transformWasmUnrendered } from '@csszyx/compiler/internal';
 import { withPosixSeparators } from '@csszyx/compiler/posix-path';
 import { JSX_SZ_ATTRIBUTE, jsxAttributes } from '@csszyx/tailwind-oracle';
+import { startsInCode } from '@csszyx/tailwind-oracle/js-lexer';
 import type { ResolvedCrossModuleEntries } from './cross-module-registry.js';
 import { diagnosticError } from './diagnostic-message.js';
-import { startsInCode } from './js-lexer.js';
 import { withCrossModuleStatics } from './next-cross-module.js';
 import { projectRelative } from './path-case.js';
 import {

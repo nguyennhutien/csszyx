@@ -124,7 +124,6 @@ const BASELINE: ReadonlyMap<string, Baseline> = new Map([
         [
             ['font-600', 'a weight number: Tailwind names weights through `--font-weight-*`'],
             ['aspect-1.6', 'a decimal aspect: Tailwind serves `aspect-<int>/<int>`'],
-            ['text-sm/1.4', "`leading: '1.4'` is the spacing scale, off its quarter step"],
         ] as const
     ).map(
         ([c, why]) =>

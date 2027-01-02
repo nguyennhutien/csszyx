@@ -12,7 +12,7 @@
  * without a cast. See {@link SzInput}.
  */
 
-import type { SzArrayElement, SzObject, SzProps, SzPropValue } from '@csszyx/compiler';
+import type { SzArrayElement, SzObject, SzProps, SzPropValue, Szs } from '@csszyx/compiler';
 
 import type { SzInput } from './concatenate.js';
 import type { SzStringInput } from './lite.js';
@@ -47,6 +47,11 @@ export type _ContractReadonlyArrayToPropValue = Assert<
 export type _ContractReadonlyArrayToInput = Assert<
     AssignableTo<readonly SzArrayElement[], SzInput>
 >;
+
+// ── `sz={open && { p: 4 }}`, which the docs teach, is `false` when closed ──
+export type _ContractConditionToPropValue = Assert<AssignableTo<false | SzProps, SzPropValue>>;
+// A slot of `szs` is read at build time, where a condition cannot be.
+export type _ContractSlotRefusesCondition = Assert<NotAssignableTo<{ a: false }, Szs<'a'>>>;
 
 // ── SzInput stays narrow enough to reject primitives that are not strings ──
 // (the object member must not swallow numbers/booleans — those are not sz inputs).

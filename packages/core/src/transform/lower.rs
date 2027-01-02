@@ -122,9 +122,9 @@ fn ternary_classes(ternary: &super::StaticTernaryIr) -> impl Iterator<Item = &St
 /// Lowers a probe leaf through the chain rather than joining the keys, so a
 /// runtime value takes the joins `group`, `peer`, `has`, `aria`, `data`, `not`
 /// and `supports` write with the key under them, from the one place that
-/// writes them.
-#[cfg(feature = "native-engine")]
-pub(super) fn variant_chain_prefix(
+/// writes them. `csszyx migrate` asks it whether a class's variants read back.
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
+pub(crate) fn variant_chain_prefix(
     wrap: impl FnOnce(StaticSzObject) -> StaticSzObject,
 ) -> Option<String> {
     const PROBE_CLASS: &str = "p-0";
@@ -248,12 +248,10 @@ pub fn lower_static_sz_object(object: &StaticSzObject) -> Vec<String> {
     finish_lowered_classes(classes)
 }
 
-/// Fuse, prefix and merge the classes one object lowered to.
+/// Prefix and merge the classes one object lowered to.
 fn finish_lowered_classes(classes: Vec<String>) -> Vec<String> {
-    // Merged last: the table names classes as they are emitted, prefix
-    // included, and the text-size/leading pair is one class by then.
-    let classes = merge_text_size_and_leading(one_class_each(classes));
-    super::merge::apply_active(with_class_prefix_all(classes))
+    // Merged last: the table names classes as they are emitted, prefix included.
+    super::merge::apply_active(with_class_prefix_all(one_class_each(classes)))
 }
 
 /// Each class one value lowered to, as one class: a space inside a value
@@ -384,34 +382,21 @@ fn owners_of(marks: &[PropertyMark], count: usize) -> Vec<&PropertyMark> {
 
 fn lower_static_sz_object_recorded(object: &StaticSzObject) -> Vec<String> {
     let (classes, marks) = lower_object_marked(object);
-    let mut classes = one_class_each(classes);
+    let classes = one_class_each(classes);
     // A one-class object merges with nothing but is recorded all the same:
     // the group is where its key and offset travel to a dead-class report.
     if classes.is_empty() {
         return finish_lowered_classes(classes);
     }
     let owners = owners_of(&marks, classes.len());
-    let consumed = fuse_text_size_and_leading(&mut classes);
-    let mut keys = Vec::with_capacity(classes.len());
-    let mut key_starts = Vec::with_capacity(classes.len());
-    let mut values = Vec::with_capacity(classes.len());
-    let mut kept = Vec::with_capacity(classes.len());
-    for (index, (owner, class_name)) in owners.into_iter().zip(classes).enumerate() {
-        if !consumed.get(index).copied().unwrap_or(false) {
-            keys.push(owner.key.clone());
-            key_starts.push(owner.start);
-            values.push(owner.value.clone());
-            kept.push(class_name);
-        }
-    }
-    let kept = with_class_prefix_all(kept);
+    let classes = with_class_prefix_all(classes);
     super::merge::record_group(super::merge::MergeGroup {
-        keys,
-        key_starts,
-        classes: kept.clone(),
-        values,
+        keys: owners.iter().map(|owner| owner.key.clone()).collect(),
+        key_starts: owners.iter().map(|owner| owner.start).collect(),
+        classes: classes.clone(),
+        values: owners.iter().map(|owner| owner.value.clone()).collect(),
     });
-    super::merge::apply_active(kept)
+    super::merge::apply_active(classes)
 }
 
 /// Whether a key was removed from the authoring contract and has migration
@@ -434,7 +419,7 @@ pub(crate) fn is_removed_sz_key(key: &str) -> bool {
 /// An ARIA state name counts here and not there: a runtime value on it keeps
 /// the lane it had, but `expanded: 'x'` is a key no table owns — the name is
 /// the `aria` variant's parameter (`{ aria: { expanded: … } }`).
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 pub(crate) fn is_known_sz_key(key: &str) -> bool {
     is_scalar_sz_key(key, true) || is_aria_state(key)
 }
@@ -444,13 +429,13 @@ pub(crate) fn is_known_sz_key(key: &str) -> bool {
 /// is known only in its `true` form: with any other value it is a key no
 /// table owns (`tabularNums: 'x'`), unless a table owns it in its own right
 /// (`flex: 1`).
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 fn is_scalar_sz_key(key: &str, value_is_true: bool) -> bool {
     (value_is_true && is_removed_boolean_sugar(key)) || is_value_sz_key(key)
 }
 
 /// Whether a key is known whatever its value holds; see [`is_scalar_sz_key`].
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 pub(crate) fn is_value_sz_key(key: &str) -> bool {
     property_prefix(key).is_some()
         || boolean_class(key).is_some()
@@ -770,12 +755,13 @@ pub(crate) fn collect_globals_before_groups(
 /// collector reports it there, and the array merge replaces its value whole
 /// there. Every other level holds names an author or the CSS grammar chose,
 /// whatever they are spelled like. One description for the collectors
-/// ([`for_each_sz_object_in`]) and for the merge of `sz` layers
-/// (`parser.rs`), so the two cannot read one object differently. Mirrors
+/// ([`for_each_sz_object_in`]) and for the merges of `sz` layers
+/// (`parser.rs`, and `migrate` with a resolution map), so no two of them can
+/// read one object differently. Mirrors
 /// `lower_object_into`'s dispatch to `lower_group_peer_variant`,
 /// `lower_not_variant`, `lower_has_variant`, `lower_aria_variant`,
 /// `lower_bracket_param_variant` and `lower_breakpoint_variant`.
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SzLevel {
     /// sz keys: properties and variants.
@@ -797,7 +783,7 @@ pub(crate) enum SzLevel {
     Fields,
 }
 
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 impl SzLevel {
     /// The level the object under `key` is, `key` being a name of this level.
     pub(crate) fn under(self, key: &str) -> Self {
@@ -854,7 +840,7 @@ fn for_each_sz_object_at(
 /// Whether a key directly under `group` / `peer` names a scope
 /// (`group: { card: { hover: … } }`), as `lower_group_peer_variant` reads it:
 /// not `has`/`data`/`aria`, not a selector, not a known variant.
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 fn is_group_peer_name(key: &str) -> bool {
     !matches!(key, "has" | "data" | "aria")
         && !key.starts_with(['.', '#', '[', ':'])
@@ -1624,102 +1610,6 @@ fn is_dead_spacing_step(key: &str, value: f64) -> bool {
         )
 }
 
-fn merge_text_size_and_leading(mut classes: Vec<String>) -> Vec<String> {
-    let consumed = fuse_text_size_and_leading(&mut classes);
-    if consumed.is_empty() {
-        return classes;
-    }
-    classes
-        .into_iter()
-        .zip(consumed)
-        .filter_map(|(class_name, consumed)| (!consumed).then_some(class_name))
-        .collect()
-}
-
-/// Fold each leading class into the text size of the same variant, in place,
-/// and say which leading classes were folded so the caller drops them.
-fn fuse_text_size_and_leading(classes: &mut [String]) -> Vec<bool> {
-    // Empty until a pair fuses: almost no object holds one, and the caller
-    // reads a missing entry as not consumed.
-    let mut consumed: Vec<bool> = Vec::new();
-
-    for text_index in 0..classes.len() {
-        let Some((text_prefix, text_size)) = text_size_class_parts(&classes[text_index]) else {
-            continue;
-        };
-        for leading_index in 0..classes.len() {
-            // The text class itself never reads as a leading one.
-            if consumed.get(leading_index).copied().unwrap_or(false) {
-                continue;
-            }
-            let Some((leading_prefix, leading_value)) =
-                leading_class_parts(&classes[leading_index])
-            else {
-                continue;
-            };
-            if text_prefix != leading_prefix {
-                continue;
-            }
-            classes[text_index] = format!("{text_prefix}text-{text_size}/{leading_value}");
-            if consumed.is_empty() {
-                consumed = vec![false; classes.len()];
-            }
-            consumed[leading_index] = true;
-            break;
-        }
-    }
-    consumed
-}
-
-fn text_size_class_parts(class_name: &str) -> Option<(&str, &str)> {
-    let (prefix, base) = split_variant_prefix(class_name);
-    let size = base.strip_prefix("text-")?;
-    let known_size = matches!(
-        size,
-        "xs" | "sm"
-            | "base"
-            | "lg"
-            | "xl"
-            | "2xl"
-            | "3xl"
-            | "4xl"
-            | "5xl"
-            | "6xl"
-            | "7xl"
-            | "8xl"
-            | "9xl"
-    ) || size
-        .strip_prefix('[')
-        .and_then(|inner| inner.strip_suffix(']'))
-        .is_some_and(is_font_size_value)
-        || (size.starts_with('(') && size.ends_with(')'));
-    known_size.then_some((prefix, size))
-}
-
-/// Whether an arbitrary `text-[…]` value is a font size for certain, so a
-/// leading class can fold into it: a digit or a point first, or a length
-/// function. A `length:` hint never reaches here, since the variant prefix is
-/// cut at the last `:`. `text-[#f00]` is a colour to Tailwind, and
-/// `text-[#f00]/6` would be that colour at 6% opacity with no line-height.
-/// Mirrors `TEXT_SIZE_BASE_RE` in `transform-core.ts`.
-fn is_font_size_value(inner: &str) -> bool {
-    inner.starts_with(|c: char| c.is_ascii_digit() || c == '.')
-        || ["calc(", "clamp(", "min(", "max("]
-            .iter()
-            .any(|function| inner.starts_with(function))
-}
-
-fn leading_class_parts(class_name: &str) -> Option<(&str, &str)> {
-    let (prefix, base) = split_variant_prefix(class_name);
-    Some((prefix, base.strip_prefix("leading-")?))
-}
-
-fn split_variant_prefix(class_name: &str) -> (&str, &str) {
-    class_name
-        .rfind(':')
-        .map_or(("", class_name), |index| class_name.split_at(index + 1))
-}
-
 /// What the stand-alone keywords of one object level settle. Mirrors
 /// `keysShadowedByGlobalKeywords` in the TypeScript core.
 ///
@@ -2169,7 +2059,7 @@ fn variant_string_prefix(key: &str) -> Option<Cow<'_, str>> {
 /// runtime lowering whenever its value is an object, and the key's own
 /// `@utility` class otherwise. Either way the runtime decides, and a css
 /// variable behind `tablet-(--_sz-tablet)` would hold the object.
-#[cfg(feature = "native-engine")]
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
 pub(crate) fn is_variant_key(key: &str) -> bool {
     is_unclaimed_key(key) || property_prefix(key).is_none() && chains_as_variant(key)
 }
@@ -2177,7 +2067,7 @@ pub(crate) fn is_variant_key(key: &str) -> bool {
 /// Whether a key is a variant by its name: one the tables know, a compound or
 /// arbitrary one, a container query, or a parametric stem whose members are
 /// parameters.
-#[cfg(feature = "native-engine")]
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
 fn chains_as_variant(key: &str) -> bool {
     variant_string_prefix(key).is_some()
         || key.starts_with('@')
@@ -2191,7 +2081,7 @@ fn chains_as_variant(key: &str) -> bool {
 /// key holding an object is the project's own variant (`@custom-variant`,
 /// `--breakpoint-*` in `@theme`, which this engine never reads), and is
 /// lowered and collected exactly as a known variant is.
-#[cfg(feature = "native-engine")]
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
 pub(crate) fn is_unclaimed_key(key: &str) -> bool {
     property_prefix(key).is_none() && !is_known_sz_key(key)
 }
@@ -2261,18 +2151,58 @@ fn lower_has_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<St
 pub(crate) fn has_segment(selector: &str) -> String {
     match has_compound_name(selector) {
         Some(name) => format!("has-{name}"),
-        None if is_known_variant(selector) && !selector.starts_with(':') => {
-            format!("has-[:{selector}]")
-        }
-        None => format!("has-[{selector}]"),
+        None if is_known_variant(selector) => format!("has-[:{selector}]"),
+        None => format!("has-[{}]", selector_argument(selector)),
     }
+}
+
+/// The selector a `has`, `group` or `peer` key names: a custom selector comes
+/// out of the brackets that mark it (`[input:disabled]` is `input:disabled`),
+/// and any other key is the selector, `[data-error]` with the brackets of its
+/// attribute. Mirrors `selectorArgument` in `sz-key-tables.ts`.
+///
+/// Cost: linear in the key.
+pub(crate) fn selector_argument(key: &str) -> &str {
+    if is_attribute_selector(key) {
+        return key;
+    }
+    key.strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or(key)
+}
+
+/// Whether `selector` starts with an attribute selector: `[`, one name, then
+/// `]` or an operator. A name is ASCII letters, digits, `-`, `_`, the `|` of a
+/// namespace, an escape, or any character past ASCII.
+pub(crate) fn is_attribute_selector(selector: &str) -> bool {
+    let Some(rest) = selector.strip_prefix('[') else {
+        return false;
+    };
+    let rest = rest.trim_ascii_start();
+    let mut escaped = false;
+    let end = rest
+        .find(|ch: char| {
+            if escaped {
+                escaped = false;
+                return false;
+            }
+            escaped = ch == '\\';
+            let named = ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '|' | '\\');
+            ch.is_ascii() && !named
+        })
+        .unwrap_or(rest.len());
+    let after = rest[end..].trim_ascii_start();
+    let operator = after.strip_prefix(['~', '^', '$', '*']).unwrap_or(after);
+    end > 0 && (after.starts_with(']') || operator.starts_with('='))
 }
 
 /// The `has-*` segment a `group` or `peer` writes for one `has` argument:
 /// Tailwind's compound, or the argument bracketed as written.
 fn group_peer_has_segment(selector: &str) -> String {
-    has_compound_name(selector)
-        .map_or_else(|| format!("has-[{selector}]"), |name| format!("has-{name}"))
+    has_compound_name(selector).map_or_else(
+        || format!("has-[{}]", selector_argument(selector)),
+        |name| format!("has-{name}"),
+    )
 }
 
 /// The name Tailwind's `has-*` compound takes for a `has` argument: the
@@ -2280,7 +2210,7 @@ fn group_peer_has_segment(selector: &str) -> String {
 /// `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
 /// `:has()`. A kebab spelling of a key the top level maps is read through its
 /// camelCase (`first-child` is `firstChild`, which writes `first`). `None` for
-/// a selector (`img`, `:checked`) and for a variant Tailwind cannot test there
+/// a selector (`img`) and for a variant Tailwind cannot test there
 /// (`sm`, `dark`, `before`). Mirrors `hasCompoundName` in `transform-core.ts`.
 pub(crate) fn has_compound_name(key: &str) -> Option<Cow<'static, str>> {
     let name = get_variant_prefix(key);
@@ -2328,8 +2258,8 @@ pub(crate) enum HasScope {
 
 /// A `has` argument a reader is told about: a known variant Tailwind cannot
 /// test inside `:has()` (`state` is `None`, `has-argument-variant`), or a
-/// state written directly under an element argument (`has-nested-state`),
-/// which tests the element carrying `sz`.
+/// state written under an element argument (`has-nested-state`), which tests
+/// the element carrying `sz`.
 #[cfg(feature = "native-engine")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct HasArgumentFinding {
@@ -2338,6 +2268,8 @@ pub(crate) struct HasArgumentFinding {
     pub argument: String,
     /// The nested state as written, for `has-nested-state`.
     pub state: Option<String>,
+    /// The variant that holds the state (`not`, `data`, `aria`), if one does.
+    pub under: Option<&'static str>,
     /// The argument's offset, or the state's.
     pub at: u32,
 }
@@ -2346,7 +2278,8 @@ pub(crate) struct HasArgumentFinding {
 /// lowering reaches, in source order.
 ///
 /// `n` is the properties of the object, nested ones included: each is visited
-/// once, and a `has` argument's direct children once more, so linear.
+/// once, and what a `has` argument holds once more, up to the next `has`, so
+/// linear.
 #[cfg(feature = "native-engine")]
 pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasArgumentFinding>) {
     for property in &object.properties {
@@ -2391,10 +2324,9 @@ pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasAr
     }
 }
 
-/// The findings of one `has` object's arguments. A selector written with its
-/// colon (`':checked'`) and a compound argument are what they say; a known
-/// variant without a compound is reported; any other argument is an element,
-/// and a state directly under it is reported.
+/// The findings of one `has` object's arguments. A compound argument is what it
+/// says; a known variant without a compound is reported; any other argument is an element,
+/// and each state under it is reported.
 #[cfg(feature = "native-engine")]
 fn has_argument_findings(
     scope: HasScope,
@@ -2406,7 +2338,7 @@ fn has_argument_findings(
             continue;
         };
         let argument = property.key.as_str();
-        if argument.starts_with(':') || has_compound_name(argument).is_some() {
+        if has_compound_name(argument).is_some() {
             continue;
         }
         if is_known_variant(argument) || is_known_variant(&get_variant_prefix(argument)) {
@@ -2414,23 +2346,102 @@ fn has_argument_findings(
                 scope,
                 argument: argument.to_string(),
                 state: None,
+                under: None,
                 at: property.span.start,
             });
             continue;
         }
-        for state in &body.properties {
-            if matches!(state.value, StaticSzValue::Object(_))
-                && has_compound_name(&state.key).is_some()
-            {
-                out.push(HasArgumentFinding {
-                    scope,
-                    argument: argument.to_string(),
-                    state: Some(state.key.clone()),
-                    at: state.span.start,
-                });
+        nested_state_findings(scope, argument, body, out);
+    }
+}
+
+/// The states under the element argument of a `has`: by name, under `not`,
+/// `data` or `aria`, as one key (`'data-[open]'`), and any of them inside a
+/// breakpoint or another condition.
+///
+/// Another element's state is left alone: `group` and `peer` name theirs, and
+/// a selector key (`'[&>span]'`, `'*'`) moves to a child. A `has` inside is an
+/// argument list of its own. Mirrors `reportHasNestedStates` in
+/// `transform-core.ts`.
+#[cfg(feature = "native-engine")]
+fn nested_state_findings(
+    scope: HasScope,
+    argument: &str,
+    body: &StaticSzObject,
+    out: &mut Vec<HasArgumentFinding>,
+) {
+    for property in &body.properties {
+        let StaticSzValue::Object(inner) = &property.value else {
+            continue;
+        };
+        let mut report = |under, state, at| push_state(out, scope, argument, under, state, at);
+        // `data-[open]` and `dataOpen` are `data: { open }` in one key. Mirrors
+        // `nestedForm` in `transform-core.ts`.
+        let written = get_variant_prefix(&property.key);
+        let (name, flat) = match written.split_once('-') {
+            Some((name, state)) if !state.is_empty() => (name, state),
+            _ => (written.as_ref(), ""),
+        };
+        let under = match name {
+            "not" => Some("not"),
+            "data" => Some("data"),
+            "aria" => Some("aria"),
+            _ => None,
+        };
+        if under.is_some() && !flat.is_empty() {
+            let state = flat
+                .strip_prefix('[')
+                .and_then(|inner| inner.strip_suffix(']'))
+                .filter(|inner| !inner.is_empty())
+                .unwrap_or(flat);
+            report(under, state, property.span.start);
+        } else if under.is_some() {
+            for state in &inner.properties {
+                if matches!(state.value, StaticSzValue::Object(_)) {
+                    report(under, &state.key, state.span.start);
+                }
             }
+        } else if has_compound_name(&property.key).is_some() {
+            report(None, &property.key, property.span.start);
+        } else if !matches!(property.key.as_str(), "has" | "group" | "peer")
+            && property
+                .key
+                .starts_with(|first: char| first.is_ascii_alphanumeric() || "@_".contains(first))
+        {
+            for_each_sz_object_in(&property.key, inner, &mut |object| {
+                nested_state_findings(scope, argument, object, out);
+            });
         }
     }
+}
+
+/// Add the finding of one state. Under `not`, only a name with a `has-*`
+/// compound is a state of an element.
+#[cfg(feature = "native-engine")]
+#[inline(never)]
+fn push_state(
+    out: &mut Vec<HasArgumentFinding>,
+    scope: HasScope,
+    argument: &str,
+    under: Option<&'static str>,
+    state: &str,
+    at: u32,
+) {
+    if under != Some("not") || has_compound_name(state).is_some() {
+        out.push(HasArgumentFinding {
+            scope,
+            argument: argument.to_string(),
+            state: Some(state.to_string()),
+            under,
+            at,
+        });
+    }
+}
+
+/// Whether a key under `group` or `peer` is a selector of the marked element,
+/// and not a state or a name.
+fn names_a_selector(key: &str) -> bool {
+    key.starts_with(['.', '#', '[', ':'])
 }
 
 /// Lowers the `group`/`peer` scope variants, mirroring `handleGroupPeer` in `transform-core.ts`:
@@ -2478,12 +2489,8 @@ fn lower_group_peer_variant(
             _ => {}
         }
 
-        if nested_key.starts_with('.')
-            || nested_key.starts_with('#')
-            || nested_key.starts_with('[')
-            || nested_key.starts_with(':')
-        {
-            let np = format!("{prefix}{scope}-[{nested_key}]:");
+        if names_a_selector(nested_key) {
+            let np = format!("{prefix}{scope}-[{}]:", selector_argument(nested_key));
             lower_object_into(nested, &np, classes);
             continue;
         }
@@ -2532,6 +2539,11 @@ fn lower_group_peer_variant(
                         let np = format!("{prefix}{scope}-{aria_segment}{name_suffix}:");
                         lower_object_into(body, &np, classes);
                     }
+                }
+                selector if names_a_selector(selector) => {
+                    let argument = selector_argument(selector);
+                    let np = format!("{prefix}{scope}-[{argument}]/{nested_key}:");
+                    lower_object_into(state_body, &np, classes);
                 }
                 _ => {
                     let mapped = get_variant_prefix(&state.key);
@@ -6304,7 +6316,7 @@ mod tests {
                         property(".item", body()),
                         property("hover", body()),
                         property("screenPortrait", body()),
-                        property("has", object(vec![property(":checked", body())])),
+                        property("has", object(vec![property("checked", body())])),
                         property("card", object(vec![property("focus", body())])),
                         property(
                             "card",
@@ -6664,80 +6676,19 @@ mod tests {
         assert_eq!(found, ["p:1/2", "mx:2/3"]);
     }
 
-    /// A bracket `text-` value folds a leading class in only when it is a
-    /// length for certain; a colour keeps both classes.
+    /// `leading-tight` sets the variable the next text size reads, which
+    /// `text-4xl/tight` does not, so the two keys stay two classes.
     #[test]
-    fn folds_leading_into_a_bracket_text_size_and_never_into_a_colour() {
-        for size in [
-            "14px",
-            ".875rem",
-            "calc(1rem+2px)",
-            "clamp(1rem,2vw,2rem)",
-            "min(2rem,5vw)",
-            "max(1rem,2vw)",
-        ] {
-            assert!(super::is_font_size_value(size), "{size}");
-        }
-        for colour in [
-            "#f00",
-            "rgb(0_0_0)",
-            "oklch(0.6_0.2_30)",
-            "var(--brand)",
-            "red",
-            "",
-        ] {
-            assert!(!super::is_font_size_value(colour), "{colour}");
-        }
-        let lower = |text: &str| {
-            lower_static_sz_object(&StaticSzObject {
-                properties: vec![
-                    property("text", StaticSzValue::String(text.into())),
-                    property("leading", StaticSzValue::Number(6.0)),
-                ],
-            })
-        };
-        assert_eq!(lower("#f00"), ["text-[#f00]", "leading-6"]);
-        assert_eq!(lower("14px"), ["text-[14px]/6"]);
-    }
-
-    #[test]
-    fn merges_text_size_and_leading_only_within_the_same_variant() {
-        let matching = StaticSzObject {
+    fn a_text_size_and_a_leading_write_a_class_each() {
+        let size = |value: &str| property("text", StaticSzValue::String(value.into()));
+        let lowered = lower_static_sz_object(&StaticSzObject {
             properties: vec![
-                property(
-                    "hover",
-                    object(vec![property("text", StaticSzValue::String("sm".into()))]),
-                ),
-                property(
-                    "hover",
-                    object(vec![property(
-                        "leading",
-                        StaticSzValue::String("tight".into()),
-                    )]),
-                ),
+                size("4xl"),
+                property("leading", StaticSzValue::String("tight".into())),
+                property("md", object(vec![size("6xl")])),
             ],
-        };
-        assert_eq!(lower_static_sz_object(&matching), ["hover:text-sm/tight"]);
-
-        let mismatched = StaticSzObject {
-            properties: vec![
-                property(
-                    "hover",
-                    object(vec![property("text", StaticSzValue::String("sm".into()))]),
-                ),
-                property(
-                    "focus",
-                    object(vec![property(
-                        "leading",
-                        StaticSzValue::String("tight".into()),
-                    )]),
-                ),
-            ],
-        };
-        assert_eq!(
-            lower_static_sz_object(&mismatched),
-            ["hover:text-sm", "focus:leading-tight"]
-        );
+        });
+        assert_eq!(lowered, ["text-4xl", "leading-tight", "md:text-6xl"]);
     }
 
     #[test]
@@ -7410,7 +7361,7 @@ mod tests {
                     "has",
                     object(vec![
                         property(
-                            ":focus",
+                            "img",
                             object(vec![property("p", StaticSzValue::Number(1.0))]),
                         ),
                         property(
@@ -7436,7 +7387,7 @@ mod tests {
             lower_static_sz_object(&object),
             [
                 "[z-index:2]",
-                "has-[:focus]:p-1",
+                "has-[img]:p-1",
                 "has-hover:p-2",
                 "perspective-origin-top-right",
             ]
@@ -7854,9 +7805,8 @@ mod tests {
             value,
         };
         let has = object(vec![
-            // A compound state and a colon selector say what they mean.
+            // A compound state says what it means.
             at("checked", body(), 1),
-            at(":hover", body(), 2),
             // A known variant with no compound, by its key or its prefix.
             at("sm", body(), 3),
             at("screenPortrait", body(), 4),
@@ -7928,6 +7878,7 @@ mod tests {
             scope,
             argument: argument.to_string(),
             state: state.map(str::to_string),
+            under: None,
             at,
         };
         assert_eq!(
@@ -7944,6 +7895,109 @@ mod tests {
                 finding(HasScope::Not, "input", Some("checked"), 15),
             ]
         );
+    }
+
+    #[cfg(feature = "native-engine")]
+    #[test]
+    fn collects_the_states_under_an_element_wherever_they_test_this_one() {
+        use super::collect_has_arguments;
+        let body = || object(vec![property("p", StaticSzValue::Number(4.0))]);
+        let one = |key: &str, value: StaticSzValue| object(vec![property(key, value)]);
+        let found = |held: StaticSzValue| {
+            let root = StaticSzObject {
+                properties: vec![property("has", one("input", held))],
+            };
+            let mut out = Vec::new();
+            collect_has_arguments(&root, &mut out);
+            out.into_iter()
+                .map(|finding| (finding.under, finding.state.unwrap_or_default()))
+                .collect::<Vec<_>>()
+        };
+        let state = |under, name: &str| vec![(under, name.to_string())];
+        // `not`, `data` and `aria` hold the state.
+        assert_eq!(
+            found(one("not", one("checked", body()))),
+            state(Some("not"), "checked")
+        );
+        assert_eq!(
+            found(one("data", one("state=open", body()))),
+            state(Some("data"), "state=open")
+        );
+        assert_eq!(
+            found(one("aria", one("sort", body()))),
+            state(Some("aria"), "sort")
+        );
+        // So does one key that names both.
+        for (key, under, name) in [
+            ("not-checked", "not", "checked"),
+            ("data-[state=open]", "data", "state=open"),
+            ("dataOpen", "data", "open"),
+            ("data-[]", "data", "[]"),
+            ("aria-expanded", "aria", "expanded"),
+        ] {
+            assert_eq!(found(one(key, body())), state(Some(under), name), "{key}");
+        }
+        // Inside a breakpoint, a project's own, or a named condition. `data-`
+        // names no state, so it is one of these.
+        for key in ["md", "@md", "2xl", "tablet", "data-"] {
+            assert_eq!(
+                found(one(key, one("disabled", body()))),
+                state(None, "disabled"),
+                "{key}"
+            );
+        }
+        assert_eq!(
+            found(one("min", one("600px", one("not", one("open", body()))))),
+            state(Some("not"), "open")
+        );
+        // No state of this element: a media condition, a value, the group's
+        // state, a child's, and one inside a `has` of its own.
+        for held in [
+            one("not", one("md", body())),
+            one("not-md", body()),
+            one("group-hover", body()),
+            one("data", one("open", StaticSzValue::Number(1.0))),
+            one("group", one("hover", body())),
+            one("peer", one("hover", body())),
+            one("*", one("hover", body())),
+            one("[&>span]", one("hover", body())),
+            one("has", one("checked", body())),
+            one("css", one("hover", body())),
+        ] {
+            assert_eq!(found(held), []);
+        }
+    }
+
+    /// The rows of `has-argument-variants.test.ts`, which holds the other lanes.
+    #[test]
+    fn a_custom_selector_comes_out_of_its_brackets_and_an_attribute_keeps_them() {
+        use super::selector_argument;
+        for (key, selector) in [
+            ("[input:disabled]", "input:disabled"),
+            ("[a[data-open]]", "a[data-open]"),
+            ("[[data-a]:hover]", "[data-a]:hover"),
+            ("[> li, > a]", "> li, > a"),
+            ("[*]", "*"),
+            ("[]", ""),
+        ] {
+            assert_eq!(selector_argument(key), selector, "{key}");
+        }
+        for key in [
+            "img",
+            ".a",
+            "[data-error]",
+            "[ data-error ]",
+            "[type='a:b']",
+            "[lang|=en]",
+            "[a^=b]",
+            "[on\\:x]",
+            "[\u{e9}]",
+            "[a][b]",
+            "[a:b",
+            "[",
+        ] {
+            assert_eq!(selector_argument(key), key, "{key}");
+        }
     }
 
     #[test]
@@ -7971,7 +8025,6 @@ mod tests {
             "dark",
             "before",
             "img",
-            ":checked",
             "not",
         ] {
             assert_eq!(has_compound_name(key), None, "{key}");
@@ -8827,10 +8880,9 @@ mod tests {
 
     /// What the recorded lowering records, read the plain way: a mark per
     /// lowered property, each class owned by the last property marked at or
-    /// before it, a leading class folded into its text size dropped with its
-    /// key, and the prefix on every kept class.
+    /// before it, and the prefix on every class.
     fn recorded_by_marks(object: &StaticSzObject) -> (Vec<String>, Option<MergeGroup>) {
-        let (mut classes, marks) = super::lower_object_marked(object);
+        let (classes, marks) = super::lower_object_marked(object);
         if classes.is_empty() {
             return (Vec::new(), None);
         }
@@ -8842,27 +8894,24 @@ mod tests {
                 .map_or(classes.len(), |next| next.at);
             owners.extend((mark.at..end).map(|_| mark));
         }
-        let consumed = super::fuse_text_size_and_leading(&mut classes);
         let mut group = MergeGroup {
             keys: Vec::new(),
             key_starts: Vec::new(),
             classes: Vec::new(),
             values: Vec::new(),
         };
-        for (index, (owner, class_name)) in owners.into_iter().zip(classes).enumerate() {
-            if !consumed.get(index).copied().unwrap_or(false) {
-                group.keys.push(owner.key.clone());
-                group.key_starts.push(owner.start);
-                group.values.push(owner.value.clone());
-                group.classes.push(super::with_class_prefix(class_name));
-            }
+        for (owner, class_name) in owners.into_iter().zip(classes) {
+            group.keys.push(owner.key.clone());
+            group.key_starts.push(owner.start);
+            group.values.push(owner.value.clone());
+            group.classes.push(super::with_class_prefix(class_name));
         }
         (group.classes.clone(), Some(group))
     }
 
-    /// A random object over keys that fold (`text` and `leading`), nest
-    /// (`hover`, `md`), are dropped (`padding`), lower to nothing
-    /// (`borderT: 'dashed'`) or reset others (`nums`).
+    /// A random object over keys that nest (`hover`, `md`), are dropped
+    /// (`padding`), lower to nothing (`borderT: 'dashed'`) or reset others
+    /// (`nums`).
     fn random_object(rng: &mut Rng, depth: usize) -> StaticSzObject {
         let leaves: [(&str, &[&str]); 9] = [
             ("p", &["4", "8"]),

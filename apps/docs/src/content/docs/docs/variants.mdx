@@ -67,6 +67,10 @@ Available breakpoints: `sm` (640px), `md` (768px), `lg` (1024px), `xl`
 }} />
 ```
 
+A breakpoint your `@theme` names, such as `--breakpoint-tablet`, is a key too:
+`tablet: { p: 4 }`. TypeScript knows it once
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) writes its type.
+
 ## Dark Mode
 
 ```tsx
@@ -265,7 +269,7 @@ attributes emit bracket form (`group-aria-[current=page]:`).
   has: {
     '[data-error]': { borderColor: 'red-500' }, // has-[[data-error]]
     checked: { bg: 'green-50' },                // has-checked
-    'input:disabled': { opacity: 75 },          // has-[input:disabled]
+    '[input:disabled]': { opacity: 75 },        // has-[input:disabled]
   },
 }} />
 ```
@@ -274,14 +278,26 @@ A state key under `has` writes Tailwind's own form: `checked` → `has-checked`,
 `focusVisible` → `has-focus-visible`, and the same under `group`, `peer` and
 `not` (`group-has-checked`, `not-has-checked`); a named group puts its name
 after it (`group: { card: { has: { checked: … } } }` → `group-has-checked/card`).
-Any other key is a selector the element must contain;
-write a pseudo-class with its colon (`':checked'`) to keep it a selector.
+Any other key is an element, class or attribute the element must contain. A state
+takes no colon, as at the top level. Any other selector is custom, so write it in
+brackets: `has: { '[input:disabled]': … }`, `group: { '[.is-open:hover]': … }`.
 
 A state nested under an element applies to this element, not the one inside:
 `has: { input: { disabled: … } }` → `has-[input]:disabled:` styles this element
-while it is disabled. For the input, write `has: { 'input:disabled': … }`; to
-say it plainly, write `disabled: { has: { input: … } }`. The build reports the
-nested form as `has-nested-state` (`info`).
+in its own `disabled` state. For the input, write `has: { '[input:disabled]': … }`. To
+say it plainly, write `disabled: { has: { input: … } }`. The same holds for a
+state under `not`, `data` or `aria`, and for one inside a breakpoint:
+
+| To test the element inside | Write |
+| --- | --- |
+| a state | `has: { '[input:disabled]': … }` |
+| not in a state | `has: { '[input:not(:checked)]': … }` |
+| a data attribute | `has: { '[a[data-open]]': … }` |
+| a data attribute with a number | `has: { '[a[data-size="2"]]': … }` |
+| an ARIA state | `has: { '[a[aria-expanded=true]]': … }` |
+
+The build reports the nested form as `has-nested-state` (`info`), with the
+selector to write.
 
 A breakpoint, `dark`, `print` or a pseudo-element cannot be tested inside
 `:has()`: `has: { sm: … }` keeps `has-[:sm]`, which matches nothing, and is

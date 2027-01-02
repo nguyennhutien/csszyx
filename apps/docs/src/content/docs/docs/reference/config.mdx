@@ -555,6 +555,7 @@ interface BuildConfig {
   astBudgetLimit?: number; // Max AST nodes per file before the transform skips it (warned)
   parser?: "rust" | "wasm"; // Engine artifact for JSX/TSX sz transforms
   scanCss?: string | string[]; // CSS files with @theme blocks to auto-scan
+  themeTypes?: string; // .d.ts file for the theme's types
   mergeCoveredClasses?: boolean; // Drop a class a later one on the element covers (default true)
 }
 ```
@@ -569,6 +570,7 @@ interface BuildConfig {
 | `astBudgetLimit` | `50000`                | Max AST nodes per file before the transform gives up on it — guards against pathologically large generated files. A file past the cap is left unrewritten, contributes no classes to the safelist, and is warned about by every parser engine (the native `rust` engine included). The safelist prescan runs with a 10× cap by default so real page files keep their CSS; setting this applies your value to both lanes. Raise (e.g. `100_000`) when a warning names a legitimate file, or exclude generated files via top-level `exclude`.               |
 | `parser`         | `'rust'`               | Source parser for JSX/TSX sz transforms and for the `sz` values of Vue and Svelte templates. Default uses the native Rust engine through the matching optional `@csszyx/core-*` platform package; when that binary is absent and the choice was only inherited, the build degrades to `'wasm'` — the same engine compiled to WebAssembly, shipped inside `@csszyx/core`, identical output. An explicit value always fails loudly instead of degrading. Set `'wasm'` to pin the WebAssembly build (useful where native addons cannot load at all). The former `'oxc'`/`'babel'` TypeScript lanes were removed; a config still naming them is ignored like an invalid env value and the build runs on the default. |
 | `scanCss`        | `undefined`            | CSS files to scan for `@theme` blocks. Literal paths and simple globs are supported.                                                                                                                                                                                                                                                                                       |
+| `themeTypes`     | `undefined`            | A `.d.ts` file, such as `src/csszyx-theme.d.ts`, the Vite and webpack plugins write the types of your `@theme` tokens and breakpoints to. See [Theme types](#theme-types-themetypes). |
 | `importedStaticSz` | `true`               | Compile a static sz object a component imports from another module. On by default; set `false` to leave those imports to the runtime — see below. Prefer setting it in `csszyx.config`, which `csszyx check` and every lane read and which wins over this option.                                                                                                       |
 | `mergeCoveredClasses` | `true`            | Drop a class a later one on the same element fully covers: a later `sz` key over an earlier one (`{ pb: 2, p: 4 }` → `p-4`) and a static `sz` over a static class name (`className="pb-2" sz={{ p: 4 }}` → `p-4`). Only Tailwind's own utilities take part. Set `false` when the stylesheet is read wrong for a project; static output then keeps every class, as before 0.18. On Turbopack, pass it to `csszyxTurbopack`. |
 
@@ -814,11 +816,98 @@ the usage advice aimed at whoever is *writing* csszyx code — and keeps every
 report about missing output. Reach for `true` only when you have decided the
 missing output is acceptable.
 
+#### Theme types (`themeTypes`)
+
+Since 0.18.1. TypeScript cannot read CSS, so a breakpoint or a token your `@theme`
+declares is unknown to it until something writes its types. Name a file, by its path
+from the Vite `root` or the webpack `context`, and the build writes them there:
+
+```ts
+// vite.config.ts
+...csszyx({
+  build: {
+    themeTypes: 'src/csszyx-theme.d.ts',
+  },
+})
+```
+
+```css
+@theme {
+  --breakpoint-tablet: 40rem;
+  --color-brand-500: #6d28d9;
+}
+```
+
+```tsx
+<div sz={{ bg: 'brand-500', tablet: { p: 4 } }} />
+```
+
+Build once, or start the dev server, then commit the file. It sits under `src`,
+which `tsconfig.json` already includes, so there is nothing to add there, and a
+fresh checkout type-checks before its first build. When no tsconfig includes it,
+the build prints the line to add, as
+[`theme-scan-without-typescript`](/docs/reference/warnings/#theme-types-typescript-does-not-read).
+
+On Vite and webpack, declare no breakpoint of your own CSS by hand: delete the one you have in
+`declare module '@csszyx/compiler'` or `declare module 'csszyx'`. A declaration
+you keep for another key has to name `csszyx`, the module this file adds to. With
+`declare module '@csszyx/compiler'`, TypeScript drops the breakpoints of whichever
+file it reads first.
+
+- **What it covers.** Every `@theme` stylesheet of the project and of its
+  [`compileSources`](#extra-sources-compilesources) packages, or only the ones `scanCss` lists
+  when you set both.
+- **What it leaves out.** A theme your CSS imports from another package, as in
+  `@import '@acme/tokens/theme.css'`. Its classes work, but `tsc` does not know its
+  names. Add a workspace package to `compileSources`. For an installed one, keep its
+  breakpoints declared by hand, as for Turbopack below.
+- **One file per TypeScript program.** Two apps checked by one `tsconfig.json` need one
+  each: with both files in a program, TypeScript keeps the token names of the first it
+  reads.
+- **A package with its own `tsconfig.json`.** When you type-check a
+  `compileSources` package on its own, add the file to that package's `include`,
+  for example `"include": ["src", "../../web/src/csszyx-theme.d.ts"]`.
+- **When it changes.** Only when the theme does. Saving a stylesheet in dev
+  updates it, a build without `--watch` empties it when the project drops its last `@theme`, and a formatter may lay it out its own way: a build that finds the
+  same types leaves the file alone.
+- **What it replaces.** Only a file csszyx wrote, or an empty one. Any other file
+  stays as it is, and the build says so once, as
+  [`theme-types-not-written`](/docs/reference/warnings/#theme-types-not-written).
+  The build removes the `.csszyx/theme.d.ts` an earlier build wrote: take it
+  out of `include` too.
+- **Which builds.** The Vite and webpack plugins, in a build, in dev and in
+  `vite build --watch`. Turbopack does not write it: declare each breakpoint by
+  hand there, in a `.d.ts` file that `tsconfig.json` includes:
+
+  ```ts
+  import type { SzProps } from 'csszyx';
+
+  declare module 'csszyx' {
+    interface VariantModifiers {
+      tablet?: SzProps;
+    }
+  }
+  ```
+
+`csszyx init` sets this option when it adds csszyx to the Vite config of a
+TypeScript project on React, Vue or Svelte. The file goes under `src`, or beside
+the config in a project without that folder.
+
+The file is source, so Tailwind reads it when it
+[detects classes on its own](https://tailwindcss.com/docs/detecting-classes-in-source-files).
+A token named like a utility, such as `--color-border`, can then add that one
+utility to your CSS. To leave the file out, add
+`@source not "./csszyx-theme.d.ts";` to your stylesheet, with the path from that
+stylesheet. `@source not` needs Tailwind 4.1.
+
 #### Theme Auto-Scan (`scanCss`)
 
-When set, the plugin parses `@theme` blocks in your CSS entry point and generates
-`.csszyx/theme.d.ts` — a declaration file that augments the `CustomTheme` interface
-in `@csszyx/compiler`. This surfaces every custom design token Tailwind serves on
+Set `themeTypes` above for the types. `scanCss` is for naming the stylesheets
+yourself, in place of every one csszyx finds.
+
+When set without `themeTypes`, the plugin parses `@theme` blocks in your CSS entry point and generates
+`.csszyx/theme.d.ts` — a declaration file that adds to the `CustomTheme` interface of
+`csszyx`. This surfaces every custom design token Tailwind serves on
 an `sz` key (colors, spacing, fonts, animations, easings, container sizes and the
 rest) in `sz` prop IntelliSense without any manual type declarations.
 
@@ -855,6 +944,12 @@ After the first build, `.csszyx/theme.d.ts` is generated. Add it to your
 { "include": ["src", ".csszyx/theme.d.ts"] }
 ```
 
+List it after your own files. If one of them declares a key by hand, name the
+same module the generated file does, `declare module 'csszyx'`: with
+`declare module '@csszyx/compiler'`, and the generated file read first,
+TypeScript drops the generated breakpoints. A breakpoint your CSS declares needs
+no declaration of its own.
+
 Result: `{ bg: 'brand-500' }` and `{ maxW: '--spacing-prose' }` get full
 autocomplete and type-checking.
 
@@ -887,10 +982,10 @@ and `text-warning` + `text-sm` co-exist with no scan at all — see
 When `scanCss` is **unset**, the plugin still discovers `@theme` blocks on its
 own: it walks the project (and any `compileSources` packages) for CSS files
 carrying `@theme` and feeds their tokens to the theme group registry, so
-`classify` names their property with zero config. All `@theme` option keywords
-(`inline`, `static`, `reference`) are recognized. The auto-scan covers **the
-registry only** — `.csszyx/theme.d.ts` type generation still requires an
-explicit `scanCss`. Setting one does not turn the auto-scan off: the registry
+`classify` names their property with zero config. The scan reads
+every `@theme` option keyword (`inline`, `static`, `reference`). `themeTypes`
+writes its types from the same scan. Without `themeTypes`, `.csszyx/theme.d.ts`
+needs an explicit `scanCss`. Setting `scanCss` does not turn the auto-scan off: the registry
 keeps coming from every stylesheet in the project, and the files you listed add
 the types on top.
 

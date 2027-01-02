@@ -186,9 +186,8 @@ ${entries.map(([key, value]) => `        ${rustString(key)} => Some(${rustString
 
 /// A class that migrates to one fixed sz prop and value.
 ///
-/// \`css_property\` names the single CSS property a utility sets, so the
-/// variant parser can refuse two classes that fight over it; additive
-/// utilities leave it unset because they combine rather than conflict.
+/// \`css_property\` names the single CSS property a utility sets; an additive
+/// utility, which combines with others of its property, leaves it unset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BooleanValue {
     pub(crate) prop: &'static str,

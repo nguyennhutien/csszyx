@@ -432,6 +432,9 @@ describe('class-parser', () => {
             expect(parseClass('bg-center')).toEqual({ prop: 'bgPos', value: 'center' });
             expect(parseClass('bg-top')).toEqual({ prop: 'bgPos', value: 'top' });
             expect(parseClass('bg-bottom')).toEqual({ prop: 'bgPos', value: 'bottom' });
+            // Both names of a corner: `bg-left-top` is the one v4.0 had.
+            expect(parseClass('bg-top-left')).toEqual({ prop: 'bgPos', value: 'top-left' });
+            expect(parseClass('bg-left-top')).toEqual({ prop: 'bgPos', value: 'left-top' });
         });
 
         it('bg size', () => {
@@ -443,6 +446,8 @@ describe('class-parser', () => {
         it('bg repeat', () => {
             expect(parseClass('bg-repeat')).toEqual({ prop: 'bgRepeat', value: 'repeat' });
             expect(parseClass('bg-no-repeat')).toEqual({ prop: 'bgRepeat', value: 'no-repeat' });
+            expect(parseClass('bg-repeat-round')).toEqual({ prop: 'bgRepeat', value: 'round' });
+            expect(parseClass('bg-repeat-space')).toEqual({ prop: 'bgRepeat', value: 'space' });
         });
 
         it('bg attachment', () => {
@@ -1094,9 +1099,6 @@ describe('class-parser', () => {
         });
 
         it('font-size with line-height modifier splits into the documented two-token form', () => {
-            // The sz surface is { text, leading }; the compiler merges the
-            // pair back into the slash class (typography spec, Automatic
-            // Merge section).
             expect(parseClass('text-sm/6')).toEqual({
                 prop: 'text',
                 value: 'sm',
@@ -1405,6 +1407,15 @@ describe('class-parser', () => {
                 prop: 'shadowColor',
                 value: '--c',
             });
+            // the bracket form names the type the same way
+            for (const [prefix, prop] of [
+                ['shadow', 'shadowColor'],
+                ['inset-shadow', 'insetShadowColor'],
+                ['text-shadow', 'textShadowColor'],
+                ['drop-shadow', 'dropShadowColor'],
+            ]) {
+                expect(parseClass(`${prefix}-[color:var(--c)]`)).toEqual({ prop, value: '--c' });
+            }
             // same split across the shadow family prefixes
             expect(parseClass('text-shadow-(color:--c)')).toEqual({
                 prop: 'textShadowColor',

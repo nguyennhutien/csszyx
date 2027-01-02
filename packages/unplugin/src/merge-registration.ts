@@ -22,10 +22,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EngineMergeTable } from '@csszyx/compiler';
 import { relativePosix } from '@csszyx/compiler/posix-path';
+import { walkJsLiterals } from '@csszyx/tailwind-oracle/js-lexer';
 import { atomicWriteFileSync } from './atomic-write.js';
 import { type DeadClassFinding, type DeadClassSite, findDeadSzClasses } from './dead-class.js';
 import { insertAfterUseDirective } from './directive-prologue.js';
-import { walkJsLiterals } from './js-lexer.js';
 import { loadsSpecifierAfter } from './lexed-load-specifiers.js';
 import {
     createMergeSignatureTable,

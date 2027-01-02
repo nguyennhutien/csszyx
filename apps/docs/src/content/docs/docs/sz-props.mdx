@@ -331,7 +331,11 @@ csszyx exposes the `sz` value type from two places, for two different jobs:
 - **`SzPropValue`** (`@csszyx/compiler`, re-exported by `@csszyx/types`) is what the
   JSX augmentation adds to host elements — the type of `sz` on `<div>`, `<span>`, ….
 - **`SzInput`** (`@csszyx/runtime`) is what the runtime helpers (`szr`, `szcn`, …)
-  accept — a wider union that also allows top-level `null` / `false` / `undefined`.
+  accept — a wider union that also allows top-level `null` / `undefined`.
+
+Both include `false`, the value of `sz={open && { p: 4 }}` while `open` is off. Type a prop
+that takes such an `sz` as `SzPropValue`: a list of your own, such as `string | SzProps`,
+refuses the forms it leaves out.
 
 A **wrapper component** declares `sz` for its callers and reads `className`. The
 build compiles `sz` at the call site, so the component receives the classes as a
@@ -366,8 +370,9 @@ one import site keeps that deterministic.
 :::
 
 :::tip[Custom breakpoints are typed from your CSS]
-Define a breakpoint once in Tailwind `@theme` and csszyx auto-generates the type — no
-manual declaration:
+Define a breakpoint once in Tailwind `@theme`, set
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes), and the build
+writes its type:
 
 ```css
 @theme {

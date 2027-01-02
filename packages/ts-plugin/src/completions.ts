@@ -1,11 +1,12 @@
 import {
-    BOOLEAN_SHORTHANDS,
-    KNOWN_SPECIAL_PROPERTIES,
-    KNOWN_VARIANTS,
     METADATA_SCHEMA_VERSION,
     type ObjectFormMember,
     type ObjectValueForm,
+    objectKeyText,
     PROPERTY_MAP,
+    SZ_PROPERTY_KEYS,
+    SZ_VARIANT_KEYS,
+    singleQuoted,
     valueSuggestionsFor,
 } from '@csszyx/tooling-metadata';
 import type ts from 'typescript/lib/tsserverlibrary';
@@ -15,32 +16,7 @@ import type ts from 'typescript/lib/tsserverlibrary';
 // case the type-blind sz object otherwise buries these keys under ~900 globals,
 // while an exact local match still wins.
 const SORT_PREFIX = '14:csszyx:';
-const IDENTIFIER_START = /[A-Z_$]/i;
-const IDENTIFIER_PART = /[\w$]/;
-const BACKSLASH = String.fromCodePoint(92);
 export const DATA_OWNER = '@csszyx/ts-plugin';
-
-/** Quote a value as a single-quoted string literal, escaping backslashes before
- * quotes so a value containing either cannot break out of the literal.
- * @param value - Raw value text.
- * @returns The safely quoted insertion text.
- */
-function singleQuoted(value: string): string {
-    const escapedBackslashes = replaceEvery(value, BACKSLASH, BACKSLASH.repeat(2));
-    const escaped = replaceEvery(escapedBackslashes, "'", `${BACKSLASH}'`);
-    return `'${escaped}'`;
-}
-
-/**
- * Replace every literal occurrence without requiring the ES2021 String library.
- * @param value - Source text.
- * @param search - Literal text to replace.
- * @param replacement - Text inserted for each occurrence.
- * @returns The replaced text.
- */
-function replaceEvery(value: string, search: string, replacement: string): string {
-    return value.split(search).join(replacement);
-}
 
 /** Describe an sz key by the Tailwind utility family it emits.
  * @param name - Canonical sz key.
@@ -51,25 +27,8 @@ function keyDetail(name: string): string {
     return prefix ? `→ ${prefix}-*` : 'csszyx';
 }
 
-/** Test whether a metadata key can be emitted as an unquoted object key.
- * @param name - Candidate metadata key.
- * @returns Whether the key is a JavaScript identifier.
- */
-function isIdentifier(name: string): boolean {
-    if (!name || !IDENTIFIER_START.test(name.charAt(0))) return false;
-    for (let index = 1; index < name.length; index += 1)
-        if (!IDENTIFIER_PART.test(name.charAt(index))) return false;
-    return true;
-}
-
-const KEY_NAMES = Object.freeze(
-    [
-        ...Object.keys(PROPERTY_MAP),
-        ...KNOWN_SPECIAL_PROPERTIES,
-        ...BOOLEAN_SHORTHANDS,
-        ...KNOWN_VARIANTS,
-    ].filter((name, index, names) => isIdentifier(name) && names.indexOf(name) === index),
-);
+/** Every key the `SzProps` type declares: properties first, then variants. */
+const KEY_NAMES: readonly string[] = Object.freeze([...SZ_PROPERTY_KEYS, ...SZ_VARIANT_KEYS]);
 
 /** Inputs for top-level sz key completion construction. */
 export interface SzKeyEntryOptions {
@@ -184,7 +143,7 @@ export function buildSzKeyEntries(options: SzKeyEntryOptions): ts.CompletionEntr
  * @returns Insert text, or undefined to use the label.
  */
 function keyInsertText(name: string, prefix?: string): string | undefined {
-    const insertedName = isIdentifier(name) ? name : singleQuoted(name);
+    const insertedName = objectKeyText(name);
     if (prefix !== undefined) return `${prefix}${insertedName}`;
     return insertedName === name ? undefined : insertedName;
 }

@@ -135,6 +135,7 @@ interface BuildConfig {
   cacheDir?: string; // Cache directory
   astBudgetLimit?: number; // Max AST nodes per file before the transform skips it (warned; safelist prescan runs at 10x)
   scanCss?: string | string[]; // CSS files/globs with @theme blocks
+  themeTypes?: string; // .d.ts file for the theme's types, such as src/csszyx-theme.d.ts
   parser?: "rust" | "wasm"; // Source-transform engine artifact (default: 'rust' since v0.9.0)
 }
 ```

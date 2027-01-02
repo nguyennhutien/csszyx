@@ -9,6 +9,7 @@
  * @module
  */
 
-export { inferDataType, topLevelParts } from './arbitrary-data-type.js';
+export { inferDataType } from './arbitrary-data-type.js';
 export { isShadowValue, SHADOW_SIZE_KEYWORDS } from './shadow-size-keywords.js';
 export { isBackgroundGradientString, modifierOp, slashOpacitySplit } from './slash-opacity.js';
+export { topLevelParts } from './top-level-parts.js';

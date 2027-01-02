@@ -10,12 +10,6 @@ function expectClasses(source: string, expected: readonly string[]): void {
 }
 
 describe('static special-case parser parity', () => {
-    it('merges static text size and line height utilities', () => {
-        expectClasses(`const View = () => <span sz={{ text: 'xs', leading: 'none' }} />;`, [
-            'text-xs/none',
-        ]);
-    });
-
     it('lowers structured properties inside runtime fallback branches', () => {
         expectClasses(
             `const View = ({ active }) => (
@@ -75,7 +69,7 @@ describe('static special-case parser parity', () => {
                     },
                 });
             `,
-            ['text-xs/none', 'p-4', 'p-8'],
+            ['text-xs', 'leading-none', 'p-4', 'p-8'],
         );
     });
 

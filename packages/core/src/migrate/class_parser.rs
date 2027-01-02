@@ -7,8 +7,8 @@
 //! the caller keeps it in `className`.
 
 use super::class_rules::{
-    self, is_fraction, is_valid_spacing_value, prefix_takes_fractions, signed_string, wrapped,
-    Shape,
+    self, is_fraction, is_valid_spacing_value, prefix_takes_fractions, signed_string,
+    var_call_argument, wrapped, Shape,
 };
 use super::value::{js_number, js_number_to_string, Extra, ParsedClass, SzObject, SzValue};
 use super::verdict::{lowered_class, lowers_back_to, Judge};
@@ -390,6 +390,7 @@ fn parse_valued_prefix(
         source.to_string()
     };
     let reading = read_value(prefix, raw_value, negative, judge);
+    let guessed = reading.table.is_none() && class_rules::is_guess(prefix, raw_value);
     let parsed = match reading.table {
         Some(table) if !judge.served(&class, table) => None,
         None | Some(true) => reading.parsed,
@@ -404,6 +405,7 @@ fn parse_valued_prefix(
         return None;
     }
     written_back(parsed, prefix, raw_value, negative)
+        .filter(|_| !guessed || judge.serves_guess(&class))
 }
 
 /// Whether the reading kept a type hint in its value that names another type
@@ -427,8 +429,10 @@ fn keeps_a_foreign_hint(parsed: &ParsedClass, raw_value: &str) -> bool {
 ///
 /// A hint naming another type than the unhinted class's key
 /// (`text-[length:var(--x)]`, where `text-[var(--x)]` is a colour) is no
-/// reading here; the general one then decides. The value is re-read once,
-/// with no hint left to drop.
+/// reading here; the general one then decides. A `color` variable is read as
+/// its reference, which carries the hint: `shadow-[color:var(--c)]` is
+/// `shadow-(color:--c)`, the colour, where `shadow-[var(--c)]` is the shadow.
+/// The value is re-read once.
 fn read_without_type_hint(
     prefix: &'static str,
     raw_value: &str,
@@ -442,10 +446,16 @@ fn read_without_type_hint(
     }
     let unhinted = format!("[{value}]");
     let parsed = read_value(prefix, &unhinted, negative, judge).parsed?;
-    if !hint_names_key(hint, &parsed.prop) {
+    if hint_names_key(hint, &parsed.prop) {
+        return written_back(parsed, prefix, &unhinted, negative);
+    }
+    if hint != "color" {
         return None;
     }
-    written_back(parsed, prefix, &unhinted, negative)
+    let name = var_call_argument(value)?;
+    let reference = format!("(color:{name})");
+    let parsed = read_value(prefix, &reference, negative, judge).parsed?;
+    written_back(parsed, prefix, &reference, negative)
 }
 
 /// The data types Tailwind reads in front of an arbitrary value.
@@ -474,9 +484,15 @@ fn is_type_hint(hint: &str) -> bool {
 
 /// Whether `hint` is the type the sz key `prop` holds: the hint the lowering
 /// writes for the key's variables, or `color` for a colour key.
+///
+/// A key whose colour sibling needs the hint is no colour key: `shadow` holds
+/// the shadow, and `shadow-[color:var(--c)]` is `shadowColor`.
 fn hint_names_key(hint: &str, prop: &str) -> bool {
     use crate::transform::generated::tables::css_var_type_hint;
-    css_var_type_hint(prop) == Some(hint) || (hint == "color" && takes_colour(prop))
+    css_var_type_hint(prop) == Some(hint)
+        || (hint == "color"
+            && takes_colour(prop)
+            && css_var_type_hint(&format!("{prop}Color")).is_none())
 }
 
 /// The first spelling of `parsed` whose lowering writes the class back, or
@@ -518,7 +534,7 @@ fn main_lane_spelling(parsed: &ParsedClass) -> Option<ParsedClass> {
     let SzValue::String(value) = &parsed.value else {
         return None;
     };
-    let name = value.strip_prefix("var(")?.strip_suffix(')')?;
+    let name = var_call_argument(value)?;
     Some(ParsedClass {
         value: SzValue::from(name),
         ..parsed.clone()
@@ -652,13 +668,12 @@ fn same_op(left: Option<ModifierOp<'_>>, right: Option<ModifierOp<'_>>) -> bool 
 fn var_as_reference(class: &str) -> String {
     let (base, modifier) =
         find_top_level_slash(class).map_or((class, ""), |at| (&class[..at], &class[at..]));
-    let Some(open) = base.find("-[var(--") else {
-        return class.to_string();
-    };
-    base[open + 6..].strip_suffix(")]").map_or_else(
-        || class.to_string(),
-        |reference| format!("{}-({reference}){modifier}", &base[..open]),
-    )
+    bracket_parts(base)
+        .and_then(|(prefix, value)| Some((prefix, var_call_argument(value)?)))
+        .map_or_else(
+            || class.to_string(),
+            |(prefix, reference)| format!("{prefix}-({reference}){modifier}"),
+        )
 }
 
 /// The lowering's class on the class's own prefix, when that prefix names
@@ -977,28 +992,7 @@ fn disambiguate(
         &class_rules::prop_name(rule, prefix),
         class_rules::emit(rule, prefix, &shape, negative, judge)?,
     );
-    if names_untyped_variable_of_another_type(prefix, &shape, &parsed.prop) {
-        return None;
-    }
     (lowers_as_reference(&parsed) && lowers_without_spaces(&parsed)).then_some(parsed)
-}
-
-/// Whether the class names a custom property with no type (`(--v)`,
-/// `(--v,1px)`, `[var(--v)]`) on its key's own prefix, for a key whose
-/// lowering writes the variable with a type.
-///
-/// Tailwind gives an untyped variable to the prefix's default utility:
-/// `border-s-(--v)` is the inline-start border COLOUR. A key with a type hint
-/// is one that sets something else on that prefix (`borderS` is the width,
-/// lowered to `border-s-(length:--v)`), so the reading would change what the
-/// element sets; the class stays in `className` unless a rule read it onto the
-/// default's own key first. A class on another prefix (`bg-size-(--v)`) is
-/// already typed by its prefix.
-fn names_untyped_variable_of_another_type(prefix: &str, shape: &Shape<'_>, prop: &str) -> bool {
-    use crate::transform::generated::tables::{css_var_type_hint, property_prefix};
-    let untyped = shape.paren.is_some_and(|inner| inner.starts_with("--"))
-        || shape.bracket.is_some_and(|inner| inner.starts_with("var("));
-    untyped && css_var_type_hint(prop).is_some() && property_prefix(prop) == Some(prefix)
 }
 
 /// Whether a value with a space in it — an arbitrary value's underscores,
@@ -1113,7 +1107,7 @@ mod tests {
             ("bg-brand/50", "bg", "brand"),
             ("bg-red-500/50", "bg", "red-500"),
             ("border-red-500/50", "borderColor", "red-500"),
-            ("border-t-red-500/50", "borderT", "red-500"),
+            ("border-t-red-500/50", "borderTColor", "red-500"),
         ] {
             let parsed = parse_class(class).unwrap_or_else(|| panic!("{class} unread"));
             let SzValue::Object(object) = &parsed.value else {
@@ -1295,6 +1289,10 @@ mod tests {
             ("text-[length:13px]", r#"text="13px""#),
             // The hint names another type than the unhinted class is read as.
             ("text-[length:var(--x)]", "null"),
+            // `color` beside a shadow: the colour, which the reference names.
+            ("shadow-[color:var(--x)]", r#"shadowColor="--x""#),
+            // A colour that is no variable stays in `className`.
+            ("drop-shadow-[color:red]", "null"),
             ("font-[family-name:x]", r#"fontFamily="[x]""#),
             // A number alone in brackets keeps them: no sz number lowers to
             // a bracket (ADR 0042), so the bare reading writes another class
@@ -1306,9 +1304,16 @@ mod tests {
             ("leading-[1.5]", r#"leading="[1.5]""#),
             ("scale-[1.5]", r#"scale="[1.5]""#),
             ("brightness-[2]", r#"brightness="[2]""#),
-            // `var(--v)` alone is the main lane's `--v`.
+            // `var(--v)` alone is the main lane's `--v`, and one of several
+            // values is not alone.
             ("bg-[var(--v)]", r#"bg="--v""#),
             ("shadow-[var(--v)]", r#"shadow="--v""#),
+            (
+                "grid-cols-[var(--a)_minmax(0,1fr)]",
+                r#"gridCols="var(--a) minmax(0,1fr)""#,
+            ),
+            ("m-[var(--a)_var(--b)]", r#"m="var(--a) var(--b)""#),
+            ("shadow-[color:var(--a)_var(--b)]", "null"),
             // No value without brackets writes the class: the bracket lane.
             ("text-[color:red]", r#"color="[red]""#),
             ("origin-[0]", r#"origin="[0]""#),
@@ -1371,6 +1376,7 @@ mod tests {
             ("text-[var(--x)]", "text-[length:var(--x)]", "text", "color"),
             ("text-length:13px", "text-[length:13px]", "text", "color"),
             ("origin-0", "origin-[0]", "origin", "origin"),
+            ("m-(--a)_var(--b)", "m-[var(--a)_var(--b)]", "m", "m"),
             ("opacity-[0.33em]", "opacity-[.33]", "opacity", "opacity"),
             ("w-[px]", "w-[em]", "w", "w"),
             ("bg-black/50", "bg-black/[0.4]", "bg", "bg"),
@@ -1986,6 +1992,53 @@ mod tests {
             .map(|verdict| format!("{}:{}", verdict.class, verdict.served))
             .collect();
         (read, asked)
+    }
+
+    /// Whether migrate guesses `class`: reads it, and leaves it to the
+    /// project's Tailwind to say that it is one.
+    fn guessed(class: &str) -> bool {
+        use crate::migrate::verdict::TableVerdicts;
+        let asked = TableVerdicts::default();
+        let read = parse_class_judged(class, Judge::new(None, Some(&asked)));
+        let guessed = asked.into_sorted().iter().any(|verdict| verdict.guessed);
+        assert!(!guessed || read.is_some(), "{class}: a guess was not read");
+        guessed
+    }
+
+    #[test]
+    fn a_word_no_table_knows_is_a_guess_the_project_settles() {
+        for class in [
+            "tab-label",
+            "tab-label--on",
+            "col-text",
+            "rounded-card",
+            "bg-brand",
+            "bg-brand/50",
+            "items-center",
+        ] {
+            assert!(guessed(class), "{class}");
+            assert_eq!(
+                judged(class, &[(class, false)]),
+                ("null".to_string(), vec![])
+            );
+            assert_ne!(judged(class, &[(class, true)]).0, "null", "{class}");
+        }
+        for class in [
+            "tab-4",
+            "tab-[3px]",
+            "tab-(--size)",
+            "p-4",
+            "w-full",
+            "w-1/2",
+            "rounded-md",
+            "bg-red-500",
+            "bg-red-500/50",
+            "bg-white",
+            "text-center",
+            "flex",
+        ] {
+            assert!(!guessed(class), "{class}");
+        }
     }
 
     #[test]

@@ -58,6 +58,7 @@ const { validateDocument } = await import('../src/diagnostic-provider.js');
 const { KNOWN_SPECIAL_PROPERTIES, MIGRATION_NOTES, SUGGESTION_MAP } = await import(
     '../src/data.js'
 );
+const { SZ_PROPERTY_KEYS, SZ_VARIANT_KEYS } = await import('@csszyx/tooling-metadata');
 const { REMOVED_BOOLEAN_SUGAR, REPLACED_KEYS } = await import('@csszyx/compiler/browser');
 const { renderSzDiagnosticParts, SZ_DIAGNOSTIC_COMPUTED_VALUES } = await import('@csszyx/compiler');
 const { transformSource } = await import('@csszyx/compiler/engine');
@@ -135,6 +136,50 @@ describe('validateDocument — unknown keys', () => {
         );
     });
 
+    // A variant name is open-ended: a breakpoint of the project's `@theme` is in
+    // no table, and the build writes `tablet:p-4` for it without a report.
+    it.each([
+        ['tablet: { p: 4 }', []],
+        ['tabletLarge: { p: 4 }, tablet: { m: 2 }', []],
+        ['1440: { p: 4 }', []],
+        ['1440: 4', ['numeric-key']],
+        ['tablet: 4', ['unknown-key']],
+        ["tablet: 'p-4'", ['unknown-key']],
+        ['paddingTop: { hover: 4 }', ['canonical-key']],
+        ['maskVia: { p: 4 }', ['removed-key']],
+    ])('reads an object under a key no table names as the build does: %s', (sz, codes) => {
+        const source = `const A = () => <div sz={{ ${sz} }} />;`;
+        expect(diagnosticsFor(source).map(diag => diag.code?.value)).toEqual(codes);
+        const built = transformSource(source, { filename: '/p/src/A.jsx' });
+        const keyCodes = ['unknown-key', 'canonical-key', 'removed-key', 'numeric-key'];
+        expect(
+            built.issues.map(issue => issue.code).filter(code => keyCodes.includes(code)),
+        ).toEqual(codes);
+    });
+
+    it.each([
+        ['{ hover: { paddingg: 1 }, paddingg: 2 }', 'paddingg', 'paddingg: 2'],
+        ["{ 'foo-bar': 4 }", "'foo-bar'", "'foo-bar'"],
+        ['{ /* paddingg: old */ paddingg: 2 }', 'paddingg', 'paddingg: 2'],
+        ['{ paddingg: 1, paddingg: 2 }', 'paddingg', 'paddingg: 2'],
+    ])('underlines the key the build reports in %s', (object, underlined, at) => {
+        const source = `const A = () => <div sz={${object}} />;`;
+        const [diagnostic] = diagnosticsFor(source);
+        expect(diagnostic).toBeDefined();
+        const { start, end } = (diagnostic as Diag).range;
+        expect(source.slice(start.character, end.character)).toBe(underlined);
+        expect(start.character).toBe(source.indexOf(at));
+    });
+
+    it('takes the names projects give a breakpoint or a variant for no typo', () => {
+        const names =
+            'xs,2xs,3xl,4k,tablet,desktop,laptop,phone,mobile,wide,ultrawide,small,medium,large,xlarge,short,tall,hd,narrow,compact,mid,pro,hocus,fine,lap';
+        for (const name of names.split(',')) {
+            const source = `const A = () => <div sz={{ '${name}': { p: 4 } }} />;`;
+            expect(diagnosticsFor(source), name).toEqual([]);
+        }
+    });
+
     it('accepts every parametric variant, which took a nested key not a value', () => {
         // `group`, `peer`, `data`, `aria`, `has`, `not` and `supports` live in
         // SPECIAL_VARIANTS rather than KNOWN_VARIANTS because the compiler
@@ -152,6 +197,14 @@ describe('validateDocument — unknown keys', () => {
         ]) {
             expect(diagnosticsFor(source), source).toEqual([]);
         }
+    });
+
+    it('accepts every key the type declares', () => {
+        const entries = [...SZ_PROPERTY_KEYS, ...SZ_VARIANT_KEYS]
+            .filter(key => /^[a-z]\w*$/i.test(key))
+            .map(key => `${key}: 'test'`)
+            .join(', ');
+        expect(diagnosticsFor(`const A = () => <div sz={{ ${entries} }} />;`)).toEqual([]);
     });
 
     it('accepts canonical properties lowered by dedicated compiler branches', () => {
@@ -236,10 +289,17 @@ describe('validateDocument — unknown keys', () => {
         expect(diags[0].range.start.character).toBe(text.indexOf('foo$bar'));
     });
 
-    it('skips a key whose spelling cannot be located in the source', () => {
-        // '@foo' parses as a valid string key but `\b@foo` never matches
-        // (quote→@ is not a word boundary), so no range can be attributed.
-        expect(diagnosticsFor("const A = () => <div sz={{ '@foo': 4 }} />;")).toEqual([]);
+    it.each([
+        ['@foo', []],
+        ['foo-bar', ['unknown-key']],
+        ['&foo', ['unknown-key']],
+        ['9a', ['unknown-key']],
+        ['foo bar', ['unknown-key']],
+        ['', ['unknown-key']],
+    ])('reads the quoted key `%s` as the build does', (key, codes) => {
+        const source = `const A = () => <div sz={{ '${key}': 4 }} />;`;
+        expect(diagnosticsFor(source).map(diag => diag.code?.value)).toEqual(codes);
+        expect(buildVerdict(source).map(issue => issue.code)).toEqual(codes);
     });
 });
 

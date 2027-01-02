@@ -154,13 +154,13 @@ the allowed range. You can type a number that is not shown in the dropdown:
 ### Custom theme values (preview)
 
 Theme-aware completion is deliberately opt-in while it is certified across
-TypeScript hosts. First generate and include the declaration as described under
-[`build.scanCss`](/docs/reference/config/#theme-auto-scan-scancss), then enable
-the preview:
+TypeScript hosts. First have the build write the theme's types, as described
+under [`build.themeTypes`](/docs/reference/config/#theme-types-themetypes), then
+enable the preview:
 
 ```jsonc
 {
-  "include": ["src", ".csszyx/theme.d.ts"],
+  "include": ["src"],
   "compilerOptions": {
     "plugins": [{ "name": "@csszyx/ts-plugin", "themeValues": true }],
   },
@@ -171,13 +171,14 @@ In VS Code with the CSSzyx extension, set `"csszyx.themeValues": true`
 instead. Every custom token the declaration holds (colors, spacings, fonts,
 animations, easings, container sizes and the rest) and the breakpoint keys
 become additive suggestions; built-in values are retained and duplicates are
-removed.
+removed. The list VS Code opens by itself after `{`, `,`, `:` or a space holds
+the built-in names only: type a letter, or press Ctrl+Space, to see yours.
 
 The TypeScript service performs no CSS scan and creates no watcher. It only
-parses the bounded `.csszyx/theme.d.ts` source already in the current TypeScript
-Program. If that file is absent, malformed, oversized, or temporarily stale,
+parses the bounded declaration already in the current TypeScript Program: the
+file `build.themeTypes` names, or `.csszyx/theme.d.ts`. If that file is absent, malformed, oversized, or temporarily stale,
 the plugin fails open to its normal static completions. In a monorepo, each leaf
-project reads only its own `<project>/.csszyx/theme.d.ts`.
+project reads only its own file.
 
 If you already opened a string, accepting a completion replaces only the typed
 prefix and does not add a second pair of quotes:
@@ -291,7 +292,7 @@ should specify only the name; these are the effective defaults:
 | ------------------ | ------: | ---------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`          |  `true` | Master switch. Set `false` to disable CSSzyx additions without uninstalling.                                                 |
 | `values`           |  `true` | Suggest values after `:`. Key and variant suggestions remain when disabled.                                                  |
-| `themeValues`      | `false` | Preview values and breakpoints from the leaf project's generated `.csszyx/theme.d.ts`; no CSS scan or watcher.               |
+| `themeValues`      | `false` | Preview values and breakpoints from the leaf project's generated theme types, with no CSS scan or watcher.                    |
 | `maxEntries`       |   `512` | Maximum CSSzyx suggestions added to one request. Prevents noisy, unbounded lists.                                            |
 | `deadlineMs`       |    `20` | Time budget for CSSzyx work. An over-budget result still returns what it found, and repeated overruns pause the plugin.      |
 | `failureThreshold` |     `3` | Consecutive errors/timeouts before the project circuit breaker pauses CSSzyx work. It re-arms itself after a short cooldown. |
@@ -307,7 +308,7 @@ replaces the base TypeScript completion result.
 | Works outside VS Code                           | Yes (any TS host) | No                      |
 | Hover preview                                   | Not yet           | Yes                     |
 | Diagnostics and syntax highlighting             | No                | Yes                     |
-| Generated `.csszyx/theme.d.ts` completions      | Preview opt-in    | Preview opt-in          |
+| Generated theme types completions               | Preview opt-in    | Preview opt-in          |
 
 Inside VS Code the extension **is** the delivery mechanism for the plugin, so
 there is nothing to reconcile: it injects the plugin for TypeScript/JavaScript

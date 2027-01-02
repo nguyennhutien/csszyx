@@ -457,6 +457,25 @@ describe('transformSource — customMap (--resolve-todos)', () => {
         expect(result.code).toContain('p: 4');
     });
 
+    it('sz:remove classes disappear from an element that converts nothing', () => {
+        const customMap = { 'legacy-wrapper': 'sz:remove' };
+        const shortened = migrateWithMap('<div className="legacy-wrapper card" />', customMap);
+        expect(shortened.code).toBe('<div className="card" />');
+        expect(shortened.stats.classesUnrecognized).toEqual(['card']);
+        const emptied = migrateWithMap('<div className="legacy-wrapper" id="a" />', customMap);
+        expect(emptied.code).toBe('<div id="a" />');
+    });
+
+    it('an entry keeps what the element has under the same variant', () => {
+        const customMap = { link: 'hover:underline', dim: { dark: { opacity: 50 } } };
+        const result = migrateWithMap(
+            '<a className="hover:m-2 dark:p-4 link dim" />',
+            customMap,
+        ).code.replace(/\s+/g, ' ');
+        expect(result).toContain("hover: { m: 2, decoration: 'underline' }");
+        expect(result).toContain('dark: { p: 4, opacity: 50 }');
+    });
+
     it('sz:todo classes remain in unrecognized and className', () => {
         const customMap: CsszyxTodoMap = { 'pending-class': 'sz:todo' };
         const result = migrateWithMap('<div className="p-4 pending-class" />', customMap);

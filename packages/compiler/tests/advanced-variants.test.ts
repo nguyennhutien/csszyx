@@ -54,8 +54,10 @@ describe('has variant', () => {
         expect(t({ has: { focus: { ring: 2 } } })).toBe('has-focus:ring-2');
     });
 
-    it('pseudo-class written with its colon stays a selector', () => {
-        expect(t({ has: { ':checked': { bg: 'green-500' } } })).toBe('has-[:checked]:bg-green-500');
+    it('a custom selector is written in brackets', () => {
+        expect(t({ has: { '[input:disabled]': { bg: 'green-500' } } })).toBe(
+            'has-[input:disabled]:bg-green-500',
+        );
     });
 
     // --- Multiple selectors ---

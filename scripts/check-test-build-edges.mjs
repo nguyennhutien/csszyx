@@ -68,6 +68,8 @@ export const EXPECTED_WITHOUT_EDGE = {};
 export const EXPECTED_CWD = {
     'packages/cli/tests/check-dead-classes.test.ts':
         'a temp root spelled relative to the cwd, which the command resolves against the same cwd',
+    'packages/cli/tests/migrate-oracle.test.ts':
+        'a temp root spelled relative to the cwd, which the command resolves against the same cwd',
     'packages/cli/tests/tailwind-availability.test.ts':
         'the bare lookup and the loader built for the cwd start from the same directory',
     'packages/csszyx/tests/browser-bundle.test.ts':

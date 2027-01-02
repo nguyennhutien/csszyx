@@ -294,7 +294,7 @@ barrel is followed and does not report. The other cause is
 
 | Message | Class | Fix |
 | --- | --- | --- |
-| ``[csszyx] unresolvable-spread: This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.`` — help: ``use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.`` | missing output | Use the array form. |
+| ``[csszyx] unresolvable-spread: This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.`` — help: ``use the array form and keep the order: `sz={[x, { … }]}` for `sz={{ ...x, … }}`, `sz={[{ … }, x]}` for `sz={{ …, ...x }}`.`` | missing output | Use the array form, in the same order: the later style wins. The array merges a variant that both hold, such as `hover`, key by key, where the object form replaces it whole. |
 | ``[csszyx] fallback-nudge: This `sz` array element is an object literal with a runtime value, so the whole element is resolved at runtime.`` — help: ``write the runtime value in a plain `sz` object, such as `sz={{ w: x }}`, where a CSS variable holds it; for a fixed set of values, use a ternary of literals.`` — note: ``the class of the runtime value has CSS only when the build reads it in another `sz`, `szs` or `szv`.`` | missing output | Write one plain object: `sz={{ ...card, w: x }}` in place of `sz={[card, { w: x }]}`, with `w` [kept out of `card`](/docs/reusing-styles/#override-with-spread). |
 | ``[csszyx] style-override: This element spreads props that may carry `style`, and the `style` that `sz` writes can replace it.`` — help: ``move the spread `style` to an explicit `style` prop, so csszyx merges both values.`` | nudge | Pass `style` explicitly so both values merge. |
 | ``[csszyx] sz-recover: `szRecover` takes only a string literal.`` — help: ``write `szRecover="csr"` or `szRecover="dev-only"`.`` — note: ``no `data-sz-recovery-token` is written for this element.`` | nudge | Use a literal. |
@@ -462,7 +462,7 @@ look at. Production is unaffected.
 | ``[csszyx] unserved-variant: `{className}` produces no CSS: Tailwind serves no `{variant}` variant.`` — help: ``write `{ '[{variant}]': { … } }` to match the HTML attribute, or `aria: { {variant}: { … } }` for the ARIA state.`` | Kind `unserved-variant` of the [dead-class](#an-sz-class-produces-no-css) report, `error` under both presets, printed where that report is and never failing the build. A key holding an object is a variant (`{ hidden: { p: 4 } }` → `hidden:p-4`), and Tailwind has no bare `hidden`, `readonly` or `expanded` variant. The build and `csszyx check` ask the project's own Tailwind, and say it when the class with exactly one variant dropped is served (`p-4` for `hidden:p-4`), once, instead of a `dead-class` line. The help follows the name: the attribute in brackets and the state under `aria` for an ARIA state that is an HTML attribute too (`hidden`, `readonly`, `selected`), `aria` alone for any other ARIA state (``write `aria: { {variant}: { … } }` for the ARIA state.``), ``write `{ '{query}/{variant}': { … } }` for a container named `{variant}`; a name under a query is a variant.`` for a name right after a container query, the named container 0.17 read there (`@md:sidebar:p-4` from `{ '@md': { sidebar: … } }`), and ``check the spelling of `{variant}`; a camelCase key is written in kebab-case.`` for any other name. An HTML attribute that is no ARIA state (`inert`, `open`, `default`) is served bare by every Tailwind v4, so it is not one of these names. Every form ends with ``note: the class is still emitted, and it styles nothing unless the project defines `{variant}` with `@custom-variant`.``: a project that does serves the class and hears nothing. In development the runtime says it too, on Node and SSR, for an ARIA state that the Tailwind csszyx is built with serves no bare variant for (`hidden`, `readonly`, `selected`, `expanded`, `pressed`, `busy`, `current`, `live`, `atomic`, `modal` on 4.3.3), once per name, and never for another name, which only the project's stylesheet can define. |
 | ``[csszyx] property-object: `{key}` sets a property and is not a variant, so its object `{ {nestedKeys} }` emits `{key}:*` classes that produce no CSS.`` — help: ``move the nested keys up a level; for an opacity, write `{ color: '…', op: … }`, or `{ size: '…', op: … }` on a shadow key.`` | The classic `p: { bg: … }` mistake, and an `op` with no `size` on a shadow key. |
 | ``[csszyx] has-argument-variant: `has: { {key}: … }` asks for an element matching `{key}`, which Tailwind cannot test inside `:has()`, so the class matches nothing.`` — help: ``put the condition around it, `{key}: { has: { … } }`, and give `has` the element to look for, such as `has: { img: … }`.`` | A breakpoint, `dark`, `print`, a media variant or a pseudo-element given as a `has` argument (`{ has: { sm: … } }` → `has-[:sm]`): Tailwind has no `has-sm`, and `:has(:sm)` is no selector. The class is kept as written. A state Tailwind can test there writes its compound (`{ has: { focusVisible: … } }` → `has-focus-visible`). `group: { has: … }` and `peer: { has: … }` say the same with their own path. |
-| ``[csszyx] has-nested-state: `{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.`` — help: ``for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.`` | `info` under `recommended`, `warn` under `atomic`. `{ has: { input: { disabled: … } } }` → `has-[input]:disabled:` styles this element when it is disabled and contains an `input`, which is valid and is kept. `group: { has: … }` and `peer: { has: … }` say the same with their own path. |
+| ``[csszyx] has-nested-state: `{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.`` — help: ``for the `{argument}`, write `{innerState}`; for this element, `{outerState}`.`` | `info` under `recommended`, `warn` under `atomic`. `{ has: { input: { disabled: … } } }` → `has-[input]:disabled:` styles this element when it has the `disabled` state and contains an `input`. That is valid, and the class stays. A state under `not`, `data` or `aria` reads the same way, at any depth of breakpoints: `{ has: { input: { md: { not: { checked: … } } } } }`. For the element inside, the help writes the state as a CSS selector, in brackets: `has: { '[input:not(:checked)]': … }`, `has: { '[a[data-open]]': … }`, `has: { '[a[aria-expanded=true]]': … }`. For this element, it puts the state around the `has`: `not: { checked: { has: { input: … } } }`. `group: { has: … }` and `peer: { has: … }` say the same with their own path. |
 | ``[csszyx] closed-enum-value: `{key}: '{value}'` is a CSS value, and `{key}-{value}` produces no CSS.`` — help: ``use the short form: `{ {key}: '{suggestion}' }`.`` | **browser too**. `flex-start → start`, `space-between → between`, … |
 | ``[csszyx] broken-opacity: `{className}` carries an opacity modifier that does not apply: its theme token resolves to the bare comma triplet `{value}`, which `color-mix()` cannot dim.`` — help: ``wrap the token's variable in a colour function, such as `rgb(var(--your-triplet))`.`` | **browser only** — it needs computed style to resolve the token. `csszyx check` answers the same question from the compiled stylesheet. |
 | ``[csszyx] closed-enum-value: `{key}: '{value}'` has no Tailwind class, and nothing is emitted for it.`` — help: ``use `'grayscale'` or `'subpixel'`.`` | `{key}` is `fontSmoothing`. |
@@ -905,28 +905,58 @@ not cover `text-wrap`.
 | `[csszyx] compile-sources-unresolved:`, then ``The `compileSources` path(s) `{paths}` do not resolve to a directory from `{root}`, so the build compiles nothing from them and adds none of their classes to the safelist.`` — help: ``point each path at a directory, relative to the project root or absolute, such as `compileSources: ['../../packages/vui']`.`` | Warning, once per root |
 | `[csszyx] transform-cache-disabled:`, then ``The build could not read the installed version of `@csszyx/unplugin` or `@csszyx/compiler`, so the transform cache is off and every build transforms each file again.`` — help: ``reinstall `@csszyx/unplugin` and `@csszyx/compiler`, or set `build.cache: false` to hide this line.`` — note: ``the build output is the same; only rebuilds are slower.`` | Ungated, once |
 | `[csszyx] esbuild-mangle-unsupported:`, then ``The esbuild adapter does not support `production.mangle`, so class mangling is off for this build.`` — help: ``use the Vite, Rollup or webpack plugin when the build needs mangled class names.`` — note: ``emitted JS and CSS keep the original class names, so they still match.`` | Ungated |
-| `[csszyx] theme-scan-without-typescript:`, then `` `{tsconfig}` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.`` — help: ``add `"{includePath}"` to its `include` array.`` | Ungated, once per process. `{includePath}` is `.csszyx/theme.d.ts` as that config reads it, from its own directory: `./.csszyx/theme.d.ts` for a config in the project root. A config a framework writes into `.nuxt/`, `.svelte-kit/` or `.astro/` is not named; the root `tsconfig.json` is. |
+| `[csszyx] theme-scan-without-typescript:`, then `` `{tsconfig}` does not include `{path}`, so TypeScript does not see the theme types the build wrote there.`` — help: ``add `"{includePath}"` to its `include` array.`` | Ungated, once per process. `{path}` is the file `build.themeTypes` names, or `.csszyx/theme.d.ts`, and `{includePath}` is that file as the config reads it, from its own directory: `./.csszyx/theme.d.ts` for a config in the project root. For a config a framework writes into `.nuxt/`, `.svelte-kit/` or `.astro/`, the message names the root `tsconfig.json` instead. |
+| `[csszyx] theme-types-not-written:`, then one line naming the file and why it was not written | Ungated, once per file. See [below](#theme-types-not-written). |
 
 The unrecognized-option check is worth its own note: csszyx does not silently
 accept a key it does not read, and it suggests the nearest real key for a typo.
 
-### Theme auto-scan without the TypeScript wiring
+### Theme types TypeScript does not read
 
 ```text
 [csszyx] theme-scan-without-typescript:
-  `tsconfig.app.json` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.
+  `tsconfig.app.json` does not include `.csszyx/theme.d.ts`, so TypeScript does not see the theme types the build wrote there.
   help: add `"./.csszyx/theme.d.ts"` to its `include` array.
   docs: https://csszyx.com/e/theme-scan-without-typescript
 ```
 
-Printed once per process. Nothing is wrong with your CSS: the scan works, but
-no tsconfig TypeScript reads includes the generated `.csszyx` types, so the
-theme tokens it finds never reach editor completion or type-checking. The line
-names `tsconfig.json`, or `tsconfig.app.json` when the project has only that.
-A root `tsconfig.json` that includes nothing itself and lists `references`, as
+Printed once per process. Nothing is wrong with your CSS: the build wrote the
+types, to `.csszyx/theme.d.ts` or to the file
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) names, but no
+tsconfig TypeScript reads includes that file, so your theme's tokens and
+breakpoints never reach editor completion or type-checking. The line
+names `tsconfig.json`, or `tsconfig.app.json` when the project has only that. When the
+project root has neither, as with a Vite `root` of `client`, the build takes the
+nearest one above it, up to the folder with the `package.json`. A root
+`tsconfig.json` that includes nothing itself and lists `references`, as
 Vite's template writes it, is read through its references: the line stays
-silent when one of them mentions `.csszyx`, and names the first of them
-otherwise. Styling is unaffected either way.
+silent when one of them includes the file, and names the first of them
+otherwise. A config that only `extends` another counts as including a file
+outside `.csszyx`, since the check does not read the other one. Styling works either way.
+
+### Theme types not written
+
+```text
+[csszyx] theme-types-not-written:
+  `build.themeTypes` is `src/env.d.ts`, a file csszyx did not write, so the build does not replace it and the theme has no generated types.
+  help: name a file that does not exist yet, such as `src/csszyx-theme.d.ts`.
+  note: the CSS of this build is complete; only the types are missing.
+  docs: https://csszyx.com/e/theme-types-not-written
+```
+
+[`build.themeTypes`](/docs/reference/config/#theme-types-themetypes) names the
+file the build writes your theme's types to. Four more lines share the id:
+
+- `` `build.themeTypes` is `{path}`, which is not a `.d.ts` file, so the theme has no generated types. ``
+- `` The build could not write the theme types to `{path}`: {error}. ``, as in a
+  read-only checkout. Commit the file, and a build there finds the same types and
+  writes nothing.
+- `` `build.scanCss` matches no stylesheet, so the build wrote no theme types to `{path}`. ``
+  Name the stylesheet by its path from the project root.
+- `` No stylesheet that `build.scanCss` lists declares a token in `@theme`, so the build wrote no theme types to `{path}`. ``
+  `scanCss` reads the files it lists and not the ones they `@import`. List the
+  stylesheet that holds `@theme`, or remove `scanCss`, and the build reads every
+  stylesheet.
 
 ### A class name with more than one author
 
@@ -1712,7 +1742,7 @@ from the project root, and `--pattern` is read relative to that directory.
 
 | Line | Meaning |
 | --- | --- |
-| `No sz issues found across {n} files.` | Clean. |
+| `No sz issues found across {n} files.` | Clean. The line never appears beside a finding or in a run that fails, so a script can read it. |
 | `No selected sz issues across {n} files; {m} left out by --rule or --ignore-rule.` | Every issue found was left out by the rule selection. The run passes, and the line says it was not clean. |
 | `{m} more sz issue(s) left out by --rule or --ignore-rule.` | Printed under the report when the selection left some issues out. |
 | `✖ {n} sz issue(s) in {m} file(s).` | The grouped report follows. |
@@ -1913,7 +1943,8 @@ example to annotate a pull request; the exit code is the same.
 
 ### Running it as a git hook
 
-`--files` takes the paths a hook hands over, instead of a glob, and `--json`
+`--files` takes the paths a hook hands over, every one up to the next option,
+instead of a glob, and `--json`
 replaces the prose with one parseable document. The exit code is the same
 either way, so the format can change without changing what failing means.
 
@@ -1930,7 +1961,12 @@ Scoping to a subset is sound because the scan lowers each file on its own, with
 no cross-module registry: a file checked alone yields exactly what it yields in
 a whole-project run. Paths that are not a module the build lowers, and
 declaration files and `csszyx.config.*`, are dropped rather than refused, so a
-README staged alongside a component does not fail the hook.
+README staged alongside a component does not fail the hook. So is a path that
+`--ignore` covers, for example
+`--ignore "**/*.stories.tsx" --files {staged_files}`. For a file outside the
+folder the command runs in, such as `../packages/ui/src/Card.tsx`, a glob
+covers it when it starts with `**` or `../`. The command does not take a
+directory among the paths, since it would read none of its files.
 
 A path that *is* a source file and still cannot be read is the opposite case,
 and fails the run. Counting it as scanned is how the command came to print

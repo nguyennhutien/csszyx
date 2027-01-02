@@ -36,7 +36,7 @@ const SPECIAL_EXAMPLES: Readonly<Record<string, readonly SzObject[]>> = {
     ],
     has: [
         { has: { checked: { bg: 'green-50' } } },
-        { has: { 'input:disabled': { opacity: 50 } } },
+        { has: { '[input:disabled]': { opacity: 50 } } },
         { disabled: { has: { input: { opacity: 50 } } } },
     ],
     not: [{ not: { first: { mt: 4 } } }],
@@ -47,7 +47,7 @@ const SPECIAL_EXAMPLES: Readonly<Record<string, readonly SzObject[]>> = {
 
 /** What a nested state under `has` means, which no single example shows. */
 const HAS_NOTE =
-    "A state nested under an element, `has: { input: { disabled: … } }`, tests this element, not the input: it writes `has-[input]:disabled:`. Write `has: { 'input:disabled': … }` for the input's state.";
+    "A state nested under an element, `has: { input: { disabled: … } }`, tests this element, not the input: it writes `has-[input]:disabled:`. Write `has: { '[input:disabled]': … }` for the input's state.";
 
 /** The body every known variant's example holds, and the class it writes. */
 const BODY: SzObject = { p: 4 };

@@ -27,6 +27,7 @@ import {
     createMigrateVerdicts,
     type MigrateVerdicts,
     openCheckOracles,
+    withTailwindDefaults,
 } from '../scanner/migrate-verdicts.js';
 import { projectPrefix } from '../scanner/project-answers.js';
 import {
@@ -45,6 +46,8 @@ export interface MigrateOptions {
     dryRun?: boolean;
     ignore?: string[];
     cwd?: string;
+    /** The project `cwd` belongs to, whose stylesheets answer when `cwd` holds none. */
+    projectDir?: string;
     pattern?: string;
     /** Wrap HTML sz attribute values in outer { } braces (default: false). */
     braces?: boolean;
@@ -98,42 +101,6 @@ function createLogFile(cwd: string): {
         writeLine: (line: string) => lines.push(line),
         flush: () => fs.writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf-8'),
     };
-}
-
-/**
- * Find the exclusive end offset of one valid migration follow-up comment.
- *
- * @param source Source containing the comment opener.
- * @param open Comment opener offset.
- * @returns End offset including one trailing newline, or null when invalid.
- */
-function findSzTodoCommentEnd(source: string, open: number): number | null {
-    const marker = '@sz-todo:';
-    let markerStart = open + '{/*'.length;
-    while (markerStart < source.length && /\s/.test(source[markerStart] as string)) {
-        markerStart++;
-    }
-    if (!source.startsWith(marker, markerStart)) {
-        return null;
-    }
-    const close = source.indexOf('*/}', markerStart);
-    const newline = source.indexOf('\n', markerStart);
-    if (close === -1 || (newline !== -1 && newline < close)) {
-        return null;
-    }
-    let contentStart = markerStart + marker.length;
-    while (contentStart < close && /\s/.test(source[contentStart] as string)) {
-        contentStart++;
-    }
-    if (contentStart >= close) {
-        return null;
-    }
-    const end = close + '*/}'.length;
-    // Consume the line break the comment sits on, in whichever convention
-    // the file uses; a CRLF file otherwise keeps a blank line where the
-    // comment stood.
-    if (source.startsWith('\r\n', end)) return end + 2;
-    return source[end] === '\n' ? end + 1 : end;
 }
 
 /**
@@ -227,6 +194,8 @@ interface MigrationContext {
     customMapJson?: string;
     /** The project's Tailwind, answering where a migrate table would decide. */
     verdicts: MigrateVerdicts;
+    /** No stylesheet imports Tailwind, so its defaults answer in `verdicts`. */
+    defaults: boolean;
     /** The project's Tailwind prefix, read off each class; null for none. */
     prefix: string | null;
 }
@@ -253,7 +222,16 @@ interface MigrationSummary {
 
 /** Prepares mode flags, prompts, and an optional resolution map. */
 async function prepareMigration(options: MigrateOptions): Promise<MigrationContext | null> {
-    const cwd = options.cwd || process.cwd();
+    // Absolute, as `check` takes it: Tailwind resolves from no other.
+    const cwd = path.resolve(options.cwd || '.');
+    // Writing the log would create the folder, and an empty scan reads as done.
+    if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) {
+        printError(
+            `\`${withPosixSeparators(cwd)}\` is not a directory, so there is nothing to migrate: pass a directory that exists. A relative \`[dir]\` is read from \`--cwd\`, or from the current directory without it.`,
+        );
+        process.exitCode = 1;
+        return null;
+    }
     const audit = options.audit || false;
     const dryRun = audit || options.dryRun || false;
     const resolveTodosPath = options.resolveTodos;
@@ -261,20 +239,15 @@ async function prepareMigration(options: MigrateOptions): Promise<MigrationConte
     printHeader('csszyx Migration Tool');
     if (process.stdout.isTTY && !injectTodos && !audit && !resolveTodosPath) {
         injectTodos = await askYesNo(
-            'Add {/* @sz-todo */} comments above elements with unrecognized classes? [y/N] ',
+            'Add @sz-todo comments above elements with unrecognized classes? [y/N] ',
         );
     }
     const customMap = resolveTodosPath ? loadResolutionMap(cwd, resolveTodosPath) : undefined;
     if (resolveTodosPath && !customMap) return null;
     if (audit) reportAuditMode();
     else if (dryRun) reportDryRunMode();
-    // One compile of the project's stylesheets serves both questions: the
-    // prefix, needed before the first class is read, and the answers the
-    // tables leave open.
-    let opened: ReturnType<typeof openCheckOracles> | undefined;
-    const open = (root: string): ReturnType<typeof openCheckOracles> =>
-        (opened ??= openCheckOracles(root));
-    const { prefix, unread } = await projectPrefix(cwd, open);
+    const { root, open, defaults } = await answeringStylesheets(cwd, options.projectDir);
+    const { prefix, unread } = await projectPrefix(root, open);
     if (unread !== null) printWarn(`Reading classes without a Tailwind prefix: ${unread}.`);
     return {
         options,
@@ -285,9 +258,42 @@ async function prepareMigration(options: MigrateOptions): Promise<MigrationConte
         injectTodos,
         customMap,
         customMapJson: customMap ? JSON.stringify(customMap) : undefined,
-        verdicts: createMigrateVerdicts(cwd, open),
+        verdicts: createMigrateVerdicts(root, open),
+        defaults,
         prefix,
     };
+}
+
+/**
+ * The stylesheets that answer for the classes of `cwd`: its own, or those of
+ * the project the command runs in when `cwd` holds no Tailwind entry.
+ * `migrate ../ui` reads a package of components, whose classes the app's
+ * Tailwind serves. With no entry in either, Tailwind's defaults and the
+ * folder's own `@theme` answer.
+ *
+ * One compile serves both questions: the prefix, needed before the first class
+ * is read, and the answers the tables leave open.
+ *
+ * @param cwd - The folder to migrate, absolute.
+ * @param projectDir - The project, when `cwd` was named from it.
+ * @returns The folder that answers, its compiled stylesheets, and whether
+ *   Tailwind's defaults stand in for an entry.
+ */
+async function answeringStylesheets(
+    cwd: string,
+    projectDir = cwd,
+): Promise<{ root: string; open: typeof openCheckOracles; defaults: boolean }> {
+    const own = await openCheckOracles(cwd);
+    const root = path.resolve(projectDir);
+    if (!own.hadEntries && cwd !== root) {
+        const project = await openCheckOracles(root);
+        if (project.hadEntries) {
+            return { root, open: () => Promise.resolve(project), defaults: false };
+        }
+    }
+    const defaults = !own.hadEntries;
+    const opened = defaults ? await withTailwindDefaults(cwd, own) : own;
+    return { root: cwd, open: () => Promise.resolve(opened), defaults };
 }
 
 /** Loads a user-edited migration-resolution map. */
@@ -400,7 +406,7 @@ function createMigrationSummary(): MigrationSummary {
 interface MigrationInput {
     filePath: string;
     isHtml: boolean;
-    /** The source the transformer sees: markers stripped on a resolve pass. */
+    /** What the file holds. */
     source: string;
 }
 
@@ -410,11 +416,7 @@ function readMigrationInput(filePath: string, context: MigrationContext): Migrat
     const isHtml = filePath.endsWith('.html');
     if (context.options.keysOnly && isHtml) return null;
     if (!hasMigrationAttributes(source, isHtml, Boolean(context.options.keysOnly))) return null;
-    return {
-        filePath,
-        isHtml,
-        source: context.resolveTodosPath && !isHtml ? stripSzTodoComments(source) : source,
-    };
+    return { filePath, isHtml, source };
 }
 
 /** The HTML options the command passes through. */
@@ -444,17 +446,24 @@ function sourceOptions(context: MigrationContext) {
     };
 }
 
-/** Aggregates, writes and reports one transformed file. */
+/** Counts, writes and reports one transformed file. */
 function finishMigrationFile(
-    filePath: string,
+    { filePath }: MigrationInput,
     result: MigrateRustResult,
     context: MigrationContext,
     summary: MigrationSummary,
     log: MigrationLog,
 ): void {
     summary.warnings.push(...result.warnings);
+    countClassNames(result.stats, summary);
     if (!result.changed) return;
-    aggregateMigrationResult(filePath, result, context, summary);
+    summary.files++;
+    if (result.potentiallyUnusedImports.length > 0) {
+        summary.unusedImports.push({
+            file: path.relative(context.cwd, filePath),
+            imports: result.potentiallyUnusedImports,
+        });
+    }
     if (!writeMigratedFile(filePath, result.code, context, log)) return;
     reportMigratedFile(filePath, result.stats, context, log);
 }
@@ -640,7 +649,7 @@ async function migrateHtmlFile(
         return;
     }
     [result] = await settleTableVerdicts([input], [result], context);
-    finishMigrationFile(input.filePath, result as MigrateRustResult, context, summary, log);
+    finishMigrationFile(input, result as MigrateRustResult, context, summary, log);
 }
 
 /**
@@ -683,7 +692,7 @@ async function processMigrationRun(
             );
             continue;
         }
-        finishMigrationFile(input.filePath, result, context, summary, log);
+        finishMigrationFile(input, result, context, summary, log);
     }
 }
 
@@ -742,25 +751,13 @@ function hasMigrationAttributes(source: string, isHtml: boolean, keysOnly: boole
     );
 }
 
-/** Aggregates one changed transformation result. */
-function aggregateMigrationResult(
-    filePath: string,
-    result: MigrateRustResult,
-    context: MigrationContext,
-    summary: MigrationSummary,
-): void {
-    summary.files++;
-    summary.transformed += result.stats.classNamesTransformed;
-    summary.skipped += result.stats.classNamesSkipped;
-    summary.skippedComponent += result.stats.classNamesSkippedComponent;
-    summary.normalized += result.stats.szKeysNormalized ?? 0;
-    for (const className of result.stats.classesUnrecognized) summary.unrecognized.add(className);
-    if (result.potentiallyUnusedImports.length > 0) {
-        summary.unusedImports.push({
-            file: path.relative(context.cwd, filePath),
-            imports: result.potentiallyUnusedImports,
-        });
-    }
+/** Adds what one file holds to the run's counts, whether or not the run changes it. */
+function countClassNames(stats: MigrateRustResult['stats'], summary: MigrationSummary): void {
+    summary.transformed += stats.classNamesTransformed;
+    summary.skipped += stats.classNamesSkipped;
+    summary.skippedComponent += stats.classNamesSkippedComponent;
+    summary.normalized += stats.szKeysNormalized ?? 0;
+    for (const className of stats.classesUnrecognized) summary.unrecognized.add(className);
 }
 
 /** Writes one transformed source file unless the run is dry. */
@@ -852,7 +849,24 @@ function reportMigrationWarnings(warnings: string[], log: MigrationLog): void {
     for (const warning of warnings) log.writeLine(`  ${warning}`);
 }
 
-/** Writes the audit resolution map when audit mode is active. */
+/**
+ * The entries of an earlier audit's map that say what to do with a class.
+ *
+ * @returns The decided entries, or null for a file that does not read as a map.
+ */
+function decidedEntries(todoPath: string): CsszyxTodoMap | null {
+    if (!fs.existsSync(todoPath)) return {};
+    try {
+        const map = JSON.parse(fs.readFileSync(todoPath, 'utf-8')) as CsszyxTodoMap;
+        return Object.fromEntries(
+            Object.entries(map).filter(([, entry]) => entry && entry !== 'sz:todo'),
+        );
+    } catch {
+        return null;
+    }
+}
+
+/** Writes the audit resolution map when audit mode is active, and keeps its decisions. */
 function writeAuditMap(
     context: MigrationContext,
     summary: MigrationSummary,
@@ -867,28 +881,40 @@ function writeAuditMap(
         log.writeLine('Audit: 100% recognized.');
         return true;
     }
-    const todoObject = Object.fromEntries(unique.map(value => [value, 'sz:todo']));
-    try {
-        fs.writeFileSync(todoPath, JSON.stringify(todoObject, null, 2));
-    } catch (error) {
+    const relative = path.relative(context.cwd, todoPath);
+    const decided = decidedEntries(todoPath);
+    if (decided === null) {
         printWarn(
-            `Could not write ${path.relative(context.cwd, todoPath)}: ${error instanceof Error ? error.message : String(error)}`,
+            `Could not read ${relative}, so the audit left it as it is. Fix its JSON or delete the file, then run the audit again.`,
         );
         log.flush();
         return false;
     }
-    reportAuditMapWritten(context.cwd, todoPath, unique.length, log);
+    const undecided = unique.filter(value => !Object.hasOwn(decided, value));
+    const todoObject = {
+        ...decided,
+        ...Object.fromEntries(undecided.map(value => [value, 'sz:todo'])),
+    };
+    try {
+        fs.writeFileSync(todoPath, JSON.stringify(todoObject, null, 2));
+    } catch (error) {
+        printWarn(
+            `Could not write ${relative}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        log.flush();
+        return false;
+    }
+    reportAuditMapWritten(relative, undecided.length, log);
     return true;
 }
 
-/** Reports a successfully written audit map. */
-function reportAuditMapWritten(
-    cwd: string,
-    todoPath: string,
-    count: number,
-    log: MigrationLog,
-): void {
-    const relative = path.relative(cwd, todoPath);
+/** Reports a successfully written audit map, and how many classes it leaves to decide. */
+function reportAuditMapWritten(relative: string, count: number, log: MigrationLog): void {
+    if (count === 0) {
+        printSuccess(`Audit complete. ${relative} decides every class csszyx does not recognize.`);
+        log.writeLine(`Audit: ${relative} decides every unrecognized class`);
+        return;
+    }
     printSuccess(`Audit complete. Exported ${count} unrecognized classes to ${relative}.`);
     printInfo(
         'Edit this file to map custom classes, then run: npx @csszyx/cli migrate --resolve-todos .csszyx-todo.json',
@@ -922,6 +948,11 @@ function reportTailwindVerdicts(context: MigrationContext, log: MigrationLog): v
     if (asked > 0) {
         log.writeLine(`Asked the project's Tailwind about ${asked} classes a table would decide.`);
     }
+    if (context.defaults && [...context.verdicts.answers.values()].includes(false)) {
+        printWarn(
+            "No stylesheet in this folder imports Tailwind, so its classes were read with Tailwind's defaults and the folder's own `@theme`. When an app holds the import, run `csszyx migrate <dir>` from the app, and the names its theme adds are read too.",
+        );
+    }
     const skipped = context.verdicts.skipped();
     if (skipped !== null) {
         log.writeLine(
@@ -953,35 +984,3 @@ function flushMigrationLog(cwd: string, log: MigrationLog): void {
 }
 
 /* eslint-enable jsdoc/require-param, jsdoc/require-returns */
-
-/**
- * Remove every migration follow-up comment (with an optional trailing
- * newline), the linear equivalent of
- * regular-expression replacement used with an empty
- * replacement. The old `\S(?:.*\S)?` content run was quadratic-by-search; this
- * finds each `{/*` opener once and scans forward to its `*​/}`. Content is
- * line-scoped (the regex used `.`), so a comment that has no `*​/}` before the
- * next newline is left intact, exactly as the regex left it.
- *
- * @param source - Source to strip migration follow-up comments from.
- * @returns Source with the migration follow-up comments removed.
- */
-function stripSzTodoComments(source: string): string {
-    const OPEN = '{/*';
-    let out = '';
-    let i = 0;
-    for (;;) {
-        const open = source.indexOf(OPEN, i);
-        if (open === -1) {
-            return out + source.slice(i);
-        }
-        const end = findSzTodoCommentEnd(source, open);
-        if (end === null) {
-            out += source.slice(i, open + OPEN.length);
-            i = open + OPEN.length;
-            continue;
-        }
-        out += source.slice(i, open);
-        i = end;
-    }
-}

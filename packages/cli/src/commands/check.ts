@@ -51,8 +51,10 @@ import {
     STYLESHEET_COMPILE_CONCURRENCY,
     type SzValuePair,
     skippedDirGlobs,
+    stripCssBlockComments,
     szValuePairs,
     walkProject,
+    walkProjectStylesheets,
 } from '@csszyx/tailwind-oracle';
 import type { SzDiagnosticLevel } from '@csszyx/types';
 import {
@@ -271,6 +273,38 @@ interface ListedFiles {
     files: string[];
     /** Paths that named a source file which could not be read. */
     missing: string[];
+    /** The first path that is a directory, whose files the run would not read. */
+    directory?: string;
+}
+
+/**
+ * Whether the run's `--ignore` covers a listed path.
+ *
+ * A hook run from `web/` lists the files of the packages beside it. For a
+ * path outside the project, a glob that starts at any depth (`**`) is read on
+ * the path after its `../` steps, and one that starts with `../` on the whole
+ * path. Any other glob is rooted at the project and names nothing outside it.
+ *
+ * O(p) glob matches per path for `p` patterns.
+ *
+ * @param cwd - Project root.
+ * @param ignore - The `--ignore` globs, relative to `cwd`.
+ * @returns The question, asked with an absolute path.
+ */
+function listedPathIgnore(cwd: string, ignore: readonly string[]): (absolute: string) => boolean {
+    const inside = createRootIgnoreMatcher(cwd, ignore);
+    const outside = createRootIgnoreMatcher(
+        cwd,
+        ignore.filter(pattern => /^(?:\.\/)?(?:\*\*|\.\.\/)/.test(pattern)),
+    );
+    return absolute => {
+        const relative = withPosixSeparators(path.relative(cwd, absolute));
+        if (!relative.startsWith('../')) return inside.ignoresFile(absolute);
+        return (
+            outside.ignoresRelative(relative) ||
+            outside.ignoresRelative(relative.replace(/^(?:\.\.\/)+/, ''))
+        );
+    };
 }
 
 /**
@@ -286,18 +320,34 @@ interface ListedFiles {
  * how the command came to print "no issues found across 1 files" for a file
  * it never opened, which is the one answer a commit gate must never give.
  *
+ * A directory ends the list: a shell glob such as `src/*` hands over folders,
+ * and dropping one would report its files as clean unread.
+ *
+ * A path the run's own `--ignore` covers is left out before that question is
+ * asked. The default ignores do not apply: they keep a scan out of output
+ * folders, and a listed path was named on purpose.
+ *
  * @param listed - Paths as given, absolute or project-relative.
  * @param cwd - Project root.
+ * @param ignore - The `--ignore` globs, relative to `cwd`.
  * @returns The readable source files, and the ones that were not.
  */
-function listedSourceFiles(listed: readonly string[], cwd: string): ListedFiles {
+function listedSourceFiles(
+    listed: readonly string[],
+    cwd: string,
+    ignore: readonly string[],
+): ListedFiles {
+    const isIgnored = listedPathIgnore(cwd, ignore);
     const files: string[] = [];
     const missing: string[] = [];
     for (const given of listed) {
         const file = withPosixSeparators(given);
-        if (!SOURCE_EXTENSIONS.has(path.extname(file))) continue;
         const absolute = path.isAbsolute(file) ? file : path.join(cwd, file);
-        if (isNeverLowered(cwd, absolute)) continue;
+        if (isIgnored(absolute)) continue;
+        if (statSync(absolute, { throwIfNoEntry: false })?.isDirectory()) {
+            return { files, missing, directory: given };
+        }
+        if (!SOURCE_EXTENSIONS.has(path.extname(file)) || isNeverLowered(cwd, absolute)) continue;
         if (existsSync(absolute)) files.push(absolute);
         else missing.push(given);
     }
@@ -459,6 +509,35 @@ export async function openOracles(cwd: string): Promise<OpenedOracles> {
         prefixes,
         stylesheets: [...stylesheets].map(([file, text]) => ({ path: file, text })),
     };
+}
+
+/** What a stylesheet adds to Tailwind without importing it. */
+const ADDS_TO_TAILWIND = /@(?:theme|utility|custom-variant)\b/;
+
+/**
+ * A folder no stylesheet of which imports Tailwind, answered by Tailwind's
+ * defaults and by what the folder's own stylesheets add to them: a package of
+ * components keeps its `@theme` and leaves the import to the app. A class
+ * only the app serves reads as dead here, so this is for `migrate`, which
+ * then leaves the class as written, and never for a report.
+ *
+ * @param cwd - The folder, absolute.
+ * @returns The one design system, or none when Tailwind v4 does not resolve
+ *   from there or the stylesheets do not compile.
+ */
+export async function openPackageOracle(cwd: string): Promise<OpenedOracles['oracles']> {
+    const stylesheets = await readTextFiles(walkProjectStylesheets([cwd]).files);
+    const imports = stylesheets
+        .filter(({ text }) => ADDS_TO_TAILWIND.test(stripCssBlockComments(text)))
+        .map(({ path: file }) => JSON.stringify(`./${relativePosix(cwd, file)}`))
+        .map(from => `@import ${from};`);
+    const oracle = await createEmittedClassOracle({
+        resolveFrom: cwd,
+        css: ['@import "tailwindcss";', ...imports].join('\n'),
+        cssBase: cwd,
+        importCandidates: siblingFirst,
+    });
+    return oracle.ok ? [oracle] : [];
 }
 
 /**
@@ -1651,6 +1730,14 @@ async function reportThemeCollisions(
 }
 
 /**
+ * @param dir - A directory given beside `--files`, or as one of its paths.
+ * @returns Why the run refuses it.
+ */
+function directoryBesideFiles(dir: string): string {
+    return `A directory and \`--files\` both choose the files to check: pass \`${dir}\` or \`--files\`, not both.`;
+}
+
+/**
  * The directory the glob is rooted at, or fail the run explaining why it cannot be.
  *
  * A directory that does not exist globs zero files, and zero files reads as a
@@ -1670,7 +1757,7 @@ function scanRootFor(options: CheckOptions, out: Reporter, cwd: string): string 
     const stat = statSync(root, { throwIfNoEntry: false });
     let refusal: string;
     if (options.files) {
-        refusal = `A directory and \`--files\` both choose the files to check: pass \`${dir}\` or \`--files\`, not both.`;
+        refusal = directoryBesideFiles(dir);
     } else if (options.pattern !== undefined && path.win32.isAbsolute(options.pattern)) {
         // fast-glob reads an absolute pattern as absolute whatever root it is
         // given, so the scan would leave the directory without saying so.
@@ -1785,7 +1872,13 @@ async function resolveScanFiles(
     let missing: readonly string[] = [];
     try {
         if (options.files) {
-            const listed = listedSourceFiles(options.files, cwd);
+            const listed = listedSourceFiles(options.files, cwd, options.ignore ?? []);
+            if (listed.directory !== undefined) {
+                s?.fail('File scan failed');
+                out.runWarn(`\u2716 ${directoryBesideFiles(listed.directory)}`);
+                process.exitCode = 1;
+                return null;
+            }
             missing = listed.missing;
             files = listed.files;
         } else if (options.pattern === undefined) {
@@ -1878,25 +1971,20 @@ function ruleSelection(options: CheckOptions, out: Reporter): RuleSelection | nu
 }
 
 /**
- * Report the sz diagnostics a run selected, and how many the selection left out.
- *
- * An issue left out by `--rule` or `--ignore-rule` is not an issue that was not
- * found, and a report that said so would read as clean to anyone skimming a CI
- * log.
+ * Report the sz diagnostics a run selected.
  *
  * @param out - Where this pass sends its prose and its findings.
  * @param issues - Every captured diagnostic, before selection.
- * @param fileCount - How many files the run scanned.
  * @param wants - The run's rule selection.
  * @param failOn - The quietest level that fails the run.
+ * @returns How many issues `--rule` or `--ignore-rule` left out.
  */
 function reportSelectedIssues(
     out: Reporter,
     issues: SzIssue[],
-    fileCount: number,
     wants: RuleSelection,
     failOn: SzDiagnosticLevel,
-): void {
+): number {
     const selected: ClassifiedIssue[] = [];
     let silenced = 0;
     for (const issue of issues) {
@@ -1909,9 +1997,24 @@ function reportSelectedIssues(
         }
         selected.push({ ...issue, kind });
     }
-    const leftOut = issues.length - selected.length - silenced;
-    if (selected.length > 0) {
-        reportIssues(out, selected, failOn);
+    if (selected.length > 0) reportIssues(out, selected, failOn);
+    return issues.length - selected.length - silenced;
+}
+
+/**
+ * Say the run is clean, once every pass has answered.
+ *
+ * A hook reads the clean line to decide whether to show the report, so it is
+ * never printed beside a finding of any pass or in a run that fails. An issue
+ * left out by `--rule` or `--ignore-rule` is not an issue that was not found,
+ * so either ending counts them.
+ *
+ * @param out - The run's reporter, holding every finding.
+ * @param fileCount - How many files the run scanned.
+ * @param leftOut - How many sz issues the rule selection left out.
+ */
+function reportCleanRun(out: Reporter, fileCount: number, leftOut: number): void {
+    if (out.findings.length > 0 || process.exitCode === 1) {
         if (leftOut > 0) {
             out.info(`${leftOut} more sz issue(s) left out by --rule or --ignore-rule.`);
         }
@@ -2342,7 +2445,7 @@ export async function check(options: CheckOptions = {}): Promise<void> {
     const { issues, classOrigins, pairsByFile, unchecked, underscoreSites, unfollowed } =
         scanned.lowered;
 
-    reportSelectedIssues(out, issues, files.length, wants, failOn);
+    const leftOut = reportSelectedIssues(out, issues, wants, failOn);
     reportUnfollowedImports(out, unfollowed);
     reportUncheckedFiles(out, unchecked);
 
@@ -2381,6 +2484,7 @@ export async function check(options: CheckOptions = {}): Promise<void> {
     if (mergeAuditFailed || out.findings.some(finding => isAtLeastLevel(finding.level, failOn))) {
         process.exitCode = 1;
     }
+    reportCleanRun(out, files.length, leftOut);
     // Last, so a run whose passes all came back clean does not end on a tick
     // while it exits 1; in --json, on stderr beside the problems it counts.
     if (configFailure !== null) {

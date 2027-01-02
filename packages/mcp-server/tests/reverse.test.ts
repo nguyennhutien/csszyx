@@ -108,6 +108,26 @@ describe("the project's Tailwind answers where migrate's table would", () => {
         expect(data.note).toContain('no stylesheet imports Tailwind');
     });
 
+    it('leaves a class migrate only guessed out of the note', async () => {
+        const data = await reverse('items-center p-4', project({}, { tailwind: false }));
+        expect(data.szObject).toEqual({ items: 'center', p: 4 });
+        expect(data.note).toBeUndefined();
+        // Nothing gave the reason yet, so the next sentence has to.
+        const spaced = await reverse(
+            'items-center bg-[url(/a_b)]',
+            project({}, { tailwind: false }),
+        );
+        expect(spaced.note).not.toContain('for the same reason');
+        expect(spaced.note).toContain('no stylesheet imports Tailwind');
+    });
+
+    it("keeps a class of the project's own stylesheet as it is", async () => {
+        const root = project({ 'app.css': '@import "tailwindcss";\n.tab-label { color: red }\n' });
+        const data = await reverse('tab-label p-4', root);
+        expect(data.szObject).toEqual({ p: 4 });
+        expect(data.unrecognized).toEqual(['tab-label']);
+    });
+
     it('notes nothing when the project answered', async () => {
         const root = project({ 'app.css': '@import "tailwindcss";\n' });
         expect((await reverse('p-4 -m-1/2', root)).note).toBeUndefined();

@@ -12,9 +12,8 @@
 
 /// A class that migrates to one fixed sz prop and value.
 ///
-/// `css_property` names the single CSS property a utility sets, so the
-/// variant parser can refuse two classes that fight over it; additive
-/// utilities leave it unset because they combine rather than conflict.
+/// `css_property` names the single CSS property a utility sets; an additive
+/// utility, which combines with others of its property, leaves it unset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BooleanValue {
     pub(crate) prop: &'static str,
@@ -97,6 +96,10 @@ pub(crate) const BG_POSITION_KEYWORDS: &[&str] = &[
     "bottom",
     "left",
     "right",
+    "top-left",
+    "top-right",
+    "bottom-left",
+    "bottom-right",
     "left-top",
     "left-bottom",
     "right-top",
@@ -112,6 +115,10 @@ pub(crate) fn bg_position_keywords(value: &str) -> bool {
             | "bottom"
             | "left"
             | "right"
+            | "top-left"
+            | "top-right"
+            | "bottom-left"
+            | "bottom-right"
             | "left-top"
             | "left-bottom"
             | "right-top"
@@ -120,21 +127,11 @@ pub(crate) fn bg_position_keywords(value: &str) -> bool {
 }
 
 /// `BG_REPEAT_KEYWORDS` from reverse-map.ts, in source order.
-pub(crate) const BG_REPEAT_KEYWORDS: &[&str] = &[
-    "repeat",
-    "no-repeat",
-    "repeat-x",
-    "repeat-y",
-    "round",
-    "space",
-];
+pub(crate) const BG_REPEAT_KEYWORDS: &[&str] = &["repeat", "no-repeat", "repeat-x", "repeat-y"];
 
 /// Whether `value` is in `BG_REPEAT_KEYWORDS`.
 pub(crate) fn bg_repeat_keywords(value: &str) -> bool {
-    matches!(
-        value,
-        "repeat" | "no-repeat" | "repeat-x" | "repeat-y" | "round" | "space"
-    )
+    matches!(value, "repeat" | "no-repeat" | "repeat-x" | "repeat-y")
 }
 
 /// `BG_SIZE_KEYWORDS` from reverse-map.ts, in source order.
@@ -155,14 +152,6 @@ pub(crate) fn border_style_keywords(value: &str) -> bool {
         value,
         "solid" | "dashed" | "dotted" | "double" | "none" | "hidden"
     )
-}
-
-/// `BORDER_WIDTH_KEYWORDS` from reverse-map.ts, in source order.
-pub(crate) const BORDER_WIDTH_KEYWORDS: &[&str] = &["0", "2", "4", "8"];
-
-/// Whether `value` is in `BORDER_WIDTH_KEYWORDS`.
-pub(crate) fn border_width_keywords(value: &str) -> bool {
-    matches!(value, "0" | "2" | "4" | "8")
 }
 
 /// `COLOR_NAMES` from reverse-map.ts, in source order.
@@ -313,12 +302,11 @@ pub(crate) fn decoration_style_keywords(value: &str) -> bool {
 }
 
 /// `DECORATION_THICKNESS_KEYWORDS` from reverse-map.ts, in source order.
-pub(crate) const DECORATION_THICKNESS_KEYWORDS: &[&str] =
-    &["auto", "from-font", "0", "1", "2", "4", "8"];
+pub(crate) const DECORATION_THICKNESS_KEYWORDS: &[&str] = &["auto", "from-font"];
 
 /// Whether `value` is in `DECORATION_THICKNESS_KEYWORDS`.
 pub(crate) fn decoration_thickness_keywords(value: &str) -> bool {
-    matches!(value, "auto" | "from-font" | "0" | "1" | "2" | "4" | "8")
+    matches!(value, "auto" | "from-font")
 }
 
 /// `EASE_KEYWORDS` from reverse-map.ts, in source order.
@@ -1092,11 +1080,6 @@ pub(crate) const MIGRATE_SETS: &[MigrateSet] = &[
         "BORDER_STYLE_KEYWORDS",
         BORDER_STYLE_KEYWORDS,
         border_style_keywords,
-    ),
-    (
-        "BORDER_WIDTH_KEYWORDS",
-        BORDER_WIDTH_KEYWORDS,
-        border_width_keywords,
     ),
     ("COLOR_NAMES", COLOR_NAMES, color_names),
     ("COLOR_SCALE_NAMES", COLOR_SCALE_NAMES, color_scale_names),

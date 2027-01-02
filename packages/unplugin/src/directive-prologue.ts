@@ -18,7 +18,7 @@
  * @module
  */
 
-import { codeAfter, walkJsLiterals } from './js-lexer.js';
+import { codeAfter, walkJsLiterals } from '@csszyx/tailwind-oracle/js-lexer';
 
 /** A `'use client'` or `'use server'` directive, as the reader returns it. */
 const USE_DIRECTIVE_RE = /^['"]use (?:client|server)['"]/;

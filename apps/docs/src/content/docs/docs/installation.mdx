@@ -504,7 +504,7 @@ csszyx({
   },
   build: {
     astBudgetLimit: 50_000,   // Per-file AST node cap; file skipped (warned) past it
-    scanCss: 'src/index.css', // CSS file(s) to scan for @theme tokens
+    themeTypes: 'src/csszyx-theme.d.ts', // Types of your @theme tokens and breakpoints
   },
 });
 ```
@@ -589,9 +589,13 @@ Then the `sz` prop is typed on every element:
 // ✅ TypeScript knows this is valid
 <div sz={{ p: 4, bg: 'blue-500', hover: { bg: 'blue-700' } }} />
 
-// ❌ TypeScript error: 'red-999' is not a valid color
-<div sz={{ bg: 'red-999' }} />
+// ❌ TypeScript error: 'flexx' is not a display value
+<div sz={{ display: 'flexx' }} />
 ```
+
+A color may be a token of your own theme, so TypeScript takes any name there.
+[`csszyx check`](/docs/reference/warnings/#running-it-in-ci) reports `bg: 'red-999'`, which
+gives no CSS.
 
 ## Troubleshooting
 

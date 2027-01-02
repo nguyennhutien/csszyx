@@ -64,7 +64,9 @@ import { compareStrings } from './sort.js';
 // and a removed diagnostic.
 // 29: a group places a nested class at its own key and carries each key's
 // value; a schema-28 entry names the variant key and no value.
-const CACHE_SCHEMA_VERSION = 29;
+// 30: `text` and `leading` lower to a class each; a schema-29 entry replays
+// `text-sm/6`, whose line height a size under a variant loses.
+const CACHE_SCHEMA_VERSION = 30;
 
 /** Parser implementation that produced a cache entry. */
 export type TransformCacheProducer = 'rust' | 'wasm';

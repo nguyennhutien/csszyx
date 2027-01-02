@@ -103,6 +103,8 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
     pl: SPACING_VALUES,
     ps: SPACING_VALUES,
     pe: SPACING_VALUES,
+    pbs: SPACING_VALUES,
+    pbe: SPACING_VALUES,
     px: SPACING_VALUES,
     py: SPACING_VALUES,
     m: [...SPACING_VALUES, 'auto'],
@@ -112,6 +114,8 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
     ml: [...SPACING_VALUES, 'auto'],
     ms: [...SPACING_VALUES, 'auto'],
     me: [...SPACING_VALUES, 'auto'],
+    mbs: [...SPACING_VALUES, 'auto'],
+    mbe: [...SPACING_VALUES, 'auto'],
     mx: [...SPACING_VALUES, 'auto'],
     my: [...SPACING_VALUES, 'auto'],
     gap: SPACING_VALUES,
@@ -119,11 +123,43 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
     gapY: SPACING_VALUES,
     spaceX: SPACING_VALUES,
     spaceY: SPACING_VALUES,
+    indent: SPACING_VALUES,
+    borderSpacing: SPACING_VALUES,
+    borderSpacingX: SPACING_VALUES,
+    borderSpacingY: SPACING_VALUES,
+    scrollM: SPACING_VALUES,
+    scrollMx: SPACING_VALUES,
+    scrollMy: SPACING_VALUES,
+    scrollMt: SPACING_VALUES,
+    scrollMr: SPACING_VALUES,
+    scrollMb: SPACING_VALUES,
+    scrollMl: SPACING_VALUES,
+    scrollMs: SPACING_VALUES,
+    scrollMe: SPACING_VALUES,
+    scrollMbs: SPACING_VALUES,
+    scrollMbe: SPACING_VALUES,
+    scrollP: SPACING_VALUES,
+    scrollPx: SPACING_VALUES,
+    scrollPy: SPACING_VALUES,
+    scrollPt: SPACING_VALUES,
+    scrollPr: SPACING_VALUES,
+    scrollPb: SPACING_VALUES,
+    scrollPl: SPACING_VALUES,
+    scrollPs: SPACING_VALUES,
+    scrollPe: SPACING_VALUES,
+    scrollPbs: SPACING_VALUES,
+    scrollPbe: SPACING_VALUES,
 
     // Sizing
     w: SIZING_VALUES,
     h: SIZING_VALUES,
-    size: SIZING_VALUES,
+    blockSize: SPACING_VALUES,
+    minBlockSize: SPACING_VALUES,
+    maxBlockSize: SPACING_VALUES,
+    inlineSize: SPACING_VALUES,
+    minInlineSize: SPACING_VALUES,
+    maxInlineSize: SPACING_VALUES,
+    size: SIZING_VALUES.filter(value => value !== 'screen'),
     minW: [...SPACING_VALUES, 'full', 'min', 'max', 'fit'],
     maxW: [
         ...SPACING_VALUES,
@@ -183,15 +219,6 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
         'bold',
         'extrabold',
         'black',
-        '100',
-        '200',
-        '300',
-        '400',
-        '500',
-        '600',
-        '700',
-        '800',
-        '900',
     ],
     fontFamily: ['sans', 'serif', 'mono'],
     leading: [
@@ -264,6 +291,12 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
     bottom: [...SPACING_VALUES, 'auto', 'full', '1/2'],
     left: [...SPACING_VALUES, 'auto', 'full', '1/2'],
     right: [...SPACING_VALUES, 'auto', 'full', '1/2'],
+    start: [...SPACING_VALUES, 'auto', 'full', '1/2'],
+    end: [...SPACING_VALUES, 'auto', 'full', '1/2'],
+    insetS: [...SPACING_VALUES, 'auto', 'full', '1/2'],
+    insetE: [...SPACING_VALUES, 'auto', 'full', '1/2'],
+    insetBs: [...SPACING_VALUES, 'auto', 'full', '1/2'],
+    insetBe: [...SPACING_VALUES, 'auto', 'full', '1/2'],
     float: ['left', 'right', 'none', 'start', 'end'],
     clear: ['left', 'right', 'both', 'none', 'start', 'end'],
     order: ['first', 'last', 'none', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
@@ -358,7 +391,7 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
 
     // Effects
     shadow: ['none', 'sm', 'md', 'lg', 'xl', '2xl', 'inner'],
-    insetShadow: ['none', 'sm', 'md', 'lg', 'xl', '2xl'],
+    insetShadow: ['none', '2xs', 'xs', 'sm'],
     opacity: [
         '0',
         '5',
@@ -442,7 +475,7 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
     ],
     select: ['none', 'text', 'all', 'auto'],
     pointerEvents: ['none', 'auto'],
-    resize: ['none', 'y', 'x', 'both'],
+    resize: ['none', 'y', 'x'],
     appearance: ['none', 'auto'],
     aspect: ['auto', 'square', 'video'],
 
@@ -493,56 +526,46 @@ export const VALUE_SUGGESTIONS: Record<string, string[]> = {
         '6xl',
         '7xl',
     ],
-    breakAfter: ['auto', 'avoid', 'all', 'avoid-page', 'avoid-column'],
+    // Keys whose type is a free number or string: the usual values.
+    fromPos: ['0%', '10%', '25%', '50%', '75%', '90%', '100%'],
+    viaPos: ['0%', '10%', '25%', '50%', '75%', '90%', '100%'],
+    toPos: ['0%', '10%', '25%', '50%', '75%', '90%', '100%'],
+    outlineOffset: BORDER_WIDTH,
+    strokeWidth: ['0', '1', '2'],
+    hueRotate: ['0', '15', '30', '60', '90', '180'],
+    backdropHueRotate: ['0', '15', '30', '60', '90', '180'],
+    backdropBrightness: ['0', '50', '75', '90', '95', '100', '105', '110', '125', '150', '200'],
+    backdropContrast: ['0', '50', '75', '100', '125', '150', '200'],
+    backdropSaturate: ['0', '50', '100', '150', '200'],
+    backdropOpacity: ['0', '10', '25', '50', '75', '90', '100'],
+    scaleZ: ['0', '50', '75', '90', '95', '100', '105', '110', '125', '150'],
+    rotateX: ['0', '1', '2', '3', '6', '12', '45', '90', '180'],
+    rotateY: ['0', '1', '2', '3', '6', '12', '45', '90', '180'],
+    rotateZ: ['0', '1', '2', '3', '6', '12', '45', '90', '180'],
+    perspectiveOrigin: [
+        'center',
+        'top',
+        'top-right',
+        'right',
+        'bottom-right',
+        'bottom',
+        'bottom-left',
+        'left',
+        'top-left',
+    ],
+    maskPos: [
+        'center',
+        'top',
+        'top-right',
+        'right',
+        'bottom-right',
+        'bottom',
+        'bottom-left',
+        'left',
+        'top-left',
+    ],
+    animationDelay: ['0', '75', '100', '150', '200', '300', '500', '700', '1000'],
+    zoom: ['50', '75', '90', '100', '110', '125', '150', '200'],
+    tabSize: ['2', '4', '8'],
+    breakAfter: ['auto', 'avoid', 'all', 'avoid-page'],
 };
-
-/**
- * Props whose values are color tokens — exactly the entries curated with the
- * shared COLOR_VALUES list above (array identity keeps this drift-free). These
- * are the props where the `{ color: token, op: number }` object value form is
- * meaningful (the documented way to express opacity; string slashes are not
- * supported).
- */
-export const COLOR_VALUE_PROPS: readonly string[] = Object.entries(VALUE_SUGGESTIONS)
-    .filter(([, values]) => values === COLOR_VALUES)
-    .map(([key]) => key);
-
-/** Generated-theme declaration categories understood by editor integrations. */
-// ============================================================================
-
-// ============================================================================
-// NEGATIVE VALUE SUGGESTIONS
-// ============================================================================
-
-/**
- * Suggested values whose NEGATIVE form generates no CSS, so editors must not
- * offer it.
- *
- * Every other suggested value on a negative-capable key does compile negated —
- * including non-numeric ones like `full`, `1/2` and `tight`, which is why this
- * is an explicit list rather than a "numbers only" rule. Verified by compiling
- * all 870 key×value pairs through the compiler and then through real Tailwind:
- * 846 negate, and only these four are positive-only. The verification runs as a
- * test (`negative-value-suggestions.test.ts` in `@csszyx/unplugin`, where the
- * Tailwind compile harness lives), so a Tailwind release that changes this
- * fails CI instead of silently suggesting a dead value.
- */
-const NON_NEGATABLE_VALUES: ReadonlySet<string> = new Set(['auto', 'first', 'last', 'none']);
-
-/**
- * Negative counterparts of a key's suggested values, in the same order.
- *
- * Returns an empty array for keys whose utility has no negative form, so
- * callers can concatenate unconditionally.
- *
- * @param key - The sz prop key.
- * @param negativeCapable - Whether the key's utility accepts a negative value
- * (`NEGATIVE_VALUE_KEYS` from the generated metadata).
- * @returns The `-value` strings to offer after the positive ones.
- */
-export function negativeValueSuggestions(key: string, negativeCapable: boolean): string[] {
-    if (!negativeCapable) return [];
-    return (VALUE_SUGGESTIONS[key] ?? [])
-        .filter(value => !NON_NEGATABLE_VALUES.has(value))
-        .map(value => `-${value}`);
-}

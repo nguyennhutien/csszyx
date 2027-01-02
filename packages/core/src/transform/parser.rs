@@ -2058,14 +2058,9 @@ const MAX_CATALOG_DEPTH: usize = 16;
 /// system writes: an alternate counts once per key it is nested under.
 const MAX_CATALOG_BRANCH_EXTRAS: usize = 1024;
 
-/// Cap on the states of one object read beside its first, and on the states of
-/// `base` a variant is merged under. Each costs a copy of the object.
+/// Cap on the states of one object read beside its first. Each costs a copy of
+/// the object.
 const MAX_CATALOG_STATES: usize = 32;
-
-/// Merges of a variant under a state of `base` one szv call shares among its
-/// variants. Each gets at least the first two states, with every conditional
-/// spread and with none, so the work is linear in the variants.
-const MAX_CATALOG_MERGES: usize = 4096;
 
 /// Mutable extras budget threaded through one szv call's lenient walk.
 struct CatalogExtrasBudget {
@@ -2129,19 +2124,17 @@ fn collect_szv_catalog_classes(
         || vec![StaticSzObject::empty()],
         |node| lenient_catalog_objects(node, ctx, 0, &mut budget),
     );
-    let base = base_candidates
-        .first()
-        .cloned()
-        .unwrap_or_else(StaticSzObject::empty);
-    if !base.properties.is_empty() {
-        catalog_objects.push(base.clone());
-    }
-    let mut classes = lower_static_sz_object(&base);
-    for extra in base_candidates.iter().skip(1) {
-        classes.extend(lower_static_sz_object(extra));
-    }
+    let mut classes: Vec<String> = base_candidates
+        .iter()
+        .flat_map(lower_static_sz_object)
+        .collect();
+    catalog_objects.extend(
+        base_candidates
+            .into_iter()
+            .next()
+            .filter(|base| !base.properties.is_empty()),
+    );
 
-    let mut variant_objects = Vec::new();
     if let Some(variants) = read_config_sub_object_node(config, "variants", ctx) {
         for dimension in &variants.properties {
             let ObjectPropertyKind::ObjectProperty(dimension) = dimension else {
@@ -2161,35 +2154,18 @@ fn collect_szv_catalog_classes(
                 if variant.key.is_computed() {
                     continue;
                 }
-                variant_objects.extend(lenient_catalog_object_candidates(
-                    &variant.value,
-                    ctx,
-                    0,
-                    &mut budget,
-                ));
+                for candidate in
+                    lenient_catalog_object_candidates(&variant.value, ctx, 0, &mut budget)
+                {
+                    classes.extend(lower_static_sz_object(&candidate));
+                    catalog_objects.push(candidate);
+                }
             }
         }
     }
-    // Under each state of the base: two keys can write one class together.
-    let states = MAX_CATALOG_MERGES
-        .checked_div(variant_objects.len())
-        .unwrap_or_default()
-        .clamp(2, MAX_CATALOG_STATES);
-    for candidate in variant_objects {
-        for base in base_candidates.iter().take(states) {
-            let mut merged = base.clone();
-            merge_static_properties(&mut merged.properties, candidate.properties.clone());
-            classes.extend(lower_static_sz_object(&merged));
-        }
-        // The RAW leaf, not the base-merged copy: merging would re-report every
-        // base key once per variant value.
-        catalog_objects.push(candidate);
-    }
 
-    // Dedupe (first-seen order): `base` is emitted alone then merged with each
-    // variant, so its classes repeat. The the JavaScript pipeline catalog collects into a Set, so
-    // dedupe here too — otherwise the Rust-vs-oxc parity comparison sees Rust's
-    // duplicate entries as a class divergence.
+    // Two branches can write the same class; each is listed once, where it is
+    // first seen.
     let mut seen = std::collections::HashSet::new();
     classes.retain(|class| seen.insert(class.clone()));
     Some(classes)
@@ -7908,7 +7884,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         let lowered = lower_source_ir_classes(&parsed.ir);
 
         assert!(parsed.diagnostics.is_empty());
-        assert_eq!(lowered.classes, ["text-xs/none", "p-4", "p-8"]);
+        assert_eq!(lowered.classes, ["text-xs", "leading-none", "p-4", "p-8"]);
     }
 
     #[test]
@@ -8103,7 +8079,7 @@ export const C = ({ styles }) => <div sz={styles} />;
     }
 
     #[test]
-    fn szv_catalog_merges_every_variant_under_a_base_with_many_states() {
+    fn szv_catalog_collects_every_variant_beside_a_base_with_many_states() {
         use std::fmt::Write as _;
 
         let mut source = String::from(
@@ -8123,8 +8099,7 @@ export const C = ({ styles }) => <div sz={styles} />;
         });
         let lowered = lower_source_ir_classes(&parsed.ir);
 
-        // 200 x 32 merges pass the cap; a late variant still joins the base.
-        for class in ["text-sm/0", "text-sm/199"] {
+        for class in ["text-sm", "leading-1", "leading-0", "leading-199"] {
             assert!(lowered.classes.contains(&class.to_string()), "{class}");
         }
     }

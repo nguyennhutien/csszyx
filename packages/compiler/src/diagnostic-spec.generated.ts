@@ -564,20 +564,24 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             },
             "state": {
                 "type": "string"
+            },
+            "under": {
+                "type": [
+                    "enum",
+                    "not",
+                    "data",
+                    "aria"
+                ],
+                "optional": true
             }
         },
         "text": {
-            "has": "`{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.",
-            "group": "`{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.",
-            "peer": "`{state}` under `peer: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the peer.",
-            "not": "`{state}` under `not: { has: { {argument}: … } }` tests this element, not the `{argument}` it contains."
+            "has": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.",
+            "group": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the group.",
+            "peer": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the peer.",
+            "not": "`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains."
         },
-        "help": {
-            "has": "for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.",
-            "group": "for the `{argument}`, write `group: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { group: { has: { {argument}: … } } }`.",
-            "peer": "for the `{argument}`, write `peer: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { peer: { has: { {argument}: … } } }`.",
-            "not": "for the `{argument}`, write `not: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { not: { has: { {argument}: … } } }`."
-        }
+        "help": "for the `{argument}`, write `{innerState}`; for this element, `{outerState}`."
     },
     {
         "id": "non-variant-object",
@@ -672,7 +676,7 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
         "position": "site",
         "args": {},
         "text": "This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.",
-        "help": "use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.",
+        "help": "use the array form and keep the order: `sz={[x, { … }]}` for `sz={{ ...x, … }}`, `sz={[{ … }, x]}` for `sz={{ …, ...x }}`.",
         "note": "the classes of the spread value were not collected, so they produce no CSS unless another source names them."
     },
     {
@@ -3935,7 +3939,7 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
     },
     {
         "id": "theme-scan-without-typescript",
-        "summary": "Theme auto-scan turned on in a project without TypeScript configured.",
+        "summary": "Theme types in a file the project tsconfig does not include.",
         "surfaces": {
             "runtime": {
                 "production": false,
@@ -3947,8 +3951,48 @@ export const SZ_DIAGNOSTIC_REGISTRY: readonly SzDiagnosticSpec[] = [
             "tsconfig": {
                 "type": "string"
             },
+            "path": {
+                "type": "string"
+            },
             "includePath": {
                 "type": "string"
+            }
+        }
+    },
+    {
+        "id": "theme-types-not-written",
+        "summary": "Theme types csszyx does not write, or could not.",
+        "surfaces": {
+            "runtime": {
+                "production": false,
+                "host": "node"
+            }
+        },
+        "position": "none",
+        "forms": [
+            "not-a-declaration",
+            "not-generated",
+            "not-written",
+            "no-stylesheet",
+            "no-token"
+        ],
+        "args": {
+            "form": {
+                "type": [
+                    "enum",
+                    "not-a-declaration",
+                    "not-generated",
+                    "not-written",
+                    "no-stylesheet",
+                    "no-token"
+                ]
+            },
+            "path": {
+                "type": "string"
+            },
+            "error": {
+                "type": "string",
+                "optional": true
             }
         }
     },

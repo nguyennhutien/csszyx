@@ -136,8 +136,10 @@ describe('valueSuggestionsFor', () => {
     });
 
     it('leaves keys without a negative form untouched', () => {
-        // `bg` is not negative-capable: its suggestions must be unchanged.
-        expect(valueSuggestionsFor('bg')).toEqual([...(VALUE_SUGGESTIONS.bg ?? [])]);
+        // `bg` is not negative-capable: the curated values lead, and the names
+        // the type adds after them stay positive.
+        const curated = VALUE_SUGGESTIONS.bg ?? [];
+        expect(valueSuggestionsFor('bg').slice(0, curated.length)).toEqual(curated);
         expect(valueSuggestionsFor('bg').some(value => value.startsWith('-'))).toBe(false);
     });
 

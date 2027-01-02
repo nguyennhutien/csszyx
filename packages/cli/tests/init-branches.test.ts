@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { execa } from 'execa';
+import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('execa', () => ({
@@ -80,6 +81,10 @@ describe('init stops after a failed setup step', () => {
     });
 });
 
+/** A config whose csszyx writes `.csszyx/theme.d.ts`, which the tsconfig then includes. */
+const SCANNING_VITE_CONFIG =
+    "import csszyx from 'csszyx/vite';\nexport default { plugins: [...csszyx({ build: { scanCss: 'src/index.css' } })] };\n";
+
 describe('init Vite plugin injection', () => {
     it('installs the Vite Tailwind package and wires an empty vite.config', async () => {
         mute();
@@ -101,10 +106,101 @@ describe('init Vite plugin injection', () => {
         await init({ yes: true, cwd });
         const config = readFileSync(join(cwd, 'vite.config.ts'), 'utf8');
         // csszyx injected before tailwindcss; tailwindcss import added (was absent).
-        expect(config).toContain('...csszyx()');
+        // `src` is there only since init wrote a stylesheet into it: the file is
+        // the one the question named, and the tsconfig gets its entry.
+        expect(existsSync(join(cwd, 'src'))).toBe(true);
+        expect(config).toContain("...csszyx({ build: { themeTypes: 'csszyx-theme.d.ts' } }),");
         expect(config).toContain("import tailwindcss from '@tailwindcss/vite'");
-        // tsconfig picked up the theme types.
-        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toContain('.csszyx/theme.d.ts');
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toContain('./csszyx-theme.d.ts');
+    });
+
+    it('keeps the theme types beside the configs for a project with no `src`', async () => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        write(cwd, 'tsconfig.json', JSON.stringify({ include: ['app'] }));
+        write(
+            cwd,
+            'vite.config.ts',
+            "import { defineConfig } from 'vite';\nexport default defineConfig({ plugins: [] });\n",
+        );
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'vite.config.ts'), 'utf8')).toContain(
+            "...csszyx({ build: { themeTypes: 'csszyx-theme.d.ts' } }),",
+        );
+        expect(JSON.parse(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).include).toEqual([
+            'csszyx-env.d.ts',
+            'app',
+            './csszyx-theme.d.ts',
+        ]);
+    });
+
+    it.each([
+        ['names the option to add', 'csszyx()', 'add `build: { themeTypes:', null],
+        [
+            'says nothing when it is set',
+            "csszyx({ build: { themeTypes: 'src/t.d.ts' } })",
+            null,
+            null,
+        ],
+        [
+            'names and includes the file `scanCss` writes',
+            "csszyx({ build: { scanCss: 'src/index.css' } })",
+            "already writes your theme's types to `.csszyx/theme.d.ts`",
+            './.csszyx/theme.d.ts',
+        ],
+    ])('on a config that already has csszyx, %s', async (_name, call, printed, entry) => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        write(cwd, 'tsconfig.json', JSON.stringify({ include: ['src'] }));
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        const config = `import csszyx from 'csszyx/vite';\nexport default { plugins: [...${call}] };\n`;
+        write(cwd, 'vite.config.ts', config);
+        await init({ yes: true, cwd });
+
+        expect(readFileSync(join(cwd, 'vite.config.ts'), 'utf8')).toBe(config);
+        const output = log.mock.calls.flat().join('\n');
+        if (printed === null) expect(output).not.toContain('themeTypes');
+        else expect(output).toContain(printed);
+        const tsconfig = readFileSync(join(cwd, 'tsconfig.json'), 'utf8');
+        if (entry === null) expect(tsconfig).not.toContain('.csszyx');
+        else expect(tsconfig).toContain(entry);
+    });
+
+    it('prints the option with the lines it cannot add, and no dead tsconfig entry', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        write(cwd, 'tsconfig.json', JSON.stringify({ include: ['src'] }));
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        write(cwd, 'vite.config.ts', 'export default { plugins: [] };');
+        await init({ yes: true, cwd });
+        const output = log.mock.calls.flat().join('\n');
+        expect(output).toContain("...csszyx({ build: { themeTypes: 'src/csszyx-theme.d.ts' } }),");
+        expect(output).toContain('Commit that file once a build has written it');
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).not.toContain('.csszyx');
     });
 
     it('leaves a vite.config that already references csszyx untouched', async () => {
@@ -394,11 +490,148 @@ describe('init tsconfig and sz-types edge paths', () => {
         // hasTypeScript is satisfied by jsconfig.json; tsconfig.json is missing.
         write(cwd, 'jsconfig.json', '{}');
         write(cwd, 'tsconfig.app.json', '{\n  "include": ["src"]\n}\n');
-        write(cwd, 'vite.config.ts', 'export default { plugins: [] };');
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
         write(cwd, 'src/index.css', '@import "tailwindcss";\n');
         await init({ yes: true, cwd });
         // The theme types landed in the fallback tsconfig.app.json.
         expect(readFileSync(join(cwd, 'tsconfig.app.json'), 'utf8')).toContain('.csszyx');
+    });
+
+    // TypeScript merges two augmentations of the same interface by the order it
+    // reads them: a hand-written `declare module '@csszyx/compiler'` read after
+    // the generated file drops the breakpoints that file adds to `csszyx`.
+    it.each([
+        ['one line', '{ "include": ["src"] }', ['src']],
+        [
+            'a trailing comma, comments and a bracket in a glob',
+            '{\n  "include": [\n    "src/[id]/**/*.ts", // the ] of a route\n    "types", /* ] */\n  ],\n  "exclude": ["dist"]\n}\n',
+            ['src/[id]/**/*.ts', 'types'],
+        ],
+        ['an empty array', '{ "include": [] }', []],
+    ])('puts the generated theme types after the entries of %s', async (_, tsconfig, entries) => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        write(cwd, 'tsconfig.json', tsconfig);
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        const written = readFileSync(join(cwd, 'tsconfig.json'), 'utf8');
+        const { config, error } = ts.parseConfigFileTextToJson('tsconfig.json', written);
+        expect(error).toBeUndefined();
+        expect(config.include).toEqual([
+            'csszyx-env.d.ts',
+            ...entries,
+            './.csszyx/theme.d.ts',
+            './.csszyx',
+        ]);
+    });
+
+    it.each([
+        ['with a `src` folder', true, ['csszyx-env.d.ts', 'src']],
+        ['without one', false, ['csszyx-env.d.ts', 'src', './csszyx-theme.d.ts']],
+    ])('types `sz` in the config a template from Vite reads, %s', async (_name, src, include) => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        // The root includes nothing itself: TypeScript reads what it references.
+        const root = '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }';
+        write(cwd, 'tsconfig.json', root);
+        write(cwd, 'tsconfig.app.json', '{ /* app */ "include": ["src"] }');
+        write(
+            cwd,
+            'vite.config.ts',
+            "import { defineConfig } from 'vite';\nexport default defineConfig({ plugins: [] });\n",
+        );
+        if (src) write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toBe(root);
+        const app = readFileSync(join(cwd, 'tsconfig.app.json'), 'utf8');
+        expect(ts.parseConfigFileTextToJson('tsconfig.app.json', app).config.include).toEqual(
+            include,
+        );
+    });
+
+    it('edits the include array, not one in a comment', async () => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        const commented = '{\n  // "include": ["old"],\n  "compilerOptions": {}';
+        write(cwd, 'tsconfig.json', `${commented},\n  "include": ["src"]\n}\n`);
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        const edited = readFileSync(join(cwd, 'tsconfig.json'), 'utf8');
+        expect(edited.startsWith(`${commented},`)).toBe(true);
+        expect(ts.parseConfigFileTextToJson('tsconfig.json', edited)).toMatchObject({
+            config: {
+                include: ['csszyx-env.d.ts', 'src', './.csszyx/theme.d.ts', './.csszyx'],
+            },
+        });
+
+        // With the comment alone there is nothing to edit.
+        write(cwd, 'tsconfig.json', `${commented}\n}\n`);
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toBe(`${commented}\n}\n`);
+    });
+
+    it('keeps to a root that references others when there is no tsconfig.app.json', async () => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        const root = '{ "files": [], "references": [{ "path": "./apps/web" }] }';
+        write(cwd, 'tsconfig.json', root);
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toBe(root);
+        expect(existsSync(join(cwd, 'tsconfig.app.json'))).toBe(false);
+    });
+
+    it('leaves an include array that never closes alone', async () => {
+        mute();
+        const cwd = tempRoot();
+        write(
+            cwd,
+            'package.json',
+            JSON.stringify({
+                dependencies: { react: '^19', vite: '^7' },
+                devDependencies: { tailwindcss: '^4' },
+            }),
+        );
+        write(cwd, 'tsconfig.json', '{ "include": ["src"');
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
+        write(cwd, 'src/index.css', '@import "tailwindcss";\n');
+        await init({ yes: true, cwd });
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).not.toContain('.csszyx/theme');
     });
 
     it('leaves a tsconfig without an include array alone', async () => {
@@ -415,7 +648,7 @@ describe('init tsconfig and sz-types edge paths', () => {
         // The default include already covers a root `.d.ts`.
         const tsconfig = '{\n  "compilerOptions": {}\n}\n';
         write(cwd, 'tsconfig.json', tsconfig);
-        write(cwd, 'vite.config.ts', 'export default { plugins: [] };');
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
         write(cwd, 'src/index.css', '@import "tailwindcss";\n');
         await init({ yes: true, cwd });
         expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toBe(tsconfig);
@@ -442,7 +675,7 @@ describe('init tsconfig and sz-types edge paths', () => {
         );
         // An existing env file without the jsx reference → append path.
         write(cwd, 'csszyx-env.d.ts', '// pre-existing header\n');
-        write(cwd, 'vite.config.ts', 'export default { plugins: [] };');
+        write(cwd, 'vite.config.ts', SCANNING_VITE_CONFIG);
         write(cwd, 'src/index.css', '@import "tailwindcss";\n');
         await init({ yes: true, cwd });
         const env = readFileSync(join(cwd, 'csszyx-env.d.ts'), 'utf8');

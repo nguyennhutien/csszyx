@@ -24,6 +24,7 @@
 import {
     type ObjectFormMember,
     type ObjectValueForm,
+    objectKeyText,
     resolveStyleChain,
     szvStyleChain,
 } from '@csszyx/tooling-metadata';
@@ -32,7 +33,7 @@ import * as vscode from 'vscode';
 import {
     getValueCompletions,
     KEY_COMPLETIONS,
-    KNOWN_VARIANTS,
+    SZ_VARIANT_KEYS,
     TOP_LEVEL_VARIANT_COMPLETIONS,
 } from './data.js';
 import type { SzContext } from './parser.js';
@@ -41,7 +42,7 @@ import { getSzContext } from './sz-context.js';
 /** Trigger characters this companion registers for. */
 export const COMPANION_TRIGGERS = ['{', ',', ':', ' '] as const;
 
-const VARIANT_SET: ReadonlySet<string> = new Set(KNOWN_VARIANTS);
+const VARIANT_SET: ReadonlySet<string> = new Set(SZ_VARIANT_KEYS);
 
 const CHAIN_COMMAND: vscode.Command = {
     command: 'editor.action.triggerSuggest',
@@ -59,7 +60,7 @@ function toChainingItem(item: vscode.CompletionItem): vscode.CompletionItem {
     clone.documentation = item.documentation;
     clone.filterText = name;
     clone.insertText = new vscode.SnippetString(
-        VARIANT_SET.has(name) ? `${name}: { $1 }` : `${name}: $1`,
+        VARIANT_SET.has(name) ? `${objectKeyText(name)}: { $1 }` : `${objectKeyText(name)}: $1`,
     );
     clone.command = CHAIN_COMMAND;
     return clone;

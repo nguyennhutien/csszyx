@@ -5,7 +5,7 @@ Official extension for [**CSSzyx**](https://csszyx.com) — the CSS-in-JS framew
 ## Features
 
 - **Autocomplete**: Key and value completion inside `sz={{ ... }}`, including Tailwind utility values and nested variants (`hover:`, `dark:`, `md:`, …).
-- **Hover Previews**: Hover any `sz` object to see the generated Tailwind classes and the resolved inline CSS.
+- **Hover Previews**: Hover any `sz` object to see the Tailwind classes it compiles to.
 - **Diagnostics**: Unknown `sz` props are reported as warnings, with "did you mean?" suggestions powered by the same compiler that runs at build time.
 - **Syntax Highlighting**: TextMate grammar injected into JSX, TSX, JS, TS, and HTML so `sz` object keys, variants, and values highlight consistently.
 
@@ -33,10 +33,15 @@ Individual packages (`@csszyx/compiler`, `@csszyx/unplugin`) also work — the e
 
 ## Extension Settings
 
-| Setting                    | Default | Description                               |
-| -------------------------- | ------- | ----------------------------------------- |
-| `csszyx.enableDiagnostics` | `true`  | Report unknown `sz` props as warnings.    |
-| `csszyx.enableHover`       | `true`  | Show generated Tailwind classes on hover. |
+| Setting                    | Default | Description                                                                                                                         |
+| -------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `csszyx.completions`       | `auto`  | Who completes `sz`, `szv` and `szs`: `auto` (the TypeScript plugin in TS/JS, the extension in HTML), `extension` everywhere, `off`. |
+| `csszyx.themeValues`       | `false` | Complete your `@theme` tokens and breakpoints too, from the file `build.themeTypes` writes.                                         |
+| `csszyx.enableDiagnostics` | `true`  | Report unknown `sz` props as warnings.                                                                                              |
+| `csszyx.enableHover`       | `true`  | Show generated Tailwind classes on hover.                                                                                           |
+
+`csszyx check` reads more than the editor does: nested objects, `szv()` and
+`szr()` catalogs, values, and whether your Tailwind serves each class.
 
 ## Installation
 

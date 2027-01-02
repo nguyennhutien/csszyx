@@ -50,7 +50,10 @@ vi.mock('vscode', () => ({
 }));
 
 const { SzCompletionProvider } = await import('../src/completion-provider.js');
+const { labelOf } = await import('../src/companion-provider.js');
 const { getValueCompletions } = await import('../src/data.js');
+const { SZ_PROPERTY_KEYS, SZ_VARIANT_KEYS } = await import('@csszyx/tooling-metadata');
+const { parseObjectLiteralSafe } = await import('../src/safe-eval.js');
 
 interface FakePosition {
     line: number;
@@ -127,11 +130,23 @@ describe('SzCompletionProvider — key positions', () => {
         expect(labels).toContain('p');
     });
 
-    it('serves only PROPERTY_MAP keys inside a variant object', () => {
+    it('offers every key the type declares, each as text an object can hold', () => {
+        const items = itemsAt('const A = () => <div sz={{ |') ?? [];
+        expect(items.map(labelOf).sort()).toEqual([...SZ_PROPERTY_KEYS, ...SZ_VARIANT_KEYS].sort());
+        for (const item of items) {
+            const text = (item.insertText as { value: string }).value.replace('$1', '');
+            const value = text.includes('{') ? text : text.replace(/: ,$/, ': 1,');
+            expect(parseObjectLiteralSafe(`{ ${value} }`), text).toHaveProperty([labelOf(item)]);
+        }
+    });
+
+    it('serves only property keys inside a variant object', () => {
         const items = itemsAt('const A = () => <div sz={{ hover: { |');
         expect(items?.length).toBeGreaterThan(0);
         const labels = items?.map(item => item.label);
         expect(labels).toContain('bg');
+        expect(labels).toContain('truncate');
+        expect(labels).toContain('maskLinear');
         // No nested variants and no css escape hatch at variant depth.
         expect(labels).not.toContain('hover');
         expect(labels).not.toContain('css');

@@ -10,7 +10,14 @@
  * The command already fails soft when the glob scan throws. These hold the
  * same bar for the two failures a user is most likely to meet.
  */
-import fs, { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, {
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -302,5 +309,24 @@ describe('markup that meets an engine which cannot run at all', () => {
         await migrate({ cwd: withMarkup() });
 
         expect(logs.join('\n')).toContain('the engine said no');
+    });
+});
+
+describe('a folder that is not there', () => {
+    it.each([
+        ['does not exist', 'nope'],
+        ['is a file', 'src/Alpha.tsx'],
+    ])('refuses one that %s, and writes nothing', async (_name, dir) => {
+        const logs = mute();
+        const cwd = fixture();
+        const before = readdirSync(cwd).sort();
+
+        await migrate({ cwd: join(cwd, dir) });
+
+        // The message writes the path with `/`, on Windows too.
+        const shown = join(cwd, dir).replaceAll('\\', '/');
+        expect(logs.join('\n')).toContain(`\`${shown}\` is not a directory`);
+        expect(process.exitCode).toBe(1);
+        expect(readdirSync(cwd).sort()).toEqual(before);
     });
 });

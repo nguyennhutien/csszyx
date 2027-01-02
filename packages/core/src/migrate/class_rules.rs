@@ -168,16 +168,17 @@ macro_rules! shadow_family {
     };
 }
 
-/// A border side with a colour key: an untyped variable is the side's colour,
-/// as Tailwind reads `border-t-(--v)`, and anything else takes the general
-/// reading, as on a prefix with no table. The sides with no colour key
-/// (`border-s`, `border-bs`, …) leave an untyped variable in `className`.
+/// A border side: a number or a length is its width, as Tailwind reads it, and
+/// anything else its colour, an untyped variable (`border-t-(--v)`) included. A
+/// side with no colour key (`border-s`, `border-bs`, …) leaves its colour in
+/// `className`: `borderS` is the width, and would write another property.
 macro_rules! border_side {
-    ($colour:literal) => {
+    ($($colour:literal)?) => {
         [
-            rule!(StartsWith("(--"), Key($colour), Unwrapped),
-            rule!(StartsWith("[var("), Key($colour), Unwrapped),
-            rule!(Always, Reverse, ParseValue),
+            rule!(Integer, Reverse, Number),
+            rule!(Hinted("length"), Reverse, AfterHint("length")),
+            rule!(ArbitraryDimension, Reverse, Unwrapped),
+            $(rule!(Always, Key($colour), Unwrapped),)?
         ]
     };
 }
@@ -255,11 +256,7 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
     (
         "border",
         &[
-            rule!(
-                Keyword(tables::border_width_keywords),
-                Key("border"),
-                Number
-            ),
+            rule!(Integer, Key("border"), Number),
             rule!(Is("px"), Key("border"), Verbatim),
             rule!(
                 Keyword(tables::border_style_keywords),
@@ -288,6 +285,8 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
                 Key("bgRepeat"),
                 Verbatim,
             ),
+            rule!(Is("repeat-round"), Key("bgRepeat"), AfterMarker("repeat-")),
+            rule!(Is("repeat-space"), Key("bgRepeat"), AfterMarker("repeat-")),
             rule!(
                 Keyword(tables::bg_attachment_keywords),
                 Key("bgAttach"),
@@ -299,6 +298,8 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
             rule!(Hinted("length"), Key("bgSize"), AfterHint("length")),
             rule!(Hinted("position"), Key("bgPos"), AfterHint("position")),
             rule!(Is("none"), Key("bgImg"), Verbatim),
+            // One length is a position: `bg-[3px]`.
+            rule!(ArbitraryDimension, Key("bgPos"), Unwrapped),
             rule!(Always, Key("bg"), Unwrapped),
         ],
     ),
@@ -359,6 +360,7 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
                 Key("decorationStyle"),
                 Verbatim,
             ),
+            rule!(Integer, Key("decorationThickness"), Number),
             rule!(
                 Keyword(tables::decoration_thickness_keywords),
                 Key("decorationThickness"),
@@ -382,6 +384,11 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
             rule!(
                 Keyword(tables::transition_property_keywords),
                 Key("transition"),
+                Verbatim,
+            ),
+            rule!(
+                OneOf(&["discrete", "normal"]),
+                Key("transitionBehavior"),
                 Verbatim,
             ),
             rule!(Always, Key("transition"), Unwrapped),
@@ -447,6 +454,12 @@ pub const RULE_TABLES: &[(&str, &[Rule])] = &[
     ("border-l", &border_side!("borderLColor")),
     ("border-x", &border_side!("borderXColor")),
     ("border-y", &border_side!("borderYColor")),
+    // The logical sides have a width key and no colour key, so a colour on one
+    // stays in `className`.
+    ("border-s", &border_side!()),
+    ("border-e", &border_side!()),
+    ("border-bs", &border_side!()),
+    ("border-be", &border_side!()),
     ("from", GRADIENT_STOP_RULES),
     ("via", GRADIENT_STOP_RULES),
     ("to", GRADIENT_STOP_RULES),
@@ -690,11 +703,23 @@ const CSS_DIMENSION_UNITS: &[&str] = &[
     "pc", "cm", "mm", "in",
 ];
 
-/// Whether a value is a bracketed CSS dimension, such as `[1.5px]`.
+/// The CSS functions Tailwind reads as a length on every key that takes one.
+const MATH_FUNCTIONS: &[&str] = &[
+    "calc(", "min(", "max(", "clamp(", "mod(", "rem(", "round(", "hypot(",
+];
+
+/// Whether a value is a bracketed CSS dimension, such as `[1.5px]`, or a math
+/// function, such as `[calc(1px+2px)]`, whose result is one.
 pub fn is_arbitrary_dimension(value: &str) -> bool {
     let Some(dimension) = wrapped(value, '[', ']') else {
         return false;
     };
+    if MATH_FUNCTIONS
+        .iter()
+        .any(|function| dimension.starts_with(function))
+    {
+        return true;
+    }
     CSS_DIMENSION_UNITS.iter().any(|unit| {
         dimension.strip_suffix(unit).is_some_and(|magnitude| {
             let magnitude = magnitude.strip_prefix('-').unwrap_or(magnitude);
@@ -704,6 +729,32 @@ pub fn is_arbitrary_dimension(value: &str) -> bool {
                     .all(|byte| byte.is_ascii_digit() || byte == b'.')
         })
     })
+}
+
+/// Whether the value after `prefix` is a word no table knows, so the class is
+/// a utility only if the project added that word to it (`rounded-card` from a
+/// theme) and a class of its own stylesheet otherwise (`tab-label`).
+///
+/// A number, a bracket, a reference, a palette colour and a theme step such as
+/// `md` are never guesses. A CSS keyword no table lists (`items-center`) is
+/// one, and the project's Tailwind says it serves it.
+///
+/// O(r + v) over the prefix's rules and the value's bytes; no allocation.
+pub fn is_guess(prefix: &str, value: &str) -> bool {
+    let word = value.split_once('/').map_or(value, |(word, _)| word);
+    if value.contains(['[', '(']) || !word.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return false;
+    }
+    let palette = word.rsplit_once('-').map_or_else(
+        || tables::color_names(word),
+        |(name, shade)| tables::color_scale_names(name) && all_digits(shade),
+    );
+    !palette
+        && !SPACING_KEYWORDS.contains(&word)
+        && matches!(
+            select(rules_for(prefix), &Shape::read(value)),
+            Some((_, Rule { when: Always, .. }))
+        )
 }
 
 /// Keywords spacing and sizing props accept besides numbers and fractions.
@@ -840,7 +891,7 @@ const fn is_unit_char(c: char) -> bool {
 }
 
 /// The argument of a value that is one whole `var(--…)` call.
-fn var_call_argument(value: &str) -> Option<&str> {
+pub fn var_call_argument(value: &str) -> Option<&str> {
     let argument = value.strip_prefix("var(")?.strip_suffix(')')?;
     if !argument.starts_with("--") {
         return None;
@@ -879,6 +930,24 @@ mod tests {
         assert!(!is_hinted("length:v"));
         assert!(!is_hinted("Length:--v"));
         assert!(!is_hinted("--v"));
+    }
+
+    /// A project class may start like a palette colour or end in a number.
+    #[test]
+    fn a_word_is_a_palette_colour_by_its_name_and_its_shade() {
+        assert!(!is_guess("bg", "red-500"));
+        assert!(is_guess("bg", "red-card"));
+        assert!(is_guess("bg", "card-500"));
+    }
+
+    #[test]
+    fn a_math_function_is_a_dimension_as_a_plain_length_is() {
+        for value in ["[1.5px]", "[-2rem]", "[calc(1px+2px)]", "[max(1px,0.1vw)]"] {
+            assert!(is_arbitrary_dimension(value), "{value}");
+        }
+        for value in ["[thin]", "[red]", "[var(--w)]", "[calc]", "calc(1px+2px)"] {
+            assert!(!is_arbitrary_dimension(value), "{value}");
+        }
     }
 
     #[test]

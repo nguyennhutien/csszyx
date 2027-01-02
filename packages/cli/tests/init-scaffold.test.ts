@@ -71,8 +71,11 @@ describe('init --yes on a Vite React TS project', () => {
         // .gitignore gained the .csszyx cache dir.
         expect(readFileSync(join(cwd, '.gitignore'), 'utf8')).toContain('.csszyx');
 
-        // tsconfig picked up the generated theme types.
-        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).toContain('.csszyx/theme.d.ts');
+        // The plugin writes the theme's types where the tsconfig already looks.
+        expect(readFileSync(join(cwd, 'vite.config.ts'), 'utf8')).toContain(
+            "...csszyx({ build: { themeTypes: 'src/csszyx-theme.d.ts' } }),",
+        );
+        expect(readFileSync(join(cwd, 'tsconfig.json'), 'utf8')).not.toContain('.csszyx/');
     });
 });
 
@@ -238,6 +241,10 @@ describe('init interactive path with mocked prompts', () => {
         const config = (readFileSync(join(cwd, 'csszyx.config.mts'), 'utf8') as string) ?? '';
         expect(config).not.toContain('injectChecksum');
         expect(config).toContain("import { defineConfig } from 'csszyx';");
+        // The theme types were declined, and the plugin was not.
+        const viteConfig = readFileSync(join(cwd, 'vite.config.ts'), 'utf8');
+        expect(viteConfig).toContain('...csszyx()');
+        expect(viteConfig).not.toContain('themeTypes');
         // gitignore was declined — .csszyx not appended.
         expect(readFileSync(join(cwd, '.gitignore'), 'utf8')).not.toContain('.csszyx');
         vi.doUnmock('prompts');

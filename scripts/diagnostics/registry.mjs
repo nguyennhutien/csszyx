@@ -141,6 +141,24 @@ export const COMPUTED = {
         summary:
             'The sz key and value that write the class (`z: 1.5`), or the key alone, and how many more places do, in parentheses after a space; nothing without them.',
     },
+    nestedState: {
+        reads: ['state', 'under'],
+        summary:
+            'The nested condition as written: `disabled`, or `not: { checked: … }` when `under` names the variant that holds it.',
+    },
+    hasPath: {
+        reads: ['form', 'argument'],
+        summary: 'The `has` around it, inside its `group`, `peer` or `not`.',
+    },
+    innerState: {
+        reads: ['form', 'argument', 'state', 'under'],
+        summary:
+            'The same `has` with the condition in its selector, in brackets (`[input:not(:checked)]`), which tests the element inside (ARIA_STATES).',
+    },
+    outerState: {
+        reads: ['form', 'argument', 'state', 'under'],
+        summary: 'The condition around the `has`, which tests this element.',
+    },
     valueLiteral: {
         reads: ['value', 'valueType'],
         summary:
@@ -628,19 +646,16 @@ export const DIAGNOSTICS = [
             form: formArg(['has', 'group', 'peer', 'not']),
             argument: STRING,
             state: STRING,
+            // The variant that holds the state: `not: { checked: … }`.
+            under: { type: ['enum', 'not', 'data', 'aria'], optional: true },
         },
         text: {
-            has: '`{state}` under `has: { {argument}: … }` tests this element, not the `{argument}` it contains.',
-            group: '`{state}` under `group: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the group.',
-            peer: '`{state}` under `peer: { has: { {argument}: … } }` tests this element, not the `{argument}` inside the peer.',
-            not: '`{state}` under `not: { has: { {argument}: … } }` tests this element, not the `{argument}` it contains.',
+            has: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.',
+            group: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the group.',
+            peer: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` inside the peer.',
+            not: '`{nestedState}` under `{hasPath}` tests this element, not the `{argument}` it contains.',
         },
-        help: {
-            has: "for the `{argument}`, write `has: { '{argument}:{state}': … }`; for this element, `{state}: { has: { {argument}: … } }`.",
-            group: "for the `{argument}`, write `group: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { group: { has: { {argument}: … } } }`.",
-            peer: "for the `{argument}`, write `peer: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { peer: { has: { {argument}: … } } }`.",
-            not: "for the `{argument}`, write `not: { has: { '{argument}:{state}': … } }`; for this element, `{state}: { not: { has: { {argument}: … } } }`.",
-        },
+        help: 'for the `{argument}`, write `{innerState}`; for this element, `{outerState}`.',
         sources: [ENGINE, CORE_TS],
     },
     {
@@ -703,7 +718,7 @@ export const DIAGNOSTICS = [
         position: 'site',
         args: {},
         text: 'This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.',
-        help: 'use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.',
+        help: 'use the array form and keep the order: `sz={[x, { … }]}` for `sz={{ ...x, … }}`, `sz={[{ … }, x]}` for `sz={{ …, ...x }}`.',
         note: 'the classes of the spread value were not collected, so they produce no CSS unless another source names them.',
         sources: [ENGINE],
     },
@@ -3078,12 +3093,54 @@ export const DIAGNOSTICS = [
     },
     {
         id: 'theme-scan-without-typescript',
-        summary: 'Theme auto-scan turned on in a project without TypeScript configured.',
+        summary: 'Theme types in a file the project tsconfig does not include.',
         surfaces: { runtime: { production: false, host: 'node' } },
         position: 'none',
-        args: { tsconfig: STRING, includePath: STRING },
-        text: '`{tsconfig}` does not mention `.csszyx`, so TypeScript does not see the theme types the scan wrote to `.csszyx/theme.d.ts`.',
+        args: { tsconfig: STRING, path: STRING, includePath: STRING },
+        text: '`{tsconfig}` does not include `{path}`, so TypeScript does not see the theme types the build wrote there.',
         help: 'add `"{includePath}"` to its `include` array.',
+        sources: [UNPLUGIN],
+    },
+    {
+        id: 'theme-types-not-written',
+        summary: 'Theme types csszyx does not write, or could not.',
+        surfaces: { runtime: { production: false, host: 'node' } },
+        position: 'none',
+        forms: ['not-a-declaration', 'not-generated', 'not-written', 'no-stylesheet', 'no-token'],
+        args: {
+            form: formArg([
+                'not-a-declaration',
+                'not-generated',
+                'not-written',
+                'no-stylesheet',
+                'no-token',
+            ]),
+            path: STRING,
+            error: OPTIONAL_STRING,
+        },
+        text: {
+            'not-a-declaration':
+                '`build.themeTypes` is `{path}`, which is not a `.d.ts` file, so the theme has no generated types.',
+            'not-generated':
+                '`build.themeTypes` is `{path}`, a file csszyx did not write, so the build does not replace it and the theme has no generated types.',
+            'not-written': 'The build could not write the theme types to `{path}`: {error}.',
+            'no-stylesheet':
+                '`build.scanCss` matches no stylesheet, so the build wrote no theme types to `{path}`.',
+            'no-token':
+                'No stylesheet that `build.scanCss` lists declares a token in `@theme`, so the build wrote no theme types to `{path}`.',
+        },
+        help: {
+            'not-a-declaration': 'name a `.d.ts` file, such as `src/csszyx-theme.d.ts`.',
+            'not-generated':
+                'name a file that does not exist yet, such as `src/csszyx-theme.d.ts`.',
+            'not-written':
+                'let the build write there, or commit the file from a machine where it can.',
+            'no-stylesheet':
+                'name the stylesheet that holds `@theme` by its path from the project root, such as `src/index.css`.',
+            'no-token':
+                'list the stylesheet that holds `@theme`, since `build.scanCss` does not follow `@import`; or remove `build.scanCss`, and the build reads every stylesheet.',
+        },
+        note: 'the CSS of this build is complete; only the types are missing.',
         sources: [UNPLUGIN],
     },
     {

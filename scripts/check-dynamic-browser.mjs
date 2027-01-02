@@ -15,6 +15,9 @@
  *   gives Tailwind's padding at 1280px and at 600px, through the scoped copy
  *   of `md:p-8` (TASK-13.72), and an element with only the built `md:p-8
  *   lg:p-12` keeps Tailwind's padding, so the copy reaches no other element;
+ * - `line height`: an injected `leading-6` holds beside an injected `text-4xl`
+ *   and a built `text-lg`, and a child with a size of its own takes that
+ *   size's line height;
  * - `important`: under `@import "tailwindcss" important`, an injected
  *   `md:p-[13px]` beside a built `p-4`, and an injected `p-[13px]` beside a
  *   built `md:p-8`, at 1280px and at 600px. A layered `!important` beats an
@@ -188,7 +191,7 @@ async function runTableCase(page, script, tableCase) {
 }
 
 const script = await bundle();
-const css = await builtCss('@import "tailwindcss";', ['md:p-8', 'lg:p-12', 'p-4']);
+const css = await builtCss('@import "tailwindcss";', ['md:p-8', 'lg:p-12', 'p-4', 'text-lg']);
 let failed = false;
 
 for (const name of ['chromium', 'firefox', 'webkit']) {
@@ -203,7 +206,7 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
     }
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.setContent(
-        `<!doctype html><style>${css}</style><div id="parent"><div id="child"></div></div><div id="box"></div><div id="other"></div>`,
+        `<!doctype html><style>${css}</style><div id="parent"><div id="child"></div></div><div id="box"></div><div id="other"></div><p class="leading-6 text-4xl"><b class="text-4xl"></b></p><p class="leading-6 text-lg"></p>`,
     );
     await page.addScriptTag({ content: script });
 
@@ -212,10 +215,13 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
             child: getComputedStyle(document.getElementById('child')).translate,
             box: getComputedStyle(document.getElementById('box')).paddingTop,
             other: getComputedStyle(document.getElementById('other')).paddingTop,
+            lines: [...document.querySelectorAll('p, b')].map(
+                element => getComputedStyle(element).lineHeight,
+            ),
         }));
     await page.evaluate(() => {
         const { injectRule, generateCSSRule, variantKey, copyOutrankingBuilt } = window.dyn;
-        for (const cls of ['translate-x-4', 'translate-y-2', 'p-4'])
+        for (const cls of ['translate-x-4', 'translate-y-2', 'p-4', 'leading-6', 'text-4xl'])
             injectRule(cls, generateCSSRule(cls), variantKey(cls));
         // What `dynamic({ p: 4, md: { p: 8 } })` does when the build has `md:p-8`.
         copyOutrankingBuilt(
@@ -244,13 +250,22 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
         ['p-4 md:p-8 at 600px', narrow.box, '16px'],
         ['built md:p-8 lg:p-12 at 1280px', wide.other, '48px'],
     ].filter(([, got, want]) => got !== want);
-    failed ||= !inheritOk || cascade.length > 0 || tables.some(([, found]) => found.length > 0);
+    const lineHeight = [
+        ['leading-6 text-4xl', wide.lines[0], '24px'],
+        ['text-4xl in leading-6', wide.lines[1], '40px'],
+        ['leading-6 beside a built text-lg', wide.lines[2], '24px'],
+    ].filter(([, got, want]) => got !== want);
+    failed ||=
+        !inheritOk ||
+        cascade.length > 0 ||
+        lineHeight.length > 0 ||
+        tables.some(([, found]) => found.length > 0);
     const verdict = found =>
         found.length === 0
             ? 'ok'
             : `FAIL (${found.map(([what, got, want]) => `${what}: ${got}, Tailwind ${want}`).join('; ')})`;
     console.log(
-        `  ${name} ${version}: inherit ${inheritOk ? 'ok' : `FAIL (child translate ${wide.child})`}, cascade ${verdict(cascade)}, ${tables.map(([what, found]) => `${what} ${verdict(found)}`).join(', ')}`,
+        `  ${name} ${version}: inherit ${inheritOk ? 'ok' : `FAIL (child translate ${wide.child})`}, cascade ${verdict(cascade)}, line height ${verdict(lineHeight)}, ${tables.map(([what, found]) => `${what} ${verdict(found)}`).join(', ')}`,
     );
 }
 process.exit(failed ? 1 : 0);

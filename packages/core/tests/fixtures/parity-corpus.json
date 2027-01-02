@@ -2714,6 +2714,61 @@
     "runtime": "drop-shadow-(color:--c)/40"
   },
   {
+    "sz": "{\"text\":\"4xl\",\"leading\":\"tight\",\"md\":{\"text\":\"6xl\"}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "text",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "4xl"
+          }
+        },
+        {
+          "key": "leading",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "string",
+            "value": "tight"
+          }
+        },
+        {
+          "key": "md",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "text",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "6xl"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "text-4xl leading-tight md:text-6xl"
+  },
+  {
     "sz": "{\"text\":\"sm\",\"leading\":6}",
     "ir": {
       "properties": [
@@ -2741,7 +2796,7 @@
         }
       ]
     },
-    "runtime": "text-sm/6"
+    "runtime": "text-sm leading-6"
   },
   {
     "sz": "{\"text\":\"base\",\"leading\":1.5}",
@@ -2771,7 +2826,7 @@
         }
       ]
     },
-    "runtime": "text-base/1.5"
+    "runtime": "text-base leading-1.5"
   },
   {
     "sz": "{\"text\":\"14px\",\"leading\":6}",
@@ -2801,7 +2856,7 @@
         }
       ]
     },
-    "runtime": "text-[14px]/6"
+    "runtime": "text-[14px] leading-6"
   },
   {
     "sz": "{\"text\":\"sm\",\"leading\":\"tight\"}",
@@ -2831,7 +2886,7 @@
         }
       ]
     },
-    "runtime": "text-sm/tight"
+    "runtime": "text-sm leading-tight"
   },
   {
     "sz": "{\"text\":\"sm\",\"leading\":\"1.4\"}",
@@ -2861,7 +2916,7 @@
         }
       ]
     },
-    "runtime": "text-sm/1.4"
+    "runtime": "text-sm leading-1.4"
   },
   {
     "sz": "{\"text\":\"sm\",\"leading\":\"1.5\"}",
@@ -2891,7 +2946,7 @@
         }
       ]
     },
-    "runtime": "text-sm/1.5"
+    "runtime": "text-sm leading-1.5"
   },
   {
     "sz": "{\"leading\":1.4}",
@@ -4408,7 +4463,7 @@
     "runtime": "has-hover:p-4"
   },
   {
-    "sz": "{\"has\":{\":checked\":{\"p\":4}}}",
+    "sz": "{\"has\":{\"[input:disabled]\":{\"p\":4}}}",
     "ir": {
       "properties": [
         {
@@ -4422,7 +4477,7 @@
             "value": {
               "properties": [
                 {
-                  "key": ":checked",
+                  "key": "[input:disabled]",
                   "span": {
                     "start": 0,
                     "end": 0
@@ -4452,7 +4507,101 @@
         }
       ]
     },
-    "runtime": "has-[:checked]:p-4"
+    "runtime": "has-[input:disabled]:p-4"
+  },
+  {
+    "sz": "{\"has\":{\"[data-error]\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "has",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "[data-error]",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "has-[[data-error]]:p-4"
+  },
+  {
+    "sz": "{\"group\":{\"[.is-open:hover]\":{\"p\":4}}}",
+    "ir": {
+      "properties": [
+        {
+          "key": "group",
+          "span": {
+            "start": 0,
+            "end": 0
+          },
+          "value": {
+            "kind": "object",
+            "value": {
+              "properties": [
+                {
+                  "key": "[.is-open:hover]",
+                  "span": {
+                    "start": 0,
+                    "end": 0
+                  },
+                  "value": {
+                    "kind": "object",
+                    "value": {
+                      "properties": [
+                        {
+                          "key": "p",
+                          "span": {
+                            "start": 0,
+                            "end": 0
+                          },
+                          "value": {
+                            "kind": "number",
+                            "value": 4
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runtime": "group-[.is-open:hover]:p-4"
   },
   {
     "sz": "{\"has\":{\"sm\":{\"p\":4}}}",
@@ -30673,126 +30822,6 @@
       ]
     },
     "runtime": "text-[16px]"
-  },
-  {
-    "sz": "{\"text\":\"lg\",\"leading\":7}",
-    "ir": {
-      "properties": [
-        {
-          "key": "text",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "lg"
-          }
-        },
-        {
-          "key": "leading",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "number",
-            "value": 7
-          }
-        }
-      ]
-    },
-    "runtime": "text-lg/7"
-  },
-  {
-    "sz": "{\"text\":\"sm\",\"leading\":1.5}",
-    "ir": {
-      "properties": [
-        {
-          "key": "text",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "sm"
-          }
-        },
-        {
-          "key": "leading",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "number",
-            "value": 1.5
-          }
-        }
-      ]
-    },
-    "runtime": "text-sm/1.5"
-  },
-  {
-    "sz": "{\"text\":\"sm\",\"leading\":\"[1.5]\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "text",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "sm"
-          }
-        },
-        {
-          "key": "leading",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "[1.5]"
-          }
-        }
-      ]
-    },
-    "runtime": "text-sm/[1.5]"
-  },
-  {
-    "sz": "{\"text\":\"xl\",\"leading\":\"1.5rem\"}",
-    "ir": {
-      "properties": [
-        {
-          "key": "text",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "xl"
-          }
-        },
-        {
-          "key": "leading",
-          "span": {
-            "start": 0,
-            "end": 0
-          },
-          "value": {
-            "kind": "string",
-            "value": "1.5rem"
-          }
-        }
-      ]
-    },
-    "runtime": "text-xl/[1.5rem]"
   },
   {
     "sz": "{\"text\":\"xs\"}",

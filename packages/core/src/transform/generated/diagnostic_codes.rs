@@ -638,48 +638,72 @@ pub mod issue {
     /// `has-nested-state` (`has`): A state nested under a `has` argument, which applies to the element carrying `sz`.
     #[must_use]
     #[inline]
-    pub fn has_nested_state_has(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+    pub fn has_nested_state_has(
+        argument: &str,
+        state: &str,
+        under: Option<&'static str>,
+    ) -> (DiagnosticCode, Args) {
+        debug_assert!(under.is_none_or(|v| ["not", "data", "aria"].contains(&v)));
         (
             DiagnosticCode::HasNestedState,
             Args::of_form("has")
                 .text("argument", argument)
-                .text("state", state),
+                .text("state", state)
+                .optional_text("under", under),
         )
     }
 
     /// `has-nested-state` (`group`): A state nested under a `has` argument, which applies to the element carrying `sz`.
     #[must_use]
     #[inline]
-    pub fn has_nested_state_group(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+    pub fn has_nested_state_group(
+        argument: &str,
+        state: &str,
+        under: Option<&'static str>,
+    ) -> (DiagnosticCode, Args) {
+        debug_assert!(under.is_none_or(|v| ["not", "data", "aria"].contains(&v)));
         (
             DiagnosticCode::HasNestedState,
             Args::of_form("group")
                 .text("argument", argument)
-                .text("state", state),
+                .text("state", state)
+                .optional_text("under", under),
         )
     }
 
     /// `has-nested-state` (`peer`): A state nested under a `has` argument, which applies to the element carrying `sz`.
     #[must_use]
     #[inline]
-    pub fn has_nested_state_peer(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+    pub fn has_nested_state_peer(
+        argument: &str,
+        state: &str,
+        under: Option<&'static str>,
+    ) -> (DiagnosticCode, Args) {
+        debug_assert!(under.is_none_or(|v| ["not", "data", "aria"].contains(&v)));
         (
             DiagnosticCode::HasNestedState,
             Args::of_form("peer")
                 .text("argument", argument)
-                .text("state", state),
+                .text("state", state)
+                .optional_text("under", under),
         )
     }
 
     /// `has-nested-state` (`not`): A state nested under a `has` argument, which applies to the element carrying `sz`.
     #[must_use]
     #[inline]
-    pub fn has_nested_state_not(argument: &str, state: &str) -> (DiagnosticCode, Args) {
+    pub fn has_nested_state_not(
+        argument: &str,
+        state: &str,
+        under: Option<&'static str>,
+    ) -> (DiagnosticCode, Args) {
+        debug_assert!(under.is_none_or(|v| ["not", "data", "aria"].contains(&v)));
         (
             DiagnosticCode::HasNestedState,
             Args::of_form("not")
                 .text("argument", argument)
-                .text("state", state),
+                .text("state", state)
+                .optional_text("under", under),
         )
     }
 
@@ -1607,49 +1631,49 @@ mod tests {
         let (code, args) = issue::has_argument_variant_not("key");
         assert_eq!(code, DiagnosticCode::HasArgumentVariant);
         assert_eq!(args.to_json(), r#"{"form":"not","key":"key"}"#);
-        let (code, args) = issue::has_nested_state_has("argument", "state");
+        let (code, args) = issue::has_nested_state_has("argument", "state", Some("not"));
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"has","argument":"argument","state":"state","under":"not"}"#
+        );
+        let (code, args) = issue::has_nested_state_has("argument", "state", None);
         assert_eq!(code, DiagnosticCode::HasNestedState);
         assert_eq!(
             args.to_json(),
             r#"{"form":"has","argument":"argument","state":"state"}"#
         );
-        let (code, args) = issue::has_nested_state_has("argument", "state");
+        let (code, args) = issue::has_nested_state_group("argument", "state", Some("not"));
         assert_eq!(code, DiagnosticCode::HasNestedState);
         assert_eq!(
             args.to_json(),
-            r#"{"form":"has","argument":"argument","state":"state"}"#
+            r#"{"form":"group","argument":"argument","state":"state","under":"not"}"#
         );
-        let (code, args) = issue::has_nested_state_group("argument", "state");
-        assert_eq!(code, DiagnosticCode::HasNestedState);
-        assert_eq!(
-            args.to_json(),
-            r#"{"form":"group","argument":"argument","state":"state"}"#
-        );
-        let (code, args) = issue::has_nested_state_group("argument", "state");
+        let (code, args) = issue::has_nested_state_group("argument", "state", None);
         assert_eq!(code, DiagnosticCode::HasNestedState);
         assert_eq!(
             args.to_json(),
             r#"{"form":"group","argument":"argument","state":"state"}"#
         );
-        let (code, args) = issue::has_nested_state_peer("argument", "state");
+        let (code, args) = issue::has_nested_state_peer("argument", "state", Some("not"));
+        assert_eq!(code, DiagnosticCode::HasNestedState);
+        assert_eq!(
+            args.to_json(),
+            r#"{"form":"peer","argument":"argument","state":"state","under":"not"}"#
+        );
+        let (code, args) = issue::has_nested_state_peer("argument", "state", None);
         assert_eq!(code, DiagnosticCode::HasNestedState);
         assert_eq!(
             args.to_json(),
             r#"{"form":"peer","argument":"argument","state":"state"}"#
         );
-        let (code, args) = issue::has_nested_state_peer("argument", "state");
+        let (code, args) = issue::has_nested_state_not("argument", "state", Some("not"));
         assert_eq!(code, DiagnosticCode::HasNestedState);
         assert_eq!(
             args.to_json(),
-            r#"{"form":"peer","argument":"argument","state":"state"}"#
+            r#"{"form":"not","argument":"argument","state":"state","under":"not"}"#
         );
-        let (code, args) = issue::has_nested_state_not("argument", "state");
-        assert_eq!(code, DiagnosticCode::HasNestedState);
-        assert_eq!(
-            args.to_json(),
-            r#"{"form":"not","argument":"argument","state":"state"}"#
-        );
-        let (code, args) = issue::has_nested_state_not("argument", "state");
+        let (code, args) = issue::has_nested_state_not("argument", "state", None);
         assert_eq!(code, DiagnosticCode::HasNestedState);
         assert_eq!(
             args.to_json(),

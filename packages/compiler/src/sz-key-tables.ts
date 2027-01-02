@@ -821,3 +821,50 @@ export const NUMERIC_TEXT_KEYS: ReadonlySet<string> = new Set([
     'group',
     'peer',
 ]);
+
+// ============================================================================
+// ARIA_STATES: Standard aria boolean states (vs arbitrary aria-[*] syntax)
+// ============================================================================
+/** @internal Used by csszyx's own packages; not a stable API. */
+export const ARIA_STATES: ReadonlySet<string> = new Set([
+    'checked',
+    'disabled',
+    'expanded',
+    'hidden',
+    'pressed',
+    'readonly',
+    'required',
+    'selected',
+    'busy',
+    'current',
+    'invalid',
+    'live',
+    'atomic',
+    'modal',
+]);
+
+/**
+ * An attribute selector at the start of a key: `[`, one name, then `]` or an
+ * operator. A name is ASCII letters, digits, `-`, `_`, the `|` of a namespace,
+ * an escape, or any character past ASCII.
+ */
+const ATTRIBUTE_SELECTOR =
+    /^\[[\t\n\f\r ]*(?:[\w|-]|\\[\s\S]|[^\0-\x7f])+[\t\n\f\r ]*(?:\]|[~^$*]?=)/;
+
+/**
+ * A custom selector comes out of the brackets that mark it
+ * (`[input:disabled]` is `input:disabled`); any other key is the selector,
+ * `[data-error]` with the brackets of its attribute. Mirrors
+ * `selector_argument` in the engine's `lower.rs`.
+ *
+ * @param key - The key as written.
+ * @returns The selector, as the class's brackets hold it.
+ */
+export function selectorArgument(key: string): string {
+    return key.length > 1 &&
+        key.startsWith('[') &&
+        key.endsWith(']') &&
+        !ATTRIBUTE_SELECTOR.test(key)
+        ? key.slice(1, -1)
+        : key;
+}

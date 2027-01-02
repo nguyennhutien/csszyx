@@ -236,39 +236,6 @@ describe('typography — line height (leading)', () => {
     });
 });
 
-describe('typography — text/leading shorthand', () => {
-    it('{ text: "lg", leading: 7 } → text-lg/7', () => {
-        const result = t({ text: 'lg', leading: 7 });
-        expect(result).toBe('text-lg/7');
-    });
-
-    it('{ text: "sm", leading: "tight" } → text-sm/tight', () => {
-        const result = t({ text: 'sm', leading: 'tight' });
-        expect(result).toBe('text-sm/tight');
-    });
-
-    it('{ text: "xl", leading: "1.5rem" } → text-xl/[1.5rem]', () => {
-        const result = t({ text: 'xl', leading: '1.5rem' });
-        expect(result).toBe('text-xl/[1.5rem]');
-    });
-
-    it('{ text: "sm", leading: "[1.5]" } → text-sm/[1.5] (the ratio merges bracketed)', () => {
-        expect(t({ text: 'sm', leading: '[1.5]' })).toBe('text-sm/[1.5]');
-    });
-
-    it('{ text: "sm", leading: 1.5 } → text-sm/1.5 (spacing scale merges bare)', () => {
-        expect(t({ text: 'sm', leading: 1.5 })).toBe('text-sm/1.5');
-    });
-
-    it('{ text: "sm", leading: 1.4 } → text-sm/1.4 (a number is the spacing scale)', () => {
-        expect(t({ text: 'sm', leading: 1.4 })).toBe('text-sm/1.4');
-    });
-
-    it('{ text: "sm", leading: ".5" } → text-sm/0.5 (a numeric string is the number)', () => {
-        expect(t({ text: 'sm', leading: '.5' })).toBe('text-sm/0.5');
-    });
-});
-
 describe('typography — text align', () => {
     it('{ textAlign: "center" } → text-center', () => {
         expect(t({ textAlign: 'center' })).toBe('text-center');

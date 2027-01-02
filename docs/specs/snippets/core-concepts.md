@@ -149,13 +149,15 @@ Standard interactive states.
 
 Styling based on descendants.
 
-| Concept                       | Tailwind v4 Class                  | `sz` Prop (Object Syntax)                              | Note                                                                                                    |
-| :---------------------------- | :--------------------------------- | :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| **Has Descendant**            | `has-[img]:bg-blue-500`            | `{ has: { img: { bg: 'blue-500' } } }`                 | **Sugar**: Nested selector.                                                                             |
-| **Has State**                 | `has-checked:bg-blue-500`          | `{ has: { checked: { bg: 'blue-500' } } }`             | **Sugar**: a state key writes Tailwind's `has-*` form (`has-focus-visible` from `focusVisible`).        |
-| **Has Inner State**           | `has-[input:disabled]:bg-blue-500` | `{ has: { 'input:disabled': { bg: 'blue-500' } } }`    | The state of the element inside.                                                                        |
-| **Has, This Element's State** | `disabled:has-[input]:bg-blue-500` | `{ disabled: { has: { input: { bg: 'blue-500' } } } }` | `has: { input: { disabled: … } }` means the same, and csszyx reports it as `has-nested-state` (`info`). |
-| **Arbitrary Has**             | `has-[.custom-class]:block`        | `{ has: { '.custom-class': { display: 'block' } } }`   | A key with its colon stays a selector: `{ has: { ':checked': … } }` → `has-[:checked]`.                 |
+| Concept                       | Tailwind v4 Class                       | `sz` Prop (Object Syntax)                                  | Note                                                                                                    |
+| :---------------------------- | :-------------------------------------- | :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| **Has Descendant**            | `has-[img]:bg-blue-500`                 | `{ has: { img: { bg: 'blue-500' } } }`                     | **Sugar**: Nested selector.                                                                             |
+| **Has State**                 | `has-checked:bg-blue-500`               | `{ has: { checked: { bg: 'blue-500' } } }`                 | **Sugar**: a state key writes Tailwind's `has-*` form (`has-focus-visible` from `focusVisible`).        |
+| **Has Inner State**           | `has-[input:disabled]:bg-blue-500`      | `{ has: { '[input:disabled]': { bg: 'blue-500' } } }`      | A custom selector is in brackets: here, the state of the element inside.                                |
+| **Has Inner Negated State**   | `has-[input:not(:checked)]:bg-blue-500` | `{ has: { '[input:not(:checked)]': { bg: 'blue-500' } } }` | Not `has: { input: { not: { checked: … } } }`, which tests this element (`has-nested-state`).           |
+| **Has Inner Attribute**       | `has-[a[data-open]]:bg-blue-500`        | `{ has: { '[a[data-open]]': { bg: 'blue-500' } } }`        | `[aria-expanded=true]` for an ARIA state.                                                               |
+| **Has, This Element's State** | `disabled:has-[input]:bg-blue-500`      | `{ disabled: { has: { input: { bg: 'blue-500' } } } }`     | `has: { input: { disabled: … } }` means the same, and csszyx reports it as `has-nested-state` (`info`). |
+| **Arbitrary Has**             | `has-[.custom-class]:block`             | `{ has: { '.custom-class': { display: 'block' } } }`       | An element, a class or an attribute. A state takes no colon: `checked`, as at the top level.            |
 
 A breakpoint, `dark`, `print` or a pseudo-element has no `has-*` form:
 `{ has: { sm: … } }` keeps `has-[:sm]` and is reported as
@@ -172,6 +174,7 @@ Styling children based on parent `group` class.
 | **Group Active**             | `group-active:text-white`                | `{ group: { active: { color: 'white' } } }`                        |                                          |
 | **Nested Groups**            | `group-hover/name:text-white`            | `{ group: { name: { hover: { color: 'white' } } } }`               | **Sugar**: Scope name as nested key.     |
 | **Arbitrary Groups**         | `group-[.is-published]:block`            | `{ group: { '.is-published': { display: 'block' } } }`             |                                          |
+| **Arbitrary Groups (named)** | `group-[.is-published]/card:block`       | `{ group: { card: { '.is-published': { display: 'block' } } } }`   | Name after the brackets.                 |
 | **Group Has**                | `group-has-[a]:block`                    | `{ group: { has: { a: { display: 'block' } } } }`                  |                                          |
 | **Group Has State**          | `group-has-checked:block`                | `{ group: { has: { checked: { display: 'block' } } } }`            | Tailwind's `has-*` form, as under `has`. |
 | **Group Has (named)**        | `group-has-checked/card:block`           | `{ group: { card: { has: { checked: { display: 'block' } } } } }`  | Name after the `has-*` form.             |
@@ -191,6 +194,7 @@ Styling based on previous sibling `peer` class.
 | **Peer Checked**            | `peer-checked:bg-blue-500`              | `{ peer: { checked: { bg: 'blue-500' } } }`                    |                                      |
 | **Differentiating Peers**   | `peer-checked/name:bg-blue-500`         | `{ peer: { name: { checked: { bg: 'blue-500' } } } }`          | **Sugar**: Scope name as nested key. |
 | **Arbitrary Peers**         | `peer-[.is-dirty]:block`                | `{ peer: { '.is-dirty': { display: 'block' } } }`              |                                      |
+| **Arbitrary Peers (named)** | `peer-[.is-dirty]/email:block`          | `{ peer: { email: { '.is-dirty': { display: 'block' } } } }`   | Name after the brackets.             |
 | **Peer Data**               | `peer-data-[active]:text-blue-500`      | `{ peer: { data: { active: { color: 'blue-500' } } } }`        | **Sugar**: Nested `data` key.        |
 | **Peer Data (value match)** | `peer-data-[state=open]:block`          | `{ peer: { data: { 'state=open': { display: 'block' } } } }`   | `=` in key → bracket form always.    |
 | **Peer ARIA**               | `peer-aria-checked:bg-blue-500`         | `{ peer: { aria: { checked: { bg: 'blue-500' } } } }`          | Standard states: bare form.          |

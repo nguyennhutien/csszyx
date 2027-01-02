@@ -207,8 +207,7 @@ describe('handleGroupPeer', () => {
 });
 
 describe('handleHas / handleNot / handleData / handleAria / handleSupports', () => {
-    it('handleHas: colon-prefixed, known-variant, and bare selectors', () => {
-        expect(cls({ has: { ':checked': { p: 4 } } })).toBe('has-[:checked]:p-4');
+    it('handleHas: known-variant and bare selectors', () => {
         expect(cls({ has: { hover: { p: 4 } } })).toBe('has-hover:p-4');
         expect(cls({ has: { sm: { p: 4 } } })).toBe('has-[:sm]:p-4');
         expect(cls({ has: { img: { p: 4 } } })).toBe('has-[img]:p-4');
@@ -585,16 +584,7 @@ describe('numeric, boolean-sugar, and finalValue classification', () => {
     });
 });
 
-describe('text-size + leading merge post-processing', () => {
-    it('merges a matching text-size and leading pair', () => {
-        // Number = spacing-scale leading (a numeric STRING would be the
-        // unitless ratio and merge bracketed: text-lg/[7]).
-        expect(cls({ text: 'lg', leading: 7 })).toBe('text-lg/7');
-    });
-    it('does NOT merge when prefixes differ (removeIndices stays empty)', () => {
-        // text-lg has no prefix; the leading sits under hover: — no merge.
-        expect(cls({ text: 'lg', hover: { leading: 7 } })).toBe('text-lg hover:leading-7');
-    });
+describe('the mangle map', () => {
     it('mangleMap rewrites the emitted classes', () => {
         expect(transform({ p: 4 }, { mangleMap: { 'p-4': 'x' } }).className).toBe('x');
     });

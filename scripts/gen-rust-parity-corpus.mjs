@@ -208,8 +208,8 @@ const corpus = [
     { textShadowColor: '--c' },
     { shadowColor: { color: '--c', op: 12.5 } },
     { dropShadowColor: { color: '--c', op: 40 } },
-    // Slash-modifier shapes the migrate reverse parser emits
-    // (text/leading is the documented two-token form the engines merge)
+    // Two keys, two classes: a size under a variant keeps the line height
+    { text: '4xl', leading: 'tight', md: { text: '6xl' } },
     { text: 'sm', leading: 6 },
     { text: 'base', leading: 1.5 },
     { text: '14px', leading: 6 },
@@ -271,7 +271,9 @@ const corpus = [
     { has: { firstChild: { p: 4 } } },
     { has: { 'first-child': { p: 4 } } },
     { has: { hover: { p: 4 } } },
-    { has: { ':checked': { p: 4 } } },
+    { has: { '[input:disabled]': { p: 4 } } },
+    { has: { '[data-error]': { p: 4 } } },
+    { group: { '[.is-open:hover]': { p: 4 } } },
     { has: { sm: { p: 4 } } },
     { has: { input: { disabled: { p: 4 } } } },
     { has: { not: { checked: { p: 4 } } } },

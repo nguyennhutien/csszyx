@@ -59,7 +59,7 @@ export interface SzDiagnosticArgs {
     'per-side-border-style': { readonly key: string; readonly value: string };
     'property-object': { readonly key: string; readonly nestedKeys: readonly string[] };
     'has-argument-variant': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly key: string };
-    'has-nested-state': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly argument: string; readonly state: string };
+    'has-nested-state': { readonly form: 'has' | 'group' | 'peer' | 'not'; readonly argument: string; readonly state: string; readonly under?: 'not' | 'data' | 'aria' };
     'non-variant-object': { readonly key: string };
     'unknown-field': { readonly owner: string; readonly member: string; readonly allowed: readonly string[] };
     'runtime-value': { readonly form: 'no-utility' | 'unread-object' | 'unfollowed-option'; readonly key: string };
@@ -182,7 +182,8 @@ export interface SzDiagnosticArgs {
     'safelist-unwritable': { readonly reason: string };
     'safelist-capped': { readonly max: number };
     'utility-collision': { readonly form: 'declared-twice' | 'theme-token'; readonly name: string };
-    'theme-scan-without-typescript': { readonly tsconfig: string; readonly includePath: string };
+    'theme-scan-without-typescript': { readonly tsconfig: string; readonly path: string; readonly includePath: string };
+    'theme-types-not-written': { readonly form: 'not-a-declaration' | 'not-generated' | 'not-written' | 'no-stylesheet' | 'no-token'; readonly path: string; readonly error?: string };
     'esbuild-mangle-unsupported': Readonly<Record<string, never>>;
     'mangle-selector-unparsable': { readonly selector: string; readonly error: string };
     'mangle-preserve-invalid': { readonly form: 'entry' | 'lone-star'; readonly index?: number; readonly got?: string };
@@ -526,6 +527,7 @@ export type SzDiagnosticId =
     | 'safelist-capped'
     | 'utility-collision'
     | 'theme-scan-without-typescript'
+    | 'theme-types-not-written'
     | 'esbuild-mangle-unsupported'
     | 'mangle-selector-unparsable'
     | 'mangle-preserve-invalid'

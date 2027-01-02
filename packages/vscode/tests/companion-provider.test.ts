@@ -117,6 +117,10 @@ describe('SzCompanionProvider', () => {
         );
         const hover = items?.find(item => item.label === 'hover');
         expect((hover?.insertText as { value: string } | undefined)?.value).toBe('hover: { $1 }');
+        const wide = items?.find(item => item.label === '2xl');
+        expect((wide?.insertText as { value: string } | undefined)?.value).toBe("'2xl': { $1 }");
+        const has = items?.find(item => item.label === 'has');
+        expect((has?.insertText as { value: string } | undefined)?.value).toBe('has: { $1 }');
     });
 
     it('opens per-key values on a standalone colon — no space required', () => {

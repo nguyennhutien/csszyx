@@ -116,6 +116,12 @@ export interface MigrateRustTableVerdict {
     class: string;
     /** Whether the table took the class as served. */
     served: boolean;
+    /**
+     * Present when no table knows the value and migrate read it as one the
+     * project added to the utility: `rounded-card` from a theme, or a class of
+     * the project's own stylesheet, such as `tab-label`.
+     */
+    guessed?: true;
 }
 
 /** An arbitrary value with a bare `_` the project's Tailwind was not asked about. */
@@ -157,7 +163,10 @@ export interface MigrateRustConversion {
     szObject: Record<string, unknown>;
     /** Tokens migrate could not convert, which stay in `className`. */
     unrecognized: string[];
-    /** Tokens the resolution map said to keep in `className`. */
+    /**
+     * Tokens that stay in `className` on purpose: the ones the resolution map
+     * keeps, and a `group` or `peer` marker beside the variants of its key.
+     */
     keepInClassName: string[];
     /**
      * Classes a migrate table decided because the project's Tailwind was not

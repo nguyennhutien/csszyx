@@ -10,7 +10,9 @@
  *
  * @param unread - Why no prefix was read, or null when one (or none) was.
  * @param skipped - Why the project's Tailwind could not be asked, or null.
- * @param decided - The classes a table decided, unasked.
+ * @param decided - The classes a table decided, unasked. One that migrate only
+ *   guessed is left out: most are CSS keywords (`items-center`), and a note
+ *   naming them would sit beside every answer.
  * @param spaced - What migrate wrote with every `_` of a value as a space.
  * @param spaced.values - The values, as the conversion names them.
  * @param spaced.skipped - Why the project's Tailwind could not be asked, or null.
@@ -19,13 +21,14 @@
 export function projectNote(
     unread: string | null,
     skipped: string | null,
-    decided: readonly { class: string }[] | undefined,
+    decided: readonly { class: string; guessed?: true }[] | undefined,
     spaced?: { values: readonly { value: string }[] | undefined; skipped: string | null },
 ): string | undefined {
     const parts: string[] = [];
     if (unread !== null) parts.push(`The classes were read without a Tailwind prefix: ${unread}.`);
-    if (skipped !== null && decided?.length) {
-        const classes = decided.map(verdict => `\`${verdict.class}\``).join(', ');
+    const settled = decided?.filter(verdict => !verdict.guessed) ?? [];
+    if (skipped !== null && settled.length > 0) {
+        const classes = settled.map(verdict => `\`${verdict.class}\``).join(', ');
         const why =
             skipped === unread
                 ? 'for the same reason'
@@ -35,7 +38,8 @@ export function projectNote(
     if (spaced?.skipped != null && spaced.values?.length) {
         const values = [...new Set(spaced.values.map(question => `\`${question.value}\``))];
         // A reason already given is named, not repeated.
-        const given = spaced.skipped === unread || (spaced.skipped === skipped && decided?.length);
+        const given =
+            spaced.skipped === unread || (spaced.skipped === skipped && settled.length > 0);
         const why = given ? 'for the same reason' : `: ${spaced.skipped}`;
         parts.push(
             `Each \`_\` of ${values.join(', ')} was written as a space, since the project's Tailwind could not be asked whether it keeps one (it does in a \`url()\`)${given ? ', ' : ''}${why}.`,

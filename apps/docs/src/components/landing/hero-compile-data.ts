@@ -38,7 +38,7 @@ export const compileData: CompileEntry[] = [
     { sz: "{lg: {peerChecked: {scale: 105}}}", tw: "lg:peer-checked:scale-105" },
     { sz: "{ariaExpanded: {flex: 1}}", tw: "aria-expanded:flex-1" },
     { sz: "{'in-[.group.is-published]': {bg: 'green-50'}}", tw: "in-[.group.is-published]:bg-green-50" },
-    { sz: "{has: {':checked': {text: 'blue-900'}}}", tw: "has-[:checked]:text-blue-900" },
+    { sz: "{has: {checked: {text: 'blue-900'}}}", tw: "has-checked:text-blue-900" },
     { sz: "{supports: {'display:grid': {gridCols: 2}}}", tw: "supports-[display:grid]:grid-cols-2" },
     { sz: "{motionReduce: {transition: 'none'}}", tw: "motion-reduce:transition-none" },
     { sz: "{bgImg: { gradient: 'conic', dir: 'at 50% 75%' }}", tw: "bg-conic-[at_50%_75%]" },

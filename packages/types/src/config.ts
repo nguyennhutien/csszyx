@@ -508,14 +508,36 @@ export interface BuildConfig {
 
     /**
      * CSS file(s) to scan for Tailwind v4 @theme blocks.
-     * When set, the plugin generates .csszyx/theme.d.ts with TypeScript augmentation
-     * for custom design tokens, enabling IntelliSense for user-defined colors, spacings, etc.
+     * When set, the types of the custom tokens come from these files alone, and
+     * the plugin writes them to `.csszyx/theme.d.ts`, or to the file `themeTypes`
+     * names.
      *
      * Accepts a single glob/path or an array of globs/paths.
      *
      * @example ['src/styles/theme.css', 'src/styles/tokens.css']
      */
     scanCss?: string | string[];
+
+    /**
+     * A `.d.ts` file to write the theme's types to, in place of
+     * `.csszyx/theme.d.ts`. Its path starts at the Vite `root` or the webpack
+     * `context`.
+     *
+     * Name one under the folder `tsconfig.json` already includes, and commit
+     * it: the breakpoints and tokens your CSS declares are then typed in every
+     * checkout, before its first build. The file changes only when the theme
+     * does.
+     *
+     * The types cover every `@theme` stylesheet of the project and of its
+     * `compileSources`, or the ones `scanCss` lists when it is set. A theme
+     * your CSS imports from another package is not among them. csszyx never
+     * replaces a file it did not write.
+     *
+     * Read by the Vite and webpack plugins.
+     *
+     * @example 'src/csszyx-theme.d.ts'
+     */
+    themeTypes?: string;
 
     /**
      * Compile a static sz object that a component imports from another module.

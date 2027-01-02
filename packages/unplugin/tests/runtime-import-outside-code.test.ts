@@ -7,9 +7,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { maskJsComments } from '@csszyx/tailwind-oracle/js-lexer';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { maskJsComments } from '../src/js-lexer.js';
 import { vitePlugin } from '../src/unplugin.js';
 
 type TransformHook = {

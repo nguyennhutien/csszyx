@@ -25,10 +25,16 @@ raw property tables can read them from the public `@csszyx/compiler` package.
 | `BOOLEAN_SHORTHANDS`      | `readonly string[]`        | Keys usable as bare boolean flags.            |
 | `KNOWN_VARIANTS`          | `readonly string[]`        | Recognized variant/modifier keys.             |
 | `SUGGESTION_MAP`          | `Record<string, string>`   | Alias → canonical `sz` key.                   |
+| `SZ_PROPERTY_KEYS`        | `readonly string[]`        | Typed keys that take a value.                 |
+| `SZ_VARIANT_KEYS`         | `readonly string[]`        | Typed keys that hold styles.                  |
 | `VALUE_SUGGESTIONS`       | `Record<string, string[]>` | Curated example values per `sz` key.          |
 
-`VALUE_SUGGESTIONS` is advisory: it lists common values for discovery and does
-not enumerate or validate the full value space of a property.
+`valueSuggestionsFor(key)` is what an editor offers: `VALUE_SUGGESTIONS` first,
+which sets the order, then every other keyword the `SzProps` type names for the
+key. `pnpm generate` reads the keys and the keywords from the type, so a change
+to `sz-props.ts` needs a regenerate, and the build stops until it has one.
+`editor-suggestions.test.ts` in `@csszyx/unplugin` holds the result to the type
+and to Tailwind. It does not enumerate the full value space of a property.
 
 ## License
 

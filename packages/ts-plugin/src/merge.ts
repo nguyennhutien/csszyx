@@ -1,5 +1,18 @@
 import type ts from 'typescript/lib/tsserverlibrary';
 
+/** Read an entry's name as the key or the value it stands for.
+ *
+ * TypeScript lists a key that is not an identifier, and a string value outside
+ * quotes, with the quotes it inserts: `"@md"`, `"darken"`.
+ * @param name - Entry name.
+ * @returns The name without those quotes.
+ */
+function plainName(name: string): string {
+    const quote = name.charAt(0);
+    const quoted = name.length > 2 && (quote === '"' || quote === "'") && name.endsWith(quote);
+    return quoted ? name.slice(1, -1) : name;
+}
+
 /** Merge csszyx additions into a base completion list.
  *
  * Base entries stay semantically authoritative: a name collision keeps the base
@@ -22,7 +35,9 @@ export function mergeCompletions(
     if (additions.length === 0) return prior;
     const baseEntries = prior?.entries ?? [];
     const identities = new Set(
-        baseEntries.slice(0, maxWork).map(item => `${item.name}\u0000${item.source ?? ''}`),
+        baseEntries
+            .slice(0, maxWork)
+            .map(item => `${plainName(item.name)}\u0000${item.source ?? ''}`),
     );
     const descriptions = new Map<string, string>();
     for (const item of additions) {
@@ -40,7 +55,7 @@ export function mergeCompletions(
     }
     let decorated = 0;
     const mergedBase = baseEntries.slice(0, maxWork).map(entry => {
-        const description = descriptions.get(entry.name);
+        const description = descriptions.get(plainName(entry.name));
         if (description === undefined || entry.labelDetails?.description) return entry;
         decorated += 1;
         return { ...entry, labelDetails: { ...entry.labelDetails, description } };

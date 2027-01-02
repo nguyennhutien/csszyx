@@ -32,9 +32,7 @@ export const migrateSchema = z.object({
     injectTodos: z
         .boolean()
         .optional()
-        .describe(
-            'If true, inserts {/* @sz-todo: ... */} comments above elements with unrecognized classes.',
-        ),
+        .describe('If true, adds a @sz-todo comment above each element with unrecognized classes.'),
 });
 
 /** Validated input type for the csszyx_migrate tool. */

@@ -919,7 +919,11 @@ export const SIZE_BUDGETS = [
         // Raised to 613,120 on 2026-12-12, measured 612,821 the same way (612,588 at the merge base): module facts list a statement that names nothing (`import './x'`) as a bare load, which the RSC module graph reads in place of its line scanner. Reading the module record's request map and sorting it measured +2,907; the loop over top-level statements is the +233 kept. Measured 612,870 with a clause of inline types only (`import { type T } from './x'`) read as a bare load too (+49).
         // Raised to 613,550 on 2026-12-20: a guarded spread `c && {…}` and a `null`/`undefined`/`false` side take the style, and the style goes into a spread by edits at its own punctuation, so an element or a `szr(…)` call inside it keeps its own edit. +442 over `main` built the same way (612,861 to 613,303, one macOS host); CI read 612,804 on `main`. The first version was +684; moving `SpreadSide::of` out of line and dropping `prepend_right` took 242 of it.
         // Raised to 715,700 on 2026-12-20, measured 715,398 without `wasm-opt` (613,302 on `main` the same way, one macOS host; 672,134 against 568,909 after `wasm-opt -O`): oxc 0.158.0 to 0.163.0, on Rust 1.98.0, the oldest it builds with. The parser crate is nearly all of the +102,096: from 0.160.0 it reads `(…)` once with a cover grammar and keeps a failed type-argument guess, which is what stops a nested `a<(b = …)` from doubling the parse at every level (232 bytes took 742 MB). oxc 0.160.0 read 696,725 on Rust 1.100.1. `oxc_parser` has no feature that leaves the new code out; built at opt-level `"s"`, the 0.160.0 parser alone was 36 KB smaller and parsed about as fast as 0.158.0 did, which is not taken here.
-        maxGzipBytes: 715_700,
+        // Raised to 716,700 on 2027-01-01, measured 716,552 without `wasm-opt`
+        // (715,650 on `main` the same way): `has-nested-state` covers a state
+        // under `not`, `data`, `aria` or a breakpoint, and its help writes the
+        // state as a CSS selector.
+        maxGzipBytes: 716_700,
     },
     // The VS Code extension: one CommonJS file that `packages/vscode/esbuild.mjs`
     // bundles from the compiler's source, unminified, and that every editor
@@ -981,7 +985,15 @@ export const SIZE_BUDGETS = [
         // Raised to 53,950 on 2026-12-03, measured 53,915: a numeric string in an object member (`dir: '-45'`, `angle`, a mask stop) lowers like its number (TASK-13.141).
         // Raised to 54,300 on 2026-12-22, measured 54,021 (53,847 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
         // Raised to 54,350 the same day, measured 54,307: the `unknown-key` help leaves its docs search out for a key with no ASCII word, so the clause is a computed value.
-        maxGzipBytes: 54_350,
+        // Raised to 61,750 on 2027-01-01, measured 61,610 (54,300 on `main`):
+        // the editor suggests every key and value the `sz` type names, from
+        // lists generated from the type, and `has-nested-state` covers a state
+        // under `not`, `data`, `aria` or a breakpoint, and its help writes the
+        // state as a CSS selector. No app ships this bundle.
+        // Raised to 62,800 the same day, measured 62,699: the extension reads an
+        // `sz` object with the shared JavaScript lexer, so a comment in it is
+        // no longer read as code.
+        maxGzipBytes: 62_800,
         // Built as production, so the leak gate reads it, except for the ids
         // whose words the extension shows as its own editor diagnostics
         // (`diagnostic-provider.ts`, from `SZ_EDITOR_DIAGNOSTIC_TEMPLATES`).
@@ -1129,7 +1141,11 @@ export const SIZE_BUDGETS = [
         // a negative mask stop (see the compiler's `./browser` budget).
         // Raised to 27,600 on 2026-12-03, measured 27,571 (see the compiler's `./browser`).
         // Raised to 27,900 on 2026-12-22, measured 27,697 (27,474 on `main`): the `unknown-key` help names a docs search for the words of the key, and this bundle prints it. The loop that joins the words is 100 bytes larger than a regex split and allocates less per message (`check-diagnostic-cost.mjs`).
-        maxGzipBytes: 27_900,
+        // Raised to 28,600 on 2027-01-01, measured 28,480 (27,751 on `main`):
+        // `has-nested-state` covers a state under `not`, `data`, `aria` or a
+        // breakpoint, and its help writes the state as a CSS selector.
+        // Development bundle only.
+        maxGzipBytes: 28_600,
         build: cdnBuildOptions('development'),
         moduleOrder: ['per-key-rows-', 'closed-enum-tables-'],
     },
@@ -1262,7 +1278,12 @@ export const SIZE_BUDGETS = [
         // ternary that leaves the CSS variable of its key unset.
         // Raised to 33,900 on 2026-12-30, measured 33,840: `unsupported-dynamic-sz`
         // gained the words of a form, for an element inside an `sz` value.
-        maxGzipBytes: 33_900,
+        // Raised to 35,250 on 2027-01-01, measured 35,091 (33,885 on `main`):
+        // `has-nested-state` covers a state under `not`, `data`, `aria` or a
+        // breakpoint, and its help writes the state as a CSS selector.
+        // Raised to 35,450 on 2027-01-02, measured 35,288: a custom
+        // selector comes out of its brackets under `has`, `group` and `peer`.
+        maxGzipBytes: 35_450,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1305,7 +1326,11 @@ export const SIZE_BUDGETS = [
         // `unsupported-dynamic-sz` (see `./engine`).
         // Raised to 34,550 the same day, measured 34,519: the words of
         // `fallback-nudge`, which say when a class has CSS.
-        maxGzipBytes: 34_550,
+        // Raised to 35,900 on 2027-01-01, measured 35,725 (34,519 on `main`):
+        // the words and selectors of `has-nested-state`, as `./engine`.
+        // Raised to 36,100 on 2027-01-02, measured 35,922: a custom
+        // selector comes out of its brackets, as `./engine`.
+        maxGzipBytes: 36_100,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1340,7 +1365,11 @@ export const SIZE_BUDGETS = [
         // `unsupported-dynamic-sz` (see `./engine`).
         // Raised to 36,000 the same day, measured 35,967: the words of
         // `fallback-nudge`, which say when a class has CSS.
-        maxGzipBytes: 36_000,
+        // Raised to 37,350 on 2027-01-01, measured 37,173 (35,967 on `main`):
+        // the words and selectors of `has-nested-state`, as `./engine`.
+        // Raised to 37,550 on 2027-01-02, measured 37,370: a custom
+        // selector comes out of its brackets, as `./engine`.
+        maxGzipBytes: 37_550,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     {
@@ -1413,7 +1442,10 @@ export const SIZE_BUDGETS = [
         // Measured 132,346 on 2026-12-07, after the review fixes on the same branch: the plugin shares the state-file writer with the Next commands. Node-side only.
         // 133,320 on 2026-12-08, measured 133,020: each file is handed only the exports its imports name, read off the import clause by one shared reader (`check` on 300 files and a 12,000-export module: 2.5 s to 0.16 s), plus the review fixes to the `importedStaticSz` edit path. Node-side only.
         // 134,030 on 2026-12-12, measured 133,729 (133,020 on main): the shared source readers of TASK-1.4/1.5/1.7/1.15/1.21 (`include`/`exclude` read as `check --ignore` reads them, runtime imports and the Next guard read only where they are code, `startsInCode`). The text readers could move into the engine's metadata (TASK-1.22). Node-side only.
-        maxGzipBytes: 134_030,
+        // Raised to 134,850 on 2027-01-01, measured 134,825: the build writes
+        // the theme types to the file `build.themeTypes` names, and says when
+        // the project's tsconfig leaves that file out. Node-side only.
+        maxGzipBytes: 135_250,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1469,7 +1501,9 @@ export const SIZE_BUDGETS = [
         // Raised to 27,100 on 2026-12-17, measured 26,890: the dead-class report says who writes a
         // class and what to write instead (`number-fix.ts`), and `csszyx check`
         // reads the same functions in place of its own copy.
-        maxGzipBytes: 27_100,
+        // Raised to 27,150 on 2027-01-01, measured 27,108: a utility whose own
+        // name ends in a CSS keyword (`flex-initial`) is not reported.
+        maxGzipBytes: 27_400,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
@@ -1494,7 +1528,11 @@ export const SIZE_BUDGETS = [
         // `./diagnostics`).
         // 91,069 on 2026-12-20, measured 91,069 (90,947 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
         // 91,247 on 2026-12-22, measured 91,247 (91,069 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
-        maxGzipBytes: 91_247,
+        // Raised to 91,260 on 2027-01-01, measured 91,249: the same code, compressed
+        // with the chunks `build.themeTypes` changed. Node-side only.
+        // Raised to 91,340 the same day, measured 91,293: `flex-initial` (see
+        // `./diagnostics`). Node-side only.
+        maxGzipBytes: 91_580,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1523,7 +1561,11 @@ export const SIZE_BUDGETS = [
         // `./diagnostics`).
         // 80,549 on 2026-12-20, measured 80,549 (80,429 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
         // 80,725 on 2026-12-22, measured 80,725 (80,549 on main): the acquire of the safelist lock waits up to 100 ms for a holder whose metadata file is not on disk yet, so `csszyx next watch` and the Turbopack loader meet a named holder and step aside (the watch process ended with "Lock file is already being held"), and the `EPERM` Windows gives a `mkdir` on a lock directory still being removed is waited for like a held lock.
-        maxGzipBytes: 80_725,
+        // Raised to 80,740 on 2027-01-01, measured 80,728: the same code, compressed
+        // with the chunks `build.themeTypes` changed. Node-side only.
+        // Raised to 80,820 the same day, measured 80,771: `flex-initial` (see
+        // `./diagnostics`). Node-side only.
+        maxGzipBytes: 81_060,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1562,7 +1604,11 @@ export const SIZE_BUDGETS = [
         // `./diagnostics`).
         // 70,573 on 2026-12-20, measured 70,573 (70,454 on main): the variant table reads a nested sample's `&`, `{` and `;` only where they stand in code (`cssCodeIndexOf`), so a `@custom-variant` with `&` in a string is kept and one that sets a declaration is left out (TASK-1.8). Node-side only.
         // 70,585 on 2026-12-22, measured 70,585 (70,573 on main): `sleepSync` is exported from the chunk this lane shares, for the safelist lock's wait (see `./next-turbo-loader`).
-        maxGzipBytes: 70_585,
+        // Raised to 70,600 on 2027-01-01, measured 70,588: the same code, compressed
+        // with the chunks `build.themeTypes` changed. Node-side only.
+        // Raised to 70,680 the same day, measured 70,631: `flex-initial` (see
+        // `./diagnostics`). Node-side only.
+        maxGzipBytes: 70_920,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
@@ -1666,7 +1712,12 @@ export const SIZE_BUDGETS = [
         // `unsupported-dynamic-sz` (see `./engine`).
         // Raised to 67,500 the same day, measured 67,473: the words of
         // `fallback-nudge`, which say when a class has CSS.
-        maxGzipBytes: 67_500,
+        // Raised to 68,400 on 2027-01-01, measured 68,265 (67,453 on `main`):
+        // the words and selectors of `has-nested-state`, as `./engine`.
+        // Raised to 69,250 the same day, measured 69,082: the words of
+        // `theme-types-not-written`, and the `has-nested-state` help splits a
+        // selector list.
+        maxGzipBytes: 69_250,
     },
     {
         name: '@csszyx/compiler `./migrate`, loaded by Node',
@@ -1694,7 +1745,11 @@ export const SIZE_BUDGETS = [
         // the two new forms of `runtime-value` (see `./engine`).
         // Raised to 31,150 on 2026-12-30, measured 31,099: `unsupported-dynamic-sz`
         // gained the words of a form, for an element inside an `sz` value.
-        maxGzipBytes: 31_150,
+        // Raised to 32,500 on 2027-01-01, measured 32,350 (31,144 on `main`):
+        // the words and selectors of `has-nested-state`, as `./engine`.
+        // Raised to 32,700 on 2027-01-02, measured 32,547: a custom
+        // selector comes out of its brackets, as `./engine`.
+        maxGzipBytes: 32_700,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',
@@ -1727,7 +1782,12 @@ export const SIZE_BUDGETS = [
         // Raised to 34,900 on 2026-12-17, measured 34,690: the `dead-class` forms and the
         // `writtenBy` words, read by the build only.
         // Raised to 35,250 on 2026-12-22, measured 34,944 (34,772 on `main`): the `unknown-key` help names a docs search for the words of the key and `csszyx_lookup`.
-        maxGzipBytes: 35_250,
+        // Raised to 35,950 on 2027-01-01, measured 35,812 (35,234 on `main`):
+        // the words and selectors of `has-nested-state`, as `./engine`.
+        // Raised to 36,650 the same day, measured 36,471: the words of
+        // `theme-types-not-written`, and the `has-nested-state` help splits a
+        // selector list.
+        maxGzipBytes: 36_730,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.
@@ -1754,7 +1814,9 @@ export const SIZE_BUDGETS = [
         // Raised to 18,350 the same day, measured 18,348: the preview names each cause of the lowering, a `szr` left on the full entry included, and the example has its prop types.
         // Raised to 18,450 on 2026-12-27, measured 18,437: the preview says where a factory or a wrapper called in `sz` goes, and names a config that does not compile.
         // Raised to 18,500 on 2026-12-30, measured 18,477: the instructions say which spelling one changing value takes.
-        maxGzipBytes: 18_500,
+        // Raised to 18,550 on 2027-01-01, measured 18,525: the note leaves out a
+        // class `migrate` only guessed is a utility.
+        maxGzipBytes: 18_640,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

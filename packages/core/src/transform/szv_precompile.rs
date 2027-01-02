@@ -160,33 +160,16 @@ pub(crate) fn parity_safe_scalar_string(value: &StaticSzValue) -> Option<String>
     }
 }
 
-/// Canonical name for one sz key — fusion families collapse to a shared
-/// token, everything else stands for its own NAME: deep merge collapses by
-/// key name, so a prefix-based canon would only manufacture false conflicts
-/// (`flexDir` and `flexWrap` both emit `flex-*` yet never collapse).
-/// Mirrors `canonicalSzKey`.
-fn canonical_sz_key(key: &str) -> &str {
-    match key {
-        "text" | "leading" | "lineHeight" => "text\u{0}leading",
-        _ => key,
-    }
-}
-
 /// One collected leaf: the canonical path the conflict test compares, and what
 /// the verdict on a conflict needs to know about how the leaf was written.
 ///
-/// Canonical folds a fusion family to a shared token so `leading` and `text`
-/// are seen to collide; `raw` is the author's own dot-joined path, because
-/// reporting the canonical form would name a key they never wrote.
+/// `raw` is the author's own dot-joined path from the config root, which a
+/// report names.
 struct CanonicalLeaf {
     canonical: String,
     raw: String,
-    /// The key at the end of the path, as written.
-    key: String,
     /// The member names of a property's object form (`{ color, op }`).
     members: Option<Vec<String>>,
-    /// Whether the key sits directly in its branch, under no variant.
-    top_level: bool,
 }
 
 /// Collect every canonical LEAF path of one branch, NUL-joined.
@@ -197,11 +180,10 @@ fn collect_canonical_leaf_paths(
     out: &mut Vec<CanonicalLeaf>,
 ) {
     for property in &branch.properties {
-        let canon = canonical_sz_key(&property.key);
         let path = if prefix.is_empty() {
-            canon.to_string()
+            property.key.clone()
         } else {
-            format!("{prefix}\u{0}{canon}")
+            format!("{prefix}\u{0}{}", property.key)
         };
         let raw = joined_config_path(raw_prefix, &property.key);
         // A nested object under a PROPERTY key is a fusion unit (the
@@ -220,9 +202,7 @@ fn collect_canonical_leaf_paths(
         out.push(CanonicalLeaf {
             canonical: path,
             raw,
-            key: property.key.clone(),
             members,
-            top_level: prefix.is_empty(),
         });
     }
 }
@@ -248,9 +228,6 @@ fn leaves_conflict(a: &CanonicalLeaf, b: &CanonicalLeaf) -> bool {
 /// member by member: a member only the earlier one sets stays, and the two
 /// make a class neither branch has.
 fn later_replaces(earlier: &CanonicalLeaf, later: &CanonicalLeaf) -> bool {
-    if earlier.canonical != later.canonical || earlier.key != later.key {
-        return false;
-    }
     match (&earlier.members, &later.members) {
         (Some(kept), Some(set)) => kept.iter().all(|member| set.contains(member)),
         _ => true,
@@ -331,8 +308,8 @@ fn branch_keys_canonicalizable(branch: &StaticSzObject) -> bool {
         // keys are admitted: on a flag utility the boolean IS the canonical
         // spelling — Tailwind has no value form for `sr-only` — and measured
         // merged vs separate, no flag composites with any property key or
-        // any other flag the way `text` + `leading` does. So the flag's own
-        // name identifies its target. Mirrors the TypeScript walk.
+        // any other flag. So the flag's own name identifies its target.
+        // Mirrors the TypeScript walk.
         match &property.value {
             StaticSzValue::Object(nested) => branch_keys_canonicalizable(nested),
             _ if property_prefix(&property.key).is_some()
@@ -416,13 +393,7 @@ pub(crate) fn table_refusal(config: &StaticSzvConfig) -> Option<TableRefusal> {
             if !leaves_conflict(base, leaf) {
                 continue;
             }
-            // The collected classes of a branch are lowered with the plain keys
-            // of `base` beside it, so `text` + `leading` is collected fused.
-            let collected_fused = base.top_level
-                && leaf.top_level
-                && base.members.is_none()
-                && leaf.members.is_none();
-            if !collected_fused && !later_replaces(base, leaf) {
+            if !later_replaces(base, leaf) {
                 return Some(TableRefusal::Fused(base.raw.clone()));
             }
             refusal = Some(TableRefusal::Collected);
@@ -779,9 +750,7 @@ mod tests {
         let path = |value: &str| CanonicalLeaf {
             canonical: value.to_string(),
             raw: String::new(),
-            key: String::new(),
             members: None,
-            top_level: true,
         };
         assert!(leaves_conflict(&path("p"), &path("p")));
         assert!(leaves_conflict(&path("md"), &path("md\u{0}p")));
@@ -792,8 +761,6 @@ mod tests {
 
     #[test]
     fn raw_paths_keep_the_authors_own_keys_under_their_root() {
-        // `leading` canonicalizes to a shared fusion token; the diagnostic has
-        // to say `leading`, which is the word in the author's file.
         let branch = object(vec![
             entry("leading", text("tight")),
             entry("hover", nested(vec![entry("color", text("sub"))])),
@@ -925,7 +892,7 @@ mod tests {
     }
 
     #[test]
-    fn fusion_family_conflicts_across_dimensions() {
+    fn a_text_size_and_a_leading_in_two_dimensions_do_not_conflict() {
         let config = config_from(vec![entry(
             "variants",
             nested(vec![
@@ -940,7 +907,7 @@ mod tests {
             ]),
         )])
         .expect("well-shaped config qualifies");
-        assert!(table_refusal(&config).is_some());
+        assert_eq!(table_refusal(&config), None);
     }
 
     #[test]
@@ -1332,12 +1299,9 @@ mod tests {
                 bg(nested(vec![color()])),
                 vec![bg(nested(vec![color(), half()]))],
             ),
-            // The branch is collected with the base's plain keys beside it, so
-            // `text-lg/7` is among the collected classes.
-            styles(
-                vec![entry("text", text("lg"))],
-                vec![vec![entry("leading", number(7.0))]],
-            ),
+            // A variant key set to a value in one branch and a style in another.
+            styles(vec![entry("hover", text("x"))], vec![hover(4.0)]),
+            styles(hover(2.0), vec![vec![entry("hover", text("x"))]]),
         ] {
             assert_eq!(table_refusal(&config), Some(TableRefusal::Collected));
         }
@@ -1349,22 +1313,15 @@ mod tests {
         let bg = |member: StaticSzProperty| vec![entry("bg", nested(vec![member]))];
         let red = || entry("color", text("red-500"));
         let half = || entry("op", number(50.0));
-        let size = || vec![entry("text", text("lg"))];
-        let line = || vec![entry("leading", number(7.0))];
         let hover = |style: Vec<StaticSzProperty>| vec![entry("hover", nested(style))];
         for (config, path) in [
             // The base property: one position, however many variants meet it.
             (styles(bg(red()), vec![bg(half()), bg(half())]), "base.bg"),
             (
-                styles(hover(size()), vec![hover(line())]),
-                "base.hover.text",
+                styles(hover(bg(red())), vec![hover(bg(half()))]),
+                "base.hover.bg",
             ),
-            // The second dimension in declaration order, down to the property
-            // and in the author's own key.
-            (
-                styles(vec![], vec![size(), line()]),
-                "variants.b.on.leading",
-            ),
+            // The second dimension in declaration order, down to the property.
             (
                 styles(vec![], vec![bg(red()), vec![], bg(half())]),
                 "variants.c.on.bg",
@@ -1373,9 +1330,12 @@ mod tests {
             (
                 styles(
                     vec![entry("p", number(1.0))],
-                    vec![[size(), vec![entry("p", number(2.0))]].concat(), line()],
+                    vec![
+                        [bg(red()), vec![entry("p", number(2.0))]].concat(),
+                        bg(half()),
+                    ],
                 ),
-                "variants.b.on.leading",
+                "variants.b.on.bg",
             ),
         ] {
             let named = Some(TableRefusal::Fused(path.to_string()));

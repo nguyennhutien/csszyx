@@ -19,10 +19,9 @@ import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { VariantTable } from '@csszyx/tailwind-oracle';
-
+import { walkJsLiterals } from '@csszyx/tailwind-oracle/js-lexer';
 import { atomicWriteFileSync } from './atomic-write.js';
 import { insertAfterUseDirective } from './directive-prologue.js';
-import { walkJsLiterals } from './js-lexer.js';
 import { sideEffectImport } from './theme-groups-file.js';
 import { VARIANT_TABLE_VIRTUAL_ID } from './virtual-modules.js';
 

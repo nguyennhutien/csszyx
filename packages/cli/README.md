@@ -152,8 +152,8 @@ and the production build prints its own verdict on that trade. Full reference:
 > This command reads a v3 `tailwind.config.js` through Tailwind's own `resolveConfig()`
 > and writes TypeScript declarations for its theme. Tailwind v4 replaced that config with
 > `@theme {}` blocks in CSS and removed `resolveConfig()`, so on v4 there is nothing to
-> read and nothing to generate: use the plugin's `build.scanCss` option instead
-> ([Plugin Config docs](/docs/reference/config)).
+> read and nothing to generate: use the plugin's `build.themeTypes` option instead
+> ([Plugin Config docs](https://csszyx.com/docs/reference/config/#theme-types-themetypes)).
 >
 > `tailwindcss@3` is an **optional peer** of `@csszyx/cli` rather than a dependency: it is
 > 12 MB across 37 packages for this one command, and `csszyx check` in a CI runner should

@@ -52,14 +52,14 @@ const App: React.FC = () => {
                         New Features
                     </h2>
                     <div sz={{ display: 'grid', gridCols: 1, md: { gridCols: 3 }, gap: 6 }}>
-                        {/* Text/Leading shorthand */}
+                        {/* Text and leading */}
                         <div sz={{ p: 6, bg: 'slate-800', rounded: 'xl', border: true, borderColor: 'slate-700' }}>
                             <h3 sz={{ text: 'lg', weight: 'semibold', color: 'emerald-400', mb: 3 }}>Text/Leading</h3>
                             <p sz={{ text: 'lg', leading: 7, color: 'slate-300' }}>
-                                text-lg/7 merged shorthand
+                                text-lg leading-7
                             </p>
                             <p sz={{ text: 'sm', leading: 'tight', color: 'slate-400', mt: 2 }}>
-                                text-sm/tight keyword
+                                text-sm leading-tight
                             </p>
                         </div>
 

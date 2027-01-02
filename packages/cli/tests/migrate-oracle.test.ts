@@ -109,6 +109,130 @@ describe('csszyx migrate — the project answers where a table would', () => {
         expect(after).toContain('p: 4');
     });
 
+    // A stylesheet's own class that starts like a utility (`.tab-label`) read
+    // as a value of that utility's key. Two on one element left one: the other
+    // went from the file without a word.
+    it("keeps the project's own class names that start like a utility", async () => {
+        const cwd = tailwindProject({
+            'src/app.css':
+                '@import "tailwindcss";\n.tab-label { color: red; }\n.col-text { color: red; }\n',
+            'src/App.tsx':
+                'export const App = () => <div className="tab-label tab-label--on col-text p-4 items-center" />;\n',
+        });
+
+        const after = await migrated(cwd, 'src/App.tsx');
+
+        expect(after).toContain('className="tab-label tab-label--on col-text"');
+        expect(after).toMatch(/sz=\{\{ p: 4, items: 'center' \}\}/);
+    });
+
+    it('migrates a name the project adds to a utility', async () => {
+        const cwd = tailwindProject({
+            'src/app.css':
+                '@import "tailwindcss";\n@theme { --radius-card: 1rem; --color-brand: red; }\n',
+            'src/App.tsx':
+                'export const App = () => <div className="rounded-card bg-brand/50 p-4" />;\n',
+        });
+
+        const after = await migrated(cwd, 'src/App.tsx');
+
+        expect(after).not.toContain('className');
+        expect(after).toContain("rounded: 'card'");
+        expect(after).toContain("bg: { color: 'brand', op: 50 }");
+    });
+
+    // `migrate ../ui` from the app: the package holds components and no
+    // stylesheet, and the app's Tailwind is the one that serves its classes.
+    it.each(['ui', 'web/src/pages'])(
+        "asks the project's Tailwind about the folder %s, which holds no stylesheet",
+        async folder => {
+            const root = tailwindProject({
+                'web/src/app.css': '@import "tailwindcss" prefix(tw);\n',
+                [`${folder}/App.tsx`]:
+                    'export const App = () => <div className="tw:tab-label tw:items-center" />;\n',
+            });
+            vi.spyOn(console, 'log').mockImplementation(() => {});
+            vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+            await migrate({
+                cwd: path.join(root, folder),
+                // As the command passes it: from the folder the shell is in.
+                projectDir: path.relative(process.cwd(), path.join(root, 'web')),
+                injectTodos: false,
+            });
+
+            const after = readFileSync(path.join(root, folder, 'App.tsx'), 'utf8');
+            expect(after).toContain('className="tw:tab-label"');
+            expect(after).toContain("items: 'center'");
+        },
+    );
+
+    it("asks the project's Tailwind when `--cwd` is a relative path", async () => {
+        const root = tailwindProject({
+            'src/app.css': '@import "tailwindcss";\n',
+            'src/App.tsx': 'export const App = () => <div className="tab-label p-4" />;\n',
+        });
+
+        const after = await migrated(path.relative(process.cwd(), root), 'src/App.tsx');
+
+        expect(after).toContain('className="tab-label"');
+    });
+
+    it("asks a folder's own stylesheet before the project's", async () => {
+        const root = tailwindProject({
+            'web/src/app.css': '@import "tailwindcss";\n',
+            'ui/app.css': '@import "tailwindcss";\n@theme { --radius-card: 1rem; }\n',
+            'ui/App.tsx': 'export const App = () => <div className="rounded-card" />;\n',
+        });
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await migrate({
+            cwd: path.join(root, 'ui'),
+            projectDir: path.join(root, 'web'),
+            injectTodos: false,
+        });
+
+        expect(readFileSync(path.join(root, 'ui/App.tsx'), 'utf8')).toContain("rounded: 'card'");
+    });
+
+    // Run inside a package of components, whose app holds the Tailwind entry:
+    // two names of the package's own read as two values of one key, and the
+    // later one took the earlier one's place.
+    it("asks Tailwind's defaults and the folder's own `@theme` when nothing there imports Tailwind", async () => {
+        const cwd = tailwindProject({
+            'src/styles/theme.css': '@theme { --color-brand: red; }\n',
+            'src/Tab.tsx':
+                "export const Tab = ({ on }) => <div className={clsx('tab-item', on && 'tab-item--on')}><b className=\"col-text bg-brand items-center\" /></div>;\n",
+        });
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await migrate({ cwd, injectTodos: false });
+
+        const after = readFileSync(path.join(cwd, 'src/Tab.tsx'), 'utf8');
+        expect(after).toContain("className={clsx('tab-item', on && 'tab-item--on')}");
+        expect(after).toContain("className=\"col-text\" sz={{ bg: 'brand', items: 'center' }}");
+        expect(log.mock.calls.join('\n')).toMatch(
+            /No stylesheet in this folder imports Tailwind.*run `csszyx migrate <dir>` from the app/,
+        );
+    });
+
+    it('says nothing of the defaults when they serve every class', async () => {
+        const cwd = tailwindProject({
+            'src/App.tsx': 'export const App = () => <div className="items-center" />;\n',
+        });
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await migrate({ cwd, injectTodos: false });
+
+        expect(readFileSync(path.join(cwd, 'src/App.tsx'), 'utf8')).toContain(
+            "sz={{ items: 'center' }}",
+        );
+        expect(log.mock.calls.join('\n')).not.toContain('No stylesheet in this folder');
+    });
+
     it('falls back to the table when there is no Tailwind v4 to ask', async () => {
         const cwd = tailwindProject(
             {
@@ -282,10 +406,18 @@ describe('csszyx migrate — an `_` in an arbitrary value, as the project reads 
         expect(out).toContain('1fr 2fr');
     });
 
-    it('writes each `_` as a space when no stylesheet can be asked', async () => {
+    it("reads it with Tailwind's defaults when no stylesheet imports Tailwind", async () => {
         const cwd = tailwindProject({
             'src/A.tsx': 'export const A = () => <div className="bg-[url(/a_b.png)]" />;\n',
         });
+        expect(await migrated(cwd, 'src/A.tsx')).toContain(`'url(/a_b.png)'`);
+    });
+
+    it('writes each `_` as a space when there is no Tailwind to ask', async () => {
+        const cwd = tailwindProject(
+            { 'src/A.tsx': 'export const A = () => <div className="bg-[url(/a_b.png)]" />;\n' },
+            { tailwind: false },
+        );
         expect(await migrated(cwd, 'src/A.tsx')).toContain(`'url(/a b.png)'`);
     });
 });

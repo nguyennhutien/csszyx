@@ -46,7 +46,10 @@ const POOL = [
     'h-2',
     'size-8',
     'text-sm',
+    'text-lg',
+    'text-lg/7',
     'leading-4',
+    '[line-height:2]',
     'text-red-500',
     'border',
     'border-2',
@@ -129,6 +132,27 @@ function subtracted(
         return !over.includes(className) && !(id !== undefined && covered.has(id));
     });
 }
+
+describe('a size and a line height', () => {
+    // `leading-6` is last of these in the stylesheet, so beside `text-lg/7` it
+    // would set the line height of a list that ends in another one.
+    it.each([
+        ['leading-6 text-lg/7', 'text-lg/7'],
+        ['text-sm leading-6 text-lg/7', 'text-lg/7'],
+        ['leading-6 [line-height:2]', '[line-height:2]'],
+        ['hover:leading-6 hover:text-lg/7', 'hover:text-lg/7'],
+        // A named size reads the line height `leading-6` sets, so both stay.
+        ['leading-6 text-sm text-lg', 'leading-6 text-lg'],
+        ['text-lg/7 leading-6', 'text-lg/7 leading-6'],
+        ['leading-6 md:text-lg/7', 'leading-6 md:text-lg/7'],
+        ['leading-6! text-lg/7', 'leading-6! text-lg/7'],
+        ['text-lg/7 text-sm', 'text-sm'],
+    ])('%s becomes %s', (before, after) => {
+        const list = before.split(' ');
+        registerMergeSignatures(createMergeSignatureTable(list, name => model.signature(name)));
+        expect(_szcn(before)).toBe(after);
+    });
+});
 
 describe('whether an sz beside a class name would remove one of its classes', () => {
     it('agrees with the engine’s subtraction, from the model and from the table', () => {

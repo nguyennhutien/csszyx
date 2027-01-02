@@ -3,8 +3,8 @@
  *
  * A signature covers another when the two agree on `!important`, a class that
  * sets only custom properties is covered only by another such class, and in
- * every context the other writes, whichever way the text runs, it writes every
- * property the other writes there. The table asks only the pairs that can
+ * every context the other writes, whichever way the text runs, it writes or
+ * settles every property the other writes there. The table asks only the pairs that can
  * cover; this file asks all of them, on seeded random signatures that share
  * contexts, mix logical and physical sides, and hold no rule or a rule that
  * writes nothing.
@@ -73,7 +73,8 @@ function randomSignatures(next: (bound: number) => number): Record<string, Merge
             for (let property = next(4); property > 0; property--) {
                 properties.add(PROPERTIES[next(PROPERTIES.length)] as string);
             }
-            rules.push({ context, properties: [...properties].sort() });
+            const settles = next(4) === 0 ? { settles: [next(2) === 0 ? '--tw-a' : '--tw-b'] } : {};
+            rules.push({ context, properties: [...properties].sort(), ...settles });
         }
         signatures[`c${index}`] = next(10) === 0 ? null : { rules, important: next(5) === 0 };
     }
@@ -97,7 +98,9 @@ function covers(later: MergeSignature, earlier: MergeSignature): boolean {
             const covering = later.rules.find(candidate => candidate.context === rule.context);
             if (covering === undefined) return false;
             const written = new Set(
-                covering.properties.map(name => horizontalProperty(name, direction)),
+                [...covering.properties, ...(covering.settles ?? [])].map(name =>
+                    horizontalProperty(name, direction),
+                ),
             );
             return rule.properties.every(name => written.has(horizontalProperty(name, direction)));
         }),

@@ -60,19 +60,19 @@ describe.each(ENGINES)('branches that fuse into one class (%s)', (_name, engine)
         ],
         [
             'a pair under a variant key',
-            "{ base: { hover: { text: 'lg' } }, variants: { c: { b: { hover: { leading: 7 } } } } }",
-            'base.hover.text',
+            "{ base: { hover: { bg: { color: 'red-500', op: 50 } } }, variants: { c: { b: { hover: { bg: { color: 'blue-500' } } } } } }",
+            'base.hover.bg',
         ],
         [
             'two dimensions',
-            "{ variants: { size: { lg: { text: 'lg' } }, line: { a: { leading: 7 } } } }",
-            'variants.line.a.leading',
+            "{ variants: { tone: { red: { bg: { color: 'red-500', op: 50 } } }, dim: { a: { bg: { color: 'blue-500' } } } } }",
+            'variants.dim.a.bg',
         ],
         [
             'two dimensions under a custom variant',
-            "{ variants: { a: { x: { 'desktop-sm': { text: 'lg' } } }, " +
-                "b: { y: { 'desktop-sm': { leading: 7 } } } } }",
-            'variants.b.y.desktop-sm.leading',
+            "{ variants: { a: { x: { 'desktop-sm': { bg: { color: 'red-500', op: 50 } } } }, " +
+                "b: { y: { 'desktop-sm': { bg: { color: 'blue-500' } } } } } }",
+            'variants.b.y.desktop-sm.bg',
         ],
     ])('names %s', (_case, config, at) => {
         expect(compiled(engine, config)).toEqual({ table: false, at: [at] });
@@ -85,8 +85,6 @@ describe.each(ENGINES)('branches whose later value replaces the earlier (%s)', (
         "{ base: { hover: { color: 'main' } }, variants: { sev: { info: { hover: { color: 'sub' } } } } }",
         "{ variants: { sev: { info: { color: 'sub' } }, size: { lg: { color: 'alt' } } } }",
         "{ base: { bg: { color: 'red-500', op: 50 } }, variants: { c: { b: { bg: 'blue-500' } } } }",
-        // The build collects a variant with the base's plain keys beside it.
-        "{ base: { text: 'lg' }, variants: { line: { a: { leading: 7 } } } }",
     ])('reports nothing for %s', config => {
         expect(compiled(engine, config)).toEqual({ table: false, at: [] });
     });
@@ -110,6 +108,15 @@ describe.each(ENGINES)('a config with no such pair (%s)', (_name, engine) => {
     it('compiles to a table when nothing overlaps', () => {
         expect(
             compiled(engine, "{ base: { mt: 1 }, variants: { sev: { info: { color: 'sub' } } } }"),
+        ).toEqual({ table: true, at: [] });
+    });
+
+    it('compiles to a table when `text` and `leading` are in two dimensions', () => {
+        expect(
+            compiled(
+                engine,
+                "{ base: { hover: { text: 'lg' } }, variants: { size: { lg: { text: 'lg' } }, line: { a: { leading: 7, hover: { leading: 6 } } } } }",
+            ),
         ).toEqual({ table: true, at: [] });
     });
 });

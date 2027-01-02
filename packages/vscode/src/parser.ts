@@ -16,6 +16,7 @@
  * All helpers work on plain strings so they can be unit-tested in Node.
  */
 
+import { maskJsComments, walkJsTokens } from '@csszyx/tailwind-oracle/js-lexer';
 import { JSX_SZ_ATTRIBUTE, jsxAttributes } from '@csszyx/tailwind-oracle/sz-marker';
 
 /**
@@ -218,7 +219,8 @@ export function parseSzContext(text: string): SzContext {
         return NONE;
     }
 
-    const afterOpen = text.slice(start.bodyStart);
+    const afterOpen = openBodyBeforeCursor(text, start);
+    if (afterOpen === null) return NONE;
 
     const state = createSzContextScanState(start);
 
@@ -254,6 +256,26 @@ export function parseSzContext(text: string): SzContext {
         parents,
         siblings,
     };
+}
+
+/**
+ * The code between an expression's opening and the cursor, each comment
+ * written as spaces.
+ *
+ * O(n) in that text: two forward passes.
+ *
+ * @param text - Source slice ending at the cursor position.
+ * @param start - Expression opening description.
+ * @returns The body, or null when the object closed before the cursor or the
+ *   cursor stands in a comment.
+ */
+function openBodyBeforeCursor(text: string, start: SzStart): string | null {
+    const body = text.slice(start.bodyStart);
+    if (!start.explicit) return body;
+    if (findExplicitSzObjectEnd(text, start.bodyStart) !== -1) return null;
+    // A character at the cursor survives the mask only where it is code.
+    const masked = maskJsComments(`${body}|`, { jsx: false });
+    return masked.endsWith('|') ? masked.slice(0, -1) : null;
 }
 
 /** Mutable state for one sz context scan. */
@@ -506,28 +528,45 @@ function scanExplicitSzExpression(text: string, hit: MarkerHit): SzExpressionSca
 }
 
 /**
- * Finds the end offset after a balanced explicit object.
+ * Finds the end offset after a balanced explicit object. A brace or a quote in
+ * a comment, a string or a template is not code, so the shared lexer names the
+ * spans between which braces count.
+ *
+ * O(n) in the text from `start` to the object's end, by one forward pass; the
+ * pass stops where the object closes.
  *
  * @param text - Full source text.
  * @param start - Opening brace offset.
  * @returns Offset after the closing brace, or -1 when unterminated.
  */
 function findExplicitSzObjectEnd(text: string, start: number): number {
+    const source = text.slice(start);
     let depth = 0;
-    let index = start;
-    while (index < text.length) {
-        const character = text[index];
-        if (character === '"' || character === "'") {
-            index = skipQuotedText(text, index, character) + 1;
-            continue;
-        } else if (character === '{') {
-            depth++;
-        } else if (character === '}' && --depth === 0) {
-            return index + 1;
+    let index = 0;
+    /**
+     * Count the braces of the code before `limit`.
+     *
+     * @param limit - Offset the code runs to.
+     * @returns Whether the object closed before it.
+     */
+    const closesBefore = (limit: number): boolean => {
+        for (; index < limit; index++) {
+            if (source[index] === '{') depth++;
+            else if (source[index] === '}' && --depth === 0) return true;
         }
-        index++;
-    }
-    return -1;
+        return false;
+    };
+    // An object literal holds no JSX text, so `/*` is always a comment.
+    const closed = walkJsTokens(
+        source,
+        token => {
+            if (closesBefore(token.start)) return true;
+            index = token.end;
+            return false;
+        },
+        { jsx: false },
+    );
+    return closed || closesBefore(source.length) ? start + index + 1 : -1;
 }
 
 /**

@@ -353,9 +353,7 @@ const btnSz = szv({
 });
 ```
 
-`text` and `leading` count as one property, because Tailwind writes the pair as one class
-(`text-sm/6`). Keep both in the same dimension. Values of the *same* dimension never
-conflict with each other: a selection picks only one.
+Values of the *same* dimension never conflict with each other: a selection picks only one.
 
 ### When the build does report a factory
 
@@ -420,9 +418,8 @@ const label = szv({
 });
 ```
 
-Each flag lowers to one fixed class, and no flag combines with another key into a
-composite the way `text` and `leading` do, so its own name places it against
-every other branch.
+Each flag lowers to one fixed class, and no flag combines with another key into one
+class, so its own name places it against every other branch.
 
 What still disqualifies is an unrecognised key holding a plain **value**
 (`{ nonsenseKey: 'x' }`): that lowers to `nonsenseKey-x`, a name csszyx cannot

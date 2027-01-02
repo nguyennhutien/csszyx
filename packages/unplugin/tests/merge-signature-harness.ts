@@ -99,20 +99,26 @@ export function measureMergeSafety(signatures: readonly CandidateSignature[]): M
  */
 function rulesOf(sample: CandidateSignature): {
     important: boolean;
-    rules: ReadonlyMap<string, readonly string[]>;
+    rules: ReadonlyMap<string, { sets: readonly string[]; settles: readonly string[] }>;
 } {
     const signature = sample.signature;
     if (signature === undefined) {
-        return { important: false, rules: new Map([['["&"]', sample.properties]]) };
+        const only = { sets: sample.properties, settles: [] };
+        return { important: false, rules: new Map([['["&"]', only]]) };
     }
     return {
         important: signature.important,
-        rules: new Map(signature.rules.map(rule => [rule.context, rule.properties])),
+        rules: new Map(
+            signature.rules.map(rule => [
+                rule.context,
+                { sets: rule.properties, settles: rule.settles ?? [] },
+            ]),
+        ),
     };
 }
 
 /**
- * Whether the later class writes everything the earlier one wrote, under the
+ * Whether the later class writes or settles everything the earlier one wrote, under the
  * same selector and at-rule context and with the same importance.
  *
  * Context is part of the reference, not only of the build: a merger that let
@@ -132,10 +138,11 @@ function coversInContext(
     const before = rulesOf(earlier);
     const after = rulesOf(later);
     if (before.important !== after.important) return false;
-    for (const [context, properties] of before.rules) {
+    for (const [context, { sets }] of before.rules) {
         const covering = after.rules.get(context);
         if (covering === undefined) return false;
-        if (!isSubset(properties.map(side), new Set(covering.map(side)))) return false;
+        const reached = [...covering.sets, ...covering.settles].map(side);
+        if (!isSubset(sets.map(side), new Set(reached))) return false;
     }
     return true;
 }

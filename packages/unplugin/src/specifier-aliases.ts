@@ -279,7 +279,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
  * @param text - File contents.
  * @returns The parsed object.
  */
-function parseJsonc(text: string): Record<string, unknown> {
+export function parseJsonc(text: string): Record<string, unknown> {
     const parsed: unknown = JSON.parse(stripComments(text).replace(/,(\s*[}\]])/g, '$1'));
     return asRecord(parsed) ?? {};
 }

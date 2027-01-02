@@ -129,6 +129,7 @@ pub fn transform_html_source(source: &str, options: &HtmlTransformOptions) -> Tr
             judge: Judge::new(options.served.as_ref(), Some(&asked))
                 .with_underscores(options.underscores.as_ref(), Some(&asked_underscores)),
             prefix: options.prefix.as_deref(),
+            ..Lookup::default()
         },
         braces: options.braces,
         transformed: 0,
@@ -214,6 +215,7 @@ fn replace_class_attributes(text: &str, state: &mut HtmlState<'_>) -> String {
             &text[attribute.start..attribute.end],
             &text[attribute.value_start..attribute.value_end],
             attribute.quote.map_or('"', char::from),
+            attribute.beside_sz,
             state,
         ));
         cursor = attribute.end;
@@ -240,12 +242,15 @@ fn escape_attribute_value(value: &str, quote: char) -> Cow<'_, str> {
     Cow::Owned(escaped)
 }
 
-/// One `class` attribute: the converted `sz` attribute, with the classes
-/// migrate did not know kept in `class`, or the attribute as it was.
+/// One `class` attribute: the converted `sz` attribute, with the classes that
+/// stay in `class` before it, or the attribute as it was. A browser reads the
+/// first `sz` of an element and drops a second, so an element that has one
+/// keeps its classes, as an earlier run left them.
 fn process_class_attribute(
     matched: &str,
     class_text: &str,
     quote: char,
+    beside_sz: bool,
     state: &mut HtmlState<'_>,
 ) -> String {
     // A class list holding a named reference the reader does not decode is
@@ -261,7 +266,7 @@ fn process_class_attribute(
     }
 
     let converted = class_name_to_sz_object_with(trimmed, state.lookup);
-    if converted.sz_object.is_empty() {
+    if converted.sz_object.is_empty() || beside_sz {
         state.skipped += 1;
         state.unrecognized.extend(converted.unrecognized);
         return matched.to_string();
@@ -275,10 +280,10 @@ fn process_class_attribute(
     state.transformed += 1;
 
     let sz_value = escape_attribute_value(&sz_value, '"');
-    if converted.unrecognized.is_empty() {
+    if converted.class_name.is_empty() {
         return format!("sz=\"{sz_value}\"");
     }
-    let remaining = converted.unrecognized.join(" ");
+    let remaining = converted.class_name.join(" ");
     let remaining = escape_attribute_value(&remaining, quote);
     state.unrecognized.extend(converted.unrecognized);
     format!("class={quote}{remaining}{quote} sz=\"{sz_value}\"")
@@ -306,6 +311,30 @@ mod tests {
         assert_eq!(read("{}").unwrap().inject_runtime, InjectRuntime::Off);
         assert!(read(r#"{"injectRuntime":true}"#).is_err());
         assert!(read(r#"{"injectRuntime":"remote"}"#).is_err());
+    }
+
+    /// A browser reads the first `sz` and drops a second.
+    #[test]
+    fn writes_no_second_sz_attribute() {
+        let options = HtmlTransformOptions::default();
+        for html in [
+            "<li class=\"group foo\" sz=\"p: 4\">x</li>",
+            "<li sz=\"p: 4\" class=\"m-2\">x</li>",
+            "<li SZ='p: 4' class='m-2'>x</li>",
+            "<li sz class=\"m-2\">x</li>",
+        ] {
+            let result = transform_html_source(html, &options);
+            assert!(!result.changed, "{html} became {}", result.code);
+            assert_eq!(result.stats.class_names_skipped, 1);
+        }
+        let first = transform_html_source(
+            "<li class=\"group group-hover:p-4 foo\">x</li><li class=\"m-2\">y</li>",
+            &options,
+        );
+        assert_eq!(
+            transform_html_source(&first.code, &options).code,
+            first.code
+        );
     }
 
     /// A browser splits a `class` attribute on ASCII whitespace: a NEL joins
@@ -407,6 +436,21 @@ mod tests {
         let result = transform_html_source("<div class=\"p-4&foo;m-2\">x</div>", &options);
         assert!(!result.changed, "{:?}", result.code);
         assert_eq!(result.stats.class_names_skipped, 1);
+    }
+
+    /// An sz object cannot hold `group` beside `group-hover:`, so the marker
+    /// stays in `class` with the class migrate does not know.
+    #[test]
+    fn keeps_a_marker_beside_a_variant_of_its_key_in_class() {
+        let options = HtmlTransformOptions::default();
+        let html = "<li class=\"my-row group p-4 group-hover:m-2\">x</li>";
+        let result = transform_html_source(html, &options);
+        assert!(
+            result.code.starts_with("<li class=\"my-row group\" sz="),
+            "{:?}",
+            result.code
+        );
+        assert_eq!(result.stats.classes_unrecognized, ["my-row"]);
     }
 
     /// HTML allows whitespace around an attribute's `=`.

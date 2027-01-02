@@ -200,10 +200,14 @@ const CASES: Readonly<Record<string, readonly SzObject[]>> = {
     'has-nested-state/has': [
         { has: { input: { disabled: { p: 4 } } } },
         { md: { has: { a: { focusVisible: { p: 4 } } } } },
+        { has: { input: { not: { checked: { p: 4 } } } } },
+        { has: { a: { md: { data: { 'state=open': { p: 4 } } } } } },
+        { has: { a: { tablet: { 'first-child': { p: 4 } } } } },
     ],
     'has-nested-state/group': [
         { group: { has: { input: { checked: { p: 4 } } } } },
         { group: { card: { has: { input: { checked: { p: 4 } } } } } },
+        { group: { has: { a: { aria: { expanded: { p: 4 } } } } } },
     ],
     'has-nested-state/peer': [
         { peer: { has: { a: { hover: { p: 4 } } } } },

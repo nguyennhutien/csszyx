@@ -234,7 +234,7 @@
                 "line": 1,
                 "column": 38,
                 "args": {},
-                "text": "[csszyx] unresolvable-spread: src/freeze.tsx:1:38\n  This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.\n  help: use the array form: `sz={[x, { … }]}` in place of `sz={{ ...x, … }}`.\n  note: the classes of the spread value were not collected, so they produce no CSS unless another source names them.\n  docs: https://csszyx.com/e/unresolvable-spread"
+                "text": "[csszyx] unresolvable-spread: src/freeze.tsx:1:38\n  This `sz` object spreads a value the build cannot read, so the object falls back to the runtime.\n  help: use the array form and keep the order: `sz={[x, { … }]}` for `sz={{ ...x, … }}`, `sz={[{ … }, x]}` for `sz={{ …, ...x }}`.\n  note: the classes of the spread value were not collected, so they produce no CSS unless another source names them.\n  docs: https://csszyx.com/e/unresolvable-spread"
             }
         ]
     },

@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { afterEach, expect, it, vi } from 'vitest';
 
 const command = vi.hoisted(() => ({
@@ -56,6 +58,36 @@ it.each(['local', 'none'])(
         );
     },
 );
+
+it('reads the folder of `migrate [dir]` from the current one without --cwd', async () => {
+    process.argv = ['node', 'csszyx', 'migrate', 'src'];
+    await import('../src/bin.js');
+    await vi.waitFor(() => expect(command.migrate).toHaveBeenCalled());
+    expect(command.migrate).toHaveBeenCalledWith(expect.objectContaining({ cwd: resolve('src') }));
+});
+
+it.each([
+    ['--dry-run', { dryRun: true }],
+    ['--keys-only', { keysOnly: true }],
+    ['--inject-todos', { injectTodos: true }],
+    ['--dryRun', { dryRun: true }],
+    ['--audit', { audit: true }],
+    ['--no-fouc', { injectFouc: false }],
+])('reads the folder after `migrate %s` as the folder, not as its value', async (flag, option) => {
+    process.argv = ['node', 'csszyx', 'migrate', flag, '../ui'];
+    await import('../src/bin.js');
+    await vi.waitFor(() => expect(command.migrate).toHaveBeenCalled());
+    expect(command.migrate).toHaveBeenCalledWith(
+        expect.objectContaining({ ...option, cwd: resolve('../ui'), projectDir: '.' }),
+    );
+});
+
+it('leaves an argument after `--` as written', async () => {
+    process.argv = ['node', 'csszyx', 'migrate', 'src', '--', '--dry-run'];
+    await import('../src/bin.js');
+    await vi.waitFor(() => expect(command.migrate).toHaveBeenCalled());
+    expect(command.migrate).toHaveBeenCalledWith(expect.objectContaining({ dryRun: undefined }));
+});
 
 it('preserves repeated file arguments and exits with a failed prebuild status', async () => {
     process.argv = ['node', 'csszyx', 'check', '--files', 'a.tsx', '--files', 'b.tsx'];

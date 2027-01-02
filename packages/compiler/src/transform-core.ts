@@ -35,6 +35,7 @@ import {
     withSzWarningsMuted,
 } from './sz-dev-warnings.js';
 import {
+    ARIA_STATES,
     BOOLEAN_SHORTHANDS,
     FLAG_ONLY_KEYS,
     KNOWN_SPECIAL_PROPERTIES,
@@ -44,6 +45,7 @@ import {
     PROPERTY_MAP,
     SPLIT_SHORTHAND_KEYS,
     SUGGESTION_MAP,
+    selectorArgument,
 } from './sz-key-tables.js';
 import { CLASS_LIST_SPACE, MAX_SZ_DEPTH, SzDepthError } from './sz-limits.js';
 import type { SzProps } from './types/sz-props.js';
@@ -62,6 +64,7 @@ export {
 export { keysDisplacedBy, keysSettledAway } from './keyword-families.js';
 // The key vocabulary, re-exported for the reason the closed-enum tables are.
 export {
+    ARIA_STATES,
     BOOLEAN_SHORTHANDS,
     KNOWN_SPECIAL_PROPERTIES,
     KNOWN_VARIANTS,
@@ -477,7 +480,7 @@ export const VARIANT_MAP: Readonly<Record<string, string>> = /* @__PURE__ */ Obj
 // ============================================================================
 // SPECIAL_VARIANTS: Parametric/scope variants that take a nested target and
 // combine with `-`/bracket syntax instead of a plain `:` (e.g. group-hover,
-// has-[:checked], supports-[display:grid]). Kept separate from KNOWN_VARIANTS
+// has-[img], supports-[display:grid]). Kept separate from KNOWN_VARIANTS
 // because they are not standalone variant names.
 // ============================================================================
 /** @internal Used by csszyx's own packages; not a stable API. */
@@ -489,27 +492,6 @@ export const SPECIAL_VARIANTS: ReadonlySet<string> = new Set([
     'data',
     'aria',
     'supports',
-]);
-
-// ============================================================================
-// ARIA_STATES: Standard aria boolean states (vs arbitrary aria-[*] syntax)
-// ============================================================================
-/** @internal Used by csszyx's own packages; not a stable API. */
-export const ARIA_STATES: ReadonlySet<string> = new Set([
-    'checked',
-    'disabled',
-    'expanded',
-    'hidden',
-    'pressed',
-    'readonly',
-    'required',
-    'selected',
-    'busy',
-    'current',
-    'invalid',
-    'live',
-    'atomic',
-    'modal',
 ]);
 
 // ============================================================================
@@ -1977,7 +1959,7 @@ function collectGroupPeerEntry(
     } else if (key === 'aria' && typeof value === 'object') {
         collectGroupPeerAttributes(type, 'aria', value as SzObject, prefix, '', classes);
     } else if (isArbitraryGroupPeerKey(key)) {
-        appendVariantClasses(value, `${prefix}${type}-[${key}]:`, classes);
+        appendVariantClasses(value, `${prefix}${type}-[${selectorArgument(key)}]:`, classes);
     } else if (isKnownVariantKey(key)) {
         appendVariantClasses(value, `${prefix}${type}-${getVariantPrefix(key)}:`, classes);
     } else if (typeof value === 'object') {
@@ -2007,7 +1989,7 @@ function collectGroupPeerAttributes(
 function groupPeerAttributeSegment(kind: 'has' | 'data' | 'aria', attribute: string): string {
     if (kind === 'has') {
         const compound = hasCompoundName(attribute);
-        return compound === null ? `has-[${attribute}]` : `has-${compound}`;
+        return compound === null ? `has-[${selectorArgument(attribute)}]` : `has-${compound}`;
     }
     if (kind === 'data') return `data-[${attribute}]`;
     return ARIA_STATES.has(attribute) ? `aria-${attribute}` : `aria-[${attribute}]`;
@@ -2029,11 +2011,10 @@ function collectNamedGroupPeer(
         ) {
             collectGroupPeerAttributes(type, state, value as SzObject, prefix, name, classes);
         } else {
-            appendVariantClasses(
-                value,
-                `${prefix}${type}-${getVariantPrefix(state)}/${name}:`,
-                classes,
-            );
+            const segment = isArbitraryGroupPeerKey(state)
+                ? `[${selectorArgument(state)}]`
+                : getVariantPrefix(state);
+            appendVariantClasses(value, `${prefix}${type}-${segment}/${name}:`, classes);
         }
     }
 }
@@ -2127,7 +2108,6 @@ function isKnownVariantKey(key: string): boolean {
  * its compound, anything else a selector.
  * { has: { checked: { bg: "blue" }}} → has-checked:bg-blue
  * { has: { img: { bg: "blue" }}} → has-[img]:bg-blue
- * { has: { ':checked': { bg: "blue" }}} → has-[:checked]:bg-blue
  * Any other known variant keeps `has-[:<key>]` and is reported.
  * @param hasObj - the has variant object with selector-value pairs
  * @param prefix - the current class name prefix
@@ -2157,8 +2137,8 @@ function handleHas(hasObj: SzObject, prefix: string): string[] {
 function hasSegment(selector: string): string {
     const compound = hasCompoundName(selector);
     if (compound !== null) return `has-${compound}`;
-    if (KNOWN_VARIANTS.has(selector) && !selector.startsWith(':')) return `has-[:${selector}]`;
-    return `has-[${selector}]`;
+    if (KNOWN_VARIANTS.has(selector)) return `has-[:${selector}]`;
+    return `has-[${selectorArgument(selector)}]`;
 }
 
 /**
@@ -2166,7 +2146,7 @@ function hasSegment(selector: string): string {
  * variant name the key writes at the top level (`focusVisible` →
  * `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
  * `:has()`; a kebab spelling of a mapped key is read through its camelCase
- * (`first-child` → `first`). Null for a selector (`img`, `:checked`) and for a variant it
+ * (`first-child` → `first`). Null for a selector (`img`) and for a variant it
  * cannot test there (`sm`, `dark`, `before`). Mirrors `has_compound_name` in
  * the engine's `lower.rs`.
  * @param key - The `has` argument as written.
@@ -2200,8 +2180,8 @@ const _warnedHasArguments = new Set<string>();
 /**
  * Report a `has` argument the way the engine does: a known variant Tailwind
  * cannot test inside `:has()` (`has-argument-variant`), or a state written
- * directly under an element argument (`has-nested-state`), which tests the
- * element carrying `sz`. Development only, once per argument and state.
+ * under an element argument (`has-nested-state`), which tests the element
+ * carrying `sz`. Development only, once per argument and state.
  * @param scope - The scope the `has` is written under.
  * @param argument - The argument as written.
  * @param body - What the argument holds.
@@ -2211,7 +2191,6 @@ function reportHasArgument(scope: HasScope, argument: string, body: SzValue): vo
         process.env.NODE_ENV !== 'production' &&
         szNodeWarningsUnmuted() &&
         isRecordValue(body) &&
-        !argument.startsWith(':') &&
         hasCompoundName(argument) === null
     ) {
         // A value that is no object lowers to nothing on every lane, so there
@@ -2219,7 +2198,7 @@ function reportHasArgument(scope: HasScope, argument: string, body: SzValue): vo
         if (isKnownVariantKey(argument)) {
             reportHasArgumentVariant(scope, argument);
         } else {
-            reportHasNestedStates(scope, argument, body);
+            reportHasNestedStates(scope, argument, body, MAX_SZ_DEPTH);
         }
     }
 }
@@ -2242,28 +2221,120 @@ function reportHasArgumentVariant(scope: HasScope, argument: string): void {
 }
 
 /**
- * `has-nested-state` for each state directly under an element argument, once
- * per scope, argument and state. The caller checks `NODE_ENV`.
+ * `has-nested-state` for each state under an element argument: by its name,
+ * under `not`, `data` or `aria`, as one key (`'data-[open]'`), and any of them
+ * inside a breakpoint or another condition. The caller checks `NODE_ENV`.
+ *
+ * Another element's state is left alone: `group` and `peer` name theirs, and
+ * a selector key (`'[&>span]'`, `'*'`) moves to a child. A `has` inside is an
+ * argument list of its own. Mirrors `nested_state_findings` in `lower.rs`.
  * @param scope - The scope the `has` is written under.
  * @param argument - The element argument.
  * @param body - What the argument holds.
+ * @param depth - The levels left; an object that holds itself ends here, and
+ * the lowering refuses it.
  */
 function reportHasNestedStates(
     scope: HasScope,
     argument: string,
     body: Record<string, unknown>,
+    depth: number,
 ): void {
-    for (const [state, inner] of Object.entries(body)) {
-        const seen = `${scope}\0${argument}\0${state}`;
-        if (!isRecordValue(inner) || hasCompoundName(state) === null) continue;
-        if (_warnedHasArguments.has(seen)) continue;
-        _warnedHasArguments.add(seen);
-        szReport({
-            diagnostic: HAS_NESTED_STATE,
-            args: { form: scope, argument, state },
-            at: szWarnLocation,
-        });
+    if (depth === 0) return;
+    for (const [written, value] of recordEntries(body)) {
+        const [key, inner] = nestedForm(written, value);
+        if (key === 'not' || key === 'data' || key === 'aria') {
+            for (const state of statesUnder(key, inner)) {
+                reportHasNestedState(scope, argument, state, key);
+            }
+        } else if (hasCompoundName(key) !== null) {
+            reportHasNestedState(scope, argument, key);
+        } else {
+            for (const nested of sameElementBodies(key, inner)) {
+                reportHasNestedStates(scope, argument, nested, depth - 1);
+            }
+        }
     }
+}
+
+/**
+ * A `not-*`, `data-*` or `aria-*` key as the two keys it stands for:
+ * `'data-[open]'` and `dataOpen` are `data: { open }`. Mirrors
+ * `nested_state_findings` in `lower.rs`.
+ * @param key - The key as written.
+ * @param inner - What it holds.
+ * @returns The variant and the state under it, or the entry as it is.
+ */
+function nestedForm(
+    key: string,
+    inner: Record<string, unknown>,
+): [key: string, inner: Record<string, unknown>] {
+    const flat = /^(not|data|aria)-(?:\[(.+)\]|(.+))$/s.exec(getVariantPrefix(key));
+    return flat ? [flat[1], { [flat[2] ?? flat[3]]: inner }] : [key, inner];
+}
+
+/**
+ * The states `not`, `data` or `aria` holds: under `not`, only a name with a
+ * `has-*` compound is one (`not: { md: … }` is a media condition).
+ * @param key - The variant.
+ * @param inner - What it holds.
+ * @returns The states as written.
+ */
+function statesUnder(key: 'not' | 'data' | 'aria', inner: Record<string, unknown>): string[] {
+    const states = recordEntries(inner).map(entry => entry[0]);
+    return key === 'not' ? states.filter(state => hasCompoundName(state) !== null) : states;
+}
+
+/**
+ * The entries of an object whose values are objects.
+ * @param object - The object.
+ * @returns Those entries, in order.
+ */
+function recordEntries(
+    object: Record<string, unknown>,
+): Array<[key: string, value: Record<string, unknown>]> {
+    return Object.entries(object).filter((entry): entry is [string, Record<string, unknown>] =>
+        isRecordValue(entry[1]),
+    );
+}
+
+/**
+ * The objects of sz keys a condition holds, when it is one on the element
+ * itself: a breakpoint, or `supports`, `min` and `max`, which name one each.
+ * @param key - The key, no state and none of `not`, `data` and `aria`.
+ * @param inner - What it holds.
+ * @returns The objects, or none when the key names another element.
+ */
+function sameElementBodies(
+    key: string,
+    inner: Record<string, unknown>,
+): Array<Record<string, unknown>> {
+    const level = key === 'has' || !/^[@\w]/.test(key) ? 5 : szLevelUnder(0, key);
+    if (level === 1) return recordEntries(inner).map(entry => entry[1]);
+    return level === 0 ? [inner] : [];
+}
+
+/**
+ * `has-nested-state`, once per scope, argument and state.
+ * @param scope - The scope the `has` is written under.
+ * @param argument - The element argument.
+ * @param state - The state as written.
+ * @param under - The variant that holds it, when one does.
+ */
+function reportHasNestedState(
+    scope: HasScope,
+    argument: string,
+    state: string,
+    under?: 'not' | 'data' | 'aria',
+): void {
+    const seen = `${scope}\0${argument}\0${under}\0${state}`;
+    if (_warnedHasArguments.has(seen)) return;
+    _warnedHasArguments.add(seen);
+    szReport({
+        diagnostic: HAS_NESTED_STATE,
+        args: { form: scope, argument, state, ...(under && { under }) },
+        at: szWarnLocation,
+    });
 }
 
 /**
@@ -4458,99 +4529,6 @@ function normalizeRatioValue(rawKey: string, key: string, value: string): string
     return `[${value}]`;
 }
 
-/** Indexed text-size utility eligible for a matching leading utility. */
-interface TextSizeEntry {
-    index: number;
-    prefix: string;
-    size: string;
-}
-
-/** Indexed leading utility eligible for a matching text-size utility. */
-interface LeadingEntry {
-    index: number;
-    prefix: string;
-    value: string;
-}
-
-const TEXT_SIZE_BASE_RE = /^text-(xs|sm|base|lg|[2-9]?xl|\[[^\]]+\]|\([^)]+\))$/;
-
-/** How a bracket value that is certainly a length starts. */
-const FONT_SIZE_VALUE_START = /^(?:[\d.]|(?:calc|clamp|min|max)\()/;
-
-/**
- * Whether a `text-` size matched by {@link TEXT_SIZE_BASE_RE} is a font size a
- * `leading-` class can fold into. A bracket value counts only when it is a
- * length for certain: a digit or a point first, or a length function. A
- * `length:` hint never reaches here: the variant prefix is cut at the last
- * `:`, so `text-[length:var(--s)]` stays apart from its leading class. `text-[#f00]` is a colour to Tailwind, and `text-[#f00]/6`
- * would be that colour at 6% opacity with no line-height. Mirrors
- * `is_font_size_value` in `lower.rs`.
- *
- * @param size - What follows `text-`.
- * @returns Whether it is a font size.
- */
-function isFontSize(size: string): boolean {
-    return !size.startsWith('[') || FONT_SIZE_VALUE_START.test(size.slice(1, -1));
-}
-const LEADING_BASE_RE = /^leading-(.+)$/;
-
-/** Merges compatible text-size and line-height utilities with equal prefixes. */
-function mergeTextSizeAndLeading(classes: string[]): string[] {
-    const textEntries: TextSizeEntry[] = [];
-    const leadingEntries: LeadingEntry[] = [];
-    for (let index = 0; index < classes.length; index++) {
-        collectTextLeadingEntry(classes[index], index, textEntries, leadingEntries);
-    }
-    if (textEntries.length === 0 || leadingEntries.length === 0) return classes;
-
-    const mergedClasses = [...classes];
-    const removeIndices = new Set<number>();
-    for (const textEntry of textEntries) {
-        const leadingEntry = findMatchingLeading(textEntry.prefix, leadingEntries, removeIndices);
-        if (!leadingEntry) continue;
-        mergedClasses[textEntry.index] =
-            `${textEntry.prefix}text-${textEntry.size}/${leadingEntry.value}`;
-        removeIndices.add(leadingEntry.index);
-    }
-    return removeIndices.size === 0
-        ? classes
-        : mergedClasses.filter((_, index) => !removeIndices.has(index));
-}
-
-/** Indexes one utility when it is a mergeable text-size or leading class. */
-function collectTextLeadingEntry(
-    className: string,
-    index: number,
-    textEntries: TextSizeEntry[],
-    leadingEntries: LeadingEntry[],
-): void {
-    const lastColon = className.lastIndexOf(':');
-    // Only a `text-` or `leading-` utility can merge; every other class is
-    // passed over before its prefix is cut out or a pattern is run.
-    if (
-        !className.startsWith('text-', lastColon + 1) &&
-        !className.startsWith('leading-', lastColon + 1)
-    ) {
-        return;
-    }
-    const prefix = lastColon === -1 ? '' : className.slice(0, lastColon + 1);
-    const base = lastColon === -1 ? className : className.slice(lastColon + 1);
-    const textMatch = TEXT_SIZE_BASE_RE.exec(base);
-    if (textMatch && isFontSize(textMatch[1]))
-        textEntries.push({ index, prefix, size: textMatch[1] });
-    const leadingMatch = LEADING_BASE_RE.exec(base);
-    if (leadingMatch) leadingEntries.push({ index, prefix, value: leadingMatch[1] });
-}
-
-/** Finds the first unconsumed leading utility with the requested prefix. */
-function findMatchingLeading(
-    prefix: string,
-    entries: LeadingEntry[],
-    consumedIndices: Set<number>,
-): LeadingEntry | undefined {
-    return entries.find(entry => entry.prefix === prefix && !consumedIndices.has(entry.index));
-}
-
 /**
  * Each class one value lowered to, as one class: a space inside a value
  * becomes `_`, as Tailwind reads it in an arbitrary value. Written raw,
@@ -4565,9 +4543,9 @@ function oneClassEach(classes: string[]): string[] {
     return classes.map(oneClass);
 }
 
-/** One object's classes, each one class, merged and with the empty ones dropped. */
+/** One object's classes, each one class, with the empty ones dropped. */
 function finalizeClasses(classes: string[]): string[] {
-    return mergeTextSizeAndLeading(oneClassEach(classes)).filter(Boolean);
+    return oneClassEach(classes).filter(Boolean);
 }
 
 /**

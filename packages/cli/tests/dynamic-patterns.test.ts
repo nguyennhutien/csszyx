@@ -336,3 +336,30 @@ export function Card() {
         expect(result.potentiallyUnusedImports).toContain('cn');
     });
 });
+
+// ============================================================================
+// THE CONDITION KEEPS ITS MEANING
+// ============================================================================
+
+describe('a condition that needs parentheses', () => {
+    it.each([
+        ["a || b ? 'p-4' : ''", '(a || b) && { p: 4 }'],
+        ["a ?? b ? 'p-4' : ''", '(a ?? b) && { p: 4 }'],
+        ["a && b ? 'p-4' : ''", 'a && b && { p: 4 }'],
+        ["a === b ? 'p-4' : ''", 'a === b && { p: 4 }'],
+        ["(a || b) && 'p-4'", '(a || b) && { p: 4 }'],
+        ["(a ? b : c) && 'p-4'", '(a ? b : c) && { p: 4 }'],
+        ["(a = b) && 'p-4'", '(a = b) && { p: 4 }'],
+        ["(a, b) && 'p-4'", '(a, b) && { p: 4 }'],
+        ["(a ? b : c) ? 'p-4' : 'p-2'", '(a ? b : c) ? { p: 4 } : { p: 2 }'],
+        ["(a = b) ? 'p-4' : 'p-2'", '(a = b) ? { p: 4 } : { p: 2 }'],
+        ["a || b ? 'p-4' : 'p-2'", 'a || b ? { p: 4 } : { p: 2 }'],
+        ["a===b ? '' : 'p-4'", '!(a===b) && { p: 4 }'],
+        ["a ? '' : 'p-4'", '!a && { p: 4 }'],
+    ])('%s', (expression, expected) => {
+        expect(migrate(`<div className={${expression}} />`).code).toBe(`<div sz={${expected}} />`);
+        expect(migrate(`<div className={\`m-2 \${${expression}}\`} />`).code).toBe(
+            `<div sz={[{ m: 2 }, ${expected}]} />`,
+        );
+    });
+});

@@ -280,12 +280,12 @@ export function EdgeCaseTests() {
             {/* New Features: Collision fixes + New capabilities */}
             <h3 sz={{ text: 'lg', weight: 'semibold', mt: 6, mb: 3, color: 'white' }}>New Features (Collision Fixes)</h3>
             <div sz={{ display: 'grid', gridCols: 2, md: { gridCols: 4 }, gap: 4 }}>
-                {/* Case 29: Text/Leading shorthand merge */}
+                {/* Case 29: Text and leading, a class each */}
                 <div
                     data-case="29-text-leading"
                     sz={{ text: 'lg', leading: 7, p: 4, bg: 'emerald-600', rounded: 'md', color: 'white' }}
                 >
-                    text-lg/7
+                    text-lg leading-7
                 </div>
 
                 {/* Case 30: Text/Leading with keyword */}
@@ -293,7 +293,7 @@ export function EdgeCaseTests() {
                     data-case="30-text-leading-keyword"
                     sz={{ text: 'sm', leading: 'tight', p: 4, bg: 'emerald-700', rounded: 'md', color: 'white' }}
                 >
-                    text-sm/tight
+                    text-sm leading-tight
                 </div>
 
                 {/* Case 31: Explicit fontWeight (no catch-all) */}

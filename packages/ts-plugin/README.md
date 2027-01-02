@@ -55,8 +55,9 @@ hover, diagnostics, and syntax highlighting are not provided by this package.
 
 ### Generated theme values (preview)
 
-Set `themeValues: true` and include `.csszyx/theme.d.ts` in the leaf TypeScript
-project. The plugin adds every custom token it declares (colors, spacings,
+Set `themeValues: true` and have the build write the theme's types into the leaf
+TypeScript project: `build.themeTypes: 'src/csszyx-theme.d.ts'` in the csszyx
+plugin options, or `.csszyx/theme.d.ts` in `include`. The plugin adds every custom token it declares (colors, spacings,
 fonts, animations, easings, container sizes and the rest) and its breakpoints to
 the existing curated suggestions.
 
