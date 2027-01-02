@@ -49,7 +49,10 @@ const config = {
   },
   plugins: [
     new HtmlWebpackPlugin({
-      template: '!!html-loader!./src/index.html',
+      template: './src/index.html',
+      // The workspace leaves `html-minifier-terser` out, and the plugin loads it
+      // only for this option. See `overrides` in pnpm-workspace.yaml.
+      minify: false,
     }),
     new MiniCssExtractPlugin(),
     csszyx(),
