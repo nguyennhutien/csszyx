@@ -278,14 +278,23 @@ export function parseLcov(text, report) {
  * line was which: a refactor's new lines went unchecked and an old line that
  * moved was reported as new and uncovered.
  *
+ * A file that moved with no edit has no changed line to git, and every line of
+ * it is new code to Sonar, which reported an uncovered line of one after every
+ * gate here had passed. The gates that stand in for Sonar ask for its reading.
+ *
  * @param base - Revision to compare against.
+ * @param options - How to read the diff.
+ * @param options.movedIsNew - Count a moved file as added whole.
+ * @param options.cwd - The repository to read, for tests.
  * @returns Repo-relative path mapped to the set of added or changed lines.
  */
-export function changedLines(base) {
+export function changedLines(base, { movedIsNew = false, cwd } = {}) {
     const git = args =>
-        execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+        execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const mergeBase = git(['merge-base', base, 'HEAD']).trim();
-    const changed = parseDiffHunks(git(['diff', '-U0', mergeBase]));
+    const changed = parseDiffHunks(
+        git(['diff', '-U0', movedIsNew ? '--no-renames' : '--find-renames', mergeBase]),
+    );
     const untracked = git(['ls-files', '--others', '--exclude-standard'])
         .split('\n')
         .filter(Boolean);
@@ -416,7 +425,7 @@ function main({ base, reports }) {
     const gaps = [];
     const unmeasured = [];
     let changedCount = 0;
-    for (const [file, lines] of changedLines(base)) {
+    for (const [file, lines] of changedLines(base, { movedIsNew: true })) {
         if (!isMeasurable(file)) continue;
         const record = recorded.get(file);
         if (record === undefined) {

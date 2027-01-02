@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+    changedLines,
     isMeasurable,
     parseArgs,
     parseDiffHunks,
@@ -247,5 +252,28 @@ describe('a file nobody has added to git yet', () => {
     it('counts every line as added, as the diff will once it is committed', () => {
         const added = untrackedAsAdded(['packages/a/src/new.ts'], () => 'a\nb\nc');
         assert.deepEqual([...added.get('packages/a/src/new.ts')], [1, 2, 3]);
+    });
+});
+
+describe('a file that moved with no edit', () => {
+    it('is new code to the gates that stand in for Sonar, and unchanged to the others', () => {
+        const repo = mkdtempSync(path.join(tmpdir(), 'csszyx-moved-'));
+        const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+        try {
+            git('init', '-q');
+            writeFileSync(path.join(repo, 'old.ts'), 'one\ntwo\n');
+            git('add', 'old.ts');
+            git(
+                ...['-c', 'user.name=test', '-c', 'user.email=test@example.invalid'],
+                ...['-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'one'],
+            );
+            git('mv', 'old.ts', 'new.ts');
+
+            const moved = changedLines('HEAD', { movedIsNew: true, cwd: repo });
+            assert.deepEqual([...moved.get('new.ts')], [1, 2]);
+            assert.equal(changedLines('HEAD', { cwd: repo }).get('new.ts')?.size ?? 0, 0);
+        } finally {
+            rmSync(repo, { recursive: true, force: true });
+        }
     });
 });
