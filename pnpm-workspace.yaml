@@ -64,25 +64,34 @@ overrides:
   "esbuild@>=0.17.0 <0.28.1": "^0.28.1"
   "fast-uri@>=3.0.0 <3.1.9": "^3.1.9"
   "form-data@>=4.0.0 <4.0.6": "^4.0.6"
-  "glob@>=9.0.0 <14.0.6": "^14.0.6"
+  # Two majors past what test-exclude (via c8, dev only) asks for: the fixes
+  # exist only in 15. It calls `glob` and `glob.sync`, and both are still there;
+  # 15 removed only the stream functions.
+  "glob@>=9.0.0 <15.0.14": "^15.0.14"
+  # No release of html-minifier-terser fixes its advisories, so it is left out.
+  # html-webpack-plugin requires it only when `minify` is on, and the webpack
+  # playground, the one place the plugin is installed, turns that off.
+  "html-webpack-plugin>html-minifier-terser": "-"
   "http-proxy-middleware@>=2.0.0 <3.0.6": "^3.0.6"
   "http-proxy-middleware@>=4.0.0-beta.0 <4.2.2": "^4.2.2"
   # Past what markdownlint asks for (^0.16, dev only): it parses math syntax
   # and never calls katex to render it. 0.19, not the fixed 0.18 line, which
   # katex deprecated as "accidentally published with breaking changes".
   "katex@<0.18.2": "^0.19.0"
-  "js-yaml@>=4.0.0 <4.3.2": "^4.3.2"
+  "js-yaml@>=4.0.0 <4.3.3": "^4.3.3"
   "js-yaml@^5": "^5.4.1"
   "launch-editor@^2": "^2.14.2"
   "lodash@>=4.0.0 <4.18.0": "^4.18.1"
   "markdown-it@>=14.0.0 <14.3.3": "^14.3.3"
-  "minimatch@>=10.0.0 <11.0.8": "^11.0.8"
+  # Above the advisories' own floor (11.0.25): that release merges brace
+  # alternatives that differ, so some globs match wrongly until 11.0.33.
+  "minimatch@>=10.0.0 <11.0.33": "^11.0.33"
   "nanoid@<3.3.17": "^3.3.17"
   "hono@^4": "^4.13.26"
   "http-cache-semantics@^4": "^4.3.0"
   "ip-address@^10": "^10.7.4"
-  # A major past what html-loader and babel-plugin-jsx-dom-expressions ask for
-  # (^7, playgrounds only): 7.x has no fixed release.
+  # A major past what babel-plugin-jsx-dom-expressions asks for (^7, playgrounds
+  # only): 7.x has no fixed release.
   "parse5@>=7.0.0 <8.1.1": "^8.1.1"
   "postcss@>=8.0.0 <8.5.23": "^8.5.23"
   # One entry per major: the advisory's fix reached the 6.x line too (6.1.6),
