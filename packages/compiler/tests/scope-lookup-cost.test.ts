@@ -52,7 +52,12 @@ describe('the cost of resolving bindings in a large file', () => {
             // The first calls with a registry warm the engine and its caches;
             // timed first, the larger input would carry that cost alone.
             for (const source of [small, large, small]) run(source)();
-            const ratio = cpuMsPerCall(run(large)) / cpuMsPerCall(run(small));
+            // The least of three samples: compiling the wasm in the background
+            // or a collection can land in one, and read x8.9 once on a runner.
+            // A lookup that grows with the square is slow in every sample.
+            const cost = (source: string) =>
+                Math.min(...[1, 2, 3].map(() => cpuMsPerCall(run(source))));
+            const ratio = cost(large) / cost(small);
             // 4x the input: measured x4.2-4.9 here, the old lookup read x15.
             expect(ratio).toBeLessThan(8);
         }, 120_000);
