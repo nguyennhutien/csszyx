@@ -208,8 +208,8 @@ const corpus = [
     { textShadowColor: '--c' },
     { shadowColor: { color: '--c', op: 12.5 } },
     { dropShadowColor: { color: '--c', op: 40 } },
-    // Slash-modifier shapes the migrate reverse parser emits
-    // (text/leading is the documented two-token form the engines merge)
+    // Two keys, two classes: a size under a variant keeps the line height
+    { text: '4xl', leading: 'tight', md: { text: '6xl' } },
     { text: 'sm', leading: 6 },
     { text: 'base', leading: 1.5 },
     { text: '14px', leading: 6 },

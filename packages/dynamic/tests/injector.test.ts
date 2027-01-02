@@ -285,6 +285,7 @@ describe('the custom properties a rule reads, registered as Tailwind registers t
             ['--tw-border-spacing-x', '0'],
             ['--tw-divide-y-reverse', '0'],
             ['--tw-border-style', 'solid'],
+            ['--tw-leading', undefined],
         ]) {
             expect(registerProperty).toHaveBeenCalledWith(
                 expect.objectContaining({ name, inherits: false, initialValue }),

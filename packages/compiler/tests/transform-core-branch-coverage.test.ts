@@ -585,16 +585,7 @@ describe('numeric, boolean-sugar, and finalValue classification', () => {
     });
 });
 
-describe('text-size + leading merge post-processing', () => {
-    it('merges a matching text-size and leading pair', () => {
-        // Number = spacing-scale leading (a numeric STRING would be the
-        // unitless ratio and merge bracketed: text-lg/[7]).
-        expect(cls({ text: 'lg', leading: 7 })).toBe('text-lg/7');
-    });
-    it('does NOT merge when prefixes differ (removeIndices stays empty)', () => {
-        // text-lg has no prefix; the leading sits under hover: — no merge.
-        expect(cls({ text: 'lg', hover: { leading: 7 } })).toBe('text-lg hover:leading-7');
-    });
+describe('the mangle map', () => {
     it('mangleMap rewrites the emitted classes', () => {
         expect(transform({ p: 4 }, { mangleMap: { 'p-4': 'x' } }).className).toBe('x');
     });

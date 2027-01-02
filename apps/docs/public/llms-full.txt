@@ -3710,23 +3710,17 @@ Controlling the leading (line height).
 | **Arbitrary**      | `line-height: 3rem`        | `leading-[3rem]`                                                                                        | `{ leading: '3rem' }`      |                                                                                                                                                                |
 | **CSS Variable**   | `line-height: var(--l)`    | `leading-(--l)`                                                                                         | `{ leading: '--l' }`       | **Sugar**: Auto-detects `--`.                                                                                                                                  |
 
-### Text/Leading Shorthand
+### Text Size With A Line Height
 
-A font size in `text` and the `leading` (line-height) beside it become one Tailwind class, in the `/` shorthand syntax. A bracket value merges only when it is a length for certain (a digit or a point first, or `calc`/`clamp`/`min`/`max`). A colour keeps both classes, because `text-[#f00]/6` would be the colour at 6% opacity with no line-height. A custom property never merges.
+`text` and `leading` are two keys and write two classes. `leading-*` sets `--tw-leading`, which every `text-<size>` reads, so the line height stays when a variant or a later class changes the size. A variant that needs another line height sets `leading` too.
 
-| Input                               | Output                        | Note                                                                                      |
-| :---------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------- |
-| `{ text: 'lg', leading: 7 }`        | `text-lg/7`                   | Numeric leading merged with text size.                                                    |
-| `{ text: 'sm', leading: 'tight' }`  | `text-sm/tight`               | Keyword leading merged with text size.                                                    |
-| `{ text: 'sm', leading: '[1.5]' }`  | `text-sm/[1.5]`               | The unitless ratio in brackets (1.5 × font-size).                                         |
-| `{ text: 'sm', leading: 1.5 }`      | `text-sm/1.5`                 | Number = spacing scale (`calc(var(--spacing) * 1.5)` = 0.375rem — a length, not a ratio). |
-| `{ text: 'xl', leading: '1.5rem' }` | `text-xl/[1.5rem]`            | Arbitrary leading merged with text size.                                                  |
-| `{ text: 'lg' }`                    | `text-lg`                     | No merge — `leading` not present.                                                         |
-| `{ leading: 7 }`                    | `leading-7`                   | No merge — `text` not present.                                                            |
-| `{ text: '14px', leading: 6 }`      | `text-[14px]/6`               | A length in brackets is a font size and merges.                                           |
-| `{ text: '#f00', leading: 6 }`      | `text-[#f00] leading-6`       | No merge — a colour, not a font size.                                                     |
-| `{ color: '--c', leading: 6 }`      | `text-(--c) leading-6`        | No merge — a colour, not a font size.                                                     |
-| `{ text: '--s', leading: 6 }`       | `text-(length:--s) leading-6` | No merge — a custom property.                                                             |
+| Input                                                                     | Output                                               | Note                                              |
+| :------------------------------------------------------------------------ | :--------------------------------------------------- | :------------------------------------------------ |
+| `{ text: 'lg', leading: 7 }`                                              | `text-lg leading-7`                                  | One class per key.                                |
+| `{ text: 'sm', leading: '[1.5]' }`                                        | `text-sm leading-[1.5]`                              | The unitless ratio in brackets (1.5 × font-size). |
+| `{ text: '4xl', leading: 'tight', md: { text: '6xl' } }`                  | `text-4xl leading-tight md:text-6xl`                 | `md` keeps the `tight` line height.               |
+| `{ text: '4xl', leading: 'tight', md: { text: '6xl', leading: 'none' } }` | `text-4xl leading-tight md:text-6xl md:leading-none` | `md` sets its own.                                |
+| `{ text: '14px', leading: '[1.5]' }`                                      | `text-[14px] leading-[1.5]`                          | A length and a ratio, each in its own key.        |
 
 ## Text Align
 
@@ -3998,7 +3992,7 @@ Rules:
    A boolean prop picks a name: `state: loading ? "loading" : "idle"`.
 3. A CSS property lives in ONE place: `px` in `base` and in `size`, or in two
    dimensions, stops the precompile (`fallback-missing-css … fails at base.px`). Drop it
-   from `base`, set it in every value of the dimension. `text` + `leading` are one property.
+   from `base`, set it in every value of the dimension.
 4. `color` = text colour, `text` = text size.
 5. Rows are object literals in the config. A row that names a constant, spreads or calls
    type-checks but stays at runtime.

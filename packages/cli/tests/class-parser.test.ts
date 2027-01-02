@@ -1099,9 +1099,6 @@ describe('class-parser', () => {
         });
 
         it('font-size with line-height modifier splits into the documented two-token form', () => {
-            // The sz surface is { text, leading }; the compiler merges the
-            // pair back into the slash class (typography spec, Automatic
-            // Merge section).
             expect(parseClass('text-sm/6')).toEqual({
                 prop: 'text',
                 value: 'sm',

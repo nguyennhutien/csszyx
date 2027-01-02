@@ -4,7 +4,9 @@
 //! compiler's own tables, so a key the compiler renamed is rewritten and a
 //! key it does not know is left alone.
 
-use oxc_ast::ast::{Expression, ObjectExpression, ObjectPropertyKind, PropertyKey};
+use oxc_ast::ast::{
+    Expression, LogicalOperator, ObjectExpression, ObjectPropertyKind, PropertyKey,
+};
 use oxc_span::GetSpan;
 
 use super::class_rules::{self, Shape};
@@ -17,6 +19,7 @@ use crate::transform::generated::tables::{
     closed_enum_value_move, global_keyword_for_group, key_suggestion,
     removed_boolean_sugar_replacement,
 };
+use crate::transform::lower::is_variant_key;
 
 /// Rewrite every sz object an sz value can evaluate to: the object itself,
 /// each branch of a ternary, either side of `&&`, `||` or `??`. Each is a
@@ -125,6 +128,67 @@ pub fn properties_left(source: &str, object: &ObjectExpression<'_>) -> Vec<LeftP
             end: property.span().end as usize,
         })
         .collect()
+}
+
+/// Whether a variant in an sz object may set a font size and no line height:
+/// `md: { text: 'lg' }`, `md: on ? { text: 'lg' } : {}`.
+///
+/// A yes keeps a class where it is, and a no converts it, so a no needs every
+/// value read: a spread, a computed key and a value only the run knows
+/// (`md: size`) answer yes, and a line height counts when no run leaves it out.
+///
+/// Cost: linear in the object.
+pub fn may_set_a_size_alone(source: &str, object: &ObjectExpression<'_>) -> bool {
+    let (plans, _) = plan_object(source, object);
+    plans.iter().any(|plan| {
+        plan.as_ref().is_none_or(|plan| {
+            plan.keys.iter().any(|key| is_variant_key(key))
+                && variant_may_set_a_size_alone(source, plan.value)
+        })
+    })
+}
+
+/// The same question for the value of one variant.
+fn variant_may_set_a_size_alone(source: &str, value: &Expression<'_>) -> bool {
+    match value.get_inner_expression() {
+        Expression::ObjectExpression(inner) => {
+            let (plans, deleted) = plan_object(source, inner);
+            let sets = |name: &str, counts: fn(&Expression<'_>) -> bool| {
+                plans.iter().zip(&deleted).any(|(plan, deleted)| {
+                    plan.as_ref().is_some_and(|plan| {
+                        !deleted && plan.keys.iter().any(|key| key == name) && counts(plan.value)
+                    })
+                })
+            };
+            (sets("text", |_| true) && !sets("leading", is_always_a_value))
+                || may_set_a_size_alone(source, inner)
+        }
+        Expression::ConditionalExpression(either) => {
+            variant_may_set_a_size_alone(source, &either.consequent)
+                || variant_may_set_a_size_alone(source, &either.alternate)
+        }
+        Expression::LogicalExpression(either) => {
+            variant_may_set_a_size_alone(source, &either.right)
+                || either.operator != LogicalOperator::And
+                    && variant_may_set_a_size_alone(source, &either.left)
+        }
+        Expression::Identifier(name) => name.name != "undefined",
+        value => !value.is_literal(),
+    }
+}
+
+/// Whether a value sets its property on every run: a string, a number, or a
+/// choice between two such values.
+fn is_always_a_value(value: &Expression<'_>) -> bool {
+    match value.get_inner_expression() {
+        Expression::StringLiteral(_)
+        | Expression::NumericLiteral(_)
+        | Expression::TemplateLiteral(_) => true,
+        Expression::ConditionalExpression(either) => {
+            is_always_a_value(&either.consequent) && is_always_a_value(&either.alternate)
+        }
+        _ => false,
+    }
 }
 
 /// Delete the properties `start..end`, all of which lose. A run with a

@@ -375,17 +375,17 @@ export function rewriteInjected(): void {
 
 /**
  * The custom properties a generated rule reads that Tailwind registers with
- * `inherits: false`, each with Tailwind's syntax and initial value. Without
- * the registration a child reads its parent's axis (`translate-x-4` on a
- * parent shifts a `translate-y-2` child sideways) and `--tw-border-style`
- * has no value, so a divide draws nothing. Tailwind's stylesheet registers
- * only the ones its kept utilities use, so `dynamic()` registers all of them
- * itself.
+ * `inherits: false`, each with Tailwind's syntax and, where it has one, its
+ * initial value. Without the registration a child reads its parent's axis
+ * (`translate-x-4` on a parent shifts a `translate-y-2` child sideways) and
+ * `--tw-border-style` has no value, so a divide draws nothing. Tailwind's
+ * stylesheet registers only the ones its kept utilities use, so `dynamic()`
+ * registers all of them itself.
  *
  * @internal Exported so the oracle sweep checks each against Tailwind's own.
  */
 export const REGISTERED_PROPERTIES: ReadonlyArray<
-    readonly [name: string, initial: string, syntax?: string]
+    readonly [name: string, initial?: string, syntax?: string]
 > = [
     ['--tw-translate-x', '0'],
     ['--tw-translate-y', '0'],
@@ -399,6 +399,7 @@ export const REGISTERED_PROPERTIES: ReadonlyArray<
     ['--tw-divide-y-reverse', '0'],
     ['--tw-border-style', 'solid'],
     ['--tw-outline-style', 'solid'],
+    ['--tw-leading'],
 ];
 
 /** Whether {@link registerProperties} ran in this document. */

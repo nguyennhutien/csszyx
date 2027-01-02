@@ -409,6 +409,10 @@ pub struct Lookup<'a> {
     pub prefix: Option<&'a str>,
     /// The top-level keys of the sz object the element already has.
     pub sz_keys: &'a [String],
+    /// Whether something else of the element, such as its sz object, sets a
+    /// font size with no line height where this class list's `text-sm/6` would
+    /// reach it ([`contest_split_sizes`]).
+    pub size_alone: bool,
 }
 
 impl<'a> Lookup<'a> {
@@ -580,7 +584,91 @@ fn contested(tokens: &[&str], readings: &[Reading], lookup: Lookup<'_>) -> Vec<b
         }
         contest_covering_classes(classes, &mut contested);
     }
+    contest_split_sizes(&scopes, lookup.size_alone, &mut contested);
     contested
+}
+
+/// Contest a size with a line height (`text-sm/6`) beside a size alone under
+/// another variant (`md:text-lg`).
+///
+/// It converts to `text` and `leading`, and the `leading-6` of its own sets
+/// the line height of every later size, where the one class left `md:text-lg`
+/// its own.
+///
+/// Cost: linear in the classes.
+fn contest_split_sizes(
+    scopes: &HashMap<&[String], Vec<(usize, &ParsedToken)>>,
+    size_alone: bool,
+    contested: &mut [bool],
+) {
+    let alone: Vec<&[String]> = scopes
+        .iter()
+        .filter(|(path, classes)| !path.is_empty() && sets_size_alone(classes))
+        .map(|(path, _)| *path)
+        .collect();
+    for (path, classes) in scopes {
+        if !size_alone && !alone.iter().any(|other| other != path) {
+            continue;
+        }
+        for (index, class) in classes {
+            contested[*index] |= class.extra.is_some();
+        }
+    }
+}
+
+/// Whether the classes of one scope set a font size and no line height.
+fn sets_size_alone(classes: &[(usize, &ParsedToken)]) -> bool {
+    let sets = |key: &str| {
+        classes
+            .iter()
+            .any(|(_, class)| class.names().iter().any(|name| name == key))
+    };
+    sets("text") && !sets("leading")
+}
+
+/// Whether the class lists of one expression, each converted on its own, would
+/// set the line height of a size another one sets alone: `text-sm/6` in one and
+/// `md:text-lg` in another, or `text-lg` after it.
+///
+/// Each list comes with the part of the expression it stands in. Two lists of
+/// one part are the branches of a ternary, and never apply together.
+///
+/// Cost: linear in the classes, and for each scope that holds a `text-sm/6`
+/// one pass over the scopes with a size alone, up to the first that answers.
+pub(super) fn sizes_meet(lists: &[(usize, &str)], lookup: Lookup<'_>) -> bool {
+    let mut split: Vec<(usize, Vec<String>)> = Vec::new();
+    let mut alone: Vec<(usize, Vec<String>)> = Vec::new();
+    for (part, list) in lists {
+        let readings: Vec<Reading> = tokenize(list)
+            .iter()
+            .map(|token| read_token(token, lookup))
+            .collect();
+        let mut scopes: HashMap<&[String], Vec<(usize, &ParsedToken)>> = HashMap::new();
+        for (index, reading) in readings.iter().enumerate() {
+            if let Reading::Class(class) = reading {
+                scopes
+                    .entry(&class.key_path)
+                    .or_default()
+                    .push((index, class));
+            }
+        }
+        for (path, classes) in &scopes {
+            if sets_size_alone(classes) {
+                alone.push((*part, path.to_vec()));
+            } else if classes.iter().any(|(_, class)| class.extra.is_some()) {
+                split.push((*part, path.to_vec()));
+            }
+        }
+    }
+    split.iter().any(|(part, path)| {
+        alone.iter().any(|(other, scope)| {
+            if scope == path {
+                other > part
+            } else {
+                other != part && !scope.is_empty()
+            }
+        })
+    })
 }
 
 /// The keys whose class the build would put in place of one that stays in
@@ -1253,6 +1341,22 @@ mod tests {
             ("text-sm/6 text-lg", "{}", "text-sm/6 text-lg"),
             ("leading-8 text-sm/6", "{}", "leading-8 text-sm/6"),
             ("text-sm leading-6", r#"{"text":"sm","leading":6}"#, ""),
+            // Split, its `leading` would reach the size under `md`.
+            (
+                "text-sm/6 md:text-lg",
+                r#"{"md":{"text":"lg"}}"#,
+                "text-sm/6",
+            ),
+            (
+                "text-sm/6 md:text-lg/7",
+                r#"{"text":"sm","leading":6,"md":{"text":"lg","leading":7}}"#,
+                "",
+            ),
+            (
+                "text-lg md:text-sm/6",
+                r#"{"text":"lg","md":{"text":"sm","leading":6}}"#,
+                "",
+            ),
             // Two keys of one CSS property.
             ("pb-2 pbe-4", "{}", "pb-2 pbe-4"),
             ("col-span-2 col-auto", "{}", "col-span-2 col-auto"),

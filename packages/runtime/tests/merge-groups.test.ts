@@ -71,6 +71,9 @@ describe('per-prefix classification', () => {
 
     it('text: line-height and opacity modifiers stay in their group', () => {
         expect(szcn('text-sm/6', 'text-lg/7')).toBe('text-lg/7');
+        // `text-lg` reads the line height `leading-6` sets, `text-lg/7` does not.
+        expect(szcn('text-sm leading-6', 'text-lg')).toBe('leading-6 text-lg');
+        expect(szcn('text-sm leading-6', 'text-lg/7')).toBe('text-lg/7');
         expect(szcn('text-red-500/50', 'text-blue-600')).toBe('text-blue-600');
     });
 

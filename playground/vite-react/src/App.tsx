@@ -161,14 +161,14 @@ function App() {
           <h2 sz={{ text: 'xl', weight: 'semibold', color: 'emerald-900', mb: 3 }}>New Features</h2>
 
           <div sz={{ display: 'grid', gridCols: 2, gap: 4 }}>
-            {/* Text/Leading shorthand */}
+            {/* Text and leading */}
             <div sz={{ p: 4, bg: 'white', rounded: 'lg', shadow: true }}>
-              <h3 sz={{ text: 'sm', weight: 'semibold', color: 'emerald-800', mb: 2 }}>Text/Leading Shorthand</h3>
+              <h3 sz={{ text: 'sm', weight: 'semibold', color: 'emerald-800', mb: 2 }}>Text and Leading</h3>
               <p sz={{ text: 'lg', leading: 7, color: 'gray-700' }}>
-                text-lg/7 — font-size + line-height merged into a single class.
+                text-lg leading-7 — font size and line height, a class each.
               </p>
               <p sz={{ text: 'sm', leading: 'tight', color: 'gray-500', mt: 2 }}>
-                text-sm/tight — keyword line-height.
+                text-sm leading-tight — keyword line-height.
               </p>
             </div>
 

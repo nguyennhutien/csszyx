@@ -252,21 +252,30 @@ pub fn lowers_back_to(parsed: &ParsedClass, class: &str) -> bool {
     lowered_class(parsed).is_some_and(|lowered| lowered == class)
 }
 
-/// The one class the lowering writes for `parsed`; `None` when it writes
-/// none or several, or the value is a kind only a resolution map supplies.
+/// The one class `parsed` was read from, as the lowering writes it; `None`
+/// when a key writes no class or several, or its value is a kind only a
+/// resolution map supplies. A line height beside the size is a class of its
+/// own (`leading-6`), and goes back behind the slash: `text-sm/6`.
 #[must_use]
 pub fn lowered_class(parsed: &ParsedClass) -> Option<String> {
-    let mut properties = Vec::with_capacity(2);
-    for (key, value) in std::iter::once((&parsed.prop, &parsed.value))
-        .chain(parsed.extra.iter().map(|extra| (&extra.prop, &extra.value)))
-    {
-        properties.push(StaticSzProperty {
-            key: key.clone(),
+    let class = lowered_key(&parsed.prop, &parsed.value)?;
+    let Some(extra) = &parsed.extra else {
+        return Some(class);
+    };
+    let companion = lowered_key(&extra.prop, &extra.value)?;
+    let modifier = companion.strip_prefix(&format!("{}-", extra.prop))?;
+    Some(format!("{class}/{modifier}"))
+}
+
+/// The one class the lowering writes for `key` set to `value`.
+fn lowered_key(key: &str, value: &SzValue) -> Option<String> {
+    let mut classes = lower_static_sz_object(&StaticSzObject {
+        properties: vec![StaticSzProperty {
+            key: key.to_string(),
             span: TextSpan { start: 0, end: 0 },
             value: static_value(value)?,
-        });
-    }
-    let mut classes = lower_static_sz_object(&StaticSzObject { properties });
+        }],
+    });
     (classes.len() == 1).then(|| classes.remove(0))
 }
 

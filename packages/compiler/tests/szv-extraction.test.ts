@@ -87,47 +87,27 @@ describe('szv extraction — base, variants and const-bound configs', () => {
 
     it.each([
         [
-            'a class two keys write together',
-            "base: { text: 'sm', ...(on ? { leading: 6 } : undefined) }",
-            'text-sm/6',
-        ],
-        [
-            'the earlier class two keys write together',
-            "base: { text: 'sm', leading: 6, ...(on && { leading: 4 }) }",
-            'text-sm/6',
-        ],
-        [
-            'a base spread joined with a variant',
+            'a base spread and a variant',
             "base: { ...(on ? { text: 'sm' } : undefined) }, variants: { s: { a: { leading: 6 } } }",
-            'text-sm/6',
+            ['leading-6', 'text-sm'],
         ],
         [
-            'a class a conditional spread before it would join',
-            "base: { ...(on && { leading: 6 }), text: 'sm' }",
-            'text-sm',
-        ],
-        [
-            'a class of one conditional spread that another would join',
+            'two base spreads',
             "base: { ...(on ? { text: 'sm' } : undefined), ...(off && { leading: 6 }) }",
-            'text-sm',
+            ['leading-6', 'text-sm'],
         ],
         [
-            'a variant class joined with one of two base spreads',
-            "base: { text: 'base', ...(on ? { text: 'sm' } : undefined), ...(off && { text: 'xs' }) }, variants: { s: { a: { leading: 6 } } }",
-            'text-sm/6',
-        ],
-        [
-            'a variant class joined with the other side of a base choice',
+            'each side of a base choice and a variant',
             "base: { text: on ? 'sm' : 'lg' }, variants: { s: { a: { leading: 6 } } }",
-            'text-lg/6',
+            ['leading-6', 'text-lg', 'text-sm'],
         ],
         [
-            'a variant class the base spread would join',
-            "base: { ...(on && { leading: 6 }) }, variants: { s: { a: { text: 'sm' } } }",
-            'text-sm',
+            'a size two base spreads replace, and a variant',
+            "base: { text: 'base', ...(on ? { text: 'sm' } : undefined), ...(off && { text: 'xs' }) }, variants: { s: { a: { leading: 6 } } }",
+            ['leading-6', 'text-base', 'text-sm', 'text-xs'],
         ],
-    ])('collects %s across a conditional spread', (_shape, config, name) => {
-        expect(extract(`export const make = on => szv({ ${config} });`)).toContain(name);
+    ])('collects every class a selection writes from %s', (_shape, config, classes) => {
+        expect(extract(`export const make = (on, off) => szv({ ${config} });`)).toEqual(classes);
     });
 
     it('collects every one of many nested conditional spreads', () => {

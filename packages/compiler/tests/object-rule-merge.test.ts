@@ -303,8 +303,7 @@ describe('the groups a first pass reports', () => {
     });
 
     it('names the key behind each class, at the place each key is written', () => {
-        // A class under a variant is owned by its own key, and a text size
-        // fused with its leading is one class owned by the size.
+        // A class under a variant is owned by its own key.
         const source = [
             '// é😀 before the object, so a column counts UTF-16, not bytes',
             "export const A = () => <div sz={{ /* é😀 */ text: 'sm', leading: 'tight',",
@@ -314,9 +313,9 @@ describe('the groups a first pass reports', () => {
             expect(reported, name).toEqual([
                 groupAt(
                     source,
-                    ['text', 'p', 'm', 'px'],
-                    ['text-sm/tight', 'hover:p-4', 'hover:m-2', 'px-2'],
-                    ["'sm'", '4', '2', '2'],
+                    ['text', 'leading', 'p', 'm', 'px'],
+                    ['text-sm', 'leading-tight', 'hover:p-4', 'hover:m-2', 'px-2'],
+                    ["'sm'", "'tight'", '4', '2', '2'],
                 ),
             ]);
         }

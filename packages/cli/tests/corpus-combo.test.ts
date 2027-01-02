@@ -115,30 +115,14 @@ function classesOf(sz: Record<string, unknown>): string[] {
 /**
  * Whether the element's output still sets what one input class set.
  *
- * Migrate may fold two classes into one: `text-sm leading-7` is written
- * `text-sm/7`, which sets both. The line-height half of such a pair is found
- * by its value after the slash, under the same variant prefix.
- *
  * @param expected - One class the input class lowers to on its own.
  * @param output - Every class the whole element lowers to, plus what stays in `className`.
  * @returns True when the output carries it.
  */
 function carries(expected: string, output: ReadonlySet<string>): boolean {
-    if (output.has(expected)) return true;
-    const variants = expected.slice(0, expected.lastIndexOf(':') + 1);
-    const utility = expected.slice(variants.length);
-    for (const className of output) {
-        if (className.startsWith(`${expected}/`)) return true;
-        const leading = /^leading-(.+)$/.exec(utility);
-        if (
-            leading &&
-            className.startsWith(`${variants}text-`) &&
-            className.endsWith(`/${leading[1]}`)
-        ) {
-            return true;
-        }
-    }
-    return false;
+    return (
+        output.has(expected) || [...output].some(className => className.startsWith(`${expected}/`))
+    );
 }
 
 /**

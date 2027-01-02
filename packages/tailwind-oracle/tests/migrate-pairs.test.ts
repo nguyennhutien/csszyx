@@ -167,8 +167,7 @@ function order(classes: readonly string[]): void {
 }
 
 /**
- * Works out what an element with these classes shows. `--tw-leading` is left
- * out, since a joined `text-sm/6` sets the line height without it.
+ * Works out what an element with these classes shows.
  *
  * @param classes - The element's classes.
  * @returns Per property, the value of the class the stylesheet puts last.
@@ -179,7 +178,7 @@ function shown(classes: readonly string[]): Map<string, string> {
     const at = (name: string) => Number(positions.get(name));
     for (const name of [...classes].sort((a, b) => at(a) - at(b))) {
         for (const [property, value] of styleOf(name)?.values ?? []) {
-            if (!property.endsWith('--tw-leading')) values.set(property, value);
+            values.set(property, value);
         }
     }
     return values;

@@ -248,12 +248,10 @@ pub fn lower_static_sz_object(object: &StaticSzObject) -> Vec<String> {
     finish_lowered_classes(classes)
 }
 
-/// Fuse, prefix and merge the classes one object lowered to.
+/// Prefix and merge the classes one object lowered to.
 fn finish_lowered_classes(classes: Vec<String>) -> Vec<String> {
-    // Merged last: the table names classes as they are emitted, prefix
-    // included, and the text-size/leading pair is one class by then.
-    let classes = merge_text_size_and_leading(one_class_each(classes));
-    super::merge::apply_active(with_class_prefix_all(classes))
+    // Merged last: the table names classes as they are emitted, prefix included.
+    super::merge::apply_active(with_class_prefix_all(one_class_each(classes)))
 }
 
 /// Each class one value lowered to, as one class: a space inside a value
@@ -384,34 +382,21 @@ fn owners_of(marks: &[PropertyMark], count: usize) -> Vec<&PropertyMark> {
 
 fn lower_static_sz_object_recorded(object: &StaticSzObject) -> Vec<String> {
     let (classes, marks) = lower_object_marked(object);
-    let mut classes = one_class_each(classes);
+    let classes = one_class_each(classes);
     // A one-class object merges with nothing but is recorded all the same:
     // the group is where its key and offset travel to a dead-class report.
     if classes.is_empty() {
         return finish_lowered_classes(classes);
     }
     let owners = owners_of(&marks, classes.len());
-    let consumed = fuse_text_size_and_leading(&mut classes);
-    let mut keys = Vec::with_capacity(classes.len());
-    let mut key_starts = Vec::with_capacity(classes.len());
-    let mut values = Vec::with_capacity(classes.len());
-    let mut kept = Vec::with_capacity(classes.len());
-    for (index, (owner, class_name)) in owners.into_iter().zip(classes).enumerate() {
-        if !consumed.get(index).copied().unwrap_or(false) {
-            keys.push(owner.key.clone());
-            key_starts.push(owner.start);
-            values.push(owner.value.clone());
-            kept.push(class_name);
-        }
-    }
-    let kept = with_class_prefix_all(kept);
+    let classes = with_class_prefix_all(classes);
     super::merge::record_group(super::merge::MergeGroup {
-        keys,
-        key_starts,
-        classes: kept.clone(),
-        values,
+        keys: owners.iter().map(|owner| owner.key.clone()).collect(),
+        key_starts: owners.iter().map(|owner| owner.start).collect(),
+        classes: classes.clone(),
+        values: owners.iter().map(|owner| owner.value.clone()).collect(),
     });
-    super::merge::apply_active(kept)
+    super::merge::apply_active(classes)
 }
 
 /// Whether a key was removed from the authoring contract and has migration
@@ -434,7 +419,7 @@ pub(crate) fn is_removed_sz_key(key: &str) -> bool {
 /// An ARIA state name counts here and not there: a runtime value on it keeps
 /// the lane it had, but `expanded: 'x'` is a key no table owns — the name is
 /// the `aria` variant's parameter (`{ aria: { expanded: … } }`).
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 pub(crate) fn is_known_sz_key(key: &str) -> bool {
     is_scalar_sz_key(key, true) || is_aria_state(key)
 }
@@ -444,13 +429,13 @@ pub(crate) fn is_known_sz_key(key: &str) -> bool {
 /// is known only in its `true` form: with any other value it is a key no
 /// table owns (`tabularNums: 'x'`), unless a table owns it in its own right
 /// (`flex: 1`).
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 fn is_scalar_sz_key(key: &str, value_is_true: bool) -> bool {
     (value_is_true && is_removed_boolean_sugar(key)) || is_value_sz_key(key)
 }
 
 /// Whether a key is known whatever its value holds; see [`is_scalar_sz_key`].
-#[cfg(any(feature = "native-engine", test))]
+#[cfg(any(feature = "native-engine", feature = "migrate", test))]
 pub(crate) fn is_value_sz_key(key: &str) -> bool {
     property_prefix(key).is_some()
         || boolean_class(key).is_some()
@@ -1625,102 +1610,6 @@ fn is_dead_spacing_step(key: &str, value: f64) -> bool {
         )
 }
 
-fn merge_text_size_and_leading(mut classes: Vec<String>) -> Vec<String> {
-    let consumed = fuse_text_size_and_leading(&mut classes);
-    if consumed.is_empty() {
-        return classes;
-    }
-    classes
-        .into_iter()
-        .zip(consumed)
-        .filter_map(|(class_name, consumed)| (!consumed).then_some(class_name))
-        .collect()
-}
-
-/// Fold each leading class into the text size of the same variant, in place,
-/// and say which leading classes were folded so the caller drops them.
-fn fuse_text_size_and_leading(classes: &mut [String]) -> Vec<bool> {
-    // Empty until a pair fuses: almost no object holds one, and the caller
-    // reads a missing entry as not consumed.
-    let mut consumed: Vec<bool> = Vec::new();
-
-    for text_index in 0..classes.len() {
-        let Some((text_prefix, text_size)) = text_size_class_parts(&classes[text_index]) else {
-            continue;
-        };
-        for leading_index in 0..classes.len() {
-            // The text class itself never reads as a leading one.
-            if consumed.get(leading_index).copied().unwrap_or(false) {
-                continue;
-            }
-            let Some((leading_prefix, leading_value)) =
-                leading_class_parts(&classes[leading_index])
-            else {
-                continue;
-            };
-            if text_prefix != leading_prefix {
-                continue;
-            }
-            classes[text_index] = format!("{text_prefix}text-{text_size}/{leading_value}");
-            if consumed.is_empty() {
-                consumed = vec![false; classes.len()];
-            }
-            consumed[leading_index] = true;
-            break;
-        }
-    }
-    consumed
-}
-
-fn text_size_class_parts(class_name: &str) -> Option<(&str, &str)> {
-    let (prefix, base) = split_variant_prefix(class_name);
-    let size = base.strip_prefix("text-")?;
-    let known_size = matches!(
-        size,
-        "xs" | "sm"
-            | "base"
-            | "lg"
-            | "xl"
-            | "2xl"
-            | "3xl"
-            | "4xl"
-            | "5xl"
-            | "6xl"
-            | "7xl"
-            | "8xl"
-            | "9xl"
-    ) || size
-        .strip_prefix('[')
-        .and_then(|inner| inner.strip_suffix(']'))
-        .is_some_and(is_font_size_value);
-    known_size.then_some((prefix, size))
-}
-
-/// Whether an arbitrary `text-[…]` value is a font size for certain, so a
-/// leading class can fold into it: a digit or a point first, or a length
-/// function. A `length:` hint never reaches here, since the variant prefix is
-/// cut at the last `:`. `text-[#f00]` is a colour to Tailwind, and
-/// `text-[#f00]/6` would be that colour at 6% opacity with no line-height. So
-/// is `text-(--brand)`, which is why no value in parentheses folds.
-/// Mirrors `TEXT_SIZE_BASE_RE` in `transform-core.ts`.
-fn is_font_size_value(inner: &str) -> bool {
-    inner.starts_with(|c: char| c.is_ascii_digit() || c == '.')
-        || ["calc(", "clamp(", "min(", "max("]
-            .iter()
-            .any(|function| inner.starts_with(function))
-}
-
-fn leading_class_parts(class_name: &str) -> Option<(&str, &str)> {
-    let (prefix, base) = split_variant_prefix(class_name);
-    Some((prefix, base.strip_prefix("leading-")?))
-}
-
-fn split_variant_prefix(class_name: &str) -> (&str, &str) {
-    class_name
-        .rfind(':')
-        .map_or(("", class_name), |index| class_name.split_at(index + 1))
-}
-
 /// What the stand-alone keywords of one object level settle. Mirrors
 /// `keysShadowedByGlobalKeywords` in the TypeScript core.
 ///
@@ -2170,7 +2059,7 @@ fn variant_string_prefix(key: &str) -> Option<Cow<'_, str>> {
 /// runtime lowering whenever its value is an object, and the key's own
 /// `@utility` class otherwise. Either way the runtime decides, and a css
 /// variable behind `tablet-(--_sz-tablet)` would hold the object.
-#[cfg(feature = "native-engine")]
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
 pub(crate) fn is_variant_key(key: &str) -> bool {
     is_unclaimed_key(key) || property_prefix(key).is_none() && chains_as_variant(key)
 }
@@ -2178,7 +2067,7 @@ pub(crate) fn is_variant_key(key: &str) -> bool {
 /// Whether a key is a variant by its name: one the tables know, a compound or
 /// arbitrary one, a container query, or a parametric stem whose members are
 /// parameters.
-#[cfg(feature = "native-engine")]
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
 fn chains_as_variant(key: &str) -> bool {
     variant_string_prefix(key).is_some()
         || key.starts_with('@')
@@ -2192,7 +2081,7 @@ fn chains_as_variant(key: &str) -> bool {
 /// key holding an object is the project's own variant (`@custom-variant`,
 /// `--breakpoint-*` in `@theme`, which this engine never reads), and is
 /// lowered and collected exactly as a known variant is.
-#[cfg(feature = "native-engine")]
+#[cfg(any(feature = "native-engine", feature = "migrate"))]
 pub(crate) fn is_unclaimed_key(key: &str) -> bool {
     property_prefix(key).is_none() && !is_known_sz_key(key)
 }
@@ -6741,80 +6630,19 @@ mod tests {
         assert_eq!(found, ["p:1/2", "mx:2/3"]);
     }
 
-    /// A bracket `text-` value folds a leading class in only when it is a
-    /// length for certain; a colour keeps both classes.
+    /// `leading-tight` sets the variable the next text size reads, which
+    /// `text-4xl/tight` does not, so the two keys stay two classes.
     #[test]
-    fn folds_leading_into_a_bracket_text_size_and_never_into_a_colour() {
-        for size in [
-            "14px",
-            ".875rem",
-            "calc(1rem+2px)",
-            "clamp(1rem,2vw,2rem)",
-            "min(2rem,5vw)",
-            "max(1rem,2vw)",
-        ] {
-            assert!(super::is_font_size_value(size), "{size}");
-        }
-        for colour in [
-            "#f00",
-            "rgb(0_0_0)",
-            "oklch(0.6_0.2_30)",
-            "var(--brand)",
-            "red",
-            "",
-        ] {
-            assert!(!super::is_font_size_value(colour), "{colour}");
-        }
-        let lower = |text: &str| {
-            lower_static_sz_object(&StaticSzObject {
-                properties: vec![
-                    property("text", StaticSzValue::String(text.into())),
-                    property("leading", StaticSzValue::Number(6.0)),
-                ],
-            })
-        };
-        assert_eq!(lower("#f00"), ["text-[#f00]", "leading-6"]);
-        assert_eq!(lower("14px"), ["text-[14px]/6"]);
-    }
-
-    #[test]
-    fn merges_text_size_and_leading_only_within_the_same_variant() {
-        let matching = StaticSzObject {
+    fn a_text_size_and_a_leading_write_a_class_each() {
+        let size = |value: &str| property("text", StaticSzValue::String(value.into()));
+        let lowered = lower_static_sz_object(&StaticSzObject {
             properties: vec![
-                property(
-                    "hover",
-                    object(vec![property("text", StaticSzValue::String("sm".into()))]),
-                ),
-                property(
-                    "hover",
-                    object(vec![property(
-                        "leading",
-                        StaticSzValue::String("tight".into()),
-                    )]),
-                ),
+                size("4xl"),
+                property("leading", StaticSzValue::String("tight".into())),
+                property("md", object(vec![size("6xl")])),
             ],
-        };
-        assert_eq!(lower_static_sz_object(&matching), ["hover:text-sm/tight"]);
-
-        let mismatched = StaticSzObject {
-            properties: vec![
-                property(
-                    "hover",
-                    object(vec![property("text", StaticSzValue::String("sm".into()))]),
-                ),
-                property(
-                    "focus",
-                    object(vec![property(
-                        "leading",
-                        StaticSzValue::String("tight".into()),
-                    )]),
-                ),
-            ],
-        };
-        assert_eq!(
-            lower_static_sz_object(&mismatched),
-            ["hover:text-sm", "focus:leading-tight"]
-        );
+        });
+        assert_eq!(lowered, ["text-4xl", "leading-tight", "md:text-6xl"]);
     }
 
     #[test]
@@ -8976,10 +8804,9 @@ mod tests {
 
     /// What the recorded lowering records, read the plain way: a mark per
     /// lowered property, each class owned by the last property marked at or
-    /// before it, a leading class folded into its text size dropped with its
-    /// key, and the prefix on every kept class.
+    /// before it, and the prefix on every class.
     fn recorded_by_marks(object: &StaticSzObject) -> (Vec<String>, Option<MergeGroup>) {
-        let (mut classes, marks) = super::lower_object_marked(object);
+        let (classes, marks) = super::lower_object_marked(object);
         if classes.is_empty() {
             return (Vec::new(), None);
         }
@@ -8991,27 +8818,24 @@ mod tests {
                 .map_or(classes.len(), |next| next.at);
             owners.extend((mark.at..end).map(|_| mark));
         }
-        let consumed = super::fuse_text_size_and_leading(&mut classes);
         let mut group = MergeGroup {
             keys: Vec::new(),
             key_starts: Vec::new(),
             classes: Vec::new(),
             values: Vec::new(),
         };
-        for (index, (owner, class_name)) in owners.into_iter().zip(classes).enumerate() {
-            if !consumed.get(index).copied().unwrap_or(false) {
-                group.keys.push(owner.key.clone());
-                group.key_starts.push(owner.start);
-                group.values.push(owner.value.clone());
-                group.classes.push(super::with_class_prefix(class_name));
-            }
+        for (owner, class_name) in owners.into_iter().zip(classes) {
+            group.keys.push(owner.key.clone());
+            group.key_starts.push(owner.start);
+            group.values.push(owner.value.clone());
+            group.classes.push(super::with_class_prefix(class_name));
         }
         (group.classes.clone(), Some(group))
     }
 
-    /// A random object over keys that fold (`text` and `leading`), nest
-    /// (`hover`, `md`), are dropped (`padding`), lower to nothing
-    /// (`borderT: 'dashed'`) or reset others (`nums`).
+    /// A random object over keys that nest (`hover`, `md`), are dropped
+    /// (`padding`), lower to nothing (`borderT: 'dashed'`) or reset others
+    /// (`nums`).
     fn random_object(rng: &mut Rng, depth: usize) -> StaticSzObject {
         let leaves: [(&str, &[&str]); 9] = [
             ("p", &["4", "8"]),

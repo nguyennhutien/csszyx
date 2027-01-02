@@ -503,7 +503,7 @@ Rules:
    A boolean prop picks a name: `state: loading ? "loading" : "idle"`.
 3. A CSS property lives in ONE place: `px` in `base` and in `size`, or in two
    dimensions, stops the precompile (`fallback-missing-css … fails at base.px`). Drop it
-   from `base`, set it in every value of the dimension. `text` + `leading` are one property.
+   from `base`, set it in every value of the dimension.
 4. `color` = text colour, `text` = text size.
 5. Rows are object literals in the config. A row that names a constant, spreads or calls
    type-checks but stays at runtime.

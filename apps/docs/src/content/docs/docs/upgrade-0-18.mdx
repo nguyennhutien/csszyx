@@ -63,11 +63,14 @@ which you search for.
    `opacity`, `scale` and the filters
    ([the commands](#a-number-is-written-as-tailwind-writes-it)); nothing reports
    that one now means Tailwind's scale.
+9. Search for `leading` beside `text` where another `text` can reach the same element,
+   under a variant or through `szcn`. The line height now stays, and nothing reports it
+   ([what changes](#text-and-leading-write-a-class-each)).
 
 `migrate` and `check` read the folder you run them in. Run steps 3, 5 and 6
 again for each [`compileSources`](/docs/reference/config/#extra-sources-compilesources)
 package outside it, for example `npx @csszyx/cli check ../packages/ui`, and the
-searches of step 8 in that folder. `check` does not read the plugin's `exclude`:
+searches of steps 8 and 9 in that folder. `check` does not read the plugin's `exclude`:
 pass the same globs, as in `--ignore '**/*.stories.tsx'`.
 
 | Change | What you see | Found by | Fixed by |
@@ -117,6 +120,7 @@ pass the same globs, as in `--ignore '**/*.stories.tsx'`.
 | [`op` is a percent](#a-colour-objects-op-is-a-percent) | `op: 0.05` is 0.05%, where 0.17 wrote 5%; `[csszyx] opacity-value:` | the build, dev runtime | you |
 | [A value in brackets](#a-value-in-brackets) | `[csszyx] bracketed-value:` on `{ animate: '(--spin)' }`, `[csszyx] redundant-bracket:` on `{ w: '[100px]' }` | the build, the runtime (production too), `csszyx check` | you |
 | [A number as Tailwind writes it](#a-number-is-written-as-tailwind-writes-it) | `scale: '1'` is 1%; `opacity: '.5'` is 0.5%; `weight: 700` emits `font-700` | `dead-class`; nothing for `scale: '1'`, `leading: '1.5'`: [search](#a-number-is-written-as-tailwind-writes-it) | you: write `'[…]'` |
+| [`text` and `leading`](#text-and-leading-write-a-class-each) | `text-sm leading-6` where 0.18.0 wrote `text-sm/6`, and `md:text-6xl` keeps the `leading` of the base | your snapshots, how the page looks | you, where a later size needs another line height |
 | [A value with a space](#a-value-with-a-space-in-it-is-one-class) | `brightness-[calc(1px_+_2px)]` where 0.17 wrote two classes | your snapshots | nothing |
 | [An `_` Tailwind reads as a space](#the-build-names-an-_-your-tailwind-reads-as-a-space) | `[csszyx] underscore-space:` on `{ gridCols: 'auto_1fr' }` | the build, `csszyx check` | you |
 | [One spelling on both lanes](#the-build-and-the-runtime-write-one-spelling) | `text-fade` where the runtime wrote `text-[fade]` | your snapshots | nothing |
@@ -548,7 +552,8 @@ removes the file once the option names another.
 If the error stays, look for a breakpoint declared by hand in
 `declare module '@csszyx/compiler'`. Delete it when your CSS declares the
 breakpoint, or move it to `declare module 'csszyx'`, the module the generated
-file adds to. Turbopack writes no such file, so a project on it
+file adds to. Turbopack writes no such file, and no lane types a theme imported from
+another package, so such a project
 [keeps its own declaration](/docs/reference/config/#theme-types-themetypes).
 
 **Tooling.** `tsc --noEmit`. Neither `csszyx check` nor `csszyx migrate` changes
@@ -1947,7 +1952,7 @@ written with its unit.
 | `{ opacity: '.5' }` | `opacity-[.5]`, 50% | `opacity-0.5`, 0.5% | `{ opacity: 50 }` or `'[.5]'` |
 | `{ p: '.5' }` | `p-[.5]`, `padding: .5`, which no browser applies | `p-0.5`, 0.125rem | nothing to keep; `p: '[2px]'` for a length |
 | `{ leading: '1.5' }` | `leading-[1.5]`, the ratio | `leading-1.5`, spacing | `{ leading: '[1.5]' }` |
-| `{ text: 'sm', leading: '1.5' }` | `text-sm/[1.5]`, the ratio | `text-sm/1.5`, spacing | `leading: '[1.5]'` |
+| `{ text: 'sm', leading: '1.5' }` | `text-sm/[1.5]`, the ratio | `text-sm leading-1.5`, spacing | `leading: '[1.5]'` |
 | `{ opacity: v }`, `v = 0.5` or `'.5'` | 50%, the value as written | 0.5% | `v = 50`, or `'[.5]'` |
 | `{ scale: v }`, `v = 1.1` | 110% | 1.1% | `v = 110`, or `'[1.1]'` |
 | `{ weight: 700 }` | `font-[700]` | `font-700`, no CSS by default | `{ weight: '[700]' }` or `'bold'` |
@@ -2040,6 +2045,32 @@ keywords, and `textTransform` and the `snap*` keys no longer drop such a value.
 Whether the class is served is the build's `dead-class` check.
 
 **The edit.** Update the snapshots.
+
+## `text` and `leading` write a class each
+
+Since 0.18.1. csszyx joined `text` and `leading` in one `sz` object into Tailwind's
+`text-<size>/<leading>`. That class sets no `--tw-leading`, so a size under a variant
+lost the line height. Now each key writes its own class, as you would write them by
+hand.
+
+| `sz` | 0.18.0 | 0.18.1 |
+| --- | --- | --- |
+| `{ text: 'sm', leading: 6 }` | `text-sm/6` | `text-sm leading-6` |
+| `{ text: '4xl', leading: 'tight', md: { text: '6xl' } }` | `text-4xl/tight md:text-6xl`, the `6xl` line height from `md` | `text-4xl leading-tight md:text-6xl`, `tight` at every width |
+
+An element with one size looks the same. The line height changes where another
+`text` reaches the element with no `leading` of its own: a size under a variant, a
+later element of an `sz` array the browser merges, or a size passed to `szcn` after
+the pair. `leading` now stays there.
+
+`csszyx migrate` writes `text-sm/6` as `{ text: 'sm', leading: 6 }`. Beside a size with
+no line height of its own under a variant, as in `text-sm/6 md:text-lg`, the class stays
+in `className`, so the page keeps its line heights. In `szv`, `text` and `leading` can
+sit in two dimensions and still compile to a table.
+
+**The edit.** Where a later size needs another line height, set `leading` beside it:
+`md: { text: '6xl', leading: 'none' }`. Update the snapshots that hold
+`text-<size>/<leading>`.
 
 ## An `sz` array replaces a key's whole value
 

@@ -5472,12 +5472,6 @@
                 },
                 {
                     "sz": {
-                        "leading": 7
-                    },
-                    "class": "leading-7"
-                },
-                {
-                    "sz": {
                         "leading": "[1.5]"
                     },
                     "class": "leading-[1.5]"
@@ -10598,63 +10592,15 @@
                 },
                 {
                     "sz": {
-                        "text": "14px",
-                        "leading": 6
-                    },
-                    "class": "text-[14px]/6"
-                },
-                {
-                    "sz": {
                         "text": "16px"
                     },
                     "class": "text-[16px]"
                 },
                 {
                     "sz": {
-                        "text": "lg"
-                    },
-                    "class": "text-lg"
-                },
-                {
-                    "sz": {
-                        "text": "lg",
-                        "leading": 7
-                    },
-                    "class": "text-lg/7"
-                },
-                {
-                    "sz": {
                         "text": "sm"
                     },
                     "class": "text-sm"
-                },
-                {
-                    "sz": {
-                        "text": "sm",
-                        "leading": 1.5
-                    },
-                    "class": "text-sm/1.5"
-                },
-                {
-                    "sz": {
-                        "text": "sm",
-                        "leading": "[1.5]"
-                    },
-                    "class": "text-sm/[1.5]"
-                },
-                {
-                    "sz": {
-                        "text": "sm",
-                        "leading": "tight"
-                    },
-                    "class": "text-sm/tight"
-                },
-                {
-                    "sz": {
-                        "text": "xl",
-                        "leading": "1.5rem"
-                    },
-                    "class": "text-xl/[1.5rem]"
                 },
                 {
                     "sz": {
@@ -10675,17 +10621,11 @@
                 "text-9xl",
                 "text-[--spacing(4)]",
                 "text-[1.5rem]",
-                "text-[14px]/6",
                 "text-[16px]",
                 "text-base",
                 "text-lg",
-                "text-lg/7",
                 "text-sm",
-                "text-sm/1.5",
-                "text-sm/[1.5]",
-                "text-sm/tight",
                 "text-xl",
-                "text-xl/[1.5rem]",
                 "text-xs"
             ]
         },

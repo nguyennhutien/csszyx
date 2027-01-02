@@ -31,7 +31,9 @@ use super::dynamic::{
     is_clsx_like_name, PatternResult,
 };
 use super::line_endings::{detect_line_ending, with_line_ending};
-use super::normalize::{normalize_sz_expression, properties_left, LeftProperty};
+use super::normalize::{
+    may_set_a_size_alone, normalize_sz_expression, properties_left, LeftProperty,
+};
 use super::stylesheet_order::position_among;
 use super::sz_codegen::{sz_expression, sz_html_value, sz_object_literal};
 use super::todo_comments::{without_margin_todo_lines, without_todo_comments};
@@ -340,6 +342,8 @@ struct StaticSz {
     end: usize,
     /// What its top level holds once its legacy keys are renamed.
     properties: Vec<LeftProperty>,
+    /// Whether a variant in it may set a font size and no line height.
+    size_alone: bool,
 }
 
 /// What the walk needs to know about the element an attribute sits on.
@@ -506,6 +510,7 @@ fn element_context(source: &str, element: &JSXOpeningElement<'_>, child: bool) -
                         start: object.span.start as usize,
                         end: object.span.end as usize,
                         properties: properties_left(source, object),
+                        size_alone: may_set_a_size_alone(source, object),
                     }),
                     _ => SiblingSz::Dynamic,
                 }
@@ -778,6 +783,7 @@ impl<'a> Migration<'_, '_> {
             trimmed,
             Lookup {
                 sz_keys: &existing_keys,
+                size_alone: sz.size_alone,
                 ..self.lookup
             },
         );
@@ -1456,6 +1462,98 @@ mod tests {
     /// What a file becomes in one pass.
     fn one_pass(source: &str) -> String {
         transform_source(source, "A.tsx", &TransformOptions::default()).code
+    }
+
+    /// `text-sm/6` converts to a `leading` of its own, which would set the line
+    /// height of a size another part of the element sets alone.
+    #[test]
+    fn a_split_size_stays_beside_a_size_alone_in_another_part() {
+        for class_name in [
+            "cn('text-sm/6', on && 'md:text-lg')",
+            "cn(on && 'md:text-lg', 'text-sm/6')",
+            "cn('text-sm/6', on ? 'md:text-lg' : 'p-4')",
+            "cn('text-sm/6', on && 'text-lg')",
+            "`text-sm/6 ${on ? 'md:text-lg' : ''}`",
+            "`${on && 'text-sm/6'} md:text-lg`",
+        ] {
+            let source = format!("const A = () => <b className={{{class_name}}} />;");
+            let result = transform_source(&source, "A.tsx", &TransformOptions::default());
+            assert!(!result.changed, "{class_name} became {}", result.code);
+            assert_eq!(result.stats.classes_unrecognized, ["text-sm/6"]);
+        }
+        for (class_name, sz) in [
+            (
+                "cn('text-lg', on && 'text-sm/6')",
+                "[{ text: 'lg' }, on && { text: 'sm', leading: 6 }]",
+            ),
+            (
+                "cn('text-lg', on && 'md:text-sm/6')",
+                "[{ text: 'lg' }, on && {\n  md: { text: 'sm', leading: 6 },\n}]",
+            ),
+            (
+                "cn('p-4', on ? 'text-sm/6' : 'md:text-lg')",
+                "[{ p: 4 }, on ? { text: 'sm', leading: 6 } : {\n  md: { text: 'lg' },\n}]",
+            ),
+            // The two branches of one part never apply together.
+            (
+                "cn('p-4', on ? 'text-sm/6' : 'text-lg')",
+                "[{ p: 4 }, on ? { text: 'sm', leading: 6 } : { text: 'lg' }]",
+            ),
+            (
+                "cn('text-sm/6', on && 'md:text-lg/7')",
+                "[{ text: 'sm', leading: 6 }, on && {\n  md: { text: 'lg', leading: 7 },\n}]",
+            ),
+        ] {
+            let source = format!("const A = () => <b className={{{class_name}}} />;");
+            assert_eq!(
+                one_pass(&source),
+                format!("const A = () => <b sz={{{sz}}} />;")
+            );
+        }
+    }
+
+    /// The pass after the one that kept it sees the size in the sz object.
+    #[test]
+    fn a_resolve_pass_leaves_the_split_size_an_earlier_one_kept() {
+        for sz in [
+            "{ md: { text: 'lg' } }",
+            "{ p: 4, hover: { md: { text: 'lg' } } }",
+            "{ md: { fontSize: 'lg' } }",
+            "{ md: on ? { text: 'lg' } : {} }",
+            "{ md: on ? {} : { text: 'lg' } }",
+            "{ md: on && { text: 'lg' } }",
+            "{ md: other || { text: 'lg' } }",
+            "{ md: { text: 'lg' } as const }",
+            "{ md: on ? ({ text: 'lg' } as Sz) : {} }",
+            "{ md: { text: 'lg', leading: on ? 7 : undefined } }",
+            "{ md: { text: 'lg', leading: on && 7 } }",
+            // What only the run knows may set one.
+            "{ md: size }",
+            "{ md: { ...size } }",
+            "{ tablet: size }",
+            "{ ...rest }",
+            "{ [key]: { p: 4 } }",
+        ] {
+            let source = format!("const A = () => <b className=\"text-sm/6\" sz={{{sz}}} />;");
+            let code = resolved(&source, &[]);
+            assert!(code.contains("className=\"text-sm/6\""), "{code}");
+            assert!(!code.contains("leading: 6"), "{code}");
+        }
+        for sz in [
+            "{ md: { text: 'lg', leading: 7 } }",
+            "{ md: { text: 'lg', leading: on ? 7 : 8 } }",
+            "{ md: { text: 'lg', leading: `${line}` } }",
+            "{ md: on && { p: 4 }, hover: undefined, focus: null }",
+            "{ md: open && undefined }",
+            "{ bg: tone, p: size }",
+        ] {
+            let source = format!("const A = () => <b className=\"text-sm/6\" sz={{{sz}}} />;");
+            let set = sz.strip_suffix(" }").expect("the object closes");
+            assert_eq!(
+                resolved(&source, &[]),
+                format!("const A = () => <b sz={{{set}, text: 'sm', leading: 6 }}}} />;")
+            );
+        }
     }
 
     /// The build takes a class out of `className` when an sz class covers it,

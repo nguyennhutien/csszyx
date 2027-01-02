@@ -16,7 +16,7 @@ use oxc_span::GetSpan;
 
 use super::sz_codegen::sz_object_literal;
 use super::value::is_class_space;
-use super::variant_parser::{class_name_to_sz_object_with, Lookup};
+use super::variant_parser::{class_name_to_sz_object_with, sizes_meet, Lookup};
 
 /// Function names read as className composition helpers.
 pub const CLSX_LIKE_NAMES: &[&str] = &["clsx", "cn", "cx", "twMerge", "classNames", "classnames"];
@@ -98,6 +98,10 @@ pub fn handle_clsx_call(
     source: &str,
     lookup: Lookup<'_>,
 ) -> PatternResult {
+    let lookup = Lookup {
+        size_alone: sizes_meet(&argument_lists(&call.arguments), lookup),
+        ..lookup
+    };
     let mut uncarried = Uncarried::default();
     let mut reason = None;
     let mut elements = Vec::new();
@@ -127,6 +131,40 @@ pub fn handle_clsx_call(
         return migrated(format!("sz={{{}}}", elements[0]), converted);
     }
     migrated(format!("sz={{[{}]}}", elements.join(", ")), converted)
+}
+
+/// The class lists in the arguments of a helper call, each with the index of
+/// its argument.
+fn argument_lists<'a>(arguments: &'a [Argument<'a>]) -> Vec<(usize, &'a str)> {
+    arguments
+        .iter()
+        .enumerate()
+        .filter_map(|(part, argument)| Some((part, argument.as_expression()?)))
+        .flat_map(|(part, expression)| {
+            expression_lists(expression)
+                .into_iter()
+                .map(move |list| (part, list))
+        })
+        .collect()
+}
+
+/// The class lists one part of an expression may apply: a string, the right
+/// side of `&&`, or either branch of a ternary.
+fn expression_lists<'a>(expression: &'a Expression<'a>) -> Vec<&'a str> {
+    let literals = match expression {
+        Expression::LogicalExpression(logical) => vec![&logical.right],
+        Expression::ConditionalExpression(conditional) => {
+            vec![&conditional.consequent, &conditional.alternate]
+        }
+        _ => vec![expression],
+    };
+    literals
+        .into_iter()
+        .filter_map(|literal| match literal {
+            Expression::StringLiteral(literal) => literal.value.as_str(),
+            _ => None,
+        })
+        .collect()
 }
 
 fn convert_clsx_argument(
@@ -229,6 +267,19 @@ pub fn handle_template_literal(
         }
     }
     let static_text = texts.join(" ");
+
+    let mut lists = vec![(0, static_text.as_str())];
+    for (index, expression) in dynamic_expressions.iter().enumerate() {
+        lists.extend(
+            expression_lists(expression)
+                .into_iter()
+                .map(|list| (index + 1, list)),
+        );
+    }
+    let lookup = Lookup {
+        size_alone: sizes_meet(&lists, lookup),
+        ..lookup
+    };
 
     let mut reason = None;
     let mut parts = Vec::new();

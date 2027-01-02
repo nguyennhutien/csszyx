@@ -109,14 +109,17 @@ const MATRIX: ReadonlyArray<readonly [string, string, 'static' | 'dynamic' | 'ba
         'bail',
     ],
     [
-        'cross-branch text and leading fuse at lowering — bails',
-        // Merged objects lower to the text-lg/7 COMPOSITE; separate branch
-        // strings cannot. The runtime oracle is the byte proof.
+        'text and leading in two branches write a class each',
         "const f = szv({ base: { text: 'lg' }, variants: { l: { a: { leading: 7 } } } });\nexport const c = szr(f({ l: 'a' }));",
-        'bail',
+        'static',
     ],
     [
-        'same-leaf text and leading fuse inside ONE branch — fine',
+        'text and leading in two dimensions write a class each',
+        "const f = szv({ variants: { s: { a: { text: 'lg' } }, l: { a: { leading: 7 } } } });\nexport const c = szr(f({ s: 'a', l: 'a' }));",
+        'static',
+    ],
+    [
+        'text and leading in one branch write a class each',
         "const f = szv({ variants: { s: { a: { text: 'lg', leading: 7 } } } });\nexport const c = szr(f({ s: 'a' }));",
         'static',
     ],

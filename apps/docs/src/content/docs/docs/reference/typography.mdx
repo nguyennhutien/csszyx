@@ -92,15 +92,17 @@ for the full contrast. You write no brackets or parens either way.
 
 <LetterSpacing />
 
-## Text Shorthand (size + leading merged)
+## Text size with a line height
+
+`text` and `leading` are two keys and write two classes. The line height stays when
+a variant changes the size. Where the variant needs another line height, set `leading`
+there too.
 
 ```tsx
-// { text, leading } together → merged single class
-{ text: 'lg', leading: 7 }    // → text-lg/7
-{ text: 'sm', leading: 'tight' } // → text-sm/tight
-{ text: '14px', leading: 6 }     // → text-[14px]/6
-{ text: '#f00', leading: 6 }     // → text-[#f00] leading-6 (a colour is not merged)
-{ color: '--c', leading: 6 }     // → text-(--c) leading-6 (a colour is not merged)
+{ text: 'lg', leading: 7 }                             // → text-lg leading-7
+{ text: '4xl', leading: 'tight', md: { text: '6xl' } } // → text-4xl leading-tight md:text-6xl  (md keeps tight)
+{ text: '4xl', leading: 'tight', md: { text: '6xl', leading: 'none' } }
+// → text-4xl leading-tight md:text-6xl md:leading-none
 ```
 
 ## Text Alignment & Transform

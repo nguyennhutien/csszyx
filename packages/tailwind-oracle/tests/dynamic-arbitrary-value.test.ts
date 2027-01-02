@@ -312,14 +312,17 @@ function dynamicRule(utility: string, tailwind: string | null | undefined): stri
  * Where `dynamic()` writes unlike Tailwind, by cause: each difference,
  * `<class> <difference>`, is one cause's, and each cause still has one.
  */
-const KNOWN_UNLIKE: ReadonlyArray<readonly [task: string, difference: RegExp]> = [
+const KNOWN_UNLIKE: ReadonlyArray<readonly [cause: string, difference: RegExp]> = [
     // A shadow or a ring without Tailwind's composition, and a shadow colour
     // without its alpha.
-    ['TASK-13.63', /^(?:\S+:)?(?:(?:inset-|text-|drop-)?shadow-|(?:inset-)?ring-(?!offset|inset))/],
-    ['TASK-13.65', / - --tw-gradient-(?:via-)?stops: /],
-    ['TASK-13.66', / - --tw-(?:leading|tracking|font-weight|duration|ease): /],
     [
-        'TASK-13.67',
+        'shadow or ring',
+        /^(?:\S+:)?(?:(?:inset-|text-|drop-)?shadow-|(?:inset-)?ring-(?!offset|inset))/,
+    ],
+    ['gradient stops', / - --tw-gradient-(?:via-)?stops: /],
+    ['variable of a composed property', / - --tw-(?:tracking|font-weight|duration|ease): /],
+    [
+        'border or outline style',
         / - (?:(?:border(?:-[a-z]+)*|outline)-style: var\(--tw-(?:border|outline)-style\)|--tw-border-style: [a-z]+)(?: !important)?$/,
     ],
 ];
@@ -349,13 +352,13 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
                 .map(difference => `${utility} ${difference}`),
         );
         // Both ways, so a cause that is fixed fails until it leaves the list.
-        expect(unlike.filter(line => !KNOWN_UNLIKE.some(([, cause]) => cause.test(line)))).toEqual(
-            [],
-        );
         expect(
-            KNOWN_UNLIKE.filter(([, cause]) => !unlike.some(line => cause.test(line))).map(
-                ([task, cause]) => `${task} ${cause.source}`,
-            ),
+            unlike.filter(line => !KNOWN_UNLIKE.some(([, difference]) => difference.test(line))),
+        ).toEqual([]);
+        expect(
+            KNOWN_UNLIKE.filter(
+                ([, difference]) => !unlike.some(line => difference.test(line)),
+            ).map(([cause, difference]) => `${cause} ${difference.source}`),
         ).toEqual([]);
     });
 
@@ -369,14 +372,16 @@ describe('an arbitrary value written by dynamic(), as Tailwind writes it', async
                 'divide-y',
                 'border-2',
                 'outline-2',
+                'leading-6',
             ])
             .join('\n');
         for (const [name, initial, syntax = '*'] of REGISTERED_PROPERTIES) {
             const start = css.indexOf(`@property ${name} {`);
             const body =
                 start === -1 ? '' : css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+            const initially = initial === undefined ? '' : ` initial-value: ${initial};`;
             expect(body.replace(/\s+/g, ' ').trim(), name).toBe(
-                `syntax: "${syntax}"; inherits: false; initial-value: ${initial};`,
+                `syntax: "${syntax}"; inherits: false;${initially}`,
             );
         }
     });
