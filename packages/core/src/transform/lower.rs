@@ -2151,18 +2151,58 @@ fn lower_has_variant(object: &StaticSzObject, prefix: &str, classes: &mut Vec<St
 pub(crate) fn has_segment(selector: &str) -> String {
     match has_compound_name(selector) {
         Some(name) => format!("has-{name}"),
-        None if is_known_variant(selector) && !selector.starts_with(':') => {
-            format!("has-[:{selector}]")
-        }
-        None => format!("has-[{selector}]"),
+        None if is_known_variant(selector) => format!("has-[:{selector}]"),
+        None => format!("has-[{}]", selector_argument(selector)),
     }
+}
+
+/// The selector a `has`, `group` or `peer` key names: a custom selector comes
+/// out of the brackets that mark it (`[input:disabled]` is `input:disabled`),
+/// and any other key is the selector, `[data-error]` with the brackets of its
+/// attribute. Mirrors `selectorArgument` in `sz-key-tables.ts`.
+///
+/// Cost: linear in the key.
+pub(crate) fn selector_argument(key: &str) -> &str {
+    if is_attribute_selector(key) {
+        return key;
+    }
+    key.strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or(key)
+}
+
+/// Whether `selector` starts with an attribute selector: `[`, one name, then
+/// `]` or an operator. A name is ASCII letters, digits, `-`, `_`, the `|` of a
+/// namespace, an escape, or any character past ASCII.
+pub(crate) fn is_attribute_selector(selector: &str) -> bool {
+    let Some(rest) = selector.strip_prefix('[') else {
+        return false;
+    };
+    let rest = rest.trim_ascii_start();
+    let mut escaped = false;
+    let end = rest
+        .find(|ch: char| {
+            if escaped {
+                escaped = false;
+                return false;
+            }
+            escaped = ch == '\\';
+            let named = ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '|' | '\\');
+            ch.is_ascii() && !named
+        })
+        .unwrap_or(rest.len());
+    let after = rest[end..].trim_ascii_start();
+    let operator = after.strip_prefix(['~', '^', '$', '*']).unwrap_or(after);
+    end > 0 && (after.starts_with(']') || operator.starts_with('='))
 }
 
 /// The `has-*` segment a `group` or `peer` writes for one `has` argument:
 /// Tailwind's compound, or the argument bracketed as written.
 fn group_peer_has_segment(selector: &str) -> String {
-    has_compound_name(selector)
-        .map_or_else(|| format!("has-[{selector}]"), |name| format!("has-{name}"))
+    has_compound_name(selector).map_or_else(
+        || format!("has-[{}]", selector_argument(selector)),
+        |name| format!("has-{name}"),
+    )
 }
 
 /// The name Tailwind's `has-*` compound takes for a `has` argument: the
@@ -2170,7 +2210,7 @@ fn group_peer_has_segment(selector: &str) -> String {
 /// `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
 /// `:has()`. A kebab spelling of a key the top level maps is read through its
 /// camelCase (`first-child` is `firstChild`, which writes `first`). `None` for
-/// a selector (`img`, `:checked`) and for a variant Tailwind cannot test there
+/// a selector (`img`) and for a variant Tailwind cannot test there
 /// (`sm`, `dark`, `before`). Mirrors `hasCompoundName` in `transform-core.ts`.
 pub(crate) fn has_compound_name(key: &str) -> Option<Cow<'static, str>> {
     let name = get_variant_prefix(key);
@@ -2284,9 +2324,8 @@ pub(crate) fn collect_has_arguments(object: &StaticSzObject, out: &mut Vec<HasAr
     }
 }
 
-/// The findings of one `has` object's arguments. A selector written with its
-/// colon (`':checked'`) and a compound argument are what they say; a known
-/// variant without a compound is reported; any other argument is an element,
+/// The findings of one `has` object's arguments. A compound argument is what it
+/// says; a known variant without a compound is reported; any other argument is an element,
 /// and each state under it is reported.
 #[cfg(feature = "native-engine")]
 fn has_argument_findings(
@@ -2299,7 +2338,7 @@ fn has_argument_findings(
             continue;
         };
         let argument = property.key.as_str();
-        if argument.starts_with(':') || has_compound_name(argument).is_some() {
+        if has_compound_name(argument).is_some() {
             continue;
         }
         if is_known_variant(argument) || is_known_variant(&get_variant_prefix(argument)) {
@@ -2399,6 +2438,12 @@ fn push_state(
     }
 }
 
+/// Whether a key under `group` or `peer` is a selector of the marked element,
+/// and not a state or a name.
+fn names_a_selector(key: &str) -> bool {
+    key.starts_with(['.', '#', '[', ':'])
+}
+
 /// Lowers the `group`/`peer` scope variants, mirroring `handleGroupPeer` in `transform-core.ts`:
 /// known variants combine with `-` (group-hover), has/data/aria nest as
 /// parameters, arbitrary selectors bracket, and a named scope appends `/name`
@@ -2444,12 +2489,8 @@ fn lower_group_peer_variant(
             _ => {}
         }
 
-        if nested_key.starts_with('.')
-            || nested_key.starts_with('#')
-            || nested_key.starts_with('[')
-            || nested_key.starts_with(':')
-        {
-            let np = format!("{prefix}{scope}-[{nested_key}]:");
+        if names_a_selector(nested_key) {
+            let np = format!("{prefix}{scope}-[{}]:", selector_argument(nested_key));
             lower_object_into(nested, &np, classes);
             continue;
         }
@@ -2498,6 +2539,11 @@ fn lower_group_peer_variant(
                         let np = format!("{prefix}{scope}-{aria_segment}{name_suffix}:");
                         lower_object_into(body, &np, classes);
                     }
+                }
+                selector if names_a_selector(selector) => {
+                    let argument = selector_argument(selector);
+                    let np = format!("{prefix}{scope}-[{argument}]/{nested_key}:");
+                    lower_object_into(state_body, &np, classes);
                 }
                 _ => {
                     let mapped = get_variant_prefix(&state.key);
@@ -6270,7 +6316,7 @@ mod tests {
                         property(".item", body()),
                         property("hover", body()),
                         property("screenPortrait", body()),
-                        property("has", object(vec![property(":checked", body())])),
+                        property("has", object(vec![property("checked", body())])),
                         property("card", object(vec![property("focus", body())])),
                         property(
                             "card",
@@ -7315,7 +7361,7 @@ mod tests {
                     "has",
                     object(vec![
                         property(
-                            ":focus",
+                            "img",
                             object(vec![property("p", StaticSzValue::Number(1.0))]),
                         ),
                         property(
@@ -7341,7 +7387,7 @@ mod tests {
             lower_static_sz_object(&object),
             [
                 "[z-index:2]",
-                "has-[:focus]:p-1",
+                "has-[img]:p-1",
                 "has-hover:p-2",
                 "perspective-origin-top-right",
             ]
@@ -7759,9 +7805,8 @@ mod tests {
             value,
         };
         let has = object(vec![
-            // A compound state and a colon selector say what they mean.
+            // A compound state says what it means.
             at("checked", body(), 1),
-            at(":hover", body(), 2),
             // A known variant with no compound, by its key or its prefix.
             at("sm", body(), 3),
             at("screenPortrait", body(), 4),
@@ -7923,6 +7968,38 @@ mod tests {
         }
     }
 
+    /// The rows of `has-argument-variants.test.ts`, which holds the other lanes.
+    #[test]
+    fn a_custom_selector_comes_out_of_its_brackets_and_an_attribute_keeps_them() {
+        use super::selector_argument;
+        for (key, selector) in [
+            ("[input:disabled]", "input:disabled"),
+            ("[a[data-open]]", "a[data-open]"),
+            ("[[data-a]:hover]", "[data-a]:hover"),
+            ("[> li, > a]", "> li, > a"),
+            ("[*]", "*"),
+            ("[]", ""),
+        ] {
+            assert_eq!(selector_argument(key), selector, "{key}");
+        }
+        for key in [
+            "img",
+            ".a",
+            "[data-error]",
+            "[ data-error ]",
+            "[type='a:b']",
+            "[lang|=en]",
+            "[a^=b]",
+            "[on\\:x]",
+            "[\u{e9}]",
+            "[a][b]",
+            "[a:b",
+            "[",
+        ] {
+            assert_eq!(selector_argument(key), key, "{key}");
+        }
+    }
+
     #[test]
     fn has_compound_name_maps_the_key_as_the_top_level_does() {
         use super::has_compound_name;
@@ -7948,7 +8025,6 @@ mod tests {
             "dark",
             "before",
             "img",
-            ":checked",
             "not",
         ] {
             assert_eq!(has_compound_name(key), None, "{key}");

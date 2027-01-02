@@ -2011,13 +2011,17 @@ export interface MaskProps {
 // ============================================================================
 
 /**
- * A key under `group` or `peer` that is a selector (`'.is-open'`,
- * `':checked'`) and not a group's name: what `isArbitraryGroupPeerKey` in
- * `transform-core.ts` reads as one.
+ * A key under `group` or `peer` that is a selector (`'.is-open'`) and not a
+ * group's name. A custom selector is in brackets: `'[.is-open:hover]'`.
  *
  * @internal Used by csszyx's own packages; not a stable API.
  */
-export type GroupSelector = `${'.' | '#' | '[' | ':'}${string}`;
+export type GroupSelector = `${'.' | '#' | '['}${string}`;
+
+/** What a group's name holds: a state, or a selector of the marked element. */
+interface GroupStates extends VariantModifiers {
+    [selector: `.${string}` | `#${string}`]: SzProps;
+}
 
 /**
  * The keys of `group` and `peer` that are no state: a selector holds a style,
@@ -2025,7 +2029,7 @@ export type GroupSelector = `${'.' | '#' | '[' | ':'}${string}`;
  * reads as a name, is refused for the style it holds.
  */
 interface GroupNames {
-    [name: string]: VariantModifiers;
+    [name: string]: VariantModifiers | GroupStates;
     [selector: GroupSelector]: SzProps;
 }
 
@@ -2195,7 +2199,7 @@ export interface VariantModifiers {
     // each of these). Covers the bare-state form (`group-hover`, `aria-checked`),
     // the named form (`group-hover/sidebar`, `peer-focus/search`), and the
     // arbitrary-param form (`group-data-[active]`, `aria-[sort=asc]`,
-    // `data-[state=open]`, `has-[:checked]`, `supports-[display:grid]`). The
+    // `data-[state=open]`, `has-[input:disabled]`, `supports-[display:grid]`). The
     // nested object forms (`group: { hover: {} }`, `aria: { checked: {} }`)
     // remain available via the named props above; these cover the flat spelling.
     [variant: `group-${string}`]: SzProps | undefined;

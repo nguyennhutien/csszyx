@@ -470,15 +470,15 @@ Standard interactive states.
 
 Styling based on descendants.
 
-| Concept                       | Tailwind v4 Class                       | `sz` Prop (Object Syntax)                                | Note                                                                                                    |
-| :---------------------------- | :-------------------------------------- | :------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| **Has Descendant**            | `has-[img]:bg-blue-500`                 | `{ has: { img: { bg: 'blue-500' } } }`                   | **Sugar**: Nested selector.                                                                             |
-| **Has State**                 | `has-checked:bg-blue-500`               | `{ has: { checked: { bg: 'blue-500' } } }`               | **Sugar**: a state key writes Tailwind's `has-*` form (`has-focus-visible` from `focusVisible`).        |
-| **Has Inner State**           | `has-[input:disabled]:bg-blue-500`      | `{ has: { 'input:disabled': { bg: 'blue-500' } } }`      | The state of the element inside.                                                                        |
-| **Has Inner Negated State**   | `has-[input:not(:checked)]:bg-blue-500` | `{ has: { 'input:not(:checked)': { bg: 'blue-500' } } }` | Not `has: { input: { not: { checked: … } } }`, which tests this element (`has-nested-state`).           |
-| **Has Inner Attribute**       | `has-[a[data-open]]:bg-blue-500`        | `{ has: { 'a[data-open]': { bg: 'blue-500' } } }`        | `[aria-expanded=true]` for an ARIA state.                                                               |
-| **Has, This Element's State** | `disabled:has-[input]:bg-blue-500`      | `{ disabled: { has: { input: { bg: 'blue-500' } } } }`   | `has: { input: { disabled: … } }` means the same, and csszyx reports it as `has-nested-state` (`info`). |
-| **Arbitrary Has**             | `has-[.custom-class]:block`             | `{ has: { '.custom-class': { display: 'block' } } }`     | A key with its colon stays a selector: `{ has: { ':checked': … } }` → `has-[:checked]`.                 |
+| Concept                       | Tailwind v4 Class                       | `sz` Prop (Object Syntax)                                  | Note                                                                                                    |
+| :---------------------------- | :-------------------------------------- | :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| **Has Descendant**            | `has-[img]:bg-blue-500`                 | `{ has: { img: { bg: 'blue-500' } } }`                     | **Sugar**: Nested selector.                                                                             |
+| **Has State**                 | `has-checked:bg-blue-500`               | `{ has: { checked: { bg: 'blue-500' } } }`                 | **Sugar**: a state key writes Tailwind's `has-*` form (`has-focus-visible` from `focusVisible`).        |
+| **Has Inner State**           | `has-[input:disabled]:bg-blue-500`      | `{ has: { '[input:disabled]': { bg: 'blue-500' } } }`      | A custom selector is in brackets: here, the state of the element inside.                                |
+| **Has Inner Negated State**   | `has-[input:not(:checked)]:bg-blue-500` | `{ has: { '[input:not(:checked)]': { bg: 'blue-500' } } }` | Not `has: { input: { not: { checked: … } } }`, which tests this element (`has-nested-state`).           |
+| **Has Inner Attribute**       | `has-[a[data-open]]:bg-blue-500`        | `{ has: { '[a[data-open]]': { bg: 'blue-500' } } }`        | `[aria-expanded=true]` for an ARIA state.                                                               |
+| **Has, This Element's State** | `disabled:has-[input]:bg-blue-500`      | `{ disabled: { has: { input: { bg: 'blue-500' } } } }`     | `has: { input: { disabled: … } }` means the same, and csszyx reports it as `has-nested-state` (`info`). |
+| **Arbitrary Has**             | `has-[.custom-class]:block`             | `{ has: { '.custom-class': { display: 'block' } } }`       | An element, a class or an attribute. A state takes no colon: `checked`, as at the top level.            |
 
 A breakpoint, `dark`, `print` or a pseudo-element has no `has-*` form:
 `{ has: { sm: … } }` keeps `has-[:sm]` and is reported as

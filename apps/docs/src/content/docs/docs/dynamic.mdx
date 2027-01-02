@@ -380,7 +380,7 @@ purifySz(input, {
 It also drops a key that writes a selector or an at-rule (`'[&>*]'`, `'[@media_print]'`):
 from untrusted data, that key would choose the selector of every class under it. A key
 with a bracket parameter is kept only as csszyx writes it: `'data-[state=open]'`,
-`'has-[:checked]'`, `'aria-[busy]'`, with letters, digits, `-` and `_`.
+`'has-[img]'`, `'aria-[busy]'`, with letters, digits, `-` and `_`.
 
 Compiled or hand-authored sz from your own code does **not** need `purifySz` —
 use it only at the untrusted boundary. See the

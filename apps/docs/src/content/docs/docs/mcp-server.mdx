@@ -202,7 +202,7 @@ element, and notes what a state nested under an element means:
 Input:  "has"
 Output: { szKey: "has", tailwindPrefix: "has", examples: [
   "{ has: { checked: { bg: 'green-50' } } } → has-checked:bg-green-50",
-  "{ has: { 'input:disabled': { opacity: 50 } } } → has-[input:disabled]:opacity-50",
+  "{ has: { '[input:disabled]': { opacity: 50 } } } → has-[input:disabled]:opacity-50",
   "{ disabled: { has: { input: { opacity: 50 } } } } → disabled:has-[input]:opacity-50"
 ], note: "A state nested under an element, … tests this element, not the input …" }
 ```

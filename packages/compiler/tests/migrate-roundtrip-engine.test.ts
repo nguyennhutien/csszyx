@@ -183,11 +183,17 @@ describe('migrate → lower keeps a has under not or a named scope', () => {
         'group-has-checked/card:p-4',
         'group-has-[img]/card:p-4',
         'peer-has-focus-visible/card:p-4',
-        // A pseudo-class argument and an attribute compound keep their
-        // spelling: no sz key reads them back yet (TASK-13.110).
+        // A custom selector keeps its brackets, and an attribute compound has
+        // no sz key that reads it back.
         'not-has-[:nth-child(2)]:p-4',
         'not-has-[:not(:checked)]:p-4',
         'not-has-[:hover]:p-4',
+        'has-[input:disabled]:p-4',
+        'has-[>img]:p-4',
+        'has-[[data-a]:hover]:p-4',
+        "has-[[type='a:b']]:p-4",
+        'group-[:checked]/card:p-4',
+        'peer-has-[a:hover]/card:p-4',
         'not-has-aria-checked:p-4',
         'not-has-data-[x]:p-4',
         // A bracket around a compound or variant name is an element, which

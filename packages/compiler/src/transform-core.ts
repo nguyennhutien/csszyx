@@ -45,6 +45,7 @@ import {
     PROPERTY_MAP,
     SPLIT_SHORTHAND_KEYS,
     SUGGESTION_MAP,
+    selectorArgument,
 } from './sz-key-tables.js';
 import { CLASS_LIST_SPACE, MAX_SZ_DEPTH, SzDepthError } from './sz-limits.js';
 import type { SzProps } from './types/sz-props.js';
@@ -479,7 +480,7 @@ export const VARIANT_MAP: Readonly<Record<string, string>> = /* @__PURE__ */ Obj
 // ============================================================================
 // SPECIAL_VARIANTS: Parametric/scope variants that take a nested target and
 // combine with `-`/bracket syntax instead of a plain `:` (e.g. group-hover,
-// has-[:checked], supports-[display:grid]). Kept separate from KNOWN_VARIANTS
+// has-[img], supports-[display:grid]). Kept separate from KNOWN_VARIANTS
 // because they are not standalone variant names.
 // ============================================================================
 /** @internal Used by csszyx's own packages; not a stable API. */
@@ -1958,7 +1959,7 @@ function collectGroupPeerEntry(
     } else if (key === 'aria' && typeof value === 'object') {
         collectGroupPeerAttributes(type, 'aria', value as SzObject, prefix, '', classes);
     } else if (isArbitraryGroupPeerKey(key)) {
-        appendVariantClasses(value, `${prefix}${type}-[${key}]:`, classes);
+        appendVariantClasses(value, `${prefix}${type}-[${selectorArgument(key)}]:`, classes);
     } else if (isKnownVariantKey(key)) {
         appendVariantClasses(value, `${prefix}${type}-${getVariantPrefix(key)}:`, classes);
     } else if (typeof value === 'object') {
@@ -1988,7 +1989,7 @@ function collectGroupPeerAttributes(
 function groupPeerAttributeSegment(kind: 'has' | 'data' | 'aria', attribute: string): string {
     if (kind === 'has') {
         const compound = hasCompoundName(attribute);
-        return compound === null ? `has-[${attribute}]` : `has-${compound}`;
+        return compound === null ? `has-[${selectorArgument(attribute)}]` : `has-${compound}`;
     }
     if (kind === 'data') return `data-[${attribute}]`;
     return ARIA_STATES.has(attribute) ? `aria-${attribute}` : `aria-[${attribute}]`;
@@ -2010,11 +2011,10 @@ function collectNamedGroupPeer(
         ) {
             collectGroupPeerAttributes(type, state, value as SzObject, prefix, name, classes);
         } else {
-            appendVariantClasses(
-                value,
-                `${prefix}${type}-${getVariantPrefix(state)}/${name}:`,
-                classes,
-            );
+            const segment = isArbitraryGroupPeerKey(state)
+                ? `[${selectorArgument(state)}]`
+                : getVariantPrefix(state);
+            appendVariantClasses(value, `${prefix}${type}-${segment}/${name}:`, classes);
         }
     }
 }
@@ -2108,7 +2108,6 @@ function isKnownVariantKey(key: string): boolean {
  * its compound, anything else a selector.
  * { has: { checked: { bg: "blue" }}} → has-checked:bg-blue
  * { has: { img: { bg: "blue" }}} → has-[img]:bg-blue
- * { has: { ':checked': { bg: "blue" }}} → has-[:checked]:bg-blue
  * Any other known variant keeps `has-[:<key>]` and is reported.
  * @param hasObj - the has variant object with selector-value pairs
  * @param prefix - the current class name prefix
@@ -2138,8 +2137,8 @@ function handleHas(hasObj: SzObject, prefix: string): string[] {
 function hasSegment(selector: string): string {
     const compound = hasCompoundName(selector);
     if (compound !== null) return `has-${compound}`;
-    if (KNOWN_VARIANTS.has(selector) && !selector.startsWith(':')) return `has-[:${selector}]`;
-    return `has-[${selector}]`;
+    if (KNOWN_VARIANTS.has(selector)) return `has-[:${selector}]`;
+    return `has-[${selectorArgument(selector)}]`;
 }
 
 /**
@@ -2147,7 +2146,7 @@ function hasSegment(selector: string): string {
  * variant name the key writes at the top level (`focusVisible` →
  * `focus-visible`, `firstChild` → `first`), when Tailwind can test it inside
  * `:has()`; a kebab spelling of a mapped key is read through its camelCase
- * (`first-child` → `first`). Null for a selector (`img`, `:checked`) and for a variant it
+ * (`first-child` → `first`). Null for a selector (`img`) and for a variant it
  * cannot test there (`sm`, `dark`, `before`). Mirrors `has_compound_name` in
  * the engine's `lower.rs`.
  * @param key - The `has` argument as written.
@@ -2192,7 +2191,6 @@ function reportHasArgument(scope: HasScope, argument: string, body: SzValue): vo
         process.env.NODE_ENV !== 'production' &&
         szNodeWarningsUnmuted() &&
         isRecordValue(body) &&
-        !argument.startsWith(':') &&
         hasCompoundName(argument) === null
     ) {
         // A value that is no object lowers to nothing on every lane, so there

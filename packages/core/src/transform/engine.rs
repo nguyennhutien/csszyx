@@ -5915,6 +5915,14 @@ mod tests {
             ("{ data: { dispaly: { p: 4 } } }", "data-[dispaly]:p-4"),
             ("{ has: { img: { p: 4 } } }", "has-[img]:p-4"),
             ("{ group: { '.card': { p: 4 } } }", "group-[.card]:p-4"),
+            (
+                "{ group: { a: { '[data-open]': { p: 4 } } } }",
+                "group-[[data-open]]/a:p-4",
+            ),
+            (
+                "{ peer: { a: { '[.b:hover]': { p: 4 } } } }",
+                "peer-[.b:hover]/a:p-4",
+            ),
             ("{ min: { md: { p: 4 } } }", "min-md:p-4"),
             ("{ max: { '330px': { p: 4 } } }", "max-[330px]:p-4"),
             ("{ aria: { 'sort=asc': { p: 4 } } }", "aria-[sort=asc]:p-4"),

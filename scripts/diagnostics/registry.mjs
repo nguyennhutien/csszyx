@@ -153,7 +153,7 @@ export const COMPUTED = {
     innerState: {
         reads: ['form', 'argument', 'state', 'under'],
         summary:
-            'The same `has` with the condition in its selector (`input:not(:checked)`), which tests the element inside (ARIA_STATES).',
+            'The same `has` with the condition in its selector, in brackets (`[input:not(:checked)]`), which tests the element inside (ARIA_STATES).',
     },
     outerState: {
         reads: ['form', 'argument', 'state', 'under'],

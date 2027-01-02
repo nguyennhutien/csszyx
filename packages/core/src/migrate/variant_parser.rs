@@ -20,7 +20,7 @@ use crate::transform::generated::migrate_tables::reverse_variant;
 use crate::transform::generated::tables::{
     global_keyword_for_group, global_keyword_groups, property_prefix,
 };
-use crate::transform::lower::{has_segment, variant_chain_prefix, SzLevel};
+use crate::transform::lower::{has_segment, is_attribute_selector, variant_chain_prefix, SzLevel};
 use crate::transform::{StaticSzObject, StaticSzProperty, StaticSzValue, TextSpan};
 
 /// What a `className` converts to.
@@ -97,7 +97,7 @@ pub fn extract_variants(token: &str) -> (Vec<&str>, &str) {
 /// The sz keys a variant nests under.
 ///
 /// `hover` is `[hover]`; `group-hover/sidebar` is `[group, sidebar, hover]`;
-/// `has-[:checked]` is `[has, :checked]`; `@min-[475px]` is `[@min, 475px]`.
+/// `has-[img]` is `[has, img]`; `@min-[475px]` is `[@min, 475px]`.
 pub fn map_variant(variant: &str) -> Vec<String> {
     if variant.starts_with('@') {
         return map_container_variant(variant);
@@ -148,11 +148,29 @@ fn map_container_variant(variant: &str) -> Vec<String> {
     vec![normalize_variant_key(variant)]
 }
 
-/// `has-[img]`, `has-[:checked]`, `has-checked`: a selector comes out of its
-/// brackets as written, and a state takes its sz spelling (`has-focus-visible`
+/// The sz key of the selector a `has`, `group` or `peer` variant holds: an
+/// element, a class, an id or an attribute alone, or any other in the brackets
+/// of a custom selector (`input:disabled` is `[input:disabled]`).
+///
+/// Cost: linear in the selector.
+fn selector_key(selector: &str) -> String {
+    let name = selector.strip_prefix(['.', '#']).unwrap_or(selector);
+    let alone = name
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+    if alone || (is_attribute_selector(selector) && selector.find(']') == Some(selector.len() - 1))
+    {
+        selector.to_string()
+    } else {
+        format!("[{selector}]")
+    }
+}
+
+/// `has-[img]`, `has-checked`: a selector takes the key [`selector_key`]
+/// gives it, and a state takes its sz spelling (`has-focus-visible`
 /// is `[has, focusVisible]`), as at the top level.
 fn map_has_variant(rest: &str) -> Vec<String> {
-    let key = wrapped(rest, '[', ']').map_or_else(|| normalize_variant_key(rest), str::to_string);
+    let key = wrapped(rest, '[', ']').map_or_else(|| normalize_variant_key(rest), selector_key);
     vec!["has".to_string(), key]
 }
 
@@ -181,7 +199,7 @@ fn map_not_variant(rest: &str) -> Vec<String> {
 
 /// Whether a `has-*` argument under `not-` reads back through `has`: the sz
 /// key `map_has_variant` gives it lowers to the same `has-<argument>`
-/// (`checked`, `focus-visible`, `[img]`, `[:hover]`). Anything else (an
+/// (`checked`, `focus-visible`, `[img]`). Anything else (an
 /// `aria-*` / `data-*` / `nth-*` / `in-*` compound, a bracketed variant name
 /// `[checked]`, a capital) stays one `not` key, which lowers back to the class
 /// as written.
@@ -216,7 +234,7 @@ fn map_group_peer_variant(variant: &str) -> Vec<String> {
 /// The state part of a group or peer variant.
 fn map_group_peer_state(state: &str) -> Vec<String> {
     if let Some(inner) = wrapped_state(state) {
-        return vec![inner.to_string()];
+        return vec![selector_key(inner)];
     }
     for attribute in ["has", "data", "aria"] {
         if let Some(rest) = state
@@ -224,6 +242,7 @@ fn map_group_peer_state(state: &str) -> Vec<String> {
             .and_then(|rest| rest.strip_prefix('-'))
         {
             let argument = match wrapped_state(rest) {
+                Some(inner) if attribute == "has" => selector_key(inner),
                 Some(inner) => inner.to_string(),
                 // A `has` compound names a variant: its sz spelling, as at the
                 // top level (`group-has-focus-visible` is `focusVisible`).
@@ -1226,10 +1245,26 @@ mod tests {
     fn map_variant_unwraps_has_not_supports_and_the_breakpoint_forms() {
         for (variant, keys) in [
             ("has-[img]", vec!["has", "img"]),
-            // A selector keeps its colon: `has-hover` also asks for a pointer
-            // that hovers, and Tailwind 4.0 has no `has-user-valid`.
-            ("has-[:checked]", vec!["has", ":checked"]),
-            ("has-[:nth-child(2)]", vec!["has", ":nth-child(2)"]),
+            // Any more than an element, a class, an id or an attribute is
+            // custom, and keeps its brackets. `:hover` is no state here:
+            // `has-hover` also asks for a pointer that hovers.
+            ("has-[:checked]", vec!["has", "[:checked]"]),
+            ("has-[input:disabled]", vec!["has", "[input:disabled]"]),
+            ("has-[>img]", vec!["has", "[>img]"]),
+            ("has-[a[data-open]]", vec!["has", "[a[data-open]]"]),
+            ("has-[[a]:hover]", vec!["has", "[[a]:hover]"]),
+            ("has-[.a]", vec!["has", ".a"]),
+            ("has-[#a]", vec!["has", "#a"]),
+            ("has-[.a_.b]", vec!["has", "[.a_.b]"]),
+            ("has-[[data-error]]", vec!["has", "[data-error]"]),
+            ("has-[[type='a:b']]", vec!["has", "[type='a:b']"]),
+            ("not-has-[:hover]", vec!["not", "has", "[:hover]"]),
+            ("group-[:checked]", vec!["group", "[:checked]"]),
+            ("group-[.a]", vec!["group", ".a"]),
+            (
+                "peer-has-[a:hover]/card",
+                vec!["peer", "card", "has", "[a:hover]"],
+            ),
             ("has-checked", vec!["has", "checked"]),
             ("has-focus-visible", vec!["has", "focusVisible"]),
             (
@@ -1241,7 +1276,6 @@ mod tests {
             ("not-has-checked", vec!["not", "has", "checked"]),
             ("not-has-focus-visible", vec!["not", "has", "focusVisible"]),
             ("not-has-[img]", vec!["not", "has", "img"]),
-            ("not-has-[:hover]", vec!["not", "has", ":hover"]),
             ("not-has-aria-checked", vec!["not", "has-aria-checked"]),
             ("not-has-data-[x]", vec!["not", "has-data-[x]"]),
             ("not-has-[checked]", vec!["not", "has-[checked]"]),
@@ -1251,7 +1285,7 @@ mod tests {
             ("not-has-", vec!["not", "has-"]),
             // An empty bracket reads back either way: `has-[]`.
             ("not-has-[]", vec!["not", "has", ""]),
-            ("not-has-[>img]", vec!["not", "has", ">img"]),
+            ("not-has-[>img]", vec!["not", "has", "[>img]"]),
             (
                 "group-has-checked/card",
                 vec!["group", "card", "has", "checked"],
@@ -1542,7 +1576,6 @@ mod tests {
             "group-data-[variant=separator]/marker:p-4",
             // `aria-current` tests for the value "true".
             "aria-[current]:p-4",
-            "peer-[*]:p-4",
             "md:has-data-open:hover:p-4",
             // In brackets `_` is a space.
             "data-my_id:p-4",
@@ -1562,7 +1595,8 @@ mod tests {
                 r#"{"group":{"tabs":{"data":{"open":{"p":4}}}}}"#,
             ),
             ("supports-grid:p-4", r#"{"supports":{"grid":{"p":4}}}"#),
-            ("has-[:checked]:p-4", r#"{"has":{":checked":{"p":4}}}"#),
+            ("has-[:checked]:p-4", r#"{"has":{"[:checked]":{"p":4}}}"#),
+            ("peer-[*]:p-4", r#"{"peer":{"[*]":{"p":4}}}"#),
             ("aria-busy:p-4", r#"{"aria":{"busy":{"p":4}}}"#),
             (
                 "dark:group-data-[state=open]/menu:data-active:p-4",

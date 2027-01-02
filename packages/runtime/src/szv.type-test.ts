@@ -69,7 +69,10 @@ export const exoticKeys: SzProps = szv({
                 'group-hover': { bg: 'blue-500' },
                 '@md': { p: 4 },
                 '--brand': 'navy',
-                group: { hover: { opacity: 100 }, card: { hover: { ring: 3 } } },
+                group: {
+                    hover: { opacity: 100 },
+                    card: { hover: { ring: 3 }, '.is-open': { ring: 2 }, '#main': { p: 2 } },
+                },
                 peer: { '.is-dirty': { break: 'words' } },
                 min: { md: { p: 4 } },
                 '@container': 'sidebar',
@@ -148,6 +151,17 @@ export function szvRejects(): void {
                             p: 4,
                             // @ts-expect-error - a selector holds an sz row, so its keys are checked
                             bgg: 'red-500',
+                        },
+                    },
+                },
+                done: {
+                    group: {
+                        card: {
+                            '.is-open': {
+                                p: 4,
+                                // @ts-expect-error - the same for a selector under a group's name
+                                bgg: 'red-500',
+                            },
                         },
                     },
                 },

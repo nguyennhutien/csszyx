@@ -115,15 +115,40 @@ describe.each(LANES)('a variant as a has argument — %s', (_name, lower) => {
         // Under `not`, the compound follows `not-`.
         [{ not: { has: { checked: { p: 4 } } } }, 'not-has-checked:p-4'],
         [{ not: { has: { img: { p: 4 } } } }, 'not-has-[img]:p-4'],
-        [{ not: { has: { ':checked': { p: 4 } } } }, 'not-has-[:checked]:p-4'],
         // An argument switched off writes nothing, as under `has`.
         [{ not: { has: { img: false, checked: { p: 4 } } } }, 'not-has-checked:p-4'],
         // Selectors are written as given.
         [{ has: { img: { p: 4 } } }, 'has-[img]:p-4'],
-        [{ has: { ':checked': { p: 4 } } }, 'has-[:checked]:p-4'],
-        [{ has: { 'input:disabled': { p: 4 } } }, 'has-[input:disabled]:p-4'],
+        // Any other selector is custom, in the brackets the class has.
+        [{ has: { '[input:disabled]': { p: 4 } } }, 'has-[input:disabled]:p-4'],
+        [{ not: { has: { '[input:disabled]': { p: 4 } } } }, 'not-has-[input:disabled]:p-4'],
+        [
+            { group: { card: { has: { '[a[data-open]]': { p: 4 } } } } },
+            'group-has-[a[data-open]]/card:p-4',
+        ],
+        [{ has: { '[> li:hover, > a]': { p: 4 } } }, 'has-[>_li:hover,_>_a]:p-4'],
+        [{ has: { '[[data-a]:hover]': { p: 4 } } }, 'has-[[data-a]:hover]:p-4'],
+        [{ group: { '[.is-open:hover]': { p: 4 } } }, 'group-[.is-open:hover]:p-4'],
+        [{ peer: { '[:checked]': { p: 4 } } }, 'peer-[:checked]:p-4'],
+        // The same under a name.
+        [{ group: { card: { '[data-open]': { p: 4 } } } }, 'group-[[data-open]]/card:p-4'],
+        [{ group: { card: { '.is-open': { p: 4 } } } }, 'group-[.is-open]/card:p-4'],
+        [{ group: { card: { '#main': { p: 4 } } } }, 'group-[#main]/card:p-4'],
+        [{ peer: { label: { '[.is-open:hover]': { p: 4 } } } }, 'peer-[.is-open:hover]/label:p-4'],
+        // Brackets around an attribute are the attribute's own.
+        [{ has: { '[data-error]': { p: 4 } } }, 'has-[[data-error]]:p-4'],
+        [{ has: { '[ data-error ]': { p: 4 } } }, 'has-[[_data-error_]]:p-4'],
+        [{ has: { "[type='a:b']": { p: 4 } } }, "has-[[type='a:b']]:p-4"],
+        [{ has: { '[lang|=en]': { p: 4 } } }, 'has-[[lang|=en]]:p-4'],
+        [{ has: { '[xlink|href]': { p: 4 } } }, 'has-[[xlink|href]]:p-4'],
+        [{ has: { '[on\\:x]': { p: 4 } } }, 'has-[[on\\:x]]:p-4'],
+        [{ has: { '[é]': { p: 4 } } }, 'has-[[é]]:p-4'],
+        [{ has: { '[a][b]': { p: 4 } } }, 'has-[[a][b]]:p-4'],
+        [{ group: { '[data-open]': { p: 4 } } }, 'group-[[data-open]]:p-4'],
+        // No closing bracket of its own: as written.
+        [{ has: { '[a:b': { p: 4 } } }, 'has-[[a:b]:p-4'],
+        [{ has: { '[': { p: 4 } } }, 'has-[[]:p-4'],
         [{ group: { has: { a: { p: 4 } } } }, 'group-has-[a]:p-4'],
-        [{ group: { has: { ':checked': { p: 4 } } } }, 'group-has-[:checked]:p-4'],
         // Only an ASCII capital starts a word: U+212A KELVIN SIGN is no `k`,
         // so the key is a selector on every lane.
         [{ has: { 'chec\u212Aed': { p: 4 } } }, 'has-[chec\u212Aed]:p-4'],
@@ -241,8 +266,8 @@ const NESTED_STATE_FIXES: ReadonlyArray<{
         sz: { has: { input: { disabled: { p: 4 } } } },
         says: '`disabled` under `has: { input: … }` tests this element',
         inner: [
-            "has: { 'input:disabled': … }",
-            { has: { 'input:disabled': { p: 4 } } },
+            "has: { '[input:disabled]': … }",
+            { has: { '[input:disabled]': { p: 4 } } },
             'has-[input:disabled]:p-4',
         ],
         outer: [
@@ -255,8 +280,8 @@ const NESTED_STATE_FIXES: ReadonlyArray<{
         sz: { has: { input: { not: { checked: { p: 4 } } } } },
         says: '`not: { checked: … }` under `has: { input: … }` tests this element',
         inner: [
-            "has: { 'input:not(:checked)': … }",
-            { has: { 'input:not(:checked)': { p: 4 } } },
+            "has: { '[input:not(:checked)]': … }",
+            { has: { '[input:not(:checked)]': { p: 4 } } },
             'has-[input:not(:checked)]:p-4',
         ],
         outer: [
@@ -269,8 +294,8 @@ const NESTED_STATE_FIXES: ReadonlyArray<{
         sz: { group: { has: { a: { data: { 'state=open': { p: 4 } } } } } },
         says: "`data: { 'state=open': … }` under `group: { has: { a: … } }` tests this element",
         inner: [
-            "group: { has: { 'a[data-state=open]': … } }",
-            { group: { has: { 'a[data-state=open]': { p: 4 } } } },
+            "group: { has: { '[a[data-state=open]]': … } }",
+            { group: { has: { '[a[data-state=open]]': { p: 4 } } } },
             'group-has-[a[data-state=open]]:p-4',
         ],
         outer: [
@@ -283,8 +308,8 @@ const NESTED_STATE_FIXES: ReadonlyArray<{
         sz: { peer: { has: { a: { aria: { expanded: { p: 4 } } } } } },
         says: '`aria: { expanded: … }` under `peer: { has: { a: … } }` tests this element',
         inner: [
-            "peer: { has: { 'a[aria-expanded=true]': … } }",
-            { peer: { has: { 'a[aria-expanded=true]': { p: 4 } } } },
+            "peer: { has: { '[a[aria-expanded=true]]': … } }",
+            { peer: { has: { '[a[aria-expanded=true]]': { p: 4 } } } },
             'peer-has-[a[aria-expanded=true]]:p-4',
         ],
         outer: [
@@ -297,8 +322,8 @@ const NESTED_STATE_FIXES: ReadonlyArray<{
         sz: { not: { has: { a: { aria: { sort: { p: 4 } } } } } },
         says: '`aria: { sort: … }` under `not: { has: { a: … } }` tests this element',
         inner: [
-            "not: { has: { 'a[aria-sort]': … } }",
-            { not: { has: { 'a[aria-sort]': { p: 4 } } } },
+            "not: { has: { '[a[aria-sort]]': … } }",
+            { not: { has: { '[a[aria-sort]]': { p: 4 } } } },
             'not-has-[a[aria-sort]]:p-4',
         ],
         outer: [
@@ -320,10 +345,14 @@ describe.each(LANES)('the report of a nested state says what to write — %s', (
     });
 
     it.each([
-        ['data-[state=open]', "data: { 'state=open': … }", "has: { 'a[data-state=open]': … }"],
-        ['data-open', 'data: { open: … }', "has: { 'a[data-open]': … }"],
-        ['ariaExpanded', 'aria: { expanded: … }', "has: { 'a[aria-expanded=true]': … }"],
-        ['not-checked', 'not: { checked: … }', "has: { 'a:not(:checked)': … }"],
+        ['data-[state=open]', "data: { 'state=open': … }", "has: { '[a[data-state=open]]': … }"],
+        ['data-open', 'data: { open: … }', "has: { '[a[data-open]]': … }"],
+        // `[data-size=2]` is not a selector CSS reads, so the value is quoted.
+        ['data-[size=2]', "data: { 'size=2': … }", `has: { '[a[data-size="2"]]': … }`],
+        ['aria-[level=3]', "aria: { 'level=3': … }", `has: { '[a[aria-level="3"]]': … }`],
+        [`data-[size="2"]`, `data: { 'size="2"': … }`, `has: { '[a[data-size="2"]]': … }`],
+        ['ariaExpanded', 'aria: { expanded: … }', "has: { '[a[aria-expanded=true]]': … }"],
+        ['not-checked', 'not: { checked: … }', "has: { '[a:not(:checked)]': … }"],
     ])('%s is named as `%s`', (key, says, inner) => {
         const { lines } = lower({ has: { a: { [key]: { p: 4 } } } });
         expect(lines).toHaveLength(1);
@@ -346,26 +375,28 @@ describe.each(LANES)('the report of a nested state says what to write — %s', (
         ['readOnly', ':read-only'],
     ])('%s is `li%s` as a selector', (state, selector) => {
         expect(lower({ has: { li: { [state]: { p: 4 } } } }).lines[0]).toContain(
-            `has: { 'li${selector}': … }`,
+            `has: { '[li${selector}]': … }`,
         );
         expect(lower({ has: { li: { not: { [state]: { p: 4 } } } } }).lines[0]).toContain(
-            `has: { 'li:not(${selector})': … }`,
+            `has: { '[li:not(${selector})]': … }`,
         );
     });
 });
 
 describe.each(LANES)('an argument that needs quotes gets them — %s', (_name, lower) => {
     it.each([
-        ['.icon', "has: { '.icon': … }", "has: { '.icon:hover': … }"],
-        ["[type='a']", `has: { "[type='a']": … }`, `has: { "[type='a']:hover": … }`],
-        [`[a="'"]`, `has: { "[a=\\"'\\"]": … }`, `has: { "[a=\\"'\\"]:hover": … }`],
-        ['.w-1\\/2', "has: { '.w-1\\\\/2': … }", "has: { '.w-1\\\\/2:hover': … }"],
+        ['.icon', "has: { '.icon': … }", "has: { '[.icon:hover]': … }"],
+        ["[type='a']", `has: { "[type='a']": … }`, `has: { "[[type='a']:hover]": … }`],
+        [`[a="'"]`, `has: { "[a=\\"'\\"]": … }`, `has: { "[[a=\\"'\\"]:hover]": … }`],
+        ['.w-1\\/2', "has: { '.w-1\\\\/2': … }", "has: { '[.w-1\\\\/2:hover]': … }"],
         // A state after `a, b` would test `b` alone.
-        ['a, b', "has: { 'a, b': … }", "has: { 'a:hover, b:hover': … }"],
+        ['a, b', "has: { 'a, b': … }", "has: { '[a:hover, b:hover]': … }"],
         // `:is(> a, > b)` matches nothing.
-        ['> a, > b', "has: { '> a, > b': … }", "has: { '> a:hover, > b:hover': … }"],
+        ['> a, > b', "has: { '> a, > b': … }", "has: { '[> a:hover, > b:hover]': … }"],
         // A comma inside a call or a bracket separates no selector.
-        ['li:is(a, b)', "has: { 'li:is(a, b)': … }", "has: { 'li:is(a, b):hover': … }"],
+        // A custom selector takes the state inside its brackets.
+        ['[a:focus, b]', "has: { '[a:focus, b]': … }", "has: { '[a:focus:hover, b:hover]': … }"],
+        ['li:is(a, b)', "has: { 'li:is(a, b)': … }", "has: { '[li:is(a, b):hover]': … }"],
     ])('%s', (argument, path, inner) => {
         const { lines } = lower({ has: { [argument]: { hover: { p: 4 } } } });
         expect(lines[0]).toContain(`under \`${path}\``);

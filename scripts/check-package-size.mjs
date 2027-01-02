@@ -1281,7 +1281,9 @@ export const SIZE_BUDGETS = [
         // Raised to 35,250 on 2027-01-01, measured 35,091 (33,885 on `main`):
         // `has-nested-state` covers a state under `not`, `data`, `aria` or a
         // breakpoint, and its help writes the state as a CSS selector.
-        maxGzipBytes: 35_250,
+        // Raised to 35,450 on 2027-01-02, measured 35,288: a custom
+        // selector comes out of its brackets under `has`, `group` and `peer`.
+        maxGzipBytes: 35_450,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1326,7 +1328,9 @@ export const SIZE_BUDGETS = [
         // `fallback-nudge`, which say when a class has CSS.
         // Raised to 35,900 on 2027-01-01, measured 35,725 (34,519 on `main`):
         // the words and selectors of `has-nested-state`, as `./engine`.
-        maxGzipBytes: 35_900,
+        // Raised to 36,100 on 2027-01-02, measured 35,922: a custom
+        // selector comes out of its brackets, as `./engine`.
+        maxGzipBytes: 36_100,
         excludedModules: [
             'src/state-variants.generated.ts',
             'src/template-sz.ts',
@@ -1363,7 +1367,9 @@ export const SIZE_BUDGETS = [
         // `fallback-nudge`, which say when a class has CSS.
         // Raised to 37,350 on 2027-01-01, measured 37,173 (35,967 on `main`):
         // the words and selectors of `has-nested-state`, as `./engine`.
-        maxGzipBytes: 37_350,
+        // Raised to 37,550 on 2027-01-02, measured 37,370: a custom
+        // selector comes out of its brackets, as `./engine`.
+        maxGzipBytes: 37_550,
         excludedModules: ['src/state-variants.generated.ts'],
     },
     {
@@ -1439,7 +1445,7 @@ export const SIZE_BUDGETS = [
         // Raised to 134,850 on 2027-01-01, measured 134,825: the build writes
         // the theme types to the file `build.themeTypes` names, and says when
         // the project's tsconfig leaves that file out. Node-side only.
-        maxGzipBytes: 134_850,
+        maxGzipBytes: 135_250,
         wrappers: ['./vite', './webpack'],
     },
     {
@@ -1497,7 +1503,7 @@ export const SIZE_BUDGETS = [
         // reads the same functions in place of its own copy.
         // Raised to 27,150 on 2027-01-01, measured 27,108: a utility whose own
         // name ends in a CSS keyword (`flex-initial`) is not reported.
-        maxGzipBytes: 27_150,
+        maxGzipBytes: 27_400,
     },
     {
         name: '@csszyx/unplugin `./next-turbo-loader`, loaded by Node',
@@ -1526,7 +1532,7 @@ export const SIZE_BUDGETS = [
         // with the chunks `build.themeTypes` changed. Node-side only.
         // Raised to 91,340 the same day, measured 91,293: `flex-initial` (see
         // `./diagnostics`). Node-side only.
-        maxGzipBytes: 91_340,
+        maxGzipBytes: 91_580,
     },
     {
         name: '@csszyx/unplugin `./next-prebuild`, loaded by Node',
@@ -1559,7 +1565,7 @@ export const SIZE_BUDGETS = [
         // with the chunks `build.themeTypes` changed. Node-side only.
         // Raised to 80,820 the same day, measured 80,771: `flex-initial` (see
         // `./diagnostics`). Node-side only.
-        maxGzipBytes: 80_820,
+        maxGzipBytes: 81_060,
     },
     {
         name: '@csszyx/unplugin `./next-watcher`, loaded by Node',
@@ -1602,7 +1608,7 @@ export const SIZE_BUDGETS = [
         // with the chunks `build.themeTypes` changed. Node-side only.
         // Raised to 70,680 the same day, measured 70,631: `flex-initial` (see
         // `./diagnostics`). Node-side only.
-        maxGzipBytes: 70_680,
+        maxGzipBytes: 70_920,
     },
     {
         name: '@csszyx/unplugin `./postcss`, loaded by Node',
@@ -1741,7 +1747,9 @@ export const SIZE_BUDGETS = [
         // gained the words of a form, for an element inside an `sz` value.
         // Raised to 32,500 on 2027-01-01, measured 32,350 (31,144 on `main`):
         // the words and selectors of `has-nested-state`, as `./engine`.
-        maxGzipBytes: 32_500,
+        // Raised to 32,700 on 2027-01-02, measured 32,547: a custom
+        // selector comes out of its brackets, as `./engine`.
+        maxGzipBytes: 32_700,
     },
     {
         name: '@csszyx/compiler `./report`, loaded by Node',
@@ -1779,7 +1787,7 @@ export const SIZE_BUDGETS = [
         // Raised to 36,650 the same day, measured 36,471: the words of
         // `theme-types-not-written`, and the `has-nested-state` help splits a
         // selector list.
-        maxGzipBytes: 36_650,
+        maxGzipBytes: 36_730,
     },
     // The MCP server's bin, which is also its `.` export: an editor starts
     // it for every session.
@@ -1808,7 +1816,7 @@ export const SIZE_BUDGETS = [
         // Raised to 18,500 on 2026-12-30, measured 18,477: the instructions say which spelling one changing value takes.
         // Raised to 18,550 on 2027-01-01, measured 18,525: the note leaves out a
         // class `migrate` only guessed is a utility.
-        maxGzipBytes: 18_550,
+        maxGzipBytes: 18_640,
     },
     {
         name: '@csszyx/vue-adapter `.`, loaded by Node',

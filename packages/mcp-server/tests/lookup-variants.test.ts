@@ -34,7 +34,7 @@ describe('csszyx_lookup — variants', () => {
         const [hit] = lookup('has');
         expect(hit.examples).toEqual([
             "{ has: { checked: { bg: 'green-50' } } } → has-checked:bg-green-50",
-            "{ has: { 'input:disabled': { opacity: 50 } } } → has-[input:disabled]:opacity-50",
+            "{ has: { '[input:disabled]': { opacity: 50 } } } → has-[input:disabled]:opacity-50",
             '{ disabled: { has: { input: { opacity: 50 } } } } → disabled:has-[input]:opacity-50',
         ]);
         expect(hit.note).toContain('has: { input: { disabled: … } }');

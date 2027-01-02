@@ -2258,7 +2258,7 @@ summary: The `has` around it, inside its `group`, `peer` or `not`.
 
 ## computed innerState
 
-summary: The same `has` with the condition in its selector (`input:not(:checked)`), which tests the element inside (ARIA_STATES).
+summary: The same `has` with the condition in its selector, in brackets (`[input:not(:checked)]`), which tests the element inside (ARIA_STATES).
 
 ## computed outerState
 

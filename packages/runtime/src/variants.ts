@@ -76,32 +76,41 @@ type NotAnSzKey<P> = { readonly 'not an sz key': P };
  * `css: { ... }` is left to the constraint, its keys are not sz keys.
  *
  * With `Names`, a key `SzProps` does not have is a name when it holds what
- * `Names` says, and that body is checked too.
+ * `Names` says, and that body is checked too. The body of a group's name takes
+ * the group's selectors beside its states.
  */
-type KnownRowKeys<T, Names extends 'states' | 'rows' = never> = {
+type KnownRowKeys<T, Names extends NameKind = never> = {
     [P in keyof T]: P extends keyof SzProps
         ? P extends keyof VariantModifiers
             ? VariantBodyKeys<T[P], P>
             : T[P]
         : IsName<P, T[P], Names> extends true
-          ? KnownRowKeys<T[P]>
+          ? KnownRowKeys<T[P], P extends GroupSelector ? never : BodyNames<Names>>
           : NotAnSzKey<P>;
 };
+
+/** What the unknown keys of a body are: see {@link IsName}. */
+type NameKind = 'states' | 'selectors' | 'rows';
+
+/** What the unknown keys of a name's own body are. */
+type BodyNames<Names extends NameKind> = Names extends 'states' ? 'selectors' : never;
 
 /**
  * Whether an unknown key is a name, for the body it holds. A group's name holds
  * states alone, so a typo of one (`hovr: { p: 4 }`) is no name.
  */
-type IsName<P, Body, Names extends 'states' | 'rows'> = [Names] extends [never]
+type IsName<P, Body, Names extends NameKind> = [Names] extends [never]
     ? false
     : Body extends object
       ? Names extends 'rows'
           ? true
           : P extends GroupSelector
             ? true
-            : keyof Body extends keyof VariantModifiers
-              ? true
-              : false
+            : Names extends 'selectors'
+              ? false
+              : keyof Body extends keyof VariantModifiers | GroupSelector
+                ? true
+                : false
       : false;
 
 /**

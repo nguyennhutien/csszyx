@@ -98,6 +98,9 @@ describe('SzProps takes what csszyx teaches', () => {
             { group: { card: { p: 4 } } },
             // A name is a selector from its first character, as in the build.
             { group: { '&:hover': { p: 4 } } },
+            // A selector under a name holds a style, and is one only there.
+            { group: { card: { '.is-open': { pading: 4 } } } },
+            { '.is-open': { p: 4 } },
             { min: { md: { bgg: 'red-500' } } },
         ].map(sz => ({ at: 'typo', sz }));
         expect(refusedBySzProps(wrong)).toHaveLength(wrong.length);

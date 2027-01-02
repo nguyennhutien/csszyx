@@ -26,7 +26,7 @@ const variants: SzProps = {
     'aria-[sort=asc]': { weight: 'bold' },
     'data-active': { color: 'red-600' },
     'data-[state=open]': { bg: 'green-50' },
-    'has-[:checked]': { p: 2 },
+    'has-[input:disabled]': { p: 2 },
     'not-hover': { opacity: 50 },
     'in-[.dark]': { color: 'white' },
     'nth-[2n]': { bg: 'gray-100' },
